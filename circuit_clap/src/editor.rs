@@ -2,6 +2,8 @@
 //! only way an edit gets out.
 #[path = "canvas.rs"]
 mod canvas;
+#[path = "schematic.rs"]
+mod schematic;
 
 use crate::doc::{self, Doc, Target, MACROS};
 use crate::player::{Parcel, Rig};
@@ -27,6 +29,7 @@ struct View {
     to: String,
     as_list: bool,
     canvas: canvas::State,
+    inside: Option<schematic::State>, // looking into a block instead of at the patch
     undo: Vec<Doc>,
     in_gesture: bool, // everything done during one press of the mouse button is one undo step
 }
@@ -170,6 +173,16 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
         ui.label(RichText::new(error).color(WARN));
     }
     ui.separator();
+    if let Some(id) = view.canvas.open.take() {
+        view.inside = Some(schematic::State::new(id));
+    }
+    if let Some(s) = &mut view.inside {
+        if schematic::show(ui, d, s, p, shared, setter) {
+            return undone;
+        }
+        view.inside = None;
+        shared.probe.block.store(0, Relaxed);
+    }
     if !view.as_list {
         canvas::show(ui, d, &mut view.canvas, p, setter);
         return undone;

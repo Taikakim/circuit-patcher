@@ -8,7 +8,7 @@ pub mod player;
 use doc::{Doc, MACROS};
 use nih_plug::prelude::*;
 use nih_plug_egui::EguiState;
-use player::{Player, Rig, Sender};
+use player::{Player, Probe, Rig, Sender};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 
@@ -64,6 +64,7 @@ pub struct Shared {
     pub troubles: AtomicU64,
     pub error: Mutex<String>,
     pub tx: Mutex<Sender>, // locked by the window only
+    pub probe: Arc<Probe>,
 }
 
 pub struct Patcher {
@@ -75,7 +76,7 @@ pub struct Patcher {
 impl Default for Patcher {
     fn default() -> Self {
         let (player, tx) = Player::new();
-        let shared = Shared { sample_rate: AtomicU32::new(0), troubles: AtomicU64::new(0), error: Mutex::default(), tx: Mutex::new(tx) };
+        let shared = Shared { sample_rate: AtomicU32::new(0), troubles: AtomicU64::new(0), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone() };
         Patcher { params: Arc::default(), player, shared: Arc::new(shared) }
     }
 }

@@ -44,22 +44,30 @@ struct Opamp {
     a0: f64,
 }
 
-mod models {
+pub mod models {
     use super::{Bjt, Opamp};
-    pub fn bjt(name: &str) -> Option<Bjt> {
+    pub(super) fn bjt(name: &str) -> Option<Bjt> {
         Some(match name {
             "2N3904" => Bjt { is: 6.734e-15, bf: 416.4, br: 0.7371, vaf: 74.03, ise: 6.734e-15, ne: 1.259, ikf: 66.78e-3, cje: 4.493e-12, cjc: 3.638e-12 },
             _ => return None,
         })
     }
+    pub fn names(kind: &str) -> &'static [&'static str] {
+        match kind {
+            "npn" | "pnp" => &["2N3904"],
+            "diode" => &["1N4148"],
+            "opamp" => &["TL072", "NE5532", "LM358", "UA741"],
+            _ => &[],
+        }
+    }
     /// (IS, N)
-    pub fn diode(name: &str) -> Option<(f64, f64)> {
+    pub(super) fn diode(name: &str) -> Option<(f64, f64)> {
         Some(match name {
             "1N4148" => (2.52e-9, 1.752),
             _ => return None,
         })
     }
-    pub fn opamp(name: &str) -> Option<Opamp> {
+    pub(super) fn opamp(name: &str) -> Option<Opamp> {
         Some(match name {
             "TL072" => Opamp { gm: 1e-3, imax: 0.69e-3, cc: 53e-12, a0: 2e5 },
             "NE5532" => Opamp { gm: 1e-3, imax: 0.48e-3, cc: 16e-12, a0: 1e5 },
@@ -684,6 +692,10 @@ impl Circuit {
             Dev::Cap { .. } | Dev::Volts { .. } => None,
         };
         self.refs.iter().map(String::as_str).zip(self.devs.iter().map(i)).collect()
+    }
+    /// The part behind each entry of `currents`. Sources with a known voltage are not in it.
+    pub fn part_refs(&self) -> &[String] {
+        &self.refs
     }
     pub fn size(&self) -> (usize, usize) {
         (self.unknown.len(), self.lu.as_ref().map_or(0, |l| l.cost()))

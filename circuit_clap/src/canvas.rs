@@ -10,6 +10,8 @@ use egui::{pos2, vec2, Align2, FontId, Pos2, Rect, Response, Sense, Stroke};
 pub struct State {
     wire: Option<Wire>,
     menu_at: [f32; 2],
+    /// The block whose inside was asked for.
+    pub open: Option<String>,
     /// Where things were drawn last frame.
     pub jacks: Vec<Jack>,
     pub beads: Vec<(Target, Pos2)>,
@@ -92,8 +94,14 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
     let paint = ui.painter().clone();
     paint.rect(rect, 5.0, PANEL, Stroke::new(1.0_f32, if head.hovered() { ACCENT } else { LINE }), egui::StrokeKind::Inside);
     paint.text(rect.min + vec2(8.0, 12.0), Align2::LEFT_CENTER, &b.id, FontId::proportional(13.0), ACCENT);
-    if b.id != b.kind {
+    if b.id != b.kind && schematic::drawing(&b.kind).is_none() {
         paint.text(rect.right_top() + vec2(-8.0, 12.0), Align2::RIGHT_CENTER, &b.kind, FontId::proportional(10.0), DIM);
+    }
+    if schematic::drawing(&b.kind).is_some() {
+        let at = Rect::from_min_size(rect.right_top() + vec2(-46.0, 4.0), vec2(40.0, 16.0));
+        if ui.put(at, egui::Button::new(RichText::new("open").size(10.0)).small()).on_hover_text("Look inside: the parts, live voltages, and other values").clicked() {
+            st.open = Some(b.id.clone());
+        }
     }
     let cols = columns(spec.knobs.len());
     let inset = (rect.width() - cols as f32 * CELL[0]) / 2.0;
@@ -127,7 +135,7 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
 
 /// A rotary control for any target, or the small one on a cable (no label). Drag up and down, Shift = fine, double-click = default.
 #[allow(clippy::too_many_arguments)]
-fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: Option<&str>, p: &PatcherParams, setter: &ParamSetter) -> Option<Response> {
+pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: Option<&str>, p: &PatcherParams, setter: &ParamSetter) -> Option<Response> {
     let (k, stored) = d.lookup(t)?;
     let on = d.macros.iter().position(|m| m.as_ref() == Some(t));
     let v = on.map_or(stored, |m| k.from_unit(p.macros[m].pos.value() as f64));

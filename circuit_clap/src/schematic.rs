@@ -1,0 +1,485 @@
+//! Looking inside a block that runs from its parts list: its schematic, live voltages and currents, and other part values.
+//! The picture is a hand-made drawing file per circuit (drawings/<kind>.json: where parts, wires and labels go); the test
+//! `a_drawing_connects_exactly_what_the_parts_list_connects` keeps it honest. Values come from the circuit and the patch.
+use super::*;
+use crate::player::Readings;
+use circuit_engine::block::{BlockSpec, Part};
+use circuit_engine::circuit::{models, Circuit};
+use egui::{pos2, vec2, Align2, FontId, Pos2, Rect, Sense, Stroke, Vec2};
+use serde::Deserialize;
+use std::collections::BTreeMap;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Drawing {
+    pub size: [f32; 2],
+    inspector: [f32; 4],
+    pub knobs: BTreeMap<String, [f32; 2]>,
+    pub parts: BTreeMap<String, Place>,
+    pub wires: Vec<Wire>,
+    pub flags: Vec<Flag>,
+    pub readings: Vec<Flag>,
+}
+#[derive(Deserialize, Clone, Copy)]
+#[serde(deny_unknown_fields)]
+pub struct Place {
+    at: [f32; 2],
+    /// a quarter turn, so the first of two pins points left
+    #[serde(default)]
+    turn: bool,
+    #[serde(default)]
+    flip: bool,
+}
+#[derive(Deserialize)]
+pub struct Wire {
+    pub node: String,
+    pub path: Vec<[f32; 2]>,
+}
+/// A name on the drawing. Flags with the same node are connected.
+#[derive(Deserialize)]
+pub struct Flag {
+    pub node: String,
+    pub at: [f32; 2],
+    side: String,
+}
+
+const DRAWINGS: [(&str, &str); 1] = [("flt303", include_str!("../drawings/flt303.json"))];
+const BOX: Vec2 = vec2(140.0, 40.0);
+
+pub fn drawing(kind: &str) -> Option<&'static Drawing> {
+    static ALL: std::sync::OnceLock<Vec<(&str, Drawing)>> = std::sync::OnceLock::new();
+    let all = ALL.get_or_init(|| DRAWINGS.iter().map(|(k, s)| (*k, serde_json::from_str(s).expect("drawing file"))).collect());
+    all.iter().find(|d| d.0 == kind).map(|d| &d.1)
+}
+
+/// Where each node of the part comes out, before turning. Formula parts drawn as a box have none: wires end on the box.
+#[cfg(test)]
+pub fn pins(part: &Part) -> &'static [[f32; 2]] {
+    match part.kind.as_str() {
+        "npn" | "pnp" => &[[10.0, -20.0], [-20.0, 0.0], [10.0, 20.0]],
+        "opamp" => &[[-30.0, -10.0], [-30.0, 10.0], [30.0, 0.0]],
+        "volts" => &[],
+        _ => &[[0.0, -20.0], [0.0, 20.0]],
+    }
+}
+
+impl Place {
+    pub fn point(&self, p: [f32; 2]) -> Pos2 {
+        let [x, y] = if self.turn { [p[1], -p[0]] } else { p };
+        pos2(self.at[0] + if self.flip { -x } else { x }, self.at[1] + y)
+    }
+    /// Where a click means this part: the symbol and its label.
+    fn grip(&self, part: &Part) -> Rect {
+        let mut r = self.body(part).expand(2.0);
+        match part.kind.as_str() {
+            "volts" => {}
+            "opamp" => r.min.y -= 13.0,
+            "npn" | "pnp" if self.flip => r.min.x -= 28.0,
+            "npn" | "pnp" => r.max.x += 28.0,
+            "amps" => r.max.x += 130.0,
+            _ if self.turn => r = r.expand2(vec2(0.0, 10.0)),
+            _ => r.max.x += 26.0,
+        }
+        r
+    }
+    pub fn body(&self, part: &Part) -> Rect {
+        let half = match part.kind.as_str() {
+            "volts" => BOX / 2.0,
+            "opamp" => vec2(20.0, 20.0),
+            "amps" => vec2(14.0, 14.0),
+            "npn" | "pnp" => vec2(16.0, 16.0),
+            _ if self.turn => vec2(14.0, 11.0),
+            _ => vec2(11.0, 14.0),
+        };
+        Rect::from_center_size(self.at.into(), 2.0 * half)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Pick {
+    Part(String),
+    Node(String),
+}
+
+pub struct State {
+    pub block: String,
+    pub pick: Pick,
+    text: String, // value being typed, for the picked part
+    typing: bool,
+    built: Option<(String, BTreeMap<String, String>, Circuit)>,
+    pub seen: Option<Readings>,
+    pub current: Vec<f64>, // smoothed, per part of `built`
+}
+
+impl State {
+    pub fn new(block: String) -> State {
+        State { block, pick: Pick::Node("out".into()), text: String::new(), typing: false, built: None, seen: None, current: vec![] }
+    }
+}
+
+const WIRE: Color32 = Color32::from_rgb(120, 140, 160);
+const INK: Color32 = Color32::from_rgb(205, 208, 214);
+const DIM: Color32 = Color32::from_rgb(140, 145, 155);
+const LIVE: Color32 = Color32::from_rgb(120, 205, 160);
+
+/// False = go back to the patch.
+pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, p: &PatcherParams, shared: &Shared, setter: &ParamSetter) -> bool {
+    let found = d.patch.blocks.iter().position(|b| b.id == st.block);
+    let Some((at, inst)) = found.map(|i| (i, d.patch.blocks[i].clone())) else { return false };
+    let (Some(spec), Some(dr)) = (blocks::spec(&inst.kind), drawing(&inst.kind)) else { return false };
+    if st.built.as_ref().is_none_or(|b| b.0 != inst.kind || b.1 != inst.bom) {
+        // cannot fail: the same parts are playing
+        let Ok(c) = Circuit::build(&spec, &inst.bom) else { return false };
+        st.current = vec![0.0; c.currents(&vec![0.0; c.nodes().len()], &vec![0.5; spec.knobs.len()]).len()];
+        st.built = Some((inst.kind.clone(), inst.bom.clone(), c));
+        st.seen = None;
+    }
+    let mut stay = true;
+    ui.horizontal(|ui| {
+        stay = !ui.button("< Patch").clicked();
+        ui.label(RichText::new(&inst.id).strong().color(ACCENT));
+        ui.label(RichText::new(&spec.what).weak().size(11.0));
+        if !inst.bom.is_empty() && ui.button(format!("All original parts ({} changed)", inst.bom.len())).clicked() {
+            d.patch.blocks[at].bom.clear();
+            st.typing = false;
+        }
+    });
+    listen(ui, d, st, p, shared, at, &spec);
+    egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
+        let (area, all) = ui.allocate_exact_size(Vec2::from(dr.size).max(ui.available_size() - vec2(2.0, 2.0)), Sense::click());
+        let o = area.min.to_vec2();
+        let under = all.hover_pos().and_then(|m| hit(dr, &spec, m - o));
+        if let (true, Some(new)) = (all.clicked(), &under) {
+            st.pick = new.clone();
+            st.typing = false;
+        }
+        draw(ui, dr, &spec, &inst.bom, st, under.as_ref(), o);
+        for (knob, c) in &dr.knobs {
+            let t = Target::Knob { block: inst.id.clone(), knob: knob.clone() };
+            canvas::dial(ui, d, &t, Pos2::from(*c) + o, 14.0, Some(knob), p, setter);
+        }
+        let [x, y, w, h] = dr.inspector;
+        let r = Rect::from_min_size(pos2(x, y) + o, vec2(w, h));
+        ui.painter().rect(r.expand(6.0), 5.0, Color32::from_rgb(34, 36, 41), Stroke::new(1.0_f32, Color32::from_rgb(82, 86, 96)), egui::StrokeKind::Inside);
+        let id = egui::UiBuilder::new().max_rect(r).id_salt(("inspector", format!("{:?}", st.pick)));
+        ui.allocate_new_ui(id, |ui| match st.pick.clone() {
+            Pick::Part(id) => part_ui(ui, d, st, at, &spec, &id),
+            Pick::Node(n) => node_ui(ui, st, &n),
+        });
+    });
+    ui.ctx().request_repaint();
+    stay
+}
+
+/// Tell the audio side what to watch and take in what it measured.
+fn listen(_: &Ui, d: &Doc, st: &mut State, p: &PatcherParams, shared: &Shared, at: usize, spec: &BlockSpec) {
+    let Some((.., c)) = &st.built else { return };
+    shared.probe.block.store(at + 1, Relaxed);
+    if let Pick::Node(n) = &st.pick {
+        shared.probe.node.store(c.nodes().iter().position(|o| o == n).unwrap_or(0), Relaxed);
+    }
+    let Some(new) = shared.probe.read().filter(|r| st.seen.as_ref().is_none_or(|s| s.seq != r.seq)) else { return };
+    let knobs: Vec<f64> = spec.knobs.iter().map(|k| {
+        let t = Target::Knob { block: st.block.clone(), knob: k.id.clone() };
+        let on = d.macros.iter().position(|m| m.as_ref() == Some(&t));
+        on.map_or_else(|| d.lookup(&t).map_or(k.default, |l| l.1), |m| k.from_unit(p.macros[m].pos.value() as f64))
+    }).collect();
+    let v: Vec<f64> = (0..c.nodes().len()).map(|i| new.nodes.get(i).map_or(0.0, |n| n[3] as f64)).collect();
+    for (old, (_, i)) in st.current.iter_mut().zip(c.currents(&v, &knobs)) {
+        *old += 0.1 * (i.filter(|i| i.is_finite()).unwrap_or(0.0) - *old);
+    }
+    st.seen = Some(new);
+}
+
+fn hit(dr: &Drawing, spec: &BlockSpec, m: Pos2) -> Option<Pick> {
+    if let Some(p) = spec.parts.iter().find(|p| dr.parts.get(&p.id).is_some_and(|at| at.grip(p).contains(m))) {
+        return Some(Pick::Part(p.id.clone()));
+    }
+    let far = |w: &Wire| w.path.windows(2).map(|s| {
+        let r = Rect::from_two_pos(s[0].into(), s[1].into()); // wires run along the axes
+        r.distance_to_pos(m)
+    }).fold(f32::MAX, f32::min);
+    let near = dr.wires.iter().map(|w| (far(w), &w.node)).min_by(|a, b| a.0.total_cmp(&b.0)).filter(|n| n.0 < 7.0);
+    let flag = dr.flags.iter().map(|f| (Pos2::from(f.at).distance(m), &f.node)).min_by(|a, b| a.0.total_cmp(&b.0)).filter(|n| n.0 < 12.0);
+    near.or(flag).map(|n| Pick::Node(n.1.clone()))
+}
+
+fn value_of<'a>(part: &'a Part, bom: &'a BTreeMap<String, String>) -> &'a str {
+    bom.get(&part.id).unwrap_or(&part.value)
+}
+
+fn reading(st: &State, node: &str) -> Option<[f32; 4]> {
+    let i = st.built.as_ref()?.2.nodes().iter().position(|n| n == node)?;
+    st.seen.as_ref()?.nodes.get(i).copied()
+}
+
+fn draw(ui: &Ui, dr: &Drawing, spec: &BlockSpec, bom: &BTreeMap<String, String>, st: &State, under: Option<&Pick>, o: Vec2) {
+    let paint = ui.painter();
+    let ink = |pick: &Pick, base: Color32| if *pick == st.pick { ACCENT } else if Some(pick) == under { Color32::WHITE } else { base };
+    let small = FontId::proportional(9.5);
+    let mut ends: BTreeMap<(String, i32, i32), usize> = BTreeMap::new();
+    for w in &dr.wires {
+        let c = ink(&Pick::Node(w.node.clone()), WIRE);
+        paint.add(egui::Shape::line(w.path.iter().map(|p| Pos2::from(*p) + o).collect(), Stroke::new(if c == WIRE { 1.5_f32 } else { 2.5 }, c)));
+        for (n, p) in w.path.iter().enumerate() {
+            *ends.entry((w.node.clone(), p[0] as i32, p[1] as i32)).or_default() += if n == 0 || n + 1 == w.path.len() { 1 } else { 2 };
+        }
+    }
+    // a dot wherever a wire starts on the middle of another, or three meet
+    for ((node, x, y), n) in &ends {
+        let p = pos2(*x as f32, *y as f32);
+        let crossed = dr.wires.iter().filter(|w| &w.node == node).flat_map(|w| w.path.windows(2)).any(|s| {
+            let (a, b) = (Pos2::from(s[0]), Pos2::from(s[1]));
+            p != a && p != b && Rect::from_two_pos(a, b).expand(0.1).contains(p)
+        });
+        if *n > 2 || crossed {
+            paint.circle_filled(p + o, 3.0, ink(&Pick::Node(node.clone()), WIRE));
+        }
+    }
+    let beside = |side: &str| match side {
+        "left" => (vec2(-6.0, 0.0), Align2::RIGHT_CENTER),
+        "right" => (vec2(6.0, 0.0), Align2::LEFT_CENTER),
+        "up" => (vec2(0.0, -5.0), Align2::CENTER_BOTTOM),
+        _ => (vec2(0.0, 5.0), Align2::CENTER_TOP),
+    };
+    for f in &dr.flags {
+        let (p, c) = (Pos2::from(f.at) + o, ink(&Pick::Node(f.node.clone()), WIRE));
+        if f.node == "0" {
+            for (n, w) in [9.0, 6.0, 3.0].into_iter().enumerate() {
+                paint.line_segment([p + vec2(-w, 3.0 * n as f32), p + vec2(w, 3.0 * n as f32)], Stroke::new(1.5_f32, c));
+            }
+            continue;
+        }
+        if f.node == "vp" || f.node == "vn" {
+            paint.line_segment([p - vec2(8.0, 0.0), p + vec2(8.0, 0.0)], Stroke::new(2.0_f32, c));
+        }
+        let (by, align) = beside(&f.side);
+        let text = match f.node.as_str() {
+            "vp" => "+12 V",
+            "vn" => "-12 V",
+            n => n,
+        };
+        paint.text(p + by, align, text, FontId::proportional(11.0), if c == WIRE { INK } else { c });
+    }
+    for f in &dr.readings {
+        let Some([lo, hi, mean, _]) = reading(st, &f.node) else { continue };
+        let (by, align) = beside(&f.side);
+        paint.text(Pos2::from(f.at) + o + by, align, format!("{mean:.2} V  ~{}", eng((hi - lo) as f64, "V")), small.clone(), LIVE);
+    }
+    for part in &spec.parts {
+        let Some(at) = dr.parts.get(&part.id) else { continue };
+        let c = ink(&Pick::Part(part.id.clone()), INK);
+        symbol(paint, part, at, o, c);
+        let (value, changed) = (value_of(part, bom), bom.contains_key(&part.id));
+        let shown = if changed { ACCENT } else { DIM };
+        let mid = Pos2::from(at.at) + o;
+        let out = if at.flip { (-1.0, Align2::RIGHT_CENTER) } else { (1.0, Align2::LEFT_CENTER) };
+        let text = |by: Vec2, align, s: &str, c| paint.text(mid + by, align, s, small.clone(), c);
+        match part.kind.as_str() {
+            "volts" => {
+                text(vec2(0.0, -8.0), Align2::CENTER_CENTER, &part.role, c);
+                text(vec2(0.0, 8.0), Align2::CENTER_CENTER, value, shown);
+            }
+            "amps" => {
+                text(vec2(20.0, -7.0), Align2::LEFT_CENTER, &format!("{}  {}", part.id, part.role), c);
+                text(vec2(20.0, 7.0), Align2::LEFT_CENTER, value, shown);
+            }
+            "npn" | "pnp" => {
+                text(vec2(16.0 * out.0, if changed { -6.0 } else { 0.0 }), out.1, &part.id, c);
+                if changed {
+                    text(vec2(16.0 * out.0, 6.0), out.1, value, shown);
+                }
+            }
+            "opamp" => {
+                text(vec2(-2.0, -27.0), Align2::RIGHT_CENTER, &part.id, c);
+                text(vec2(2.0, -27.0), Align2::LEFT_CENTER, value, shown);
+            }
+            _ if at.turn => {
+                text(vec2(0.0, -17.0), Align2::CENTER_CENTER, &part.id, c);
+                text(vec2(0.0, 17.0), Align2::CENTER_CENTER, value, shown);
+            }
+            _ => {
+                text(vec2(12.0, -6.0), Align2::LEFT_CENTER, &part.id, c);
+                text(vec2(12.0, 6.0), Align2::LEFT_CENTER, value, shown);
+            }
+        }
+    }
+}
+
+fn symbol(paint: &egui::Painter, part: &Part, at: &Place, o: Vec2, c: Color32) {
+    let line = |pts: &[[f32; 2]]| {
+        paint.add(egui::Shape::line(pts.iter().map(|p| at.point(*p) + o).collect(), Stroke::new(1.5_f32, c)));
+    };
+    let arrow = |tip: [f32; 2], dir: [f32; 2]| {
+        let [a, b] = [[dir[0] - dir[1], dir[1] + dir[0]], [dir[0] + dir[1], dir[1] - dir[0]]].map(|d| [tip[0] - 5.0 * d[0], tip[1] - 5.0 * d[1]]);
+        paint.add(egui::Shape::convex_polygon([tip, a, b].iter().map(|p| at.point(*p) + o).collect(), c, Stroke::NONE));
+    };
+    let mid = Pos2::from(at.at) + o;
+    match part.kind.as_str() {
+        "res" => {
+            let z = (0..8).map(|n| [if n == 0 || n == 7 { 0.0 } else if n % 2 == 1 { 5.0 } else { -5.0 }, -12.0 + 24.0 * n as f32 / 7.0]);
+            line(&[[0.0, -20.0]].into_iter().chain(z).chain([[0.0, 20.0]]).collect::<Vec<_>>());
+        }
+        "cap" => {
+            for s in [-1.0, 1.0] {
+                line(&[[0.0, 20.0 * s], [0.0, 3.0 * s]]);
+                line(&[[-9.0, 3.0 * s], [9.0, 3.0 * s]]);
+            }
+        }
+        "diode" => {
+            line(&[[0.0, -20.0], [0.0, -6.0]]);
+            line(&[[-8.0, 6.0], [8.0, 6.0]]);
+            line(&[[0.0, 6.0], [0.0, 20.0]]);
+            line(&[[-8.0, -6.0], [8.0, -6.0], [0.0, 6.0], [-8.0, -6.0]]);
+        }
+        "npn" | "pnp" => {
+            paint.circle_stroke(mid + vec2(if at.flip { -1.0 } else { 1.0 }, 0.0), 15.0, Stroke::new(1.0_f32, c.gamma_multiply(0.5)));
+            line(&[[-20.0, 0.0], [-5.0, 0.0]]);
+            line(&[[-5.0, -10.0], [-5.0, 10.0]]);
+            line(&[[-5.0, -4.0], [10.0, -13.0], [10.0, -20.0]]);
+            line(&[[-5.0, 4.0], [10.0, 13.0], [10.0, 20.0]]);
+            let d = [0.857, 0.515];
+            if part.kind == "npn" { arrow([9.0, 12.5], d) } else { arrow([-3.0, 5.0], [-d[0], -d[1]]) }
+        }
+        "opamp" => {
+            line(&[[-20.0, -20.0], [-20.0, 20.0], [20.0, 0.0], [-20.0, -20.0]]);
+            line(&[[-30.0, -10.0], [-20.0, -10.0]]);
+            line(&[[-30.0, 10.0], [-20.0, 10.0]]);
+            line(&[[20.0, 0.0], [30.0, 0.0]]);
+            line(&[[-17.0, -10.0], [-11.0, -10.0]]);
+            line(&[[-14.0, -13.0], [-14.0, -7.0]]);
+            line(&[[-17.0, 10.0], [-11.0, 10.0]]);
+        }
+        "amps" => {
+            paint.circle_stroke(mid, 14.0, Stroke::new(1.5_f32, c));
+            line(&[[0.0, -20.0], [0.0, -14.0]]);
+            line(&[[0.0, -8.0], [0.0, 4.0]]);
+            line(&[[0.0, 14.0], [0.0, 20.0]]);
+            arrow([0.0, 9.0], [0.0, 1.0]);
+        }
+        _ => {
+            let r = Rect::from_center_size(mid, BOX);
+            paint.rect(r, 4.0, Color32::from_rgb(40, 42, 50), Stroke::new(1.0_f32, c), egui::StrokeKind::Inside);
+        }
+    }
+}
+
+/// 0.0000123 A -> "12.3 uA"
+fn eng(v: f64, unit: &str) -> String {
+    let (k, p) = [(1.0, ""), (1e3, "m"), (1e6, "u"), (1e9, "n")].into_iter().find(|(k, _)| v.abs() * k >= 0.9995).unwrap_or((1e12, "p"));
+    if v.abs() < 1e-13 { return format!("0 {unit}"); }
+    let x = v * k;
+    let digits = if x.abs() < 10.0 { 2 } else if x.abs() < 100.0 { 1 } else { 0 };
+    format!("{x:.digits$} {p}{unit}")
+}
+
+/// "33n" times 2 -> "66n"
+fn times(text: &str, k: f64) -> Option<String> {
+    let v = circuit_engine::circuit::expr::value(text)? * k;
+    let (m, u) = [(1e6, "meg"), (1e3, "k"), (1.0, ""), (1e-3, "m"), (1e-6, "u"), (1e-9, "n"), (1e-12, "p")].into_iter().find(|(m, _)| v >= 0.9999 * m)?;
+    let s = format!("{:.4}", v / m);
+    Some(format!("{}{u}", s.trim_end_matches('0').trim_end_matches('.')))
+}
+
+fn part_ui(ui: &mut Ui, d: &mut Doc, st: &mut State, at: usize, spec: &BlockSpec, id: &str) {
+    let Some(part) = spec.parts.iter().find(|p| p.id == id) else { return };
+    let bom = &mut d.patch.blocks[at].bom;
+    let now = value_of(part, bom).to_string();
+    if !st.typing {
+        st.text = now.clone();
+    }
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(id).strong().color(ACCENT));
+        let kind = match part.kind.as_str() {
+            "res" => "resistor",
+            "cap" => "capacitor",
+            "npn" => "NPN transistor",
+            "pnp" => "PNP transistor",
+            "opamp" => "op-amp",
+            "volts" => "ideal voltage",
+            "amps" => "ideal current",
+            k => k,
+        };
+        ui.label(format!("{kind}: {}", part.role));
+    });
+    let mut new = None;
+    ui.horizontal(|ui| {
+        let names = models::names(&part.kind);
+        if !names.is_empty() {
+            egui::ComboBox::from_id_salt("model").selected_text(&now).show_ui(ui, |ui| {
+                for n in names {
+                    if ui.selectable_label(now == *n, *n).clicked() {
+                        new = Some(n.to_string());
+                    }
+                }
+            });
+        } else {
+            let number = part.kind == "res" || part.kind == "cap";
+            let r = ui.add(egui::TextEdit::singleline(&mut st.text).desired_width(if number { 90.0 } else { 330.0 }));
+            if r.changed() {
+                st.typing = true;
+            }
+            if st.typing && r.lost_focus() {
+                new = Some(st.text.trim().to_string());
+                st.typing = false;
+            }
+            if number {
+                for (label, k) in [("/2", 0.5), ("x2", 2.0)] {
+                    if ui.button(label).clicked() {
+                        new = times(&now, k);
+                    }
+                }
+            }
+        }
+        if bom.contains_key(id) && ui.button("Original").on_hover_text(&part.value).clicked() {
+            new = Some(part.value.clone());
+        }
+    });
+    if let Some(new) = new {
+        if new == part.value {
+            bom.remove(id);
+        } else {
+            bom.insert(id.to_string(), new);
+        }
+    }
+    if let Some((.., c)) = &st.built {
+        let i = c.part_refs().iter().position(|r| r == id);
+        match i.filter(|_| st.seen.is_some() && !matches!(part.kind.as_str(), "cap" | "volts")) {
+            Some(i) => ui.label(RichText::new(format!("{} on average", eng(st.current[i], "A"))).color(LIVE)),
+            None => ui.label(RichText::new("no current reading for this kind of part").weak().size(10.0)),
+        };
+    }
+    let pins: Vec<String> = part.nodes.iter().map(|n| match reading(st, n) {
+        Some(v) => format!("{n} {:.3} V", v[2]),
+        None => n.clone(),
+    }).collect();
+    ui.label(RichText::new(pins.join("   ")).color(LIVE).size(11.0));
+    let status = match part.status.as_str() {
+        "GENERIC" => "Stand-in: a common model, not measured from the original part. ",
+        "IDEAL" => "Idealised: a formula instead of the real parts. ",
+        "OPEN" => "Not settled yet. ",
+        _ => "",
+    };
+    ui.label(RichText::new(format!("{status}{}", part.source)).weak().size(10.0));
+}
+
+fn node_ui(ui: &mut Ui, st: &State, node: &str) {
+    let r = reading(st, node);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(node).strong().color(ACCENT));
+        match r {
+            Some([lo, hi, mean, _]) => ui.label(RichText::new(format!("mean {mean:.3} V,  {lo:.3} to {hi:.3} V")).color(LIVE)),
+            None => ui.label(RichText::new("no reading: is the plugin playing?").weak()),
+        };
+    });
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 96.0), Sense::hover());
+    let paint = ui.painter();
+    paint.rect_filled(rect, 3.0, Color32::from_gray(18));
+    let Some(s) = st.seen.as_ref() else { return };
+    let (lo, hi) = s.scope.iter().fold((f32::MAX, f32::MIN), |m, v| (m.0.min(*v), m.1.max(*v)));
+    let (mid, half) = ((lo + hi) / 2.0, ((hi - lo) / 2.0).max(1e-4) * 1.15);
+    let points = s.scope.iter().enumerate().map(|(i, v)| pos2(rect.left() + rect.width() * i as f32 / (s.scope.len() - 1) as f32, rect.center().y - (v - mid) / half * rect.height() / 2.0));
+    paint.add(egui::Shape::line(points.collect(), Stroke::new(1.5_f32, LIVE)));
+    paint.text(rect.left_top() + vec2(4.0, 3.0), Align2::LEFT_TOP, format!("{:.3} V", mid + half), FontId::proportional(9.0), DIM);
+    paint.text(rect.left_bottom() + vec2(4.0, -3.0), Align2::LEFT_BOTTOM, format!("{:.3} V", mid - half), FontId::proportional(9.0), DIM);
+}

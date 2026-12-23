@@ -10,6 +10,9 @@ The older fixed-voice `../boomstar_clap` is separate and unchanged.
 - `player.rs`: the audio side. No locks, no allocation.
 - `canvas.rs`: the drawn patch. Drag titles, drag cables from jack to jack, pull a plug out of an input to move or drop it;
   each cable has a small amount knob. Knobs: drag up/down, Shift = fine, double-click = default, right-click = macro.
+- `schematic.rs`: "open" on a block shows its schematic with live voltages, currents and a waveform, and lets you change parts
+  (stored in the patch as `bom`, undoable). So far one circuit has a drawing: `flt303`, the TB-303 filter. A drawing is a data
+  file (`drawings/<kind>.json`); a test checks that it connects exactly what the circuit's parts list connects.
 - Portamento is on the `keys` block (its description says how `glide`, `shape` and `always` work).
 - `editor.rs`: the window around it, the list view, undo. Every edit goes through `commit`: build a new engine, refuse it if it cannot play, hand it over
   through a triple buffer. Moving blocks around never touches the audio side.
@@ -17,7 +20,7 @@ The older fixed-voice `../boomstar_clap` is separate and unchanged.
 - Internal rate is at least 176.4 kHz (4x at 44.1/48 kHz); High quality doubles it.
 
 ## Known limits
-- Mono, last note wins, held notes play legato. No mod wheel yet. The drawn view has no zoom, and blocks cannot be renamed.
+- Mono, last note wins, held notes play legato. No mod wheel yet. Schematics can be viewed and re-valued, not rewired; `polivoks_parts` has no drawing yet. The drawn view has no zoom, and blocks cannot be renamed.
 - Editing the patch does not mark the host project as changed; save the project yourself.
 - `clap-validator` 0.4.1, release build: 32 pass, 8 skipped, 4 fail, all inside nih-plug and the same in `boomstar_clap`:
   `state-invalid-random` (aborts on random bytes as state: it allocates an unchecked length) and three state tests (no rescan

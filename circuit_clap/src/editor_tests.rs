@@ -48,7 +48,7 @@ impl Window {
     }
     fn new() -> Window {
         let (player, tx) = Player::new();
-        let shared = Shared { sample_rate: 48e3f32.to_bits().into(), troubles: 0.into(), error: Mutex::default(), tx: Mutex::new(tx) };
+        let shared = Shared { sample_rate: 48e3f32.to_bits().into(), troubles: 0.into(), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone() };
         let mut w = Window { ctx: egui::Context::default(), view: View::default(), p: PatcherParams::default(), shared, host: Host::default(), player,
                              time: 0.0, texture: (0, 0, vec![]), out: Default::default() };
         (0..3).for_each(|_| w.step(vec![]));
@@ -338,4 +338,152 @@ fn blocks_are_added_where_you_click() {
     w.click("env", 1); // after the existing block's title
     let at = w.doc().layout["env1"];
     assert!((at[0] - 750.0).abs() < 30.0 && at[1] > 350.0, "{at:?}");
+}
+
+/// Wires, pins and names on the drawing, joined where they touch, must give the same connections as the parts list.
+#[test]
+fn a_drawing_connects_exactly_what_the_parts_list_connects() {
+    let spec = blocks::spec("flt303").unwrap();
+    let d = schematic::drawing("flt303").unwrap();
+    assert_eq!(d.parts.keys().collect::<Vec<_>>(), { let mut v: Vec<_> = spec.parts.iter().map(|p| &p.id).collect(); v.sort(); v });
+    assert_eq!(d.knobs.keys().collect::<Vec<_>>(), { let mut v: Vec<_> = spec.knobs.iter().map(|k| &k.id).collect(); v.sort(); v });
+    let on = |p: egui::Pos2, w: &schematic::Wire| w.path.windows(2).any(|s| {
+        assert!(s[0][0] == s[1][0] || s[0][1] == s[1][1], "slanted wire {s:?}");
+        egui::Rect::from_two_pos(s[0].into(), s[1].into()).expand(0.5).contains(p)
+    });
+    // two wires touch where an end of one lies on the other; crossings do not connect
+    let ends = |w: &schematic::Wire| [w.path[0].into(), (*w.path.last().unwrap()).into()];
+    let n = d.wires.len();
+    let mut group: Vec<usize> = (0..n).collect();
+    let mut join = |a: usize, b: usize| { let (x, y) = (group[a], group[b]); group.iter_mut().filter(|g| **g == x).for_each(|g| *g = y) };
+    for a in 0..n {
+        for b in 0..n {
+            if a != b && ends(&d.wires[a]).iter().any(|p| on(*p, &d.wires[b])) {
+                assert_eq!(d.wires[a].node, d.wires[b].node, "wires touch at {:?}", d.wires[a].path);
+                join(a, b);
+            }
+        }
+    }
+    let mut named: Vec<(String, usize)> = vec![];
+    for f in &d.flags {
+        let hit: Vec<usize> = (0..n).filter(|w| on(f.at.into(), &d.wires[*w])).collect();
+        assert!(hit.iter().all(|w| d.wires[*w].node == f.node), "name {} on another wire", f.node);
+        if let Some(first) = hit.first() {
+            if let Some((_, w)) = named.iter().find(|m| m.0 == f.node) { join(*w, *first) } else { named.push((f.node.clone(), *first)) }
+        }
+    }
+    let mut used = std::collections::BTreeMap::<String, Vec<usize>>::new();
+    for p in &spec.parts {
+        let place = &d.parts[&p.id];
+        for (pin, node) in schematic::pins(p).iter().zip(&p.nodes) {
+            let at = place.point(*pin);
+            let hit: Vec<usize> = (0..n).filter(|w| on(at, &d.wires[*w])).collect();
+            assert!(hit.iter().all(|w| &d.wires[*w].node == node), "{} pin {node} sits on another wire", p.id);
+            let flagged = d.flags.iter().any(|f| &f.node == node && egui::Pos2::from(f.at).distance(at) < 0.5);
+            assert!(!hit.is_empty() || flagged, "{} pin {node} at {at:?} is not connected", p.id);
+            used.entry(node.clone()).or_default().extend(hit);
+        }
+        if p.kind == "volts" || p.kind == "amps" { // formula parts: every node in the formula, and only those, arrives at the body
+            let body = place.body(p);
+            let touch: std::collections::BTreeSet<&str> = d.wires.iter().filter(|w| ends(w).iter().any(|e| body.expand(0.5).contains(*e) && !body.shrink(0.5).contains(*e))).map(|w| w.node.as_str()).collect();
+            let words: std::collections::BTreeSet<&str> = p.value.split(|c: char| !c.is_alphanumeric()).collect();
+            let nodes: std::collections::BTreeSet<&str> = spec.parts.iter().flat_map(|q| &q.nodes).chain(spec.inputs.iter().map(|i| &i.id)).map(|s| s.as_str()).filter(|n| words.contains(n) && *n != "0" || p.kind == "volts" && *n == p.nodes[0]).collect();
+            assert_eq!(touch, nodes, "{}", p.id);
+            for (w, wire) in d.wires.iter().enumerate().filter(|(_, w)| nodes.contains(w.node.as_str()) && ends(w).iter().any(|e| body.expand(0.5).contains(*e))) {
+                used.entry(wire.node.clone()).or_default().push(w);
+            }
+        }
+    }
+    for (node, wires) in used {
+        assert!(wires.windows(2).all(|w| group[w[0]] == group[w[1]]), "'{node}' is drawn in pieces that do not meet");
+    }
+    let known: Vec<&String> = spec.parts.iter().flat_map(|p| &p.nodes).chain(spec.inputs.iter().map(|i| &i.id)).collect();
+    assert!(d.wires.iter().map(|w| &w.node).chain(d.flags.iter().chain(&d.readings).map(|f| &f.node)).all(|n| known.contains(&n)));
+}
+
+fn inside() -> Window {
+    let mut w = Window::new();
+    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("TB-303")).unwrap();
+    let rig = Rig::build(&w.doc(), 48e3).unwrap();
+    w.player.install(Some(rig), 48e3);
+    (0..3).for_each(|_| w.step(vec![]));
+    w.click("open", 0);
+    w
+}
+
+impl Window {
+    fn play(&mut self, samples: usize) -> f32 {
+        self.player.begin_block(&self.p.positions());
+        let sum: f32 = (0..samples).map(|_| self.player.sample().powi(2)).sum();
+        (0..3).for_each(|_| self.step(vec![]));
+        (sum / samples as f32).sqrt()
+    }
+    fn look(&self) -> &schematic::State {
+        self.view.inside.as_ref().expect("not looking inside")
+    }
+}
+
+#[test]
+fn looking_inside_shows_the_live_circuit() {
+    let mut w = inside();
+    w.player.note_on(45, 0.8);
+    for _ in 0..24 {
+        w.play(1100);
+    }
+    w.shot("6_inside");
+    for r in ["Q13", "Q22A", "C18", "C26", "XFB", "+12 V", "resonance"] {
+        assert!(!w.find(r).is_empty(), "{r} is not on screen");
+    }
+    let s = w.look().seen.clone().expect("no readings");
+    let spread = s.scope.iter().fold((f32::MAX, f32::MIN), |m, v| (m.0.min(*v), m.1.max(*v)));
+    assert!(spread.1 - spread.0 > 0.2, "the waveform is flat: {spread:?}");
+    w.click("Q13", 0);
+    assert_eq!(w.look().pick, schematic::Pick::Part("Q13".into()));
+    for _ in 0..40 {
+        w.play(1100);
+    }
+    w.shot("7_part");
+    // the ladder shares the cutoff current: what flows down through both sides is what the current source draws
+    let refs = ["Q13", "Q15", "IT"].map(|r| {
+        let c = circuit_engine::circuit::Circuit::build(&blocks::spec("flt303").unwrap(), &Default::default()).unwrap();
+        c.part_refs().iter().position(|p| p == r).unwrap()
+    });
+    let [a, b, t] = refs.map(|i| w.look().current[i]);
+    assert!(t > 1e-6 && ((a + b) / t - 1.0).abs() < 0.1, "{a} + {b} against {t}");
+    w.click("< Patch", 0);
+    assert!(w.view.inside.is_none() && !w.find("open").is_empty());
+}
+
+#[test]
+fn part_values_can_be_changed_while_it_plays() {
+    let mut w = inside();
+    w.player.note_on(45, 0.8);
+    let before = w.play(20_000);
+    w.click("C18", 0);
+    (0..5).for_each(|_| w.click("x2", 0));
+    assert_eq!(w.doc().patch.blocks.iter().find(|b| b.kind == "flt303").unwrap().bom["C18"], "576n");
+    w.play(4000);
+    assert!(!w.find("576n").is_empty());
+    let after = w.play(20_000);
+    assert!((after / before - 1.0).abs() > 0.02, "same loudness: {before} {after}");
+    // typing: nonsense is refused with a reason and changes nothing
+    let kept = w.doc();
+    let field = |w: &mut Window, text: &str| {
+        let at = *w.find("576n").iter().max_by(|a, b| a.y.total_cmp(&b.y)).unwrap();
+        w.press(at, at, egui::PointerButton::Primary);
+        let all = egui::Modifiers { ctrl: true, command: true, ..Default::default() };
+        w.step(vec![egui::Event::Key { key: egui::Key::A, physical_key: None, pressed: true, repeat: false, modifiers: all }]);
+        w.step(vec![egui::Event::Text(text.into())]);
+        w.step(vec![egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }]);
+        (0..3).for_each(|_| w.step(vec![]));
+    };
+    field(&mut w, "many");
+    assert_eq!(w.doc(), kept);
+    assert!(w.shared.error.lock().unwrap().contains("C18"), "{}", w.shared.error.lock().unwrap());
+    field(&mut w, "33n");
+    assert_eq!(w.doc().patch.blocks.iter().find(|b| b.kind == "flt303").unwrap().bom["C18"], "33n");
+    w.click("Undo", 0);
+    assert_eq!(w.doc().patch.blocks.iter().find(|b| b.kind == "flt303").unwrap().bom["C18"], "576n");
+    w.click("Original", 0);
+    assert!(w.doc().patch.blocks.iter().all(|b| b.bom.is_empty()));
 }

@@ -218,3 +218,34 @@ fn stored_patches_round_trip_and_bad_ones_say_why() {
     d.macros[15] = Some(Target::Knob { block: "nope".into(), knob: "x".into() });
     assert!(Rig::build(&d, 48e3).err().unwrap().contains("macro 16"));
 }
+
+#[test]
+fn looking_inside_while_parts_change_allocates_nothing() {
+    let mut doc = factory().into_iter().find(|d| d.name.starts_with("TB-303")).unwrap();
+    let at = doc.patch.blocks.iter().position(|b| b.kind == "flt303").unwrap();
+    let (mut p, mut tx) = Player::new();
+    p.install(Some(Rig::build(&doc, 48e3).unwrap()), 48e3);
+    p.probe.block.store(at + 1, std::sync::atomic::Ordering::Relaxed);
+    p.probe.node.store(5, std::sync::atomic::Ordering::Relaxed);
+    let m = doc.macro_positions().map(|m| m.unwrap_or(0.5));
+    p.note_on(40, 0.9);
+    let (mut last, mut steepest, mut jump) = (0.0f32, 0.0f32, 0.0f32);
+    for (n, c) in ["18n", "47n", "4.7n", "18n"].iter().enumerate() {
+        doc.patch.blocks[at].bom.insert("C18".into(), c.to_string());
+        tx.write(Parcel(Some(Box::new(Rig::build(&doc, 48e3).unwrap()))));
+        assert_no_alloc(|| {
+            for block in 0..100 {
+                p.begin_block(&m);
+                for i in 0..64 {
+                    let v = p.sample();
+                    if (block, i) == (0, 0) && n > 0 { jump = jump.max((v - last).abs()) } else { steepest = steepest.max((v - last).abs()) }
+                    last = v;
+                }
+            }
+        });
+    }
+    assert!(jump <= 1.2 * steepest, "a click of {jump} against {steepest}");
+    let r = p.probe.read().unwrap();
+    assert!(r.nodes[1] == [12.0; 4] && r.nodes[6][1] > r.nodes[6][0]);
+    assert_eq!(p.troubles(), 0);
+}
