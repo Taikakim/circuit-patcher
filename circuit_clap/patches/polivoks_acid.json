@@ -1,0 +1,130 @@
+{
+ "name": "Polivoks acid",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host"
+   },
+   {
+    "id": "vco",
+    "type": "vco"
+   },
+   {
+    "id": "flt",
+    "type": "polivoks",
+    "knobs": {
+     "cutoff": -1.0,
+     "resonance": 0.75,
+     "drive": 0.3
+    }
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.18,
+     "sustain": 0.05,
+     "release": 0.06
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.pitch"
+   },
+   {
+    "from": "vco.saw",
+    "to": "flt.in"
+   },
+   {
+    "from": "env.out",
+    "to": "flt.cv",
+    "amount": 0.6
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "flt.lp",
+    "to": "vca.in",
+    "amount": 0.4
+   },
+   {
+    "from": "env.out",
+    "to": "vca.cv"
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "drive"
+   }
+  },
+  {
+   "cable": {
+    "from": "env.out",
+    "to": "flt.cv"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "semi"
+   }
+  }
+ ]
+}

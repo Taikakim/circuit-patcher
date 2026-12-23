@@ -1,0 +1,174 @@
+{
+ "name": "Cross modulation",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host"
+   },
+   {
+    "id": "a",
+    "type": "vco"
+   },
+   {
+    "id": "b",
+    "type": "vco",
+    "knobs": {
+     "semi": 7.02
+    }
+   },
+   {
+    "id": "flt",
+    "type": "polivoks",
+    "knobs": {
+     "cutoff": 1.5,
+     "resonance": 0.4,
+     "drive": 0.2
+    }
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.01,
+     "decay": 0.8,
+     "sustain": 0.6,
+     "release": 0.4
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "a.pitch",
+    "amount": 1
+   },
+   {
+    "from": "keys.pitch",
+    "to": "b.pitch",
+    "amount": 1
+   },
+   {
+    "from": "a.tri",
+    "to": "b.pitch",
+    "amount": 0.08
+   },
+   {
+    "from": "b.tri",
+    "to": "a.pitch",
+    "amount": 0.08
+   },
+   {
+    "from": "a.saw",
+    "to": "flt.in",
+    "amount": 0.7
+   },
+   {
+    "from": "b.square",
+    "to": "flt.in",
+    "amount": 0.4
+   },
+   {
+    "from": "env.out",
+    "to": "flt.cv",
+    "amount": 0.3
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate",
+    "amount": 1
+   },
+   {
+    "from": "flt.lp",
+    "to": "vca.in",
+    "amount": 0.4
+   },
+   {
+    "from": "env.out",
+    "to": "vca.cv",
+    "amount": 1
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in",
+    "amount": 1
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "drive"
+   }
+  },
+  {
+   "cable": {
+    "from": "env.out",
+    "to": "flt.cv"
+   }
+  },
+  {
+   "cable": {
+    "from": "a.tri",
+    "to": "b.pitch"
+   }
+  },
+  {
+   "cable": {
+    "from": "b.tri",
+    "to": "a.pitch"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "b",
+    "knob": "semi"
+   }
+  }
+ ]
+}

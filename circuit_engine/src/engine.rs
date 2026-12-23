@@ -43,6 +43,8 @@ pub struct Engine {
     slots: Vec<f64>,
     cable: Vec<f64>,
     cable_target: Vec<f64>,
+    cable_ends: Vec<(String, String)>,
+    rate: f64,
     host: Option<usize>, // first output slot of the "host" block: pitch, gate, velocity
     out: usize,
     smooth: f64,
@@ -116,6 +118,7 @@ impl Engine {
         Ok(Engine {
             out: nodes[out].out_at, nodes, groups, slots: vec![0.0; n_slots], cable_target: cable.clone(), cable,
             host: hosts.first().copied(), smooth: 1.0 - (-1.0 / (SMOOTH_S * sr)).exp(), os, fir: lowpass(taps, os),
+            cable_ends: patch.cables.iter().map(|c| (c.from.clone(), c.to.clone())).collect(), rate: sr,
             hist: vec![0.0; taps], pos: 0, unsettled: 0, worst_residual: 0.0,
         })
     }
@@ -133,6 +136,11 @@ impl Engine {
         }
     }
 
+    /// Delay of the output filter in host samples (it is not in any feedback loop).
+    pub fn latency(&self) -> u32 {
+        ((self.fir.len() - 1) as f64 / 2.0 / self.os as f64).round() as u32
+    }
+
     /// (block index, knob index) for `set_knob`; look it up once, off the audio thread.
     pub fn knob_index(&self, block: &str, knob: &str) -> Option<(usize, usize)> {
         let n = self.nodes.iter().position(|n| n.id == block)?;
@@ -148,9 +156,17 @@ impl Engine {
     }
 
     /// Take over from the engine that was playing: blocks with the same id and type keep their state (filters keep ringing,
-    /// oscillators keep their phase). Swaps boxes, allocates nothing. Both engines must run at the same rate.
-    pub fn adopt(&mut self, old: &mut Engine) {
-        debug_assert_eq!(self.os, old.os);
+    /// oscillators keep their phase), knobs and cables glide from where they were, new cables fade in. Swaps boxes, allocates
+    /// nothing. Returns false and does nothing if the two engines run at different rates.
+    pub fn adopt(&mut self, old: &mut Engine) -> bool {
+        if (self.os, self.rate) != (old.os, old.rate) {
+            return false;
+        }
+        for (i, ends) in self.cable_ends.iter().enumerate() {
+            self.cable[i] = old.cable_ends.iter().position(|e| e == ends).map_or(0.0, |j| old.cable[j]);
+        }
+        self.unsettled += old.unsettled;
+        self.worst_residual = self.worst_residual.max(old.worst_residual);
         for n in &mut self.nodes {
             if let Some(o) = old.nodes.iter_mut().find(|o| o.id == n.id && o.kind == n.kind) {
                 std::mem::swap(&mut n.block, &mut o.block);
@@ -162,6 +178,7 @@ impl Engine {
             self.hist.copy_from_slice(&old.hist);
             self.pos = old.pos;
         }
+        true
     }
 
     pub fn reset(&mut self) {

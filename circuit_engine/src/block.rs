@@ -38,4 +38,20 @@ pub struct Knob {
     pub min: f64,
     pub max: f64,
     pub default: f64,
+    /// Times and frequencies: equal knob travel = equal ratio. Needs min > 0.
+    #[serde(default)]
+    pub log: bool,
+}
+
+impl Knob {
+    /// Knob travel 0..1 -> value, and back.
+    pub fn from_unit(&self, u: f64) -> f64 {
+        let u = u.clamp(0.0, 1.0);
+        let v = if self.log { self.min * (self.max / self.min).powf(u) } else { self.min + (self.max - self.min) * u };
+        v.clamp(self.min, self.max)
+    }
+    pub fn to_unit(&self, v: f64) -> f64 {
+        let v = v.clamp(self.min, self.max);
+        if self.log { (v / self.min).ln() / (self.max / self.min).ln() } else { (v - self.min) / (self.max - self.min) }
+    }
 }
