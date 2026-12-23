@@ -7,7 +7,7 @@ use crate::block::{Block, BlockSpec};
 use crate::blocks;
 use crate::patch::Patch;
 
-/// Run at least this fast internally (4x at 44.1 / 48 kHz). Below it, stiff blocks and hot feedback do not always settle.
+/// Run at least this fast internally (4x at 44.1 / 48 kHz). Below it, hot feedback does not always settle.
 pub const MIN_RATE: f64 = 176_400.0;
 const LOOP_TOL: f64 = 1e-7; // volts
 const LOOP_ITERS: usize = 25;

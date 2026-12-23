@@ -57,6 +57,18 @@ fn output_stage(d: f64, iq: f64, imax: f64) -> (f64, f64) {
     (imax * u, (1.0 - u * u) * 2.0 * iq * ch / VTO)
 }
 
+/// Newton step control for the output pair, which is exponential for |drive| < edge and flat beyond. A step may not jump over
+/// an edge: from outside it lands on the near edge first, from inside it moves a few V_T at a time and stops at the edge.
+fn limit_drive(now: f64, next: f64, edge: f64) -> f64 {
+    if now.abs() > edge * 1.0001 {
+        if now > 0.0 { next.max(edge) } else { next.min(-edge) }
+    } else if now.abs() > edge * 0.9999 && next * now > 0.0 && next.abs() > edge {
+        next // on the edge and moving out: free
+    } else {
+        next.clamp(now - 3.0 * VTO, now + 3.0 * VTO).clamp(-edge, edge)
+    }
+}
+
 fn diodes(d: f64, r: f64) -> (f64, f64) {
     let (s, d) = (d.signum(), d.abs());
     let mut i = 0.0f64;
@@ -110,8 +122,9 @@ impl Block for Polivoks {
         let (l3, l4) = ((old.y[0] - old.y[2]) * ratio, (old.y[1] - old.y[3]) * ratio);
         let mut y = self.t.y; // the last trial is the best guess
         let (mut f3, mut f4) = (0.0, 0.0);
+        let edge = VTO * (3.0 * imax / (2.0 * iq)).asinh(); // drive at which the output stage is 99.5 % saturated
         self.ok = false;
-        for _ in 0..100 {
+        for pass in 0..100 {
             let [n3, n4, m3, m4, v3, v4] = y;
             let mut a = ca_u * u + ca_3 * v3 + ca_4 * v4;
             let mut w = cw_u * u + cw_3 * v3 + cw_4 * v4;
@@ -153,14 +166,16 @@ impl Block for Polivoks {
             let (dn3, dn4) = ((r0 - j03 * dv3 - j04 * dv4) / a0, (r1 - j13 * dv3) / a1);
             let mut d = [dn3, dn4, r2 * den + b * dn3, r3 * den + b * dn4, dv3, dv4];
             d.iter_mut().for_each(|d| *d = d.clamp(-LIMIT, LIMIT));
-            // The output pair is exponential in (drive - output): let that difference move only a few V_T per pass, or the
-            // iteration overshoots into the saturated region, where the slope is zero, and bounces.
             for (m, v) in [(2, 4), (3, 5)] {
-                d[v] = d[m] - (d[m] - d[v]).clamp(-3.0 * VTO, 3.0 * VTO);
+                let now = y[m] - y[v];
+                d[v] = d[m] - (now - limit_drive(now, now - (d[m] - d[v]), edge));
             }
+            // When one step can carry an integrator across its whole range, full steps can bounce between the two saturated
+            // sides of the input stage for ever; shorter ones settle in between.
+            let damp = if pass < 20 { 1.0 } else if pass < 50 { 0.5 } else { 0.2 };
             let mut big = 0.0f64;
             for (y, d) in y.iter_mut().zip(d) {
-                *y -= d;
+                *y -= damp * d;
                 big = big.max(d.abs());
             }
             if big < 1e-9 {

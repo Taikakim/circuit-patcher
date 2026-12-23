@@ -117,8 +117,7 @@ fn polivoks_solver_survives_abuse() {
                 assert!(o.iter().all(|v| v.is_finite() && v.abs() < 20.0));
             }
             println!("abuse {sr} limiter {lim}: {} failures of 20000", b.failures());
-            // below MIN_RATE one step can move an integrator by >100 V: there we ask only for bounded output and an honest count
-            assert!(b.failures() == 0 || sr < circuit_engine::engine::MIN_RATE);
+            assert_eq!(b.failures(), 0);
         }
     }
 }
