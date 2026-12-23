@@ -7,7 +7,7 @@ use crate::block::{Block, BlockSpec};
 type Make = fn() -> Box<dyn Block>;
 
 const TABLE: &[(&str, &str, Make)] = &[
-    ("host", include_str!("../../blocks/host.json"), || Box::new(basic::Host)),
+    ("host", include_str!("../../blocks/host.json"), || Box::<basic::Host>::default()),
     ("out", include_str!("../../blocks/out.json"), || Box::new(basic::Out)),
     ("vco", include_str!("../../blocks/vco.json"), || Box::<basic::Vco>::default()),
     ("env", include_str!("../../blocks/env.json"), || Box::<basic::Env>::default()),

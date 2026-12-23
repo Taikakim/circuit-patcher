@@ -80,6 +80,39 @@ fn repeated_note_restarts_the_envelope_and_legato_does_not() {
     }
 }
 
+/// Pitch in semitones, seen at the output: 0.1 per volt.
+fn pitch_doc(glide: f64, always: f64) -> Doc {
+    let mut d = gate_doc();
+    d.patch.blocks.retain(|b| b.id != "e");
+    d.patch.blocks[0].knobs = [("glide".to_string(), glide), ("always".to_string(), always)].into();
+    d.patch.cables = vec![Cable { from: "k.pitch".into(), to: "out.in".into(), amount: 1.0 }];
+    d
+}
+
+#[test]
+fn portamento_slides_tied_notes_like_a_303_and_always_when_asked() {
+    // (glide, always, tied) -> semitones covered of 12 after one time constant
+    for (glide, always, tied, want) in [(0.022, 0.0, true, 7.585), (0.022, 0.0, false, 12.0), (0.022, 1.0, false, 7.585), (0.0005, 0.0, true, 12.0), (0.0005, 1.0, false, 12.0)] {
+        let d = pitch_doc(glide, always);
+        let ((mut p, _tx), m) = (start(&d, 48e3), [0.5; MACROS]);
+        let st = |v: f32| v as f64 * 10.0 * 12.0;
+        p.note_on(45, 1.0);
+        let first = play(&mut p, &m, 4800);
+        assert!((st(first[60]) - 12.0).abs() < 0.05, "the very first note must not slide: {}", st(first[60]));
+        if !tied {
+            p.note_off(45);
+            play(&mut p, &m, 480);
+        }
+        p.note_on(57, 1.0);
+        let v = play(&mut p, &m, 4800);
+        let got = st(v[(0.022 * 48e3) as usize + 24]) - 12.0; // 24 samples = output filter delay
+        println!("glide {glide} always {always} tied {tied}: {got:.2} st");
+        assert!((got - want).abs() < 0.05, "{got} instead of {want}");
+        p.bend(2.0);
+        assert!((st(*play(&mut p, &m, 100).last().unwrap()) - st(v[4799]) - 2.0).abs() < 0.2, "bend must not glide");
+    }
+}
+
 /// Turning a macro must sound like a patch with that value stored in it. (Calm patch: a self-oscillating one never repeats.)
 #[test]
 fn macros_turn_knobs_and_cables() {

@@ -8,6 +8,8 @@ pub trait Block: Send {
     fn reset(&mut self);
     fn eval(&mut self, inputs: &[f64], knobs: &[f64], outputs: &mut [f64]);
     fn commit(&mut self);
+    /// Only for the block that plays the host's notes: pitch and bend in volts (1 V/oct), gate, velocity 0..1.
+    fn notes(&mut self, _pitch: f64, _bend: f64, _gate: bool, _velocity: f64) {}
     /// How many COMMITTED samples the block's own solver failed on since `prepare`. A model that can fail must count it here.
     fn failures(&self) -> u64 {
         0
@@ -41,12 +43,15 @@ pub struct Knob {
     /// Times and frequencies: equal knob travel = equal ratio. Needs min > 0.
     #[serde(default)]
     pub log: bool,
+    /// On/off: 0 or 1.
+    #[serde(default)]
+    pub switch: bool,
 }
 
 impl Knob {
     /// Knob travel 0..1 -> value, and back.
     pub fn from_unit(&self, u: f64) -> f64 {
-        let u = u.clamp(0.0, 1.0);
+        let u = if self.switch { (u >= 0.5) as u8 as f64 } else { u.clamp(0.0, 1.0) };
         let v = if self.log { self.min * (self.max / self.min).powf(u) } else { self.min + (self.max - self.min) * u };
         v.clamp(self.min, self.max)
     }

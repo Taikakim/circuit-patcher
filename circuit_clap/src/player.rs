@@ -167,7 +167,8 @@ impl Player {
     pub fn sample(&mut self) -> f32 {
         let Some(r) = &mut self.rig else { return 0.0 };
         let gate = self.n_held > 0 && !std::mem::take(&mut self.gap);
-        r.engine.set_host(self.pitch + self.bend, gate, self.velocity);
+        r.engine.set_bend(self.bend);
+        r.engine.set_host(self.pitch, gate, self.velocity);
         let mut v = r.engine.process() / 10.0;
         if !v.is_finite() {
             r.engine.reset();

@@ -4,7 +4,10 @@
   "blocks": [
    {
     "id": "keys",
-    "type": "host"
+    "type": "host",
+    "knobs": {
+     "glide": 0.022
+    }
    },
    {
     "id": "vco",
@@ -124,6 +127,12 @@
    "knob": {
     "block": "vco",
     "knob": "semi"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
    }
   }
  ]

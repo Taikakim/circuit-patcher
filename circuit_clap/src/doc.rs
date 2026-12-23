@@ -43,7 +43,7 @@ impl Default for Doc {
 
 /// Cable amounts are knobs too.
 pub fn cable_range() -> Knob {
-    Knob { id: "amount".into(), min: -1.0, max: 1.0, default: 1.0, log: false }
+    Knob { id: "amount".into(), min: -1.0, max: 1.0, default: 1.0, log: false, switch: false }
 }
 
 impl Doc {

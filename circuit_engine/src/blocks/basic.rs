@@ -1,13 +1,43 @@
 //! The plain modules around the filters. Ideal behaviour, not circuit models (yet).
 use crate::block::Block;
 
-/// Its outputs (pitch, gate, velocity) are written by `Engine::set_host`.
-pub struct Host;
+/// The host's notes, with portamento: an RC slide like the TB-303's (tau = the glide knob; the 303 has 22 ms).
+/// Legato-only glide needs the gate to have stayed high since the previous note.
+#[derive(Default)]
+pub struct Host {
+    dt: f64,
+    note: (f64, f64, bool, f64), // pitch, bend, gate, velocity
+    v: f64,
+    gate: bool,
+    played: bool,
+    trial: f64,
+}
+const NO_GLIDE: f64 = 0.0005; // the knob's lowest setting switches it off
+
 impl Block for Host {
-    fn prepare(&mut self, _: f64) {}
-    fn reset(&mut self) {}
-    fn eval(&mut self, _: &[f64], _: &[f64], _: &mut [f64]) {}
-    fn commit(&mut self) {}
+    fn prepare(&mut self, sr: f64) {
+        self.dt = 1.0 / sr;
+    }
+    fn reset(&mut self) {
+        *self = Host { dt: self.dt, ..Host::default() };
+    }
+    fn notes(&mut self, pitch: f64, bend: f64, gate: bool, velocity: f64) {
+        self.note = (pitch, bend, gate, velocity);
+    }
+    fn eval(&mut self, _: &[f64], k: &[f64], o: &mut [f64]) {
+        let (pitch, bend, gate, velocity) = self.note;
+        let tied = gate && self.gate;
+        let slide = k[0] > NO_GLIDE * 1.001 && self.played && (tied || k[1] > 0.5);
+        self.trial = if slide { pitch + (self.v - pitch) * (-self.dt / k[0]).exp() } else { pitch };
+        o[0] = self.trial + bend;
+        o[1] = if gate { 5.0 } else { 0.0 };
+        o[2] = velocity;
+    }
+    fn commit(&mut self) {
+        self.v = self.trial;
+        self.gate = self.note.2;
+        self.played |= self.gate;
+    }
 }
 
 pub struct Out;

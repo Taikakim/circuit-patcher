@@ -45,7 +45,8 @@ pub struct Engine {
     cable_target: Vec<f64>,
     cable_ends: Vec<(String, String)>,
     rate: f64,
-    host: Option<usize>, // first output slot of the "host" block: pitch, gate, velocity
+    host: Option<usize>, // the "host" block
+    bend: f64,
     out: usize,
     smooth: f64,
     os: usize,
@@ -108,7 +109,7 @@ impl Engine {
         }
         let outs: Vec<usize> = nodes.iter().enumerate().filter(|(_, n)| n.kind == "out").map(|(i, _)| i).collect();
         let [out] = outs[..] else { return Err(format!("a patch needs exactly one 'out' block, found {}", outs.len())) };
-        let hosts: Vec<usize> = nodes.iter().filter(|n| n.kind == "host").map(|n| n.out_at).collect();
+        let hosts: Vec<usize> = nodes.iter().enumerate().filter(|(_, n)| n.kind == "host").map(|(i, _)| i).collect();
         if hosts.len() > 1 {
             return Err("a patch can have only one 'host' block".into());
         }
@@ -117,7 +118,7 @@ impl Engine {
         let taps = if os == 1 { 1 } else { 48 * os };
         Ok(Engine {
             out: nodes[out].out_at, nodes, groups, slots: vec![0.0; n_slots], cable_target: cable.clone(), cable,
-            host: hosts.first().copied(), smooth: 1.0 - (-1.0 / (SMOOTH_S * sr)).exp(), os, fir: lowpass(taps, os),
+            host: hosts.first().copied(), bend: 0.0, smooth: 1.0 - (-1.0 / (SMOOTH_S * sr)).exp(), os, fir: lowpass(taps, os),
             cable_ends: patch.cables.iter().map(|c| (c.from.clone(), c.to.clone())).collect(), rate: sr,
             hist: vec![0.0; taps], pos: 0, unsettled: 0, worst_residual: 0.0,
         })
@@ -130,10 +131,13 @@ impl Engine {
 
     pub fn set_host(&mut self, pitch_v: f64, gate: bool, velocity: f64) {
         if let Some(h) = self.host {
-            self.slots[h] = pitch_v;
-            self.slots[h + 1] = if gate { 5.0 } else { 0.0 };
-            self.slots[h + 2] = velocity;
+            self.nodes[h].block.notes(pitch_v, self.bend, gate, velocity);
         }
+    }
+
+    /// Pitch bend in volts, used from the next `set_host` on. It is added after the glide.
+    pub fn set_bend(&mut self, volts: f64) {
+        self.bend = volts;
     }
 
     /// Delay of the output filter in host samples (it is not in any feedback loop).
