@@ -115,6 +115,7 @@ impl Engine {
             return Err("a patch can have only one 'host' block".into());
         }
         let groups = order(nodes.len(), &edges);
+        groups.iter().filter(|g| !g.cuts.is_empty()).flat_map(|g| &g.nodes).for_each(|n| nodes[*n].block.in_loop(true));
         let cable: Vec<f64> = patch.cables.iter().map(|c| c.amount).collect();
         let taps = if os == 1 { 1 } else { 48 * os };
         Ok(Engine {

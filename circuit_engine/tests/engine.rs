@@ -60,6 +60,7 @@ fn trial_steps_do_not_change_the_state() {
         let run = |extra: bool| {
             let mut b = circuit_engine::blocks::create(kind, &Default::default()).unwrap();
             b.prepare(96e3);
+            b.in_loop(true);
             b.reset();
             let mut o = vec![0.0; s.outputs.len()];
             for n in 0..500 {

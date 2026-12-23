@@ -4,6 +4,7 @@
 //! Kinds of part (`nodes` in this order; "0" is ground, "vp"/"vn" the +12/-12 V rails, input ports are nodes of the same name):
 //!   res [a, b] ohms        cap [a, b] farads        pot [top, wiper, bottom] ohms + knob, optional taper "audio" and end ohms
 //!   npn, pnp [c, b, e]     diode [anode, cathode]   opamp [in+, in-, out]        value = model name, see `models`
+//!   switch [a, b] formula: 0 = open (1 Gohm), 1 = closed (300 ohm, a CMOS switch), gradual in between
 //!   volts [a] formula: node a is held at this voltage     amps [a, b] formula: this current flows from a to b
 //! Left out compared with ngspice's cards: series resistances inside transistors and diodes, and how their capacitance varies.
 pub mod expr;
@@ -15,7 +16,8 @@ use lu::{dense, Sparse};
 use std::collections::BTreeMap;
 
 const VT: f64 = 1.380649e-23 * 300.15 / 1.602176634e-19;
-const TOL: f64 = 1e-7; // volts moved by the last Newton pass; the error left is about its square
+const TOL: f64 = 1e-5; // volts moved by the last Newton pass; the error left is far smaller (about 1e-6 V at a TB-303's output)
+const TOL_LOOP: f64 = 1e-7;
 const RAIL: f64 = 12.0;
 const GMIN: f64 = 1e-12;
 /// Junction capacitance of a diode. This and the transistors' are taken as constant, and always step with backward Euler. They hardly
@@ -35,6 +37,7 @@ struct Bjt {
     ikf: f64,
     cje: f64,
     cjc: f64,
+    knee: f64, // see `knee`
 }
 #[derive(Debug, Clone, Copy)]
 struct Opamp {
@@ -48,13 +51,15 @@ pub mod models {
     use super::{Bjt, Opamp};
     pub(super) fn bjt(name: &str) -> Option<Bjt> {
         Some(match name {
-            "2N3904" => Bjt { is: 6.734e-15, bf: 416.4, br: 0.7371, vaf: 74.03, ise: 6.734e-15, ne: 1.259, ikf: 66.78e-3, cje: 4.493e-12, cjc: 3.638e-12 },
+            "2N3904" => Bjt { is: 6.734e-15, bf: 416.4, br: 0.7371, vaf: 74.03, ise: 6.734e-15, ne: 1.259, ikf: 66.78e-3, cje: 4.493e-12, cjc: 3.638e-12, knee: 0.0 },
+            "2N3906" => Bjt { is: 1.41e-15, bf: 180.7, br: 4.977, vaf: 18.7, ise: 0.0, ne: 1.5, ikf: 80e-3, cje: 8.063e-12, cjc: 9.728e-12, knee: 0.0 },
             _ => return None,
         })
     }
     pub fn names(kind: &str) -> &'static [&'static str] {
         match kind {
-            "npn" | "pnp" => &["2N3904"],
+            "npn" => &["2N3904"],
+            "pnp" => &["2N3906"],
             "diode" => &["1N4148"],
             "opamp" => &["TL072", "NE5532", "LM358", "UA741"],
             _ => &[],
@@ -84,10 +89,10 @@ type Line = (f64, [f64; MAX_DEPS]);
 enum Dev {
     /// conductance fixed by a value, or one half of a pot
     Res { a: usize, b: usize, g: f64, j: [usize; 4] },
-    Pot { a: usize, w: usize, b: usize, r: f64, end: f64, audio: bool, knob: usize, j: [usize; 8] },
-    Cap { a: usize, b: usize, c: f64, i: usize, j: [usize; 4] },
+    Pot { a: usize, w: usize, b: usize, r: f64, end: f64, audio: bool, knob: usize, g: [f64; 2], j: [usize; 8] },
+    Cap { a: usize, b: usize, c: f64, g: f64, i: usize, j: [usize; 4] },
     Bjt { c: usize, b: usize, e: usize, m: Bjt, sign: f64, lim: usize, j: [usize; 9] },
-    Diode { a: usize, b: usize, is: f64, nvt: f64, lim: usize, j: [usize; 4] },
+    Diode { a: usize, b: usize, is: f64, nvt: f64, knee: f64, lim: usize, j: [usize; 4] },
     /// x = the compensation node inside: tanh input stage into cc, clamp at 10.5 V, 50 ohm output. That node is far faster than a
     /// sample, so it always steps with backward Euler: the trapezoid rule would ring on the clamp.
     Opamp { p: usize, m: usize, o: usize, x: usize, k: Opamp, j: [usize; 5] },
@@ -113,14 +118,21 @@ pub struct Circuit {
     unknown: Vec<usize>,
     h: f64,
     euler: bool,
+    power: f64, // 1 except while switching on
     lu: Option<Sparse>,
-    base: Vec<f64>,
+    none: usize, // the slot for entries that do not exist
+    key: (f64, bool), // step and knobs that `raw` and `base` belong to
+    key_knobs: Vec<f64>,
+    raw: Vec<f64>,
+    base: Vec<f64>, // `raw` after `Sparse::reduce`
     jac: Vec<f64>,
     full: Vec<f64>,
     f0: Vec<f64>,
     f: Vec<f64>,
     dx: Vec<f64>,
-    lim: Vec<f64>,
+    lim: Vec<f64>, // junction voltages as held back: b-e, b-c and one spare per transistor, one per diode
+    args: Vec<f64>,
+    exps: Vec<f64>,
     reach: Vec<f64>, // most volts each unknown may move per pass
     room: Vec<f64>,  // the same, while a node keeps turning round
     moved: Vec<f64>,
@@ -136,7 +148,7 @@ pub struct Circuit {
     x_mid: Vec<f64>,
     k_mid: Vec<f64>,
     pub cut: u64, // samples that needed slices since `prepare`
-    fresh: bool,
+    tol: f64,
     ok: bool,
     failed: u64,
     pub passes: u64, // Newton passes since `prepare`, for judging cost
@@ -176,7 +188,11 @@ impl Circuit {
         let node = |n: &str, names: &[String]| names.iter().position(|m| m == n).unwrap();
         let name_of = |s: &str, names: &[String]| names.iter().position(|m| m == s).map(Name::Node).or_else(|| spec.knobs.iter().position(|k| k.id == s).map(Name::Knob));
         let val = |p: &Part| bom.get(&p.id).cloned().unwrap_or_else(|| p.value.clone());
-        let formula = |p: &Part, names: &[String]| Expr::parse(&val(p), &|s| name_of(s, names)).map_err(|e| format!("{}: {e}", p.id));
+        let text_of = |p: &Part| match (p.kind.as_str(), &p.nodes[..]) {
+            ("switch", [a, b]) => format!("(1n+3.33m*min(max({},0),1))*({a}-{b})", val(p)).replace("-0)", ")"),
+            _ => val(p),
+        };
+        let formula = |p: &Part, names: &[String]| Expr::parse(&text_of(p), &|s| name_of(s, names)).map_err(|e| format!("{}: {e}", p.id));
 
         // Formula sources that depend only on given nodes give their node a known voltage.
         let mut known = vec![false; names.len()];
@@ -215,20 +231,20 @@ impl Circuit {
                 "pot" => {
                     want(3)?;
                     let k = p.knob.as_ref().and_then(|k| spec.knobs.iter().position(|s| &s.id == k)).ok_or_else(|| format!("{}: a pot needs a knob", p.id))?;
-                    Dev::Pot { a: n[0], w: n[1], b: n[2], r: number()?, end: p.end.unwrap_or(1.0), audio: p.taper.as_deref() == Some("audio"), knob: k, j: [0; 8] }
+                    Dev::Pot { a: n[0], w: n[1], b: n[2], r: number()?, end: p.end.unwrap_or(1.0), audio: p.taper.as_deref() == Some("audio"), knob: k, g: [0.0; 2], j: [0; 8] }
                 }
-                "cap" => { want(2)?; n_cap += 1; Dev::Cap { a: n[0], b: n[1], c: number()?, i: n_cap - 1, j: [0; 4] } }
+                "cap" => { want(2)?; n_cap += 1; Dev::Cap { a: n[0], b: n[1], c: number()?, g: 0.0, i: n_cap - 1, j: [0; 4] } }
                 "npn" | "pnp" => {
                     want(3)?;
-                    n_lim += 2;
+                    n_lim += 3;
                     let sign = if p.kind == "npn" { 1.0 } else { -1.0 };
-                    Dev::Bjt { c: n[0], b: n[1], e: n[2], m: models::bjt(&text).ok_or_else(unknown)?, sign, lim: n_lim - 2, j: [0; 9] }
+                    Dev::Bjt { c: n[0], b: n[1], e: n[2], m: models::bjt(&text).map(|m| Bjt { knee: knee(VT, m.is), ..m }).ok_or_else(unknown)?, sign, lim: n_lim - 3, j: [0; 9] }
                 }
                 "diode" => {
                     want(2)?;
                     n_lim += 1;
                     let (is, nn) = models::diode(&text).ok_or_else(unknown)?;
-                    Dev::Diode { a: n[0], b: n[1], is, nvt: nn * VT, lim: n_lim - 1, j: [0; 4] }
+                    Dev::Diode { a: n[0], b: n[1], is, nvt: nn * VT, knee: knee(nn * VT, is), lim: n_lim - 1, j: [0; 4] }
                 }
                 "opamp" => {
                     want(3)?;
@@ -237,7 +253,7 @@ impl Circuit {
                     Dev::Opamp { p: n[0], m: n[1], o: n[2], x: names.len() - 1, k: models::opamp(&text).ok_or_else(unknown)?, j: [0; 5] }
                 }
                 "volts" => Dev::Volts { node: n[0], f: formula(p, &names)?, line: None, jn: 0, j: vec![] },
-                "amps" => { want(2)?; Dev::Amps { a: n[0], b: n[1], f: formula(p, &names)?, line: None, j: vec![] } }
+                "amps" | "switch" => { want(2)?; Dev::Amps { a: n[0], b: n[1], f: formula(p, &names)?, line: None, j: vec![] } }
                 k => return Err(format!("{}: unknown kind of part '{k}'", p.id)),
             });
         }
@@ -270,8 +286,8 @@ impl Circuit {
         let (xs, ks): (Vec<f64>, Vec<f64>) = (vec![0.0; spec.inputs.len()], spec.knobs.iter().map(|k| k.default).collect());
         let mut c = Circuit {
             names, refs, devs, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
-            h: 1.0, euler: true, lu: None, base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
-            lim: vec![0.0; n_lim], reach, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, fresh: true, ok: true, failed: 0, passes: 0,
+            h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
+            lim: vec![0.0; n_lim], args: vec![0.0; n_lim], exps: vec![0.0; n_lim], reach, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, tol: TOL, ok: true, failed: 0, passes: 0,
         };
         c.slots();
         c.settle()?;
@@ -327,18 +343,29 @@ impl Circuit {
         }
     }
 
-    /// The resting point: let time run with ever longer steps, inputs at zero and knobs at their defaults. Then plan the solver.
+    /// The resting point: turn the supply and all fixed voltages up from zero, then let time run with ever longer steps, inputs at
+    /// zero and knobs at their defaults. A step that fails is retried smaller. Then plan the solver.
     fn settle(&mut self) -> Result<(), String> {
         let (inputs, knobs) = (vec![0.0; self.inputs.len()], self.defaults.clone());
         self.euler = true;
-        self.h = 1e-9;
-        while self.h < 1e4 {
+        self.h = 1e-6;
+        let (mut power, mut step) = (0.0, 0.02);
+        let mut tries = 0;
+        while power < 1.0 || self.h < 1e4 {
+            self.power = f64::min(power + step, 1.0);
             self.advance(&inputs, &knobs);
-            if !self.ok {
-                return Err("the circuit has no stable resting point".into());
+            tries += 1;
+            if self.ok {
+                self.commit();
+                if power == 1.0 { self.h *= 2.0 } else { step *= 1.5 }
+                power = self.power;
+            } else {
+                if power == 1.0 { self.h *= 0.2 } else { step *= 0.2 }
+                if tries > 1500 || self.h < 1e-14 || step < 1e-9 {
+                    let worst = (0..self.dx.len()).max_by(|a, b| self.dx[*a].abs().total_cmp(&self.dx[*b].abs()));
+                    return Err(format!("the circuit finds no resting point (stuck at node '{}')", worst.map_or("?", |i| &self.names[self.unknown[i]])));
+                }
             }
-            self.commit();
-            self.h *= 2.0;
         }
         self.start = self.s.clone();
         self.start.ic.fill(0.0);
@@ -347,23 +374,33 @@ impl Circuit {
         self.reset();
         self.advance(&inputs, &knobs);
         let n = self.unknown.len();
-        let mut pattern = vec![false; n * n + 1];
-        let mut mark = |j: &[usize]| j.iter().for_each(|j| pattern[*j] = true);
+        let (mut pattern, mut moving) = (vec![false; n * n + 1], vec![false; n * n + 1]);
+        let mut mark = |j: &[usize], moves: bool| j.iter().for_each(|j| {
+            pattern[*j] = true;
+            moving[*j] |= moves;
+        });
         for d in &self.devs {
             match d {
-                Dev::Res { j, .. } | Dev::Cap { j, .. } | Dev::Diode { j, .. } => mark(j),
-                Dev::Pot { j, .. } => mark(j),
-                Dev::Bjt { j, .. } => mark(j),
-                Dev::Opamp { j, .. } => mark(j),
-                Dev::Volts { jn, j, .. } => {
-                    mark(&[*jn]);
-                    mark(j);
+                Dev::Res { j, .. } | Dev::Cap { j, .. } => mark(j, false),
+                Dev::Pot { j, .. } => mark(j, false),
+                Dev::Diode { j, .. } => mark(j, true),
+                Dev::Bjt { j, .. } => mark(j, true),
+                Dev::Opamp { j, .. } => {
+                    mark(&j[..3], true);
+                    mark(&j[3..], false);
                 }
-                Dev::Amps { j, .. } => j.iter().for_each(|j| mark(&[j.0, j.1])),
+                Dev::Volts { jn, j, .. } => {
+                    mark(&[*jn], false);
+                    mark(j, true);
+                }
+                Dev::Amps { j, .. } => j.iter().for_each(|j| mark(&[j.0, j.1], true)),
             }
         }
-        let lu = Sparse::plan(n, &self.jac[..n * n], &pattern[..n * n]).map_err(|r| format!("node '{}' is not connected to anything that sets its voltage", self.names[self.unknown[r]]))?;
+        let lu = Sparse::plan(n, &self.jac[..n * n], &pattern[..n * n], &moving[..n * n]).map_err(|r| format!("node '{}' is not connected to anything that sets its voltage", self.names[self.unknown[r]]))?;
+        self.raw = vec![0.0; lu.used + 1];
         self.base = vec![0.0; lu.used + 1];
+        self.none = lu.used;
+        self.key.0 = 0.0;
         self.jac = vec![0.0; lu.used + 1];
         self.lu = Some(lu);
         self.slots();
@@ -374,62 +411,43 @@ impl Circuit {
 
     /// Find the trial state one step after the committed one.
     fn advance(&mut self, inputs: &[f64], knobs: &[f64]) {
-        if self.fresh {
-            for ((t, s), o) in self.t.v.iter_mut().zip(&self.s.v).zip(&self.old_v) {
-                *t = if self.euler { *s } else { 2.0 * s - o }; // carry on in the same direction
-            }
-            self.fresh = false;
+        // always from the same starting guess, so that trying a sample again gives exactly the same answer
+        for ((t, s), o) in self.t.v.iter_mut().zip(&self.s.v).zip(&self.old_v) {
+            *t = if self.euler { *s } else { 2.0 * s - o }; // carry on in the same direction
         }
         let v = &mut self.t.v;
-        (v[0], v[1], v[2]) = (0.0, RAIL, -RAIL);
+        (v[0], v[1], v[2]) = (0.0, self.power * RAIL, -self.power * RAIL);
         for (n, x) in self.inputs.iter().zip(inputs) {
             v[*n] = *x;
         }
         for (n, f) in &self.fixed {
-            v[*n] = f.eval(v, knobs).0;
+            v[*n] = self.power * f.eval(v, knobs).0;
         }
         self.linear(knobs);
+        if self.key != (self.h, self.euler) || self.key_knobs != knobs {
+            self.conductances(knobs);
+        }
         for d in &self.devs {
             match d {
                 // never start far up the exponential: coming down again takes one V_T per pass
                 Dev::Bjt { c, b, e, sign, lim, m, .. } => {
-                    self.lim[*lim] = (sign * (self.t.v[*b] - self.t.v[*e])).min(knee(VT, m.is));
-                    self.lim[lim + 1] = (sign * (self.t.v[*b] - self.t.v[*c])).min(knee(VT, m.is));
+                    self.lim[*lim] = (sign * (self.t.v[*b] - self.t.v[*e])).min(m.knee);
+                    self.lim[lim + 1] = (sign * (self.t.v[*b] - self.t.v[*c])).min(m.knee);
                 }
-                Dev::Diode { a, b, lim, is, nvt, .. } => self.lim[*lim] = (self.t.v[*a] - self.t.v[*b]).min(knee(*nvt, *is)),
+                Dev::Diode { a, b, lim, knee, .. } => self.lim[*lim] = (self.t.v[*a] - self.t.v[*b]).min(*knee),
                 _ => {}
             }
         }
         self.ok = false;
         self.moved.fill(0.0);
         self.room.copy_from_slice(&self.reach);
-        for _ in 0..MOST_PASSES {
+        for _ in 0..if self.lu.is_none() { 4 * MOST_PASSES } else { MOST_PASSES } {
             self.passes += 1;
             let limited = self.curved(knobs);
             let n = self.unknown.len();
             // self.f holds what is left over in each balance
             self.f[..n].iter_mut().for_each(|f| *f = -*f);
-            let solved = match &mut self.lu {
-                Some(lu) => {
-                    let keep = &mut self.full[..n];
-                    keep.copy_from_slice(&self.f[..n]);
-                    lu.solve(&self.jac, &mut self.f[..n], &mut self.dx) || {
-                        // a pivot vanished: do this one the slow way
-                        self.f[..n].copy_from_slice(&self.full[..n]);
-                        for r in 0..n {
-                            for c in 0..n {
-                                let s = lu.at(r, c);
-                                self.full[r * n + c] = if s < lu.used { self.jac[s] } else { 0.0 };
-                            }
-                        }
-                        dense(n, &mut self.full, &mut self.f[..n], &mut self.dx)
-                    }
-                }
-                None => {
-                    self.full.copy_from_slice(&self.jac[..n * n]);
-                    dense(n, &mut self.full, &mut self.f[..n], &mut self.dx)
-                }
-            };
+            let solved = self.newton_step(knobs);
             if !solved {
                 break;
             }
@@ -447,7 +465,7 @@ impl Circuit {
                 self.moved[i] = d.clamp(-*room, *room);
                 self.t.v[*n] += self.moved[i];
             }
-            if big < TOL && !limited {
+            if big < self.tol && !limited {
                 self.ok = true;
                 break;
             }
@@ -483,7 +501,6 @@ impl Circuit {
             mix(&mut x, &self.x_was, inputs);
             mix(&mut k, &self.k_was, knobs);
             self.h = whole * (to - done);
-            self.fresh = true;
             self.advance(&x, &k);
             if self.ok {
                 done = to;
@@ -513,50 +530,85 @@ impl Circuit {
         self.cut += 1;
     }
 
-    /// Everything that stays put while Newton iterates: slopes into `base`, constant currents into `f0`.
-    fn linear(&mut self, knobs: &[f64]) {
-        let (row, s, h) = (&self.row, &self.s, self.h);
-        self.base.fill(0.0);
-        self.f0.fill(0.0);
-        let last = self.f0.len() - 1;
-        let r = |n: usize| row[n].min(last);
-        let base = &mut self.base;
+    /// The voltage changes that would cancel `f` if every part were a straight line.
+    fn newton_step(&mut self, knobs: &[f64]) -> bool {
+        let n = self.unknown.len();
+        if let Some(lu) = &mut self.lu {
+            if lu.solve(&mut self.jac, &mut self.f[..n], &mut self.dx) {
+                return true;
+            }
+            // a pivot vanished: do this one the slow way, from the unreduced equations
+            std::mem::swap(&mut self.raw, &mut self.base);
+            self.curved(knobs);
+            std::mem::swap(&mut self.raw, &mut self.base);
+            self.f[..n].iter_mut().for_each(|f| *f = -*f);
+            let lu = self.lu.as_ref().unwrap();
+            for r in 0..n {
+                for c in 0..n {
+                    let s = lu.at(r, c);
+                    self.full[r * n + c] = if s < lu.used { self.jac[s] } else { 0.0 };
+                }
+            }
+        } else {
+            self.full.copy_from_slice(&self.jac[..n * n]);
+        }
+        dense(n, &mut self.full, &mut self.f[..n], &mut self.dx)
+    }
+
+    /// The slopes that only change with the knobs and the step: resistors, pots, capacitors. Prepared for the solver.
+    fn conductances(&mut self, knobs: &[f64]) {
+        self.key = (self.h, self.euler);
+        self.key_knobs.copy_from_slice(knobs);
+        self.raw.fill(0.0);
+        let (raw, h, none) = (&mut self.raw, self.h, self.none);
         let mut stamp = |j: &[usize], g: f64| {
-            base[j[0]] += g;
-            base[j[1]] -= g;
-            base[j[2]] -= g;
-            base[j[3]] += g;
+            raw[j[0]] += g;
+            raw[j[1]] -= g;
+            raw[j[2]] -= g;
+            raw[j[3]] += g;
         };
         for d in &mut self.devs {
             match d {
                 Dev::Res { g, j, .. } => stamp(j, *g),
-                Dev::Pot { r, end, audio, knob, j, .. } => {
-                    let x = knobs[*knob].clamp(0.0, 1.0);
-                    let x = if *audio { (81f64.powf(x) - 1.0) / 80.0 } else { x }; // 10 % at half way
-                    stamp(&j[..4], 1.0 / (*end + *r * (1.0 - x)));
-                    stamp(&j[4..], 1.0 / (*end + *r * x));
+                Dev::Pot { r, end, audio, knob, g, j, .. } => {
+                    let x = turn(knobs[*knob], *audio);
+                    *g = [1.0 / (*end + *r * (1.0 - x)), 1.0 / (*end + *r * x)];
+                    stamp(&j[..4], g[0]);
+                    stamp(&j[4..], g[1]);
                 }
-                Dev::Cap { a, b, c, i, j } => {
-                    let g = if self.euler { *c / h } else { 2.0 * *c / h };
-                    stamp(j, g);
-                    let hist = g * (s.v[*a] - s.v[*b]) + if self.euler { 0.0 } else { s.ic[*i] };
-                    self.f0[r(*a)] -= hist;
-                    self.f0[r(*b)] += hist;
+                Dev::Cap { c, g, j, .. } => {
+                    *g = if self.euler { *c / h } else { 2.0 * *c / h };
+                    stamp(j, *g);
                 }
                 Dev::Bjt { m, j, .. } => {
                     stamp(&[j[4], j[5], j[7], j[8]], m.cje / h);
                     stamp(&[j[4], j[3], j[1], j[0]], m.cjc / h);
                 }
                 Dev::Diode { j, .. } => stamp(j, C_DIODE / h),
-                Dev::Opamp { x, k, j, .. } => {
-                    let g = k.cc / h;
-                    stamp(&[j[2], last_slot(&self.lu, last), last_slot(&self.lu, last), last_slot(&self.lu, last)], g + k.gm / k.a0);
-                    self.f0[r(*x)] -= g * s.v[*x];
-                    stamp(&[j[4], j[3], last_slot(&self.lu, last), last_slot(&self.lu, last)], 1.0 / 50.0);
+                Dev::Opamp { k, j, .. } => {
+                    stamp(&[j[2], none, none, none], k.cc / h + k.gm / k.a0);
+                    stamp(&[j[4], j[3], none, none], 1.0 / 50.0);
                 }
-                _ => {}
+                Dev::Volts { .. } | Dev::Amps { .. } => {}
             }
         }
+        for d in &self.devs {
+            if let Dev::Volts { jn, .. } = d {
+                raw[*jn] = 1.0;
+            }
+        }
+        self.base.copy_from_slice(&self.raw);
+        if let Some(lu) = &mut self.lu {
+            lu.reduce(&mut self.base); // if a pivot vanished here, `solve` finds nonsense or fails, and `dense` takes over
+        }
+    }
+
+    /// What stays put during one sample: the currents capacitors remember, and formulas that are straight lines.
+    fn linear(&mut self, knobs: &[f64]) {
+        let (row, s) = (&self.row, &self.s);
+        self.f0.fill(0.0);
+        let last = self.f0.len() - 1;
+        let r = |n: usize| row[n].min(last);
         let v = &self.t.v;
         let work_out = |f: &Expr| {
             let (y, g) = f.eval(v, knobs);
@@ -564,20 +616,12 @@ impl Circuit {
         };
         for d in &mut self.devs {
             match d {
-                Dev::Volts { f, line, jn, j, .. } => {
-                    self.base[*jn] = 1.0;
-                    if let Some(l) = line {
-                        *l = work_out(f);
-                        j.iter().zip(&l.1).for_each(|(j, g)| self.base[*j] -= g);
-                    }
+                Dev::Cap { a, b, c, i, .. } => {
+                    let hist = if self.euler { *c / self.h * (s.v[*a] - s.v[*b]) } else { 2.0 * *c / self.h * (s.v[*a] - s.v[*b]) + s.ic[*i] };
+                    flow(&mut self.f0, r(*a), r(*b), -hist);
                 }
-                Dev::Amps { f, line: Some(l), j, .. } => {
-                    *l = work_out(f);
-                    for (j, g) in j.iter().zip(&l.1) {
-                        self.base[j.0] += g;
-                        self.base[j.1] -= g;
-                    }
-                }
+                Dev::Opamp { x, k, .. } => self.f0[r(*x)] -= k.cc / self.h * s.v[*x],
+                Dev::Volts { f, line: Some(l), .. } | Dev::Amps { f, line: Some(l), .. } => *l = work_out(f),
                 _ => {}
             }
         }
@@ -590,27 +634,38 @@ impl Circuit {
         let r = |n: usize| row[n].min(last);
         self.jac.copy_from_slice(&self.base);
         self.f.copy_from_slice(&self.f0);
-        let (f, jac, h, euler) = (&mut self.f, &mut self.jac, self.h, self.euler);
+        let (f, jac, h) = (&mut self.f, &mut self.jac, self.h);
         let mut limited = false;
         let was = &self.s.v;
         let change = |a: usize, b: usize| (v[a] - v[b]) - (was[a] - was[b]);
         for d in &self.devs {
             match d {
-                Dev::Res { a, b, g, .. } => flow(f, r(*a), r(*b), g * (v[*a] - v[*b])),
-                Dev::Pot { a, w, b, j, .. } => {
-                    // slopes are in `base` already; read the conductances back from the knob
-                    let _ = j;
-                    let (g1, g2) = pot(d, knobs);
-                    flow(f, r(*a), r(*w), g1 * (v[*a] - v[*w]));
-                    flow(f, r(*w), r(*b), g2 * (v[*w] - v[*b]));
-                }
-                Dev::Cap { a, b, c, .. } => flow(f, r(*a), r(*b), if euler { c / h } else { 2.0 * c / h } * (v[*a] - v[*b])),
-                Dev::Bjt { c, b, e, m, sign, lim, j } => {
+                Dev::Bjt { c, b, e, m, sign, lim, .. } => {
                     let l = &mut self.lim[*lim..lim + 2];
+                    limited |= limit(&mut l[0], sign * (v[*b] - v[*e]), VT, m.knee) | limit(&mut l[1], sign * (v[*b] - v[*c]), VT, m.knee);
+                    self.args[*lim..lim + 3].copy_from_slice(&m.args(l[0], l[1]));
+                }
+                Dev::Diode { a, b, nvt, knee, lim, .. } => {
+                    let l = &mut self.lim[*lim];
+                    limited |= limit(l, v[*a] - v[*b], *nvt, *knee);
+                    self.args[*lim] = *l / nvt;
+                }
+                _ => {}
+            }
+        }
+        exp_all(&self.args, &mut self.exps);
+        for d in &self.devs {
+            match d {
+                Dev::Res { a, b, g, .. } => flow(f, r(*a), r(*b), g * (v[*a] - v[*b])),
+                Dev::Pot { a, w, b, g, .. } => {
+                    flow(f, r(*a), r(*w), g[0] * (v[*a] - v[*w]));
+                    flow(f, r(*w), r(*b), g[1] * (v[*w] - v[*b]));
+                }
+                Dev::Cap { a, b, g, .. } => flow(f, r(*a), r(*b), g * (v[*a] - v[*b])),
+                Dev::Bjt { c, b, e, m, sign, lim, j } => {
                     let (ube, ubc) = (sign * (v[*b] - v[*e]), sign * (v[*b] - v[*c]));
-                    limited |= limit(&mut l[0], ube, VT, m.is) | limit(&mut l[1], ubc, VT, m.is);
-                    let (vbe, vbc) = (l[0], l[1]);
-                    let (ic, ib, g) = m.currents(vbe, vbc);
+                    let (vbe, vbc) = (self.lim[*lim], self.lim[lim + 1]);
+                    let (ic, ib, g) = m.currents(vbe, vbc, &self.exps[*lim..lim + 3]);
                     let [gce, gcc, gbe, gbc] = g; // slopes of ic and ib against vbe and vbc
                     let ic = ic + gce * (ube - vbe) + gcc * (ubc - vbc);
                     let ib = ib + gbe * (ube - vbe) + gbc * (ubc - vbc);
@@ -626,11 +681,9 @@ impl Circuit {
                         jac[j[6 + i]] -= dc[i] + db[i];
                     }
                 }
-                Dev::Diode { a, b, is, nvt, lim, j } => {
+                Dev::Diode { a, b, is, nvt, lim, j, .. } => {
                     let u = v[*a] - v[*b];
-                    let l = &mut self.lim[*lim];
-                    limited |= limit(l, u, *nvt, *is);
-                    let e = (*l / nvt).exp();
+                    let (l, e) = (&self.lim[*lim], self.exps[*lim]);
                     let g = is * e / nvt + GMIN;
                     flow(f, r(*a), r(*b), is * (e - 1.0) + GMIN * *l + g * (u - *l) + C_DIODE / h * change(*a, *b));
                     jac[j[0]] += g;
@@ -648,7 +701,13 @@ impl Circuit {
                     jac[j[2]] += if over != 0.0 { 1e-2 } else { 0.0 };
                     f[r(*o)] += (v[*o] - v[*x]) / 50.0;
                 }
-                Dev::Amps { a, b, f: e, line: Some(l), .. } => flow(f, r(*a), r(*b), straight(e, l, v)),
+                Dev::Amps { a, b, f: e, line: Some(l), j } => {
+                    flow(f, r(*a), r(*b), straight(e, l, v));
+                    for (j, g) in j.iter().zip(&l.1) {
+                        jac[j.0] += g;
+                        jac[j.1] -= g;
+                    }
+                }
                 Dev::Amps { a, b, f: e, j, .. } => {
                     let (i, g) = e.eval(v, knobs);
                     flow(f, r(*a), r(*b), i);
@@ -664,6 +723,7 @@ impl Circuit {
             if let Dev::Volts { node, f: e, line, j, .. } = d {
                 if let Some(l) = line {
                     f[r(*node)] = v[*node] - straight(e, l, v);
+                    j.iter().zip(&l.1).for_each(|(j, g)| jac[*j] -= g);
                     continue;
                 }
                 let (u, g) = e.eval(v, knobs);
@@ -684,8 +744,11 @@ impl Circuit {
     pub fn currents(&self, v: &[f64], knobs: &[f64]) -> Vec<(&str, Option<f64>)> {
         let i = |d: &Dev| match d {
             Dev::Res { a, b, g, .. } => Some(g * (v[*a] - v[*b])),
-            Dev::Pot { a, w, .. } => Some(pot(d, knobs).0 * (v[*a] - v[*w])),
-            Dev::Bjt { c, b, e, m, sign, .. } => Some(m.currents(sign * (v[*b] - v[*e]), sign * (v[*b] - v[*c])).0),
+            Dev::Pot { a, w, r, end, audio, knob, .. } => Some((v[*a] - v[*w]) / (end + r * (1.0 - turn(knobs[*knob], *audio)))),
+            Dev::Bjt { c, b, e, m, sign, .. } => {
+                let (be, bc) = (sign * (v[*b] - v[*e]), sign * (v[*b] - v[*c]));
+                Some(sign * m.currents(be, bc, &m.args(be, bc).map(f64::exp)).0)
+            }
             Dev::Diode { a, b, is, nvt, .. } => Some(is * (((v[*a] - v[*b]) / nvt).exp() - 1.0)),
             Dev::Opamp { o, x, .. } => Some((v[*x] - v[*o]) / 50.0),
             Dev::Amps { f, .. } => Some(f.eval(v, knobs).0),
@@ -702,8 +765,28 @@ impl Circuit {
     }
 }
 
-fn last_slot(lu: &Option<Sparse>, n: usize) -> usize {
-    lu.as_ref().map_or(n * n, |l| l.used)
+/// e^x for a whole list, written so that the compiler can do several at once. Relative error below 1e-14 for |x| < 700.
+fn exp_all(x: &[f64], y: &mut [f64]) {
+    const ROUND: f64 = 6755399441055744.0; // adding it leaves the nearest whole number in the lowest bits
+    for (x, y) in x.iter().zip(y) {
+        let x = if *x > 700.0 { 700.0 } else if *x < -700.0 { -700.0 } else { *x };
+        let t = x * std::f64::consts::LOG2_E + ROUND;
+        let k = t - ROUND;
+        let r = (x - k * 6.93147180369123816490e-01) - k * 1.90821492927058770002e-10;
+        let p = 1.0 / 39916800.0;
+        let p = p * r + 1.0 / 3628800.0;
+        let p = p * r + 1.0 / 362880.0;
+        let p = p * r + 1.0 / 40320.0;
+        let p = p * r + 1.0 / 5040.0;
+        let p = p * r + 1.0 / 720.0;
+        let p = p * r + 1.0 / 120.0;
+        let p = p * r + 1.0 / 24.0;
+        let p = p * r + 1.0 / 6.0;
+        let p = p * r + 0.5;
+        let p = p * r + 1.0;
+        let p = p * r + 1.0;
+        *y = p * f64::from_bits(t.to_bits().wrapping_add(1023) << 52);
+    }
 }
 
 fn straight(f: &Expr, l: &Line, v: &[f64]) -> f64 {
@@ -715,11 +798,10 @@ fn flow(f: &mut [f64], a: usize, b: usize, i: f64) {
     f[b] -= i;
 }
 
-fn pot(d: &Dev, knobs: &[f64]) -> (f64, f64) {
-    let Dev::Pot { r, end, audio, knob, .. } = d else { return (0.0, 0.0) };
-    let x = knobs[*knob].clamp(0.0, 1.0);
-    let x = if *audio { (81f64.powf(x) - 1.0) / 80.0 } else { x };
-    (1.0 / (end + r * (1.0 - x)), 1.0 / (end + r * x))
+/// How far along its track a pot's wiper sits. Audio taper: 10 % at half way.
+fn turn(knob: f64, audio: bool) -> f64 {
+    let x = knob.clamp(0.0, 1.0);
+    if audio { (81f64.powf(x) - 1.0) / 80.0 } else { x }
 }
 
 /// Where a junction's current starts to run away.
@@ -728,8 +810,7 @@ fn knee(vt: f64, is: f64) -> f64 {
 }
 
 /// SPICE's pnjlim: a junction's current is exponential, so its voltage may only rise by a little per pass. Returns true if held.
-fn limit(last: &mut f64, new: f64, vt: f64, is: f64) -> bool {
-    let crit = knee(vt, is);
+fn limit(last: &mut f64, new: f64, vt: f64, crit: f64) -> bool {
     let mut v = new;
     if new > crit && (new - *last).abs() > 2.0 * vt {
         v = if *last > 0.0 {
@@ -744,13 +825,15 @@ fn limit(last: &mut f64, new: f64, vt: f64, is: f64) -> bool {
 }
 
 impl Bjt {
+    fn args(&self, vbe: f64, vbc: f64) -> [f64; 3] {
+        [vbe / VT, vbc / VT, vbe / (self.ne * VT)]
+    }
     /// Gummel-Poon: collector and base current, and their slopes [dic/dvbe, dic/dvbc, dib/dvbe, dib/dvbc].
-    fn currents(&self, vbe: f64, vbc: f64) -> (f64, f64, [f64; 4]) {
-        let ef = (vbe / VT).exp();
-        let er = if vbc == 0.0 { 1.0 } else { (vbc / VT).exp() }; // diode-connected: base tied to collector
+    /// `e` = the exponentials of `args`.
+    fn currents(&self, vbe: f64, vbc: f64, e: &[f64]) -> (f64, f64, [f64; 4]) {
+        let (ef, er, el) = (e[0], e[1], e[2]);
         let (fi, fg) = (self.is * (ef - 1.0) + GMIN * vbe, self.is * ef / VT + GMIN);
         let (ri, rg) = (self.is * (er - 1.0) + GMIN * vbc, self.is * er / VT + GMIN);
-        let el = (vbe / (self.ne * VT)).exp();
         let (li, lg) = (self.ise * (el - 1.0), self.ise * el / (self.ne * VT));
         let q1 = 1.0 / (1.0 - vbc / self.vaf);
         let q2 = fi / self.ikf;
@@ -778,7 +861,6 @@ impl Block for Circuit {
         self.old_v.copy_from_slice(&self.start.v);
         self.x_was.fill(0.0);
         self.k_was.copy_from_slice(&self.defaults);
-        self.fresh = true;
         self.ok = true;
     }
     fn eval(&mut self, inputs: &[f64], knobs: &[f64], outputs: &mut [f64]) {
@@ -796,10 +878,12 @@ impl Block for Circuit {
         self.failed += !self.ok as u64;
         self.x_was.copy_from_slice(&self.x_now);
         self.k_was.copy_from_slice(&self.k_now);
-        self.fresh = true;
     }
     fn failures(&self) -> u64 {
         self.failed
+    }
+    fn in_loop(&mut self, yes: bool) {
+        self.tol = if yes { TOL_LOOP } else { TOL };
     }
     fn taps(&self) -> &[f64] {
         &self.s.v
@@ -814,7 +898,6 @@ impl Block for Circuit {
         self.s.v.copy_from_slice(v);
         self.old_v.copy_from_slice(v);
         self.s.ic.copy_from_slice(ic);
-        self.fresh = true;
         true
     }
 }

@@ -1,4 +1,4 @@
-//! cargo run --release --example circuit_run -- kind in.f64 out.f64 rate knob=value ... [REF:value ...]
+//! cargo run --release --example circuit_run -- kind in.f64 out.f64 rate knob=value ... [REF:value ...] [@node]
 //! Runs one circuit block on its own. in.f64: one row per sample with all inputs; out.f64: likewise with all outputs (raw f64).
 use circuit_engine::{block::Block, blocks, circuit::Circuit};
 use std::{env, fs, time::Instant};
@@ -8,13 +8,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let spec = blocks::spec(&a[1]).ok_or("unknown kind")?;
     let mut knobs: Vec<f64> = spec.knobs.iter().map(|k| k.default).collect();
     let mut bom = std::collections::BTreeMap::new();
+    let mut spec = spec;
     for s in &a[5..] {
+        if let Some(node) = s.strip_prefix('@') {
+            spec.outputs = vec![circuit_engine::block::Port { id: node.into(), signal: "audio".into() }]; // look at an inner node instead
+            continue;
+        }
         if let Some((k, v)) = s.split_once('=') {
             knobs[spec.knobs.iter().position(|o| o.id == k).ok_or("unknown knob")?] = v.parse()?;
         } else if let Some((r, v)) = s.split_once(':') {
             bom.insert(r.to_string(), v.to_string());
         }
     }
+    // start at rest with these knobs, as SPICE does
+    spec.knobs.iter_mut().zip(&knobs).for_each(|(k, v)| k.default = *v);
     let mut c = Circuit::build(&spec, &bom)?;
     c.prepare(a[4].parse()?);
     let x: Vec<f64> = fs::read(&a[2])?.chunks_exact(8).map(|b| f64::from_le_bytes(b.try_into().unwrap())).collect();

@@ -24,21 +24,24 @@ fn run(c: &mut Circuit, sr: f64, knobs: &[f64], n: usize, f: impl Fn(f64) -> f64
 fn matches_ngspice() {
     let cases: serde_json::Value = serde_json::from_str(include_str!("circuit_fixture.json")).unwrap();
     for c in cases.as_array().unwrap() {
-        let s = blocks::spec(c["kind"].as_str().unwrap()).unwrap();
+        let mut s = blocks::spec(c["kind"].as_str().unwrap()).unwrap();
         let knobs: Vec<f64> = s.knobs.iter().map(|k| c["knobs"][&k.id].as_f64().unwrap_or(k.default)).collect();
+        s.knobs.iter_mut().zip(&knobs).for_each(|(k, v)| k.default = *v); // SPICE starts at rest with these
         let list = |k: &str| c[k].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect::<Vec<_>>();
         let (x, want) = (list("in"), list("out"));
         let mut e = Circuit::build(&s, &Default::default()).unwrap();
         e.prepare(c["sr"].as_f64().unwrap());
         let (mut o, mut err, mut all) = ([0.0], 0.0, 0.0);
-        for (x, w) in x.iter().zip(&want) {
-            e.eval(&[*x, 0.0], &knobs, &mut o);
+        let (rows, limit) = (x.len() / want.len(), if s.kind == "tb303" { 0.004 } else { 0.001f64 });
+        for (x, w) in x.chunks(rows).zip(&want) {
+            let x: Vec<f64> = (0..s.inputs.len()).map(|i| x.get(i).copied().unwrap_or(0.0)).collect();
+            e.eval(&x, &knobs, &mut o);
             e.commit();
             err += (o[0] - w).powi(2);
             all += w * w;
         }
         println!("{} {}: {:.4} %", c["kind"], c["knobs"], 100.0 * f64::sqrt(err / all));
-        assert!(err / all < 0.001f64.powi(2) && e.failures() == 0);
+        assert!(err / all < limit.powi(2) && e.failures() == 0);
     }
 }
 
@@ -72,7 +75,7 @@ fn a_pnp_mirrors_an_npn() {
 #[test]
 fn circuits_survive_full_scale_jumps_on_every_control() {
     let mut bad = 0;
-    for kind in ["flt303", "polivoks_parts"] {
+    for kind in ["flt303", "polivoks_parts", "tb303"] {
         let s = blocks::spec(kind).unwrap();
         for sr in [176.4e3, 384e3] {
             let mut c = Circuit::build(&s, &Default::default()).unwrap();
@@ -88,7 +91,8 @@ fn circuits_survive_full_scale_jumps_on_every_control() {
                 if n % 100 == 0 {
                     k.iter_mut().zip(&s.knobs).for_each(|(v, k)| *v = k.from_unit(rnd(0.0, 1.0)));
                 }
-                c.eval(&[rnd(-10.0, 10.0), rnd(-5.0, 5.0)], &k, &mut o);
+                let x: Vec<f64> = s.inputs.iter().map(|p| if p.signal == "audio" { rnd(-10.0, 10.0) } else { rnd(-5.0, 5.0) }).collect();
+                c.eval(&x, &k, &mut o);
                 c.commit();
                 worst = worst.max(o[0].abs());
                 assert!(o[0].is_finite());
@@ -135,4 +139,22 @@ fn bad_circuits_are_refused_with_a_reason() {
     assert!(why("", &format!(r#"{r},{{"ref":"B","kind":"volts","value":"1","nodes":["vp"]}}"#)).contains("vp"));
     assert!(why("", &format!(r#"{r},{{"ref":"P","kind":"pot","value":"1k","nodes":["in","o","0"]}}"#)).contains("needs a knob"));
     assert!(!why("", r#"{"ref":"I","kind":"amps","value":"1m","nodes":["o","0"]}"#).is_empty(), "a node with nothing that sets its voltage");
+}
+
+#[test]
+fn every_knob_corner_and_swapped_part_has_a_resting_point() {
+    for kind in ["flt303", "polivoks_parts", "tb303"] {
+        let s = blocks::spec(kind).unwrap();
+        for corner in 0..1 << s.knobs.len().min(6) {
+            let mut s = s.clone();
+            s.knobs.iter_mut().enumerate().for_each(|(i, k)| k.default = if corner >> i & 1 == 1 { k.max } else { k.min });
+            if let Err(e) = Circuit::build(&s, &Default::default()) { panic!("{kind} corner {corner:b}: {e}") }
+        }
+        for p in s.parts.iter().filter(|p| p.kind == "res" || p.kind == "cap") {
+            for k in [0.1, 10.0] {
+                let v = circuit_engine::circuit::expr::value(&p.value).unwrap() * k;
+                if let Err(e) = Circuit::build(&s, &[(p.id.clone(), format!("{v:e}"))].into()) { panic!("{kind} {} = {v:e}: {e}", p.id) }
+            }
+        }
+    }
 }

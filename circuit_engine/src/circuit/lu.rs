@@ -1,11 +1,16 @@
 //! Sparse linear solver with a fixed order of operations, worked out once per circuit. Circuits touch few nodes per part, so
 //! this needs far fewer steps than a full matrix.
 pub struct Sparse {
+    ahead: usize,
     n: usize,
     slot: Vec<usize>, // row * n + col -> place in the value list; `used` = never touched
     pub used: usize,
-    pivots: Vec<Pivot>,
-    work: Vec<f64>,
+    skip: [usize; 3], // where the lists below continue after `reduce`
+    // the plan, flattened for speed: per pivot, how many of each list follow
+    heads: Vec<[u32; 5]>,      // row, col, slot, number of rows below, number of columns to the right
+    below: Vec<[u32; 2]>,      // (row, slot in the pivot column)
+    targets: Vec<u32>,         // for each row below, one target per column to the right
+    right: Vec<[u32; 2]>,      // (slot, column)
     inv: Vec<f64>,
 }
 
@@ -19,10 +24,13 @@ struct Pivot {
 
 impl Sparse {
     /// `a` = the matrix at a typical working point (row-major), `pattern` = which entries can ever be non-zero.
-    pub fn plan(n: usize, a: &[f64], pattern: &[bool]) -> Result<Sparse, usize> {
+    /// `moving` = the entries that change from pass to pass. Rows and columns without any are eliminated first: see `reduce`.
+    pub fn plan(n: usize, a: &[f64], pattern: &[bool], moving: &[bool]) -> Result<Sparse, usize> {
         let (mut a, mut fill) = (a.to_vec(), pattern.to_vec());
         let (mut rows, mut cols): (Vec<usize>, Vec<usize>) = ((0..n).collect(), (0..n).collect());
         let mut order = Vec::new();
+        let (still_row, still_col): (Vec<bool>, Vec<bool>) = (0..n).map(|i| ((0..n).all(|j| !moving[i * n + j]), (0..n).all(|j| !moving[j * n + i]))).unzip();
+        let mut ahead = None; // how many pivots `reduce` does
         while !rows.is_empty() {
             // rows and columns have very different scales (amps, volts): judge a pivot within its row and its column
             let count = |r: usize, c: usize| {
@@ -33,7 +41,7 @@ impl Sparse {
             let mut best: Option<(usize, f64, usize, usize)> = None;
             for &r in &rows {
                 let big = cols.iter().map(|&j| a[r * n + j].abs()).fold(0.0, f64::max);
-                for &c in &cols {
+                for &c in cols.iter().filter(|c| ahead.is_some() || still_row[r] && still_col[**c]) {
                     let x = a[r * n + c].abs();
                     if big == 0.0 || x < 1e-2 * big {
                         continue;
@@ -44,7 +52,14 @@ impl Sparse {
                     }
                 }
             }
-            let Some((_, _, r, c)) = best else { return Err(rows[0]) };
+            // too much fill is not worth it: leave those for the second round
+            let Some((_, _, r, c)) = best.filter(|b| ahead.is_some() || b.0 <= 12) else {
+                if ahead.is_some() {
+                    return Err(rows[0]);
+                }
+                ahead = Some(order.len());
+                continue;
+            };
             rows.retain(|x| *x != r);
             cols.retain(|x| *x != c);
             for &i in &rows {
@@ -64,14 +79,21 @@ impl Sparse {
         let mut slot: Vec<usize> = fill.iter().map(|f| if *f { used += 1; used - 1 } else { usize::MAX }).collect();
         slot.iter_mut().filter(|s| **s == usize::MAX).for_each(|s| *s = used);
         let at = |r: usize, c: usize| slot[r * n + c];
-        let pivots = order.iter().enumerate().map(|(k, &(r, c))| {
+        let pivots: Vec<Pivot> = order.iter().enumerate().map(|(k, &(r, c))| {
             let right: Vec<(usize, usize)> = order[k + 1..].iter().filter(|o| fill[r * n + o.1]).map(|o| (at(r, o.1), o.1)).collect();
             let below = order[k + 1..].iter().filter(|o| fill[o.0 * n + c]).map(|o| {
                 (o.0, at(o.0, c), right.iter().map(|&(s, j)| (at(o.0, j), s)).collect())
             }).collect();
             Pivot { row: r, col: c, at: at(r, c), below, right }
         }).collect();
-        Ok(Sparse { n, slot, used, pivots, work: vec![0.0; used + 1], inv: vec![0.0; n] })
+        let u = |x: usize| x as u32;
+        let done = &pivots[..ahead.unwrap_or(order.len())];
+        let skip = [done.iter().map(|p| p.below.len()).sum(), done.iter().map(|p| p.below.len() * p.right.len()).sum(), done.iter().map(|p| p.right.len()).sum()];
+        let heads = pivots.iter().map(|p: &Pivot| [u(p.row), u(p.col), u(p.at), u(p.below.len()), u(p.right.len())]).collect();
+        let below = pivots.iter().flat_map(|p| p.below.iter().map(|b| [u(b.0), u(b.1)])).collect();
+        let targets = pivots.iter().flat_map(|p| p.below.iter().flat_map(|b| b.2.iter().map(|t| u(t.0)))).collect();
+        let right = pivots.iter().flat_map(|p| p.right.iter().map(|r| [u(r.0), u(r.1)])).collect();
+        Ok(Sparse { ahead: ahead.unwrap_or(order.len()), n, slot, used, skip, heads, below, targets, right, inv: vec![0.0; n] })
     }
 
     pub fn at(&self, row: usize, col: usize) -> usize {
@@ -80,31 +102,64 @@ impl Sparse {
 
     /// Multiply-adds per solve, for comparing circuits.
     pub fn cost(&self) -> usize {
-        self.pivots.iter().map(|p| p.below.iter().map(|b| b.2.len() + 2).sum::<usize>() + p.right.len() + 1).sum()
+        self.heads.iter().enumerate().map(|(k, h)| (if k < self.ahead { h[3] } else { h[3] * (h[4] + 2) } + h[4] + 1) as usize).sum()
     }
 
-    /// Solves a x = b; b is used up. False if a pivot vanished: the caller then uses `dense`.
-    pub fn solve(&mut self, a: &[f64], b: &mut [f64], x: &mut [f64]) -> bool {
-        let w = &mut self.work;
-        w.copy_from_slice(a);
-        for (p, inv) in self.pivots.iter().zip(&mut self.inv) {
-            if !(w[p.at].abs() > 1e-18) {
+    /// Eliminates the unknowns that touch nothing moving, in place. Then add the moving parts and `solve`, as often as needed.
+    pub fn reduce(&mut self, w: &mut [f64]) -> bool {
+        self.eliminate(w, 0..self.ahead)
+    }
+
+    fn eliminate(&mut self, w: &mut [f64], which: std::ops::Range<usize>) -> bool {
+        assert!(w.len() == self.used + 1);
+        let [b, t, r] = if which.start == 0 { [0; 3] } else { self.skip };
+        let (mut below, mut targets, mut right) = (&self.below[b..], &self.targets[t..], &self.right[r..]);
+        for (&[_, _, at, nb, nr], inv) in self.heads[which.clone()].iter().zip(&mut self.inv[which]) {
+            let p = w[at as usize];
+            if !(p.abs() > 1e-18) {
                 return false;
             }
-            *inv = 1.0 / w[p.at];
-            for (row, at, sub) in &p.below {
-                let f = w[*at] * *inv;
-                if f != 0.0 {
-                    for &(to, from) in sub {
-                        w[to] -= f * w[from];
-                    }
-                    b[*row] -= f * b[p.row];
+            *inv = 1.0 / p;
+            let (rs, rest) = right.split_at(nr as usize);
+            right = rest;
+            let (bs, rest) = below.split_at(nb as usize);
+            below = rest;
+            for &[_, at] in bs {
+                let (ts, rest) = targets.split_at(rs.len());
+                targets = rest;
+                let f = w[at as usize] * *inv;
+                w[at as usize] = f; // kept for the right-hand side
+                for (&t, &[s, _]) in ts.iter().zip(rs) {
+                    // SAFETY: `plan` only hands out slots up to `used`, and `w` has used + 1 entries
+                    unsafe { *w.get_unchecked_mut(t as usize) -= f * *w.get_unchecked(s as usize) };
                 }
             }
         }
-        for (p, inv) in self.pivots.iter().zip(&self.inv).rev() {
-            let s: f64 = p.right.iter().map(|&(a, j)| w[a] * x[j]).sum();
-            x[p.col] = (b[p.row] - s) * inv;
+        true
+    }
+
+    /// Solves a x = b for an `a` that went through `reduce`; `a` and `b` are used up. False if a pivot vanished: the caller then
+    /// uses `dense`.
+    pub fn solve(&mut self, w: &mut [f64], b: &mut [f64], x: &mut [f64]) -> bool {
+        assert!(b.len() == self.n && x.len() == self.n);
+        if !self.eliminate(w, self.ahead..self.n) {
+            return false;
+        }
+        let mut below = &self.below[..];
+        for &[row, _, _, nb, _] in &self.heads {
+            let (bs, rest) = below.split_at(nb as usize);
+            below = rest;
+            let br = b[row as usize];
+            for &[r, at] in bs {
+                b[r as usize] -= w[at as usize] * br;
+            }
+        }
+        let mut end = self.right.len();
+        for (&[row, col, _, _, nr], inv) in self.heads.iter().zip(&self.inv).rev() {
+            let rs = &self.right[end - nr as usize..end];
+            end -= nr as usize;
+            let s: f64 = rs.iter().map(|&[a, j]| w[a as usize] * x[j as usize]).sum();
+            x[col as usize] = (b[row as usize] - s) * inv;
         }
         x.iter().all(|x| x.is_finite())
     }

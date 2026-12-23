@@ -22,6 +22,7 @@ const TABLE: &[(&str, &str, Make)] = &[
     ("vca", include_str!("../../blocks/vca.json"), Fast(|| Box::new(basic::Vca))),
     ("polivoks", include_str!("../../blocks/polivoks.json"), Fast(|| Box::<polivoks::Polivoks>::default())),
     ("flt303", include_str!("../../circuits/flt303.json"), Parts),
+    ("tb303", include_str!("../../circuits/tb303.json"), Parts),
     ("polivoks_parts", include_str!("../../circuits/polivoks_parts.json"), Parts),
 ];
 
