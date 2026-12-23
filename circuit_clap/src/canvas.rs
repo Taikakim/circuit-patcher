@@ -94,10 +94,10 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
     let paint = ui.painter().clone();
     paint.rect(rect, 5.0, PANEL, Stroke::new(1.0_f32, if head.hovered() { ACCENT } else { LINE }), egui::StrokeKind::Inside);
     paint.text(rect.min + vec2(8.0, 12.0), Align2::LEFT_CENTER, &b.id, FontId::proportional(13.0), ACCENT);
-    if b.id != b.kind && schematic::drawing(&b.kind).is_none() {
+    if b.id != b.kind && schematic::drawings(&b.kind).is_empty() {
         paint.text(rect.right_top() + vec2(-8.0, 12.0), Align2::RIGHT_CENTER, &b.kind, FontId::proportional(10.0), DIM);
     }
-    if schematic::drawing(&b.kind).is_some() {
+    if !schematic::drawings(&b.kind).is_empty() {
         let at = Rect::from_min_size(rect.right_top() + vec2(-46.0, 4.0), vec2(40.0, 16.0));
         if ui.put(at, egui::Button::new(RichText::new("open").size(10.0)).small()).on_hover_text("Look inside: the parts, live voltages, and other values").clicked() {
             st.open = Some(b.id.clone());

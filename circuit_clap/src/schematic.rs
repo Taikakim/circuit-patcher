@@ -1,5 +1,5 @@
 //! Looking inside a block that runs from its parts list: its schematic, live voltages and currents, and other part values.
-//! The picture is a hand-made drawing file per circuit (drawings/<kind>.json: where parts, wires and labels go); the test
+//! The picture is a hand-made drawing file per circuit (drawings/<kind>.json: pages saying where parts, wires and labels go); the test
 //! `a_drawing_connects_exactly_what_the_parts_list_connects` keeps it honest. Values come from the circuit and the patch.
 use super::*;
 use crate::player::Readings;
@@ -9,9 +9,11 @@ use egui::{pos2, vec2, Align2, FontId, Pos2, Rect, Sense, Stroke, Vec2};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
+/// One page of a circuit. Names on it connect to the same name on every page.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Drawing {
+    pub name: String,
     pub size: [f32; 2],
     inspector: [f32; 4],
     pub knobs: BTreeMap<String, [f32; 2]>,
@@ -29,6 +31,12 @@ pub struct Place {
     turn: bool,
     #[serde(default)]
     flip: bool,
+    /// upside down
+    #[serde(default)]
+    up: bool,
+    /// draw a formula current as a box; wires end on the box
+    #[serde(default)]
+    boxed: bool,
 }
 #[derive(Deserialize)]
 pub struct Wire {
@@ -43,21 +51,26 @@ pub struct Flag {
     side: String,
 }
 
-const DRAWINGS: [(&str, &str); 1] = [("flt303", include_str!("../drawings/flt303.json"))];
+const DRAWINGS: [(&str, &str); 2] = [("flt303", include_str!("../drawings/flt303.json")), ("tb303", include_str!("../drawings/tb303.json"))];
 const BOX: Vec2 = vec2(140.0, 40.0);
 
-pub fn drawing(kind: &str) -> Option<&'static Drawing> {
-    static ALL: std::sync::OnceLock<Vec<(&str, Drawing)>> = std::sync::OnceLock::new();
+/// The pages of a circuit; empty if it has no drawing.
+pub fn drawings(kind: &str) -> &'static [Drawing] {
+    static ALL: std::sync::OnceLock<Vec<(&str, Vec<Drawing>)>> = std::sync::OnceLock::new();
     let all = ALL.get_or_init(|| DRAWINGS.iter().map(|(k, s)| (*k, serde_json::from_str(s).expect("drawing file"))).collect());
-    all.iter().find(|d| d.0 == kind).map(|d| &d.1)
+    all.iter().find(|d| d.0 == kind).map_or(&[], |d| &d.1)
 }
 
 /// Where each node of the part comes out, before turning. Formula parts drawn as a box have none: wires end on the box.
 #[cfg(test)]
-pub fn pins(part: &Part) -> &'static [[f32; 2]] {
+pub fn pins(part: &Part, at: &Place) -> &'static [[f32; 2]] {
+    if at.boxed {
+        return &[];
+    }
     match part.kind.as_str() {
         "npn" | "pnp" => &[[10.0, -20.0], [-20.0, 0.0], [10.0, 20.0]],
         "opamp" => &[[-30.0, -10.0], [-30.0, 10.0], [30.0, 0.0]],
+        "pot" => &[[0.0, -20.0], [20.0, 0.0], [0.0, 20.0]],
         "volts" => &[],
         _ => &[[0.0, -20.0], [0.0, 20.0]],
     }
@@ -66,17 +79,20 @@ pub fn pins(part: &Part) -> &'static [[f32; 2]] {
 impl Place {
     pub fn point(&self, p: [f32; 2]) -> Pos2 {
         let [x, y] = if self.turn { [p[1], -p[0]] } else { p };
-        pos2(self.at[0] + if self.flip { -x } else { x }, self.at[1] + y)
+        pos2(self.at[0] + if self.flip { -x } else { x }, self.at[1] + if self.up { -y } else { y })
     }
     /// Where a click means this part: the symbol and its label.
     fn grip(&self, part: &Part) -> Rect {
         let mut r = self.body(part).expand(2.0);
         match part.kind.as_str() {
             "volts" => {}
+            _ if self.boxed => {}
             "opamp" => r.min.y -= 13.0,
             "npn" | "pnp" if self.flip => r.min.x -= 28.0,
             "npn" | "pnp" => r.max.x += 28.0,
             "amps" => r.max.x += 130.0,
+            "pot" if self.flip => r.max.x += 34.0,
+            "pot" => r.min.x -= 34.0,
             _ if self.turn => r = r.expand2(vec2(0.0, 10.0)),
             _ => r.max.x += 26.0,
         }
@@ -85,6 +101,7 @@ impl Place {
     pub fn body(&self, part: &Part) -> Rect {
         let half = match part.kind.as_str() {
             "volts" => BOX / 2.0,
+            _ if self.boxed => BOX / 2.0,
             "opamp" => vec2(20.0, 20.0),
             "amps" => vec2(14.0, 14.0),
             "npn" | "pnp" => vec2(16.0, 16.0),
@@ -103,6 +120,7 @@ pub enum Pick {
 
 pub struct State {
     pub block: String,
+    pub page: usize,
     pub pick: Pick,
     text: String, // value being typed, for the picked part
     typing: bool,
@@ -113,7 +131,7 @@ pub struct State {
 
 impl State {
     pub fn new(block: String) -> State {
-        State { block, pick: Pick::Node("out".into()), text: String::new(), typing: false, built: None, seen: None, current: vec![] }
+        State { block, page: 0, pick: Pick::Node("out".into()), text: String::new(), typing: false, built: None, seen: None, current: vec![] }
     }
 }
 
@@ -126,7 +144,9 @@ const LIVE: Color32 = Color32::from_rgb(120, 205, 160);
 pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, p: &PatcherParams, shared: &Shared, setter: &ParamSetter) -> bool {
     let found = d.patch.blocks.iter().position(|b| b.id == st.block);
     let Some((at, inst)) = found.map(|i| (i, d.patch.blocks[i].clone())) else { return false };
-    let (Some(spec), Some(dr)) = (blocks::spec(&inst.kind), drawing(&inst.kind)) else { return false };
+    let Some(spec) = blocks::spec(&inst.kind) else { return false };
+    let pages = drawings(&inst.kind);
+    let Some(dr) = pages.get(st.page.min(pages.len().saturating_sub(1))) else { return false };
     if st.built.as_ref().is_none_or(|b| b.0 != inst.kind || b.1 != inst.bom) {
         // cannot fail: the same parts are playing
         let Ok(c) = Circuit::build(&spec, &inst.bom) else { return false };
@@ -138,7 +158,13 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, p: &PatcherParams, shared:
     ui.horizontal(|ui| {
         stay = !ui.button("< Patch").clicked();
         ui.label(RichText::new(&inst.id).strong().color(ACCENT));
-        ui.label(RichText::new(&spec.what).weak().size(11.0));
+        if pages.len() > 1 {
+            for (n, page) in pages.iter().enumerate() {
+                ui.selectable_value(&mut st.page, n, &page.name);
+            }
+        } else {
+            ui.label(RichText::new(&spec.what).weak().size(11.0));
+        }
         if !inst.bom.is_empty() && ui.button(format!("All original parts ({} changed)", inst.bom.len())).clicked() {
             d.patch.blocks[at].bom.clear();
             st.typing = false;
@@ -276,9 +302,9 @@ fn draw(ui: &Ui, dr: &Drawing, spec: &BlockSpec, bom: &BTreeMap<String, String>,
         let out = if at.flip { (-1.0, Align2::RIGHT_CENTER) } else { (1.0, Align2::LEFT_CENTER) };
         let text = |by: Vec2, align, s: &str, c| paint.text(mid + by, align, s, small.clone(), c);
         match part.kind.as_str() {
-            "volts" => {
+            _ if part.kind == "volts" || at.boxed => {
                 text(vec2(0.0, -8.0), Align2::CENTER_CENTER, &part.role, c);
-                text(vec2(0.0, 8.0), Align2::CENTER_CENTER, value, shown);
+                text(vec2(0.0, 8.0), Align2::CENTER_CENTER, if value.len() < 24 { value } else { &part.id }, shown);
             }
             "amps" => {
                 text(vec2(20.0, -7.0), Align2::LEFT_CENTER, &format!("{}  {}", part.id, part.role), c);
@@ -293,6 +319,11 @@ fn draw(ui: &Ui, dr: &Drawing, spec: &BlockSpec, bom: &BTreeMap<String, String>,
             "opamp" => {
                 text(vec2(-2.0, -27.0), Align2::RIGHT_CENTER, &part.id, c);
                 text(vec2(2.0, -27.0), Align2::LEFT_CENTER, value, shown);
+            }
+            "pot" => {
+                let left = if at.flip { (vec2(10.0, 0.0), Align2::LEFT_CENTER) } else { (vec2(-10.0, 0.0), Align2::RIGHT_CENTER) };
+                text(left.0 + vec2(0.0, -6.0), left.1, &part.id, c);
+                text(left.0 + vec2(0.0, 6.0), left.1, value, shown);
             }
             _ if at.turn => {
                 text(vec2(0.0, -17.0), Align2::CENTER_CENTER, &part.id, c);
@@ -316,7 +347,21 @@ fn symbol(paint: &egui::Painter, part: &Part, at: &Place, o: Vec2, c: Color32) {
     };
     let mid = Pos2::from(at.at) + o;
     match part.kind.as_str() {
-        "res" => {
+        _ if at.boxed => {
+            paint.rect(Rect::from_center_size(mid, BOX), 4.0, Color32::from_rgb(40, 42, 50), Stroke::new(1.0_f32, c), egui::StrokeKind::Inside);
+        }
+        "switch" => {
+            line(&[[0.0, -20.0], [0.0, -9.0]]);
+            line(&[[0.0, 20.0], [0.0, 9.0], [9.0, -8.0]]);
+            for y in [-9.0, 9.0] {
+                paint.circle_filled(at.point([0.0, y]) + o, 2.0, c);
+            }
+        }
+        "res" | "pot" => {
+            if part.kind == "pot" {
+                line(&[[20.0, 0.0], [12.0, 0.0]]);
+                arrow([6.0, 0.0], [-1.0, 0.0]);
+            }
             let z = (0..8).map(|n| [if n == 0 || n == 7 { 0.0 } else if n % 2 == 1 { 5.0 } else { -5.0 }, -12.0 + 24.0 * n as f32 / 7.0]);
             line(&[[0.0, -20.0]].into_iter().chain(z).chain([[0.0, 20.0]]).collect::<Vec<_>>());
         }
@@ -396,6 +441,7 @@ fn part_ui(ui: &mut Ui, d: &mut Doc, st: &mut State, at: usize, spec: &BlockSpec
             "npn" => "NPN transistor",
             "pnp" => "PNP transistor",
             "opamp" => "op-amp",
+            "pot" => "potentiometer",
             "volts" => "ideal voltage",
             "amps" => "ideal current",
             k => k,
@@ -414,7 +460,7 @@ fn part_ui(ui: &mut Ui, d: &mut Doc, st: &mut State, at: usize, spec: &BlockSpec
                 }
             });
         } else {
-            let number = part.kind == "res" || part.kind == "cap";
+            let number = matches!(part.kind.as_str(), "res" | "cap" | "pot");
             let r = ui.add(egui::TextEdit::singleline(&mut st.text).desired_width(if number { 90.0 } else { 330.0 }));
             if r.changed() {
                 st.typing = true;
@@ -457,6 +503,8 @@ fn part_ui(ui: &mut Ui, d: &mut Doc, st: &mut State, at: usize, spec: &BlockSpec
     let status = match part.status.as_str() {
         "GENERIC" => "Stand-in: a common model, not measured from the original part. ",
         "IDEAL" => "Idealised: a formula instead of the real parts. ",
+        "INFERRED" => "Not the printed value: see above. ",
+        "TRIMMED" => "Set by adjustment. ",
         "OPEN" => "Not settled yet. ",
         _ => "",
     };

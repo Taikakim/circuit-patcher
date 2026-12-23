@@ -50,7 +50,7 @@ impl Rig {
     }
 }
 
-pub const TAPS: usize = 64; // circuits with more nodes show only the first ones
+pub const TAPS: usize = 128; // circuits with more nodes show only the first ones
 pub const SCOPE: usize = 512;
 const WINDOW: u32 = 1024;
 

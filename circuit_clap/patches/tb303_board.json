@@ -1,0 +1,113 @@
+{
+ "name": "TB-303, the whole sound board",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.11,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "vco",
+    "type": "vco"
+   },
+   {
+    "id": "board",
+    "type": "tb303",
+    "knobs": {
+     "cutoff": 0.45,
+     "resonance": 0.8,
+     "env_mod": 0.5,
+     "decay": 0.4,
+     "accent": 0.7
+    }
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.pitch"
+   },
+   {
+    "from": "vco.saw",
+    "to": "board.saw"
+   },
+   {
+    "from": "keys.gate",
+    "to": "board.gate"
+   },
+   {
+    "from": "keys.velocity",
+    "to": "board.acc"
+   },
+   {
+    "from": "board.out",
+    "to": "out.in",
+    "amount": 2.5
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "board",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "env_mod"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "accent"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "square"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "semi"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "shape"
+   }
+  }
+ ]
+}

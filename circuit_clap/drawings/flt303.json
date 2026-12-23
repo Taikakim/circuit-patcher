@@ -1,4 +1,5 @@
-{
+[{
+ "name": "Filter",
  "size": [
   960,
   585
@@ -125,4 +126,4 @@
   { "node": "fbo", "at": [ 245, 557 ], "side": "down" },
   { "node": "out", "at": [ 880, 142 ], "side": "down" }
  ]
-}
+}]

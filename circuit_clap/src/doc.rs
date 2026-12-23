@@ -31,11 +31,12 @@ pub enum Target {
     Cable { from: String, to: String },
 }
 
-const FACTORY: [&str; 4] = [
+const FACTORY: [&str; 5] = [
     include_str!("../patches/polivoks_feedback.json"),
     include_str!("../patches/polivoks_acid.json"),
     include_str!("../patches/cross_modulation.json"),
     include_str!("../patches/tb303_filter.json"),
+    include_str!("../patches/tb303_board.json"),
 ];
 
 pub fn factory() -> Vec<Doc> {
