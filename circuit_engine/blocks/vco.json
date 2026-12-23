@@ -1,0 +1,18 @@
+{
+ "type": "vco",
+ "what": "Oscillator with saw, triangle and square, +-5 V. Ideal, not a circuit model.",
+ "inputs": [
+  {"id": "pitch", "signal": "cv"},
+  {"id": "lin_fm", "signal": "cv"}
+ ],
+ "outputs": [
+  {"id": "saw", "signal": "audio"},
+  {"id": "tri", "signal": "audio"},
+  {"id": "square", "signal": "audio"}
+ ],
+ "knobs": [
+  {"id": "f0", "min": 1, "max": 2000, "default": 55},
+  {"id": "semi", "min": -36, "max": 36, "default": 0},
+  {"id": "fm_hz_per_v", "min": 0, "max": 500, "default": 60}
+ ]
+}

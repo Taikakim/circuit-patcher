@@ -1,0 +1,10 @@
+{
+ "type": "host",
+ "what": "Notes from the host: pitch (1 V/oct, 0 V = MIDI 33, 55 Hz), gate (0/5 V), velocity (0..1).",
+ "inputs": [],
+ "outputs": [
+  {"id": "pitch", "signal": "cv"},
+  {"id": "gate", "signal": "gate"},
+  {"id": "velocity", "signal": "cv"}
+ ]
+}

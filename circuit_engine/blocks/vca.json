@@ -1,0 +1,11 @@
+{
+ "type": "vca",
+ "what": "Amplifier: 5 V on cv = full level, soft limit near 4 V.",
+ "inputs": [
+  {"id": "in", "signal": "audio"},
+  {"id": "cv", "signal": "cv"}
+ ],
+ "outputs": [
+  {"id": "out", "signal": "audio"}
+ ]
+}
