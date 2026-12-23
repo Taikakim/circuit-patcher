@@ -10,6 +10,17 @@ pub trait Block: Send {
     fn commit(&mut self);
     /// Only for the block that plays the host's notes: pitch and bend in volts (1 V/oct), gate, velocity 0..1.
     fn notes(&mut self, _pitch: f64, _bend: f64, _gate: bool, _velocity: f64) {}
+    /// Every inner voltage after the last committed sample, for looking inside (order: `Circuit::nodes`). Empty = sealed.
+    fn taps(&self) -> &[f64] {
+        &[]
+    }
+    /// Take over the state of the same circuit with other part values. False if the block cannot.
+    fn take_state(&mut self, _voltages: &[f64], _currents: &[f64]) -> bool {
+        false
+    }
+    fn cap_currents(&self) -> &[f64] {
+        &[]
+    }
     /// How many COMMITTED samples the block's own solver failed on since `prepare`. A model that can fail must count it here.
     fn failures(&self) -> u64 {
         0
@@ -25,6 +36,34 @@ pub struct BlockSpec {
     pub outputs: Vec<Port>,
     #[serde(default)]
     pub knobs: Vec<Knob>,
+    /// The bill of materials. If the parts say where they are connected, the circuit solver can run them (`circuit`).
+    #[serde(default)]
+    pub parts: Vec<Part>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Part {
+    #[serde(rename = "ref")]
+    pub id: String,
+    pub kind: String,
+    /// "33n", "10k", a model name, or a formula, depending on `kind`
+    pub value: String,
+    #[serde(default)]
+    pub nodes: Vec<String>,
+    #[serde(default)]
+    pub role: String,
+    #[serde(default)]
+    pub source: String,
+    /// "OK", "GENERIC" (a stand-in model), "IDEAL" (a formula instead of the real parts), "OPEN"
+    #[serde(default)]
+    pub status: String,
+    /// Pots: the knob that turns it (two pots on one knob = a dual pot), "audio" or linear taper, resistance left at the ends.
+    #[serde(default)]
+    pub knob: Option<String>,
+    #[serde(default)]
+    pub taper: Option<String>,
+    #[serde(default)]
+    pub end: Option<f64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

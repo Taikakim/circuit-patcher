@@ -16,6 +16,7 @@ const SMOOTH_S: f64 = 0.005; // knob and cable moves glide over ~5 ms
 struct Node {
     id: String,
     kind: String,
+    bom: std::collections::BTreeMap<String, String>,
     block: Box<dyn Block>,
     inputs: Vec<Vec<(usize, usize)>>, // per input port: (output slot, cable index)
     in_buf: Vec<f64>,
@@ -84,10 +85,10 @@ impl Engine {
                 }
                 knobs[i] = *v;
             }
-            let mut block = blocks::create(&inst.kind).unwrap();
+            let mut block = blocks::create(&inst.kind, &inst.bom).map_err(|e| format!("block '{}': {e}", inst.id))?;
             block.prepare(sr);
             nodes.push(Node {
-                id: inst.id.clone(), kind: inst.kind.clone(), block, inputs: vec![Vec::new(); spec.inputs.len()],
+                id: inst.id.clone(), kind: inst.kind.clone(), bom: inst.bom.clone(), block, inputs: vec![Vec::new(); spec.inputs.len()],
                 in_buf: vec![0.0; spec.inputs.len()], knob_target: knobs.clone(), knobs, out_at: n_slots, n_out: spec.outputs.len(),
             });
             n_slots += spec.outputs.len();
@@ -122,6 +123,11 @@ impl Engine {
             cable_ends: patch.cables.iter().map(|c| (c.from.clone(), c.to.clone())).collect(), rate: sr,
             hist: vec![0.0; taps], pos: 0, unsettled: 0, worst_residual: 0.0,
         })
+    }
+
+    /// The inner voltages of block number `block`, see `Block::taps`.
+    pub fn taps(&self, block: usize) -> &[f64] {
+        self.nodes.get(block).map_or(&[], |n| n.block.taps())
     }
 
     /// Samples on which some block's inner solver failed (0 in a healthy patch).
@@ -173,7 +179,11 @@ impl Engine {
         self.worst_residual = self.worst_residual.max(old.worst_residual);
         for n in &mut self.nodes {
             if let Some(o) = old.nodes.iter_mut().find(|o| o.id == n.id && o.kind == n.kind) {
-                std::mem::swap(&mut n.block, &mut o.block);
+                if n.bom == o.bom {
+                    std::mem::swap(&mut n.block, &mut o.block);
+                } else {
+                    n.block.take_state(o.block.taps(), o.block.cap_currents());
+                }
                 n.knobs.copy_from_slice(&o.knobs);
                 self.slots[n.out_at..n.out_at + n.n_out].copy_from_slice(&old.slots[o.out_at..o.out_at + o.n_out]);
             }

@@ -1,0 +1,55 @@
+{
+ "type": "polivoks_parts",
+ "what": "The Polivoks filter solved part by part (the same circuit the fast \"polivoks\" block has equations for).",
+ "inputs": [
+  { "id": "in", "signal": "audio" },
+  { "id": "cv", "signal": "cv" }
+ ],
+ "outputs": [
+  { "id": "lp", "signal": "audio" }
+ ],
+ "knobs": [
+  { "id": "cutoff", "min": -6, "max": 7, "default": 0 },
+  { "id": "resonance", "min": 0, "max": 1, "default": 0.5 },
+  { "id": "drive", "min": 0, "max": 4, "default": 0.1 },
+  { "id": "rail", "min": 9, "max": 15, "default": 10.5 },
+  { "id": "limiter", "min": 0, "max": 1, "default": 0, "switch": true }
+ ],
+ "parts": [
+  { "ref": "IS", "kind": "volts", "value": "1/(1/(0.5u*exp(0.693147*(cv+cutoff)))+1/220u)+50p", "nodes": [ "is" ], "role": "set current per op-amp, as volts", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "IDEAL" },
+  { "ref": "IM", "kind": "volts", "value": "1/(1/(2000*is)+1/12m)", "nodes": [ "im" ], "role": "op-amp output current limit", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "IDEAL" },
+  { "ref": "IQ", "kind": "volts", "value": "0.0259/(2*(1e3*15u/is))", "nodes": [ "iq" ], "role": "op-amp idle current", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "IDEAL" },
+  { "ref": "W2", "kind": "volts", "value": "6.283185307*1.16e6*pwr(is/15u,0.46)", "nodes": [ "w2" ], "role": "op-amp second pole", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "IDEAL" },
+  { "ref": "VIN", "kind": "volts", "value": "10.5*tanh(drive*in/10.5)", "nodes": [ "ii" ], "role": "input buffer", "source": "MB2003 clone, polivoks_schem.pdf", "status": "IDEAL" },
+  { "ref": "R24", "kind": "res", "value": "47k", "nodes": [ "ii", "a" ], "role": "signal", "source": "MB2003 clone, polivoks_schem.pdf", "status": "OK" },
+  { "ref": "R16", "kind": "res", "value": "47k", "nodes": [ "lp_core", "a" ], "role": "signal", "source": "MB2003 clone, polivoks_schem.pdf", "status": "OK" },
+  { "ref": "R15", "kind": "res", "value": "1k", "nodes": [ "a", "0" ], "role": "signal", "source": "MB2003 clone, polivoks_schem.pdf", "status": "OK" },
+  { "ref": "R25", "kind": "res", "value": "27k", "nodes": [ "a", "w" ], "role": "signal", "source": "MB2003 clone, polivoks_schem.pdf", "status": "OK" },
+  { "ref": "RV3", "kind": "pot", "value": "100k", "nodes": [ "0", "w", "bp_core" ], "role": "resonance", "source": "MB2003 clone, polivoks_schem.pdf", "status": "OK", "knob": "resonance", "end": 100 },
+  { "ref": "U3_in", "kind": "amps", "value": "0-is*tanh((0-a)/0.17)", "nodes": [ "n3", "0" ], "role": "op-amp input stage", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "IDEAL" },
+  { "ref": "U3_c", "kind": "cap", "value": "16.5p", "nodes": [ "n3", "0" ], "role": "op-amp internal capacitor", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "OK" },
+  { "ref": "U3_r", "kind": "amps", "value": "n3*is/(4e5*0.17)", "nodes": [ "n3", "0" ], "role": "op-amp gain limit", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "IDEAL" },
+  { "ref": "U3_clip", "kind": "amps", "value": "1e-2*(max(n3-rail,0)+min(n3+rail,0))", "nodes": [ "n3", "0" ], "role": "op-amp clipping", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "IDEAL" },
+  { "ref": "U3_p", "kind": "amps", "value": "1p*w2*(m3-n3)", "nodes": [ "m3", "0" ], "role": "op-amp second pole", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "IDEAL" },
+  { "ref": "U3_cp", "kind": "cap", "value": "1p", "nodes": [ "m3", "0" ], "role": "op-amp second pole", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "OK" },
+  { "ref": "U3_out", "kind": "amps", "value": "0-im*tanh(2*iq*sinh(min(max((m3-bp_core)/0.0259,-50),50))/im)", "nodes": [ "bp_core", "0" ], "role": "op-amp output pair", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "IDEAL" },
+  { "ref": "U3_co", "kind": "cap", "value": "1p", "nodes": [ "bp_core", "0" ], "role": "solver aid", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "OK" },
+  { "ref": "R13", "kind": "res", "value": "47k", "nodes": [ "bp_core", "b" ], "role": "signal", "source": "MB2003 clone, polivoks_schem.pdf", "status": "OK" },
+  { "ref": "R14", "kind": "res", "value": "1k", "nodes": [ "b", "0" ], "role": "signal", "source": "MB2003 clone, polivoks_schem.pdf", "status": "OK" },
+  { "ref": "U4_in", "kind": "amps", "value": "0-is*tanh(b/0.17)", "nodes": [ "n4", "0" ], "role": "op-amp input stage", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "IDEAL" },
+  { "ref": "U4_c", "kind": "cap", "value": "16.5p", "nodes": [ "n4", "0" ], "role": "op-amp internal capacitor", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "OK" },
+  { "ref": "U4_r", "kind": "amps", "value": "n4*is/(4e5*0.17)", "nodes": [ "n4", "0" ], "role": "op-amp gain limit", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "IDEAL" },
+  { "ref": "U4_clip", "kind": "amps", "value": "1e-2*(max(n4-rail,0)+min(n4+rail,0))", "nodes": [ "n4", "0" ], "role": "op-amp clipping", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "IDEAL" },
+  { "ref": "U4_p", "kind": "amps", "value": "1p*w2*(m4-n4)", "nodes": [ "m4", "0" ], "role": "op-amp second pole", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "IDEAL" },
+  { "ref": "U4_cp", "kind": "cap", "value": "1p", "nodes": [ "m4", "0" ], "role": "op-amp second pole", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "OK" },
+  { "ref": "U4_out", "kind": "amps", "value": "0-im*tanh(2*iq*sinh(min(max((m4-lp_core)/0.0259,-50),50))/im)", "nodes": [ "lp_core", "0" ], "role": "op-amp output pair", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "IDEAL" },
+  { "ref": "U4_co", "kind": "cap", "value": "1p", "nodes": [ "lp_core", "0" ], "role": "solver aid", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "OK" },
+  { "ref": "C6", "kind": "cap", "value": "1u", "nodes": [ "lp_core", "o1" ], "role": "coupling", "source": "MB2003 clone, polivoks_schem.pdf", "status": "OK" },
+  { "ref": "R20", "kind": "res", "value": "100k", "nodes": [ "o1", "0" ], "role": "coupling", "source": "MB2003 clone, polivoks_schem.pdf", "status": "OK" },
+  { "ref": "GO", "kind": "volts", "value": "11*o1", "nodes": [ "og" ], "role": "x11 output stage", "source": "MB2003 clone, polivoks_schem.pdf", "status": "IDEAL" },
+  { "ref": "U5", "kind": "opamp", "value": "TL072", "nodes": [ "og", "lp", "lp" ], "role": "output", "source": "MB2003 clone, polivoks_schem.pdf", "status": "OK" },
+  { "ref": "DL1", "kind": "diode", "value": "1N4148", "nodes": [ "bp_core", "xd" ], "role": "resonance limiter", "source": "DJB's soft switch", "status": "OK" },
+  { "ref": "DL2", "kind": "diode", "value": "1N4148", "nodes": [ "xd", "bp_core" ], "role": "resonance limiter", "source": "DJB's soft switch", "status": "OK" },
+  { "ref": "RL", "kind": "amps", "value": "(xd-w)*(limiter/470+1e-12)", "nodes": [ "xd", "w" ], "role": "resonance limiter, 470 ohm when on", "source": "DJB's soft switch", "status": "IDEAL" }
+ ]
+}

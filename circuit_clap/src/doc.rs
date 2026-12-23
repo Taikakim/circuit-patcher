@@ -152,7 +152,7 @@ impl Doc {
         if let Some(at) = at {
             self.layout.insert(id.clone(), at);
         }
-        self.patch.blocks.push(Instance { id, kind: kind.into(), knobs: Default::default() });
+        self.patch.blocks.push(Instance { id, kind: kind.into(), knobs: Default::default(), bom: Default::default() });
     }
 
     /// Kinds that can still be added (one output and at most one source of notes per patch).

@@ -3,16 +3,26 @@ mod basic;
 mod polivoks;
 
 use crate::block::{Block, BlockSpec};
+use crate::circuit::Circuit;
+use std::collections::BTreeMap;
 
-type Make = fn() -> Box<dyn Block>;
+enum Make {
+    /// equations written by hand
+    Fast(fn() -> Box<dyn Block>),
+    /// the parts list itself, run by the circuit solver
+    Parts,
+}
+use Make::*;
 
 const TABLE: &[(&str, &str, Make)] = &[
-    ("host", include_str!("../../blocks/host.json"), || Box::<basic::Host>::default()),
-    ("out", include_str!("../../blocks/out.json"), || Box::new(basic::Out)),
-    ("vco", include_str!("../../blocks/vco.json"), || Box::<basic::Vco>::default()),
-    ("env", include_str!("../../blocks/env.json"), || Box::<basic::Env>::default()),
-    ("vca", include_str!("../../blocks/vca.json"), || Box::new(basic::Vca)),
-    ("polivoks", include_str!("../../blocks/polivoks.json"), || Box::<polivoks::Polivoks>::default()),
+    ("host", include_str!("../../blocks/host.json"), Fast(|| Box::<basic::Host>::default())),
+    ("out", include_str!("../../blocks/out.json"), Fast(|| Box::new(basic::Out))),
+    ("vco", include_str!("../../blocks/vco.json"), Fast(|| Box::<basic::Vco>::default())),
+    ("env", include_str!("../../blocks/env.json"), Fast(|| Box::<basic::Env>::default())),
+    ("vca", include_str!("../../blocks/vca.json"), Fast(|| Box::new(basic::Vca))),
+    ("polivoks", include_str!("../../blocks/polivoks.json"), Fast(|| Box::<polivoks::Polivoks>::default())),
+    ("flt303", include_str!("../../circuits/flt303.json"), Parts),
+    ("polivoks_parts", include_str!("../../circuits/polivoks_parts.json"), Parts),
 ];
 
 pub fn kinds() -> impl Iterator<Item = &'static str> {
@@ -25,6 +35,12 @@ pub fn spec(kind: &str) -> Option<BlockSpec> {
     all.iter().find(|s| s.kind == kind).cloned()
 }
 
-pub fn create(kind: &str) -> Option<Box<dyn Block>> {
-    TABLE.iter().find(|t| t.0 == kind).map(|t| (t.2)())
+/// `bom` = part values changed from the block's own list.
+pub fn create(kind: &str, bom: &BTreeMap<String, String>) -> Result<Box<dyn Block>, String> {
+    let t = TABLE.iter().find(|t| t.0 == kind).ok_or_else(|| format!("unknown type '{kind}'"))?;
+    match &t.2 {
+        Parts => Ok(Box::new(Circuit::build(&spec(kind).unwrap(), bom)?)),
+        Fast(_) if !bom.is_empty() => Err("its parts cannot be changed: it runs on hand-written equations".into()),
+        Fast(f) => Ok(f()),
+    }
 }

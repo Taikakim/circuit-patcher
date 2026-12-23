@@ -1,0 +1,138 @@
+//! The circuit solver: against ngspice, by hand-checkable circuits, under abuse, and what it says about bad circuits.
+use circuit_engine::block::{Block, BlockSpec};
+use circuit_engine::circuit::Circuit;
+use circuit_engine::{blocks, Cable, Engine, Instance, Patch};
+use std::f64::consts::PI;
+
+fn spec(knobs: &str, parts: &str) -> BlockSpec {
+    serde_json::from_str(&format!(r#"{{"type":"t","what":"","inputs":[{{"id":"in","signal":"audio"}}],"outputs":[{{"id":"o","signal":"audio"}}],"knobs":[{knobs}],"parts":[{parts}]}}"#)).unwrap()
+}
+fn build(knobs: &str, parts: &str) -> Result<Circuit, String> {
+    Circuit::build(&spec(knobs, parts), &Default::default())
+}
+fn run(c: &mut Circuit, sr: f64, knobs: &[f64], n: usize, f: impl Fn(f64) -> f64) -> Vec<f64> {
+    c.prepare(sr);
+    let mut o = [0.0];
+    (0..n).map(|i| {
+        c.eval(&[f(i as f64 / sr)], knobs, &mut o);
+        c.commit();
+        o[0]
+    }).collect()
+}
+
+#[test]
+fn matches_ngspice() {
+    let cases: serde_json::Value = serde_json::from_str(include_str!("circuit_fixture.json")).unwrap();
+    for c in cases.as_array().unwrap() {
+        let s = blocks::spec(c["kind"].as_str().unwrap()).unwrap();
+        let knobs: Vec<f64> = s.knobs.iter().map(|k| c["knobs"][&k.id].as_f64().unwrap_or(k.default)).collect();
+        let list = |k: &str| c[k].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect::<Vec<_>>();
+        let (x, want) = (list("in"), list("out"));
+        let mut e = Circuit::build(&s, &Default::default()).unwrap();
+        e.prepare(c["sr"].as_f64().unwrap());
+        let (mut o, mut err, mut all) = ([0.0], 0.0, 0.0);
+        for (x, w) in x.iter().zip(&want) {
+            e.eval(&[*x, 0.0], &knobs, &mut o);
+            e.commit();
+            err += (o[0] - w).powi(2);
+            all += w * w;
+        }
+        println!("{} {}: {:.4} %", c["kind"], c["knobs"], 100.0 * f64::sqrt(err / all));
+        assert!(err / all < 0.001f64.powi(2) && e.failures() == 0);
+    }
+}
+
+#[test]
+fn a_filter_a_pot_and_a_diode_do_what_the_textbook_says() {
+    let mut c = build("", r#"{"ref":"R","kind":"res","value":"10k","nodes":["in","o"]},{"ref":"C","kind":"cap","value":"10n","nodes":["o","0"]}"#).unwrap();
+    let fc = 1.0 / (2.0 * PI * 1e4 * 1e-8);
+    let y = run(&mut c, 192e3, &[], 19_200, |t| (2.0 * PI * fc * t).sin());
+    let peak = y[10_000..].iter().fold(0.0f64, |a, b| a.max(b.abs()));
+    assert!((peak - 0.5f64.sqrt()).abs() < 1e-3, "{peak}");
+    let knob = r#"{"id":"k","min":0,"max":1,"default":0.5}"#;
+    let mut c = build(knob, r#"{"ref":"P","kind":"pot","value":"100k","nodes":["in","o","0"],"knob":"k","end":0.001},{"ref":"RL","kind":"res","value":"1meg","nodes":["o","0"]}"#).unwrap();
+    // the load pulls the middle of the pot down: 50k below in parallel with 1M
+    let low = 1.0 / (1.0 / 50e3 + 1.0 / 1e6);
+    let y = run(&mut c, 48e3, &[0.5], 3, |_| 10.0);
+    assert!((y[2] - 10.0 * low / (low + 50e3)).abs() < 1e-5, "{}", y[2]);
+    let mut c = build("", r#"{"ref":"R","kind":"res","value":"1k","nodes":["in","o"]},{"ref":"D","kind":"diode","value":"1N4148","nodes":["o","0"]}"#).unwrap();
+    let v = run(&mut c, 48e3, &[], 20, |_| 5.0)[19];
+    let i = 2.52e-9 * ((v / (1.752 * 0.0258649)).exp() - 1.0);
+    assert!((i - (5.0 - v) / 1e3).abs() < 1e-7 && (0.6..0.75).contains(&v), "{v} V, {i} A");
+}
+
+#[test]
+fn a_pnp_mirrors_an_npn() {
+    let amp = |kind: &str, rail: &str| format!(r#"{{"ref":"RB","kind":"res","value":"470k","nodes":["in","b"]}},{{"ref":"Q","kind":"{kind}","value":"2N3904","nodes":["o","b","0"]}},{{"ref":"RC","kind":"res","value":"4.7k","nodes":["{rail}","o"]}}"#);
+    let (mut n, mut p) = (build("", &amp("npn", "vp")).unwrap(), build("", &amp("pnp", "vn")).unwrap());
+    let (a, b) = (run(&mut n, 48e3, &[], 400, |t| 3.0 + (600.0 * t).sin()), run(&mut p, 48e3, &[], 400, |t| -3.0 - (600.0 * t).sin()));
+    assert!(a.iter().zip(&b).all(|(a, b)| (a + b).abs() < 1e-6) && a[100] > 0.1 && a[100] < 11.9, "{}", a[100]);
+}
+
+#[test]
+fn circuits_survive_full_scale_jumps_on_every_control() {
+    let mut bad = 0;
+    for kind in ["flt303", "polivoks_parts"] {
+        let s = blocks::spec(kind).unwrap();
+        for sr in [176.4e3, 384e3] {
+            let mut c = Circuit::build(&s, &Default::default()).unwrap();
+            c.prepare(sr);
+            let mut seed = 1u64;
+            let mut rnd = |a: f64, b: f64| {
+                seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                a + (b - a) * (seed >> 33) as f64 / (1u64 << 31) as f64
+            };
+            let mut worst = 0.0f64;
+            let (mut o, mut k): (_, Vec<f64>) = ([0.0], s.knobs.iter().map(|k| k.default).collect());
+            for n in 0..10_000 {
+                if n % 100 == 0 {
+                    k.iter_mut().zip(&s.knobs).for_each(|(v, k)| *v = k.from_unit(rnd(0.0, 1.0)));
+                }
+                c.eval(&[rnd(-10.0, 10.0), rnd(-5.0, 5.0)], &k, &mut o);
+                c.commit();
+                worst = worst.max(o[0].abs());
+                assert!(o[0].is_finite());
+            }
+            println!("{kind} at {sr}: {} of 10000 unsolved, {} cut up, {:.1} passes, peak {worst:.2} V", c.failures(), c.cut, c.passes as f64 / 1e4);
+            bad += c.failures() + (worst > 13.0) as u64;
+        }
+    }
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn other_parts_change_the_sound_without_a_jump() {
+    let patch = |bom: &[(&str, &str)]| Patch {
+        blocks: vec![
+            Instance { id: "o".into(), kind: "vco".into(), knobs: [("f0".to_string(), 110.0)].into(), bom: Default::default() },
+            Instance { id: "f".into(), kind: "flt303".into(), knobs: Default::default(), bom: bom.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect() },
+            Instance { id: "out".into(), kind: "out".into(), knobs: Default::default(), bom: Default::default() },
+        ],
+        cables: [("o.saw", "f.in"), ("f.out", "out.in")].map(|(a, b)| Cable { from: a.into(), to: b.into(), amount: 1.0 }).into(),
+    };
+    let mut old = Engine::build(&patch(&[]), 48e3, 4).unwrap();
+    let a: Vec<f64> = (0..9600).map(|_| old.process()).collect();
+    let mut new = Engine::build(&patch(&[("C18", "180n"), ("C26", "330n")]), 48e3, 4).unwrap();
+    assert!(new.adopt(&mut old));
+    let b: Vec<f64> = (0..9600).map(|_| new.process()).collect();
+    let steep = a[4800..].windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f64::max);
+    assert!((b[0] - a[9599]).abs() < 1.5 * steep, "jump {}", b[0] - a[9599]);
+    let rms = |v: &[f64]| (v.iter().map(|x| x * x).sum::<f64>() / v.len() as f64).sqrt();
+    assert!((rms(&b[4800..]) / rms(&a[4800..]) - 1.0).abs() > 0.05, "the new parts are not in use");
+    assert!(!new.taps(1).is_empty() && new.taps(0).is_empty());
+    let e = |bom: &[(&str, &str)]| Engine::build(&patch(bom), 48e3, 4).err().unwrap();
+    assert!(e(&[("C99", "1n")]).contains("C99") && e(&[("C18", "many")]).contains("C18") && e(&[("Q13", "BC999")]).contains("BC999"));
+}
+
+#[test]
+fn bad_circuits_are_refused_with_a_reason() {
+    let why = |k: &str, p: &str| build(k, p).err().unwrap_or_default();
+    let r = r#"{"ref":"R","kind":"res","value":"1k","nodes":["in","o"]}"#;
+    assert!(why("", r#"{"ref":"C1","kind":"cap","value":"1n","nodes":["in"]}"#).contains("C1: cap takes 2 nodes"));
+    assert!(why("", &format!(r#"{r},{r}"#)).contains("two parts"));
+    assert!(why("", &format!(r#"{r},{{"ref":"B","kind":"volts","value":"2*nowhere","nodes":["x"]}}"#)).contains("nowhere"));
+    assert!(why("", &format!(r#"{r},{{"ref":"B","kind":"volts","value":"2*(in","nodes":["x"]}}"#)).contains("expected ')'"));
+    assert!(why("", &format!(r#"{r},{{"ref":"B","kind":"volts","value":"1","nodes":["vp"]}}"#)).contains("vp"));
+    assert!(why("", &format!(r#"{r},{{"ref":"P","kind":"pot","value":"1k","nodes":["in","o","0"]}}"#)).contains("needs a knob"));
+    assert!(!why("", r#"{"ref":"I","kind":"amps","value":"1m","nodes":["o","0"]}"#).is_empty(), "a node with nothing that sets its voltage");
+}

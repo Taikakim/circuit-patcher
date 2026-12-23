@@ -173,7 +173,7 @@ fn editing_while_playing_is_smooth_and_allocates_nothing() {
     p.note_on(40, 1.0);
     let normal = steepest(&play(&mut p, &m, 12_000));
     let mut e = d.clone();
-    e.patch.blocks.push(Instance { id: "lfo".into(), kind: "vco".into(), knobs: [("f0".to_string(), 5.0)].into() });
+    e.patch.blocks.push(Instance { id: "lfo".into(), kind: "vco".into(), knobs: [("f0".to_string(), 5.0)].into(), bom: Default::default() });
     e.patch.cables.push(Cable { from: "lfo.tri".into(), to: "flt.cv".into(), amount: 0.1 });
     let mut gone = e.clone();
     gone.patch.blocks.retain(|b| b.id != "flt");

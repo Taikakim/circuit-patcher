@@ -18,6 +18,9 @@ pub struct Instance {
     pub kind: String,
     #[serde(default)]
     pub knobs: BTreeMap<String, f64>,
+    /// Parts changed from the block's own list, by reference: {"C18": "22n"}. Only for blocks run by the circuit solver.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bom: BTreeMap<String, String>,
 }
 
 /// Ends are "instance.port". Several cables into one input add up; `amount` is the attenuverter on the cable.

@@ -19,7 +19,7 @@ unsafe impl GlobalAlloc for Counting {
 static A: Counting = Counting;
 
 fn block(id: &str, kind: &str, knobs: &[(&str, f64)]) -> Instance {
-    Instance { id: id.into(), kind: kind.into(), knobs: knobs.iter().map(|(k, v)| (k.to_string(), *v)).collect() }
+    Instance { id: id.into(), kind: kind.into(), knobs: knobs.iter().map(|(k, v)| (k.to_string(), *v)).collect(), bom: Default::default() }
 }
 fn cable(from: &str, to: &str, amount: f64) -> Cable {
     Cable { from: from.into(), to: to.into(), amount }
@@ -33,7 +33,7 @@ fn polivoks_equals_the_python_model() {
     let cases: serde_json::Value = serde_json::from_str(include_str!("polivoks_v3_fixture.json")).unwrap();
     for c in cases.as_array().unwrap() {
         let g = |k: &str| c[k].as_f64().unwrap();
-        let mut b = circuit_engine::blocks::create("polivoks").unwrap();
+        let mut b = circuit_engine::blocks::create("polivoks", &Default::default()).unwrap();
         b.prepare(g("sr"));
         b.reset();
         let (knobs, want) = ([g("cv"), g("res"), 1.0, g("rail"), g("limiter")], c["lp"].as_array().unwrap());
@@ -58,7 +58,7 @@ fn trial_steps_do_not_change_the_state() {
         let s = circuit_engine::blocks::spec(kind).unwrap();
         let k: Vec<f64> = s.knobs.iter().map(|k| k.default).collect();
         let run = |extra: bool| {
-            let mut b = circuit_engine::blocks::create(kind).unwrap();
+            let mut b = circuit_engine::blocks::create(kind, &Default::default()).unwrap();
             b.prepare(96e3);
             b.reset();
             let mut o = vec![0.0; s.outputs.len()];
@@ -104,7 +104,7 @@ fn polivoks_solver_survives_abuse() {
     };
     for sr in [48e3, 192e3, 1536e3] {
         for lim in [0.0, 1.0] {
-            let mut b = circuit_engine::blocks::create("polivoks").unwrap();
+            let mut b = circuit_engine::blocks::create("polivoks", &Default::default()).unwrap();
             b.prepare(sr);
             b.reset();
             let (mut o, mut k) = ([0.0; 3], [0.0, 0.5, 1.0, 10.5, lim]);

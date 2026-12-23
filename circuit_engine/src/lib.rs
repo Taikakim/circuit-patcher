@@ -6,6 +6,7 @@
 //! op-amp stage, or later a solver for an arbitrary netlist. All signals are volts, f64.
 pub mod block;
 pub mod blocks;
+pub mod circuit;
 pub mod engine;
 pub mod patch;
 
