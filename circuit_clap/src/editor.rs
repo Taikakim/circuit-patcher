@@ -1,9 +1,12 @@
-//! The window: patch menu, macro bank, every block's knobs, and the cables as a list. The drawn patch view comes later; it can
-//! edit the same `Doc` through the same `commit`.
-use crate::doc::{self, cable_range, Doc, Target, MACROS};
+//! The window: patch menu, undo, and the patch either drawn (`canvas`) or as lists. Both edit the same `Doc`; `commit` is the
+//! only way an edit gets out.
+#[path = "canvas.rs"]
+mod canvas;
+
+use crate::doc::{self, Doc, Target, MACROS};
 use crate::player::{Parcel, Rig};
 use crate::{PatcherParams, Shared};
-use circuit_engine::{block::Knob, blocks, Cable, Instance};
+use circuit_engine::{block::Knob, blocks};
 use nih_plug::prelude::*;
 use nih_plug_egui::egui::{self, Color32, RichText, Ui};
 use nih_plug_egui::{create_egui_editor, resizable_window::ResizableWindow};
@@ -22,6 +25,10 @@ struct View {
     save_as: Option<String>,
     from: String,
     to: String,
+    as_list: bool,
+    canvas: canvas::State,
+    undo: Vec<Doc>,
+    in_gesture: bool, // everything done during one press of the mouse button is one undo step
 }
 
 pub fn create(params: Arc<PatcherParams>, shared: Arc<Shared>) -> Option<Box<dyn Editor>> {
@@ -44,28 +51,41 @@ pub fn create(params: Arc<PatcherParams>, shared: Arc<Shared>) -> Option<Box<dyn
 fn frame(ui: &mut Ui, view: &mut View, p: &PatcherParams, shared: &Shared, setter: &ParamSetter) {
     let before = p.doc.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let mut d = before.clone();
-    draw(ui, &mut d, view, p, shared, setter);
-    if d != before {
-        commit(d, p, shared);
-    }
-}
-
-/// Keep an edit only if it can be played, and hand it to the audio side.
-fn commit(mut d: Doc, p: &PatcherParams, shared: &Shared) {
-    d.prune();
-    let running = f32::from_bits(shared.sample_rate.load(Relaxed)) as f64;
-    let rig = Rig::build(&d, if running > 0.0 { running } else { 48e3 });
-    let mut error = shared.error.lock().unwrap_or_else(|e| e.into_inner());
-    match rig {
-        Ok(rig) => {
-            error.clear();
-            *p.doc.lock().unwrap_or_else(|e| e.into_inner()) = d;
-            if running > 0.0 {
-                shared.tx.lock().unwrap_or_else(|e| e.into_inner()).write(Parcel(Some(Box::new(rig))));
+    let undone = draw(ui, &mut d, view, p, shared, setter);
+    let held = ui.input(|i| i.pointer.any_down());
+    if d != before && commit(d, &before, p, shared) && !undone {
+        if !view.in_gesture {
+            let mut old = before;
+            old.bake(&p.positions());
+            view.undo.push(old);
+            if view.undo.len() > 100 {
+                view.undo.remove(0);
             }
         }
-        Err(e) => *error = e,
+        view.in_gesture = held;
     }
+    view.in_gesture &= held;
+}
+
+/// Keep an edit only if it can be played, and hand it to the audio side. Moving blocks around does not concern the audio.
+fn commit(mut d: Doc, before: &Doc, p: &PatcherParams, shared: &Shared) -> bool {
+    d.prune();
+    let running = f32::from_bits(shared.sample_rate.load(Relaxed)) as f64;
+    let silent = Doc { layout: before.layout.clone(), name: before.name.clone(), ..d.clone() } == *before;
+    let mut error = shared.error.lock().unwrap_or_else(|e| e.into_inner());
+    if !silent {
+        match Rig::build(&d, if running > 0.0 { running } else { 48e3 }) {
+            Ok(rig) if running > 0.0 => shared.tx.lock().unwrap_or_else(|e| e.into_inner()).write(Parcel(Some(Box::new(rig)))),
+            Ok(_) => {}
+            Err(e) => {
+                *error = e;
+                return false;
+            }
+        }
+        error.clear();
+    }
+    *p.doc.lock().unwrap_or_else(|e| e.into_inner()) = d;
+    true
 }
 
 fn turn(setter: &ParamSetter, p: &FloatParam, v: f32) {
@@ -83,7 +103,9 @@ fn open(d: &mut Doc, new: Doc, p: &PatcherParams, setter: &ParamSetter) {
     *d = new;
 }
 
-fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &Shared, setter: &ParamSetter) {
+/// Returns true if the change it made was an undo.
+fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &Shared, setter: &ParamSetter) -> bool {
+    let mut undone = false;
     ui.horizontal(|ui| {
         ui.label(RichText::new("CIRCUIT PATCHER").strong().color(ACCENT));
         ui.menu_button(format!("{}  v", d.name), |ui| {
@@ -100,6 +122,18 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
         if ui.button("Save as...").clicked() {
             view.save_as = Some(d.name.clone());
         }
+        if ui.add_enabled(!view.undo.is_empty(), egui::Button::new("Undo")).clicked() {
+            let old = view.undo.pop().unwrap();
+            if old.macros != d.macros || old.name != d.name {
+                open(d, old, p, setter); // the macros meant something else then: put them back too
+            } else {
+                *d = old;
+            }
+            undone = true;
+        }
+        ui.menu_button("+ block", |ui| add_menu(ui, d, None));
+        ui.selectable_value(&mut view.as_list, false, "Patch");
+        ui.selectable_value(&mut view.as_list, true, "List");
         ui.checkbox(&mut d.high_quality, "High quality").on_hover_text("Twice the internal sample rate, about twice the CPU");
         ui.label("Volume");
         ui.add(nih_plug_egui::widgets::ParamSlider::for_param(&p.volume, setter).with_width(90.0));
@@ -136,11 +170,55 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
         ui.label(RichText::new(error).color(WARN));
     }
     ui.separator();
+    if !view.as_list {
+        canvas::show(ui, d, &mut view.canvas, p, setter);
+        return undone;
+    }
     egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         blocks_ui(ui, d, p, setter);
         ui.separator();
         cables_ui(ui, d, view, p, setter);
     });
+    undone
+}
+
+fn add_menu(ui: &mut Ui, d: &mut Doc, at: Option<[f32; 2]>) {
+    for kind in d.addable().collect::<Vec<_>>() {
+        let what = blocks::spec(kind).map(|s| s.what).unwrap_or_default();
+        if ui.button(kind).on_hover_text(what).clicked() {
+            d.add_block(kind, at);
+            ui.close_menu();
+        }
+    }
+}
+
+/// Put a value on a macro or take it off. `v` is what it is now, so the sound stays put.
+fn macro_menu(ui: &mut Ui, d: &mut Doc, t: &Target, k: &Knob, v: f64, p: &PatcherParams, setter: &ParamSetter) {
+    let on = d.macros.iter().position(|m| m.as_ref() == Some(t));
+    let mut to = None;
+    if on.is_some() && ui.button("no macro").clicked() {
+        to = Some(None);
+    }
+    for m in 0..MACROS {
+        if d.macros[m].is_none() && ui.button(format!("Macro {}", m + 1)).clicked() {
+            to = Some(Some(m));
+        }
+    }
+    if let Some(to) = to {
+        if let Some(on) = on {
+            d.macros[on] = None;
+        }
+        if let Some(m) = to {
+            d.macros[m] = Some(t.clone());
+            turn(setter, &p.macros[m].pos, k.to_unit(v) as f32);
+        }
+        d.set(t, v);
+        ui.close_menu();
+    }
+}
+
+fn number(v: f64) -> String {
+    if v.abs() < 10.0 { format!("{v:.3}") } else { format!("{v:.1}") }
 }
 
 fn blocks_ui(ui: &mut Ui, d: &mut Doc, p: &PatcherParams, setter: &ParamSetter) {
@@ -162,10 +240,7 @@ fn blocks_ui(ui: &mut Ui, d: &mut Doc, p: &PatcherParams, setter: &ParamSetter) 
                     });
                     for k in &spec.knobs {
                         let t = Target::Knob { block: id.clone(), knob: k.id.clone() };
-                        let stored = d.patch.blocks[i].knobs.get(&k.id).copied().unwrap_or(k.default);
-                        if let Some(v) = row(ui, d, &t, k, stored, &k.id, p, setter) {
-                            d.patch.blocks[i].knobs.insert(k.id.clone(), v);
-                        }
+                        row(ui, d, &t, &k.id, p, setter);
                     }
                 });
             });
@@ -174,59 +249,29 @@ fn blocks_ui(ui: &mut Ui, d: &mut Doc, p: &PatcherParams, setter: &ParamSetter) 
     if let Some(i) = remove {
         d.patch.blocks.remove(i);
     }
-    ui.menu_button("+ block", |ui| {
-        for kind in blocks::kinds().filter(|k| *k != "out") {
-            if kind == "host" && d.patch.blocks.iter().any(|b| b.kind == "host") {
-                continue;
-            }
-            if ui.button(kind).clicked() {
-                let id = (1..).map(|n| format!("{kind}{n}")).find(|id| d.patch.blocks.iter().all(|b| &b.id != id)).unwrap();
-                d.patch.blocks.push(Instance { id, kind: kind.into(), knobs: Default::default() });
-                ui.close_menu();
-            }
-        }
-    });
 }
 
-/// One value: slider plus the macro it hangs on. A value on a macro moves that macro. Returns a new value for the patch.
-#[allow(clippy::too_many_arguments)]
-fn row(ui: &mut Ui, d: &mut Doc, t: &Target, k: &Knob, stored: f64, label: &str, p: &PatcherParams, setter: &ParamSetter) -> Option<f64> {
+/// One value: slider plus the macro it hangs on. A value on a macro moves that macro.
+fn row(ui: &mut Ui, d: &mut Doc, t: &Target, label: &str, p: &PatcherParams, setter: &ParamSetter) {
+    let Some((k, stored)) = d.lookup(t) else { return };
     let on = d.macros.iter().position(|m| m.as_ref() == Some(t));
     let mut v = on.map_or(stored, |m| k.from_unit(p.macros[m].pos.value() as f64));
-    let mut out = None;
     ui.horizontal(|ui| {
         let slider = egui::Slider::new(&mut v, k.min..=k.max)
             .logarithmic(k.log)
             // egui's own rounding would count as an edit on every frame and fight the host's automation
             .clamping(egui::SliderClamping::Edits)
-            .custom_formatter(|v, _| if v.abs() < 10.0 { format!("{v:.3}") } else { format!("{v:.1}") })
+            .custom_formatter(|v, _| number(v))
             .text(label);
         if ui.add(slider).changed() {
             match on {
                 Some(m) => turn(setter, &p.macros[m].pos, k.to_unit(v) as f32),
-                None => out = Some(v),
+                None => d.set(t, v),
             }
         }
         let name = on.map_or("-".into(), |m| format!("M{}", m + 1));
-        ui.menu_button(RichText::new(name).color(if on.is_some() { ACCENT } else { Color32::GRAY }), |ui| {
-            if on.is_some() && ui.button("no macro").clicked() {
-                d.macros.iter_mut().filter(|m| m.as_ref() == Some(t)).for_each(|m| *m = None);
-                out = Some(v); // keep the sound where the macro left it
-                ui.close_menu();
-            }
-            for m in 0..MACROS {
-                let free = d.macros[m].is_none();
-                if free && ui.button(format!("Macro {}", m + 1)).clicked() {
-                    d.macros.iter_mut().filter(|m| m.as_ref() == Some(t)).for_each(|m| *m = None);
-                    d.macros[m] = Some(t.clone());
-                    turn(setter, &p.macros[m].pos, k.to_unit(v) as f32);
-                    out = Some(v);
-                    ui.close_menu();
-                }
-            }
-        });
+        ui.menu_button(RichText::new(name).color(if on.is_some() { ACCENT } else { Color32::GRAY }), |ui| macro_menu(ui, d, t, &k, v, p, setter));
     });
-    out
 }
 
 fn cables_ui(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, setter: &ParamSetter) {
@@ -240,9 +285,7 @@ fn cables_ui(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, sette
                     remove = Some(i);
                 }
                 let t = Target::Cable { from: c.from.clone(), to: c.to.clone() };
-                if let Some(v) = row(ui, d, &t, &cable_range(), c.amount, &format!("{}  >  {}", c.from, c.to), p, setter) {
-                    d.patch.cables[i].amount = v;
-                }
+                row(ui, d, &t, &format!("{}  >  {}", c.from, c.to), p, setter);
             });
         });
     }
@@ -269,7 +312,7 @@ fn cables_ui(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, sette
         let new = !d.patch.cables.iter().any(|c| c.from == view.from && c.to == view.to);
         let ready = new && !view.from.is_empty() && !view.to.is_empty();
         if ui.add_enabled(ready, egui::Button::new("+ cable")).clicked() {
-            d.patch.cables.push(Cable { from: view.from.clone(), to: view.to.clone(), amount: 0.2 });
+            d.connect(&view.from, &view.to);
         }
     });
 }

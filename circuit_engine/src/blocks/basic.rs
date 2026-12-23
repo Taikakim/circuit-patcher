@@ -1,18 +1,33 @@
 //! The plain modules around the filters. Ideal behaviour, not circuit models (yet).
 use crate::block::Block;
 
-/// The host's notes, with portamento: an RC slide like the TB-303's (tau = the glide knob; the 303 has 22 ms).
-/// Legato-only glide needs the gate to have stayed high since the previous note.
+/// The host's notes, with portamento. A glide takes the same time whatever the interval. Its shape bends the straight line:
+/// -1 exponential (starts slowly, speeds up), 0 linear, +1 logarithmic (fast, then settles). +1 at 0.11 s is the TB-303's slide
+/// (RC, tau 22 ms). Unless `always` is on, only tied notes glide: the gate must have stayed high since the previous note.
 #[derive(Default)]
 pub struct Host {
     dt: f64,
     note: (f64, f64, bool, f64), // pitch, bend, gate, velocity
-    v: f64,
+    glide: Glide,
     gate: bool,
     played: bool,
-    trial: f64,
+    trial: Glide,
 }
-const NO_GLIDE: f64 = 0.0005; // the knob's lowest setting switches it off
+#[derive(Default, Clone, Copy)]
+struct Glide {
+    from: f64,
+    to: f64,
+    x: f64, // progress 0..1
+    v: f64,
+}
+const NO_GLIDE: f64 = 0.001; // the knob's lowest setting switches it off
+const BEND: f64 = 5.0; // at +-1 the curve spans five time constants
+
+/// 0..1 -> 0..1 through (e^kx - 1) / (e^k - 1); always hits both ends, never overshoots, and is x itself at k = 0.
+pub fn glide_curve(x: f64, shape: f64) -> f64 {
+    let k = -BEND * shape;
+    if k.abs() < 1e-6 { x } else { (k * x).exp_m1() / k.exp_m1() }
+}
 
 impl Block for Host {
     fn prepare(&mut self, sr: f64) {
@@ -26,15 +41,29 @@ impl Block for Host {
     }
     fn eval(&mut self, _: &[f64], k: &[f64], o: &mut [f64]) {
         let (pitch, bend, gate, velocity) = self.note;
-        let tied = gate && self.gate;
-        let slide = k[0] > NO_GLIDE * 1.001 && self.played && (tied || k[1] > 0.5);
-        self.trial = if slide { pitch + (self.v - pitch) * (-self.dt / k[0]).exp() } else { pitch };
-        o[0] = self.trial + bend;
+        let (time, shape, always) = (k[0], k[1], k[2] > 0.5);
+        let mut g = self.glide;
+        let struck = gate && !self.gate;
+        if pitch != g.to || struck {
+            if self.played && time > NO_GLIDE * 1.001 && (always || (gate && self.gate)) {
+                if pitch != g.to {
+                    g = Glide { from: g.v, to: pitch, x: 0.0, v: g.v };
+                }
+            } else {
+                g = Glide { from: pitch, to: pitch, x: 1.0, v: pitch };
+            }
+        }
+        if g.x < 1.0 {
+            g.x = (g.x + self.dt / time).min(1.0);
+            g.v = g.from + (g.to - g.from) * glide_curve(g.x, shape);
+        }
+        self.trial = g;
+        o[0] = g.v + bend;
         o[1] = if gate { 5.0 } else { 0.0 };
         o[2] = velocity;
     }
     fn commit(&mut self) {
-        self.v = self.trial;
+        self.glide = self.trial;
         self.gate = self.note.2;
         self.played |= self.gate;
     }

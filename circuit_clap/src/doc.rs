@@ -1,7 +1,10 @@
 //! What the project and preset files store: the patch, what the macro knobs turn, and the quality setting.
-use circuit_engine::{block::Knob, blocks, Patch};
+use circuit_engine::{
+    block::{BlockSpec, Knob},
+    blocks, Cable, Instance, Patch,
+};
 use serde::{Deserialize, Serialize};
-use std::{fs, io, path::PathBuf};
+use std::{collections::BTreeMap, fs, io, path::PathBuf};
 
 pub const MACROS: usize = 16;
 
@@ -15,6 +18,9 @@ pub struct Doc {
     /// Twice the internal sample rate, about twice the CPU.
     #[serde(default)]
     pub high_quality: bool,
+    /// Where each block sits in the drawn view.
+    #[serde(default)]
+    pub layout: BTreeMap<String, [f32; 2]>,
 }
 
 /// Something a macro knob can turn.
@@ -41,6 +47,21 @@ impl Default for Doc {
     }
 }
 
+pub const CELL: [f32; 2] = [50.0, 54.0];
+pub const HEAD: f32 = 24.0;
+pub const JACK: f32 = 18.0;
+
+pub fn columns(knobs: usize) -> usize {
+    if knobs <= 3 { knobs.max(1) } else { knobs.div_ceil(2) }
+}
+
+/// Size of a block's panel in the drawn view: title, knobs, then jacks (inputs left, outputs right).
+pub fn panel_size(s: &BlockSpec) -> [f32; 2] {
+    let c = columns(s.knobs.len());
+    let rows = s.knobs.len().div_ceil(c);
+    [(c as f32 * CELL[0] + 16.0).max(120.0), HEAD + rows as f32 * CELL[1] + s.inputs.len().max(s.outputs.len()) as f32 * JACK + 8.0]
+}
+
 /// Cable amounts are knobs too.
 pub fn cable_range() -> Knob {
     Knob { id: "amount".into(), min: -1.0, max: 1.0, default: 1.0, log: false, switch: false }
@@ -49,7 +70,7 @@ pub fn cable_range() -> Knob {
 impl Doc {
     pub fn parse(s: &str) -> Result<Doc, String> {
         let mut d: Doc = serde_json::from_str(s).map_err(|e| e.to_string())?;
-        d.macros.resize(MACROS, None);
+        d.tidy();
         Ok(d)
     }
 
@@ -82,16 +103,110 @@ impl Doc {
         for (t, &u) in self.macros.clone().iter().zip(positions) {
             let Some((t, (k, _))) = t.as_ref().and_then(|t| Some((t, self.lookup(t)?))) else { continue };
             let v = k.from_unit(u as f64);
-            match t {
-                Target::Knob { block, knob } => {
-                    self.patch.blocks.iter_mut().filter(|b| &b.id == block).for_each(|b| {
-                        b.knobs.insert(knob.clone(), v);
-                    });
-                }
-                Target::Cable { from, to } => {
-                    self.patch.cables.iter_mut().filter(|c| &c.from == from && &c.to == to).for_each(|c| c.amount = v);
+            self.set(t, v);
+        }
+    }
+
+    pub fn set(&mut self, t: &Target, v: f64) {
+        match t {
+            Target::Knob { block, knob } => {
+                self.patch.blocks.iter_mut().filter(|b| &b.id == block).for_each(|b| {
+                    b.knobs.insert(knob.clone(), v);
+                });
+            }
+            Target::Cable { from, to } => {
+                self.patch.cables.iter_mut().filter(|c| &c.from == from && &c.to == to).for_each(|c| c.amount = v);
+            }
+        }
+    }
+
+    fn signal(&self, end: &str, output: bool) -> Option<String> {
+        let (id, port) = end.split_once('.')?;
+        let s = blocks::spec(&self.patch.blocks.iter().find(|b| b.id == id)?.kind)?;
+        Some(if output { s.outputs } else { s.inputs }.into_iter().find(|p| p.id == port)?.signal)
+    }
+
+    /// Plug in a cable, unless it is there already. Audio into a control input starts low: 5 V would be 5 octaves.
+    pub fn connect(&mut self, from: &str, to: &str) {
+        if self.patch.cables.iter().any(|c| c.from == from && c.to == to) {
+            return;
+        }
+        let loud = |s: Option<String>| s.is_some_and(|s| s == "audio" || s == "node");
+        let amount = if loud(self.signal(from, true)) && !loud(self.signal(to, false)) { 0.2 } else { 1.0 };
+        self.patch.cables.push(Cable { from: from.into(), to: to.into(), amount });
+    }
+
+    /// Move a cable's far end to another input; its amount and macro go along.
+    pub fn replug(&mut self, cable: usize, to: &str) {
+        let c = self.patch.cables[cable].clone();
+        if self.patch.cables.iter().any(|o| o.from == c.from && o.to == to) {
+            return;
+        }
+        let (old, new) = (Target::Cable { from: c.from.clone(), to: c.to }, Target::Cable { from: c.from, to: to.into() });
+        self.macros.iter_mut().flatten().filter(|m| **m == old).for_each(|m| *m = new.clone());
+        self.patch.cables[cable].to = to.into();
+    }
+
+    pub fn add_block(&mut self, kind: &str, at: Option<[f32; 2]>) {
+        let id = (1..).map(|n| format!("{kind}{n}")).find(|id| self.patch.blocks.iter().all(|b| &b.id != id)).unwrap();
+        if let Some(at) = at {
+            self.layout.insert(id.clone(), at);
+        }
+        self.patch.blocks.push(Instance { id, kind: kind.into(), knobs: Default::default() });
+    }
+
+    /// Kinds that can still be added (one output and at most one source of notes per patch).
+    pub fn addable(&self) -> impl Iterator<Item = &'static str> + '_ {
+        blocks::kinds().filter(|k| *k != "out" && (*k != "host" || self.patch.blocks.iter().all(|b| b.kind != "host")))
+    }
+
+    /// Fill in what an older or hand-written file leaves out.
+    pub fn tidy(&mut self) {
+        self.macros.resize(MACROS, None);
+        self.place();
+    }
+
+    /// Give every block without a position one: signal flow left to right, or below the rest if others are placed already.
+    pub fn place(&mut self) {
+        let size = |b: &Instance| blocks::spec(&b.kind).map_or([120.0, 60.0], |s| panel_size(&s));
+        let all = &self.patch.blocks;
+        let bottom = all.iter().filter_map(|b| Some(self.layout.get(&b.id)?[1] + size(b)[1])).fold(None, |m: Option<f32>, v| Some(m.map_or(v, |m| m.max(v))));
+        if let Some(mut y) = bottom {
+            for b in all.iter().filter(|b| !self.layout.contains_key(&b.id)).cloned().collect::<Vec<_>>() {
+                self.layout.insert(b.id.clone(), [20.0, y + 30.0]);
+                y += 30.0 + size(&b)[1];
+            }
+            return;
+        }
+        let at = |end: &str| all.iter().position(|b| Some(b.id.as_str()) == end.split_once('.').map(|e| e.0));
+        let edges: Vec<(usize, usize)> = self.patch.cables.iter().filter_map(|c| Some((at(&c.from)?, at(&c.to)?))).collect();
+        let n = all.len();
+        let mut reach = vec![false; n * n];
+        edges.iter().for_each(|&(a, b)| reach[a * n + b] = true);
+        for k in 0..n {
+            for i in 0..n {
+                for j in 0..n {
+                    reach[i * n + j] |= reach[i * n + k] && reach[k * n + j];
                 }
             }
+        }
+        let looped = |a: usize, b: usize| reach[a * n + b] && reach[b * n + a]; // these share a column
+        let mut column = vec![0usize; n];
+        for _ in 0..n {
+            for &(a, b) in &edges {
+                let c = if looped(a, b) { column[a] } else { column[a] + 1 };
+                column[b] = column[b].max(c);
+            }
+        }
+        let mut x = 20.0;
+        for c in 0..=column.iter().copied().max().unwrap_or(0) {
+            let (mut y, mut wide) = (20.0, 0.0f32);
+            for (b, _) in all.iter().zip(&column).filter(|(_, k)| **k == c) {
+                self.layout.insert(b.id.clone(), [x, y]);
+                y += size(b)[1] + 40.0;
+                wide = wide.max(size(b)[0]);
+            }
+            x += wide + 50.0;
         }
     }
 
@@ -105,6 +220,8 @@ impl Doc {
                 self.macros[i] = None;
             }
         }
+        self.layout.retain(|id, _| self.patch.blocks.iter().any(|b| &b.id == id));
+        self.place();
     }
 }
 

@@ -36,7 +36,7 @@ impl Default for PatcherParams {
         let doc = Doc::default();
         let pos = doc.macro_positions();
         PatcherParams {
-            editor: EguiState::from_size(900, 640),
+            editor: EguiState::from_size(1000, 660),
             volume: FloatParam::new("Volume", 6.0, FloatRange::Linear { min: -60.0, max: 24.0 })
                 .with_unit(" dB")
                 .with_smoother(SmoothingStyle::Linear(10.0))
@@ -106,7 +106,7 @@ impl Plugin for Patcher {
         self.shared.sample_rate.store(config.sample_rate.to_bits(), Relaxed);
         let rig = {
             let mut doc = self.params.doc.lock().unwrap_or_else(|e| e.into_inner());
-            doc.macros.resize(MACROS, None);
+            doc.tidy();
             Rig::build(&doc, config.sample_rate as f64)
         };
         // A patch we cannot build stays stored and visible, and plays silence.

@@ -20,8 +20,9 @@ pub fn kinds() -> impl Iterator<Item = &'static str> {
 }
 
 pub fn spec(kind: &str) -> Option<BlockSpec> {
-    let t = TABLE.iter().find(|t| t.0 == kind)?;
-    Some(serde_json::from_str(t.1).unwrap_or_else(|e| panic!("blocks/{kind}.json: {e}")))
+    static ALL: std::sync::OnceLock<Vec<BlockSpec>> = std::sync::OnceLock::new();
+    let all = ALL.get_or_init(|| TABLE.iter().map(|t| serde_json::from_str(t.1).unwrap_or_else(|e| panic!("blocks/{}.json: {e}", t.0))).collect());
+    all.iter().find(|s| s.kind == kind).cloned()
 }
 
 pub fn create(kind: &str) -> Option<Box<dyn Block>> {

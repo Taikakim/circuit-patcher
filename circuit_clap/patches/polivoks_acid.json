@@ -6,7 +6,8 @@
     "id": "keys",
     "type": "host",
     "knobs": {
-     "glide": 0.022
+     "glide": 0.11,
+     "shape": 1.0
     }
    },
    {
@@ -133,6 +134,12 @@
    "knob": {
     "block": "keys",
     "knob": "glide"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "shape"
    }
   }
  ]

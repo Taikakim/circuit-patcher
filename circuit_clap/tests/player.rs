@@ -80,37 +80,67 @@ fn repeated_note_restarts_the_envelope_and_legato_does_not() {
     }
 }
 
-/// Pitch in semitones, seen at the output: 0.1 per volt.
-fn pitch_doc(glide: f64, always: f64) -> Doc {
+/// Pitch at the output: 0.1 per volt.
+fn pitch_doc(glide: f64, shape: f64, always: f64) -> Doc {
     let mut d = gate_doc();
     d.patch.blocks.retain(|b| b.id != "e");
-    d.patch.blocks[0].knobs = [("glide".to_string(), glide), ("always".to_string(), always)].into();
+    d.patch.blocks[0].knobs = [("glide", glide), ("shape", shape), ("always", always)].map(|(k, v)| (k.to_string(), v)).into();
     d.patch.cables = vec![Cable { from: "k.pitch".into(), to: "out.in".into(), amount: 1.0 }];
+    d.prune();
     d
+}
+fn semitones(v: f32) -> f64 {
+    v as f64 * 120.0 - 12.0 // relative to note 45
 }
 
 #[test]
-fn portamento_slides_tied_notes_like_a_303_and_always_when_asked() {
-    // (glide, always, tied) -> semitones covered of 12 after one time constant
-    for (glide, always, tied, want) in [(0.022, 0.0, true, 7.585), (0.022, 0.0, false, 12.0), (0.022, 1.0, false, 7.585), (0.0005, 0.0, true, 12.0), (0.0005, 1.0, false, 12.0)] {
-        let d = pitch_doc(glide, always);
-        let ((mut p, _tx), m) = (start(&d, 48e3), [0.5; MACROS]);
-        let st = |v: f32| v as f64 * 10.0 * 12.0;
+fn portamento_glides_tied_notes_in_the_chosen_shape() {
+    let m = [0.5; MACROS];
+    let rc = |t: f64| 12.0 * (1.0 - (-t / 0.022).exp()); // the TB-303's
+    // (glide, shape, always, tied) -> semitones of 12 covered after 1/4, 1/2 and all of the glide time
+    let cases: [(f64, f64, f64, bool, [f64; 3]); 7] = [
+        (0.11, 0.0, 0.0, true, [3.0, 6.0, 12.0]),
+        (0.11, 1.0, 0.0, true, [rc(0.0275), rc(0.055), 12.0]),
+        (0.11, -1.0, 0.0, true, [12.0 - rc(0.0825), 12.0 - rc(0.055), 12.0]), // the same curve backwards
+        (0.4, 0.0, 0.0, true, [3.0, 6.0, 12.0]),
+        (0.11, 0.0, 0.0, false, [12.0; 3]),
+        (0.11, 0.0, 1.0, false, [3.0, 6.0, 12.0]),
+        (0.001, 1.0, 1.0, true, [12.0; 3]),
+    ];
+    for (glide, shape, always, tied, want) in cases {
+        let (mut p, _tx) = start(&pitch_doc(glide, shape, always), 48e3);
         p.note_on(45, 1.0);
         let first = play(&mut p, &m, 4800);
-        assert!((st(first[60]) - 12.0).abs() < 0.05, "the very first note must not slide: {}", st(first[60]));
+        assert!(semitones(first[60]).abs() < 0.05, "the very first note must not glide");
         if !tied {
             p.note_off(45);
             play(&mut p, &m, 480);
         }
         p.note_on(57, 1.0);
-        let v = play(&mut p, &m, 4800);
-        let got = st(v[(0.022 * 48e3) as usize + 24]) - 12.0; // 24 samples = output filter delay
-        println!("glide {glide} always {always} tied {tied}: {got:.2} st");
-        assert!((got - want).abs() < 0.05, "{got} instead of {want}");
+        let v = play(&mut p, &m, 24_000);
+        let got = [0.25, 0.5, 1.0].map(|x| semitones(v[(x * glide.max(0.01) * 48e3) as usize + 24])); // 24 = output filter delay
+        println!("glide {glide} shape {shape} always {always} tied {tied}: {got:.2?}");
+        for (g, w) in got.iter().zip(want) {
+            assert!((g - w).abs() < 0.1, "{got:?} instead of {want:?}");
+        }
+        assert!(v[60..].windows(2).all(|w| w[1] >= w[0] - 1e-4), "must never turn back or overshoot");
         p.bend(2.0);
-        assert!((st(*play(&mut p, &m, 100).last().unwrap()) - st(v[4799]) - 2.0).abs() < 0.2, "bend must not glide");
+        assert!((semitones(*play(&mut p, &m, 100).last().unwrap()) - 14.0).abs() < 0.05, "bend must not glide");
     }
+}
+
+#[test]
+fn a_new_note_in_the_middle_of_a_glide_starts_from_where_the_pitch_is() {
+    let (m, (mut p, _tx)) = ([0.5; MACROS], start(&pitch_doc(0.1, 0.0, 0.0), 48e3));
+    p.note_on(45, 1.0);
+    play(&mut p, &m, 4800);
+    p.note_on(57, 1.0);
+    let a = play(&mut p, &m, 2400);
+    p.note_on(45, 1.0);
+    let b = play(&mut p, &m, 9600);
+    let all: Vec<f32> = a.into_iter().chain(b).collect();
+    assert!(steepest(&all) * 120.0 < 0.01, "the pitch jumped by {} st", steepest(&all) * 120.0);
+    assert!(semitones(*all.last().unwrap()).abs() < 0.05);
 }
 
 /// Turning a macro must sound like a patch with that value stored in it. (Calm patch: a self-oscillating one never repeats.)
@@ -179,6 +209,10 @@ fn stored_patches_round_trip_and_bad_ones_say_why() {
             assert!((x.unwrap_or(0.0) - y.unwrap_or(0.0)).abs() < 1e-5);
         }
     }
+    // a file from before the drawn view, without positions
+    let mut old: serde_json::Value = serde_json::to_value(Doc::default()).unwrap();
+    old.as_object_mut().unwrap().remove("layout");
+    assert_eq!(Doc::parse(&old.to_string()).unwrap(), Doc::default());
     assert!(Doc::parse("{}").is_err());
     let mut d = Doc::default();
     d.macros[15] = Some(Target::Knob { block: "nope".into(), knob: "x".into() });
