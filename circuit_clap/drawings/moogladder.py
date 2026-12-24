@@ -88,19 +88,19 @@ p.zone("Output level", "amber", [100, 290], [[60, 300, 420, 110]],
 for n, x, y in (("u3o", 325, 122), ("ob", 700, 158), ("u3p", 345, 348)):
     p.read(n, x, y)
 
-p = Page("Cutoff control", INSPECTOR, cutoff=[35, 115], cv1_amount=[35, 220], low_freq=[420, 85], voct_trim=[525, 385])
+p = Page("Cutoff control", INSPECTOR, cutoff=[35, 115], cv1_amount=[35, 220], cv2_amount=[35, 350], low_freq=[420, 85], voct_trim=[525, 385])
 p.put("R34", 120, 60); p.name("vp15", "R34.0"); p.put("P4", 120, 115); p.wire("p4t", "R34.1", "P4.0"); p.ground("P4.2")
 p.put("R10", 230, 115, "t"); p.wire("p4w", "P4.1", "R10.0")
 p.put("P3", 120, 220); p.name("cv1", "P3.0"); p.ground("P3.2"); p.put("R7", 230, 220, "t"); p.wire("p3w", "P3.1", "R7.0")
-p.put("R8", 230, 290, "t"); p.name("voct", "R8.0", "left"); p.put("R9", 230, 340, "t"); p.name("cv2", "R9.0", "left")
-p.wire("bus", "R10.1", (320, 115), (320, 340), "R9.1"); p.wire("bus", "R7.1", (320, 220)); p.wire("bus", "R8.1", (320, 290))
+p.put("R8", 230, 290, "t"); p.name("voct", "R8.0", "left"); p.put("P6", 120, 350); p.name("cv2", "P6.0"); p.ground("P6.2"); p.put("R9", 230, 350, "t"); p.wire("p6w", "P6.1", "R9.0")
+p.wire("bus", "R10.1", (320, 115), (320, 350), "R9.1"); p.wire("bus", "R7.1", (320, 220)); p.wire("bus", "R8.1", (320, 290))
 p.put("Q1", 560, 235, "u"); p.wire("bus", (320, 235), "Q1.1")
 p.put("C14", 370, 275); p.wire("bus", (370, 235), "C14.0"); p.ground("C14.1")
 p.put("R11", 440, 275); p.wire("bus", (440, 235), "R11.0"); p.put("T1", 440, 355); p.wire("t1", "R11.1", "T1.0"); p.wire("t1", "T1.1", (475, 355), (475, 315), (440, 315)); p.ground("T1.2")
 p.put("R12", 570, 295); p.wire("q1c", "Q1.0", "R12.0"); p.name("vn15", "R12.1", "down")
 p.put("R13", 570, 140, "u"); p.wire("b12", "R13.0", "Q1.2"); p.put("T2", 500, 85); p.name("vp15", "T2.0"); p.ground("T2.2"); p.wire("t2w", "T2.1", (570, 85), "R13.1")
 p.put("U1c", 700, 185); p.wire("b12", (570, 185), "U1c.1"); p.name("cs", "U1c.0"); p.ground("U1c.2")
-p.zone("Everything that moves the cutoff", "amber", [165, 40], [[75, 34, 270, 340]],
+p.zone("Everything that moves the cutoff", "amber", [165, 40], [[75, 34, 270, 370]],
        "Knob, keyboard and modulation meet on one wire, each through its own resistor. A smaller resistor has more say.",
        tries=[("R8", 2, "the keyboard moves the cutoff half as far")])
 p.zone("One volt, one octave", "violet", [600, 345], [[355, 248, 140, 135]],

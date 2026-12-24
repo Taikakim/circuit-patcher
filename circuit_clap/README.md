@@ -9,6 +9,7 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
 - Two plugins in one file: **Circuit Patcher** (instrument) and **Circuit Patcher FX** (effect; `Machine<true>` in `lib.rs`). The effect's sound reaches the patch through the
   block `input` (mono: left and right are averaged), whose knob says how many volts full scale stands for. Presets "Effect: ..." use it; in the instrument they are silent.
   Latency 47 samples (instrument 24). `cargo run --release --example levels` shows how loud every preset is.
+- Resting the mouse on a knob or an input jack says what it does and which knob belongs to which jack (`about_knob`, `about_input` in `canvas.rs`, from the parts lists).
 - `doc.rs`: what is stored (patch, macro targets, quality). User patches: `~/.local/share/circuit-patcher/patches/*.json`.
 - `player.rs`: the audio side. No locks, no allocation.
 - `canvas.rs`: the drawn patch. Drag titles, drag cables from jack to jack, pull a plug out of an input to move or drop it;

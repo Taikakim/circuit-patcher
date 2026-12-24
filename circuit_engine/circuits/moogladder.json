@@ -61,6 +61,12 @@
    "default": 1
   },
   {
+   "id": "cv2_amount",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
    "id": "low_freq",
    "min": 0,
    "max": 1,
@@ -140,10 +146,11 @@
   {"ref": "R34", "kind": "res", "value": "680", "nodes": ["vp15", "p4t"], "role": "cutoff knob supply", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
   {"ref": "P4", "kind": "pot", "value": "10k", "nodes": ["p4t", "p4w", "0"], "role": "cutoff", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK", "knob": "cutoff"},
   {"ref": "R10", "kind": "res", "value": "150k", "nodes": ["p4w", "bus"], "role": "cutoff", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
-  {"ref": "R8", "kind": "res", "value": "100k", "nodes": ["voct", "bus"], "role": "1 V per octave (CV 2)", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "100k", "nodes": ["voct", "bus"], "role": "1 V per octave (the module's CV 2)", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
   {"ref": "P3", "kind": "pot", "value": "50k", "nodes": ["cv1", "p3w", "0"], "role": "CV 1 amount", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK", "knob": "cv1_amount", "end": 10},
   {"ref": "R7", "kind": "res", "value": "100k", "nodes": ["p3w", "bus"], "role": "CV 1", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
-  {"ref": "R9", "kind": "res", "value": "100k", "nodes": ["cv2", "bus"], "role": "CV 3", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "P6", "kind": "pot", "value": "50k", "nodes": ["cv2", "p6w", "0"], "role": "CV 2 amount", "source": "ours, a copy of P3: the module has a bare jack here", "status": "OURS", "knob": "cv2_amount", "end": 10},
+  {"ref": "R9", "kind": "res", "value": "100k", "nodes": ["p6w", "bus"], "role": "CV 2 (the module's CV 3)", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
   {"ref": "R11", "kind": "res", "value": "1.8k", "nodes": ["bus", "t1"], "role": "volts per octave", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
   {"ref": "T1", "kind": "pot", "value": "500", "nodes": ["t1", "t1", "0"], "role": "volts per octave trimmer", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK", "knob": "voct_trim"},
   {"ref": "C14", "kind": "cap", "value": "100p", "nodes": ["bus", "0"], "role": "keeps radio out", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},

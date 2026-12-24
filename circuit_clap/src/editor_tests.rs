@@ -217,6 +217,16 @@ fn an_untouched_window_changes_nothing() {
 }
 
 #[test]
+fn knobs_and_jacks_say_what_they_belong_to() {
+    let s = circuit_engine::blocks::spec("moogladder").unwrap();
+    let jack = |id: &str| super::canvas::about_input(&s, s.inputs.iter().find(|i| i.id == id).unwrap());
+    let knob = |id: &str| super::canvas::about_knob(&s, id).unwrap();
+    assert!(knob("level2").contains("\"in2\"") && jack("in2").contains("\"level2\""), "{} / {}", knob("level2"), jack("in2"));
+    assert!(knob("cv2_amount").contains("\"cv2\"") && jack("cv2").contains("\"cv2_amount\""));
+    assert!(!jack("voct").contains("amount:") && !knob("cutoff").contains("jack"));
+}
+
+#[test]
 fn a_macro_can_be_moved_off_and_onto_a_knob() {
     let mut w = Window::list();
     let on = |d: &Doc, k: &str| d.macros.iter().position(|m| matches!(m, Some(Target::Knob { knob, .. }) if knob == k));

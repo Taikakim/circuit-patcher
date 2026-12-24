@@ -3,7 +3,7 @@
 //! carries a small amount knob. Right-click a knob, cable knob, title or the background for its menu.
 use super::*;
 use crate::doc::{columns, panel_size, CELL, HEAD, JACK};
-use circuit_engine::Instance;
+use circuit_engine::{block::{Part, Port}, BlockSpec, Instance};
 use egui::{pos2, vec2, Align2, FontId, Pos2, Rect, Response, Sense, Stroke};
 
 #[derive(Default)]
@@ -75,6 +75,32 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, p: &PatcherParams, setter:
     });
 }
 
+/// What a knob does, in the words of the parts list. Nothing for blocks without parts.
+pub(crate) fn about_knob(spec: &BlockSpec, knob: &str) -> Option<String> {
+    let part = spec.parts.iter().find(|p| p.knob.as_deref() == Some(knob))?;
+    let jack = jack_behind(spec, part).map_or(String::new(), |j| format!(", for the jack \"{j}\""));
+    Some(format!("{}{jack} ({})", part.role, part.id))
+}
+
+/// The input jack a volume or amount pot sits right behind.
+fn jack_behind<'a>(spec: &'a BlockSpec, part: &Part) -> Option<&'a str> {
+    let first = part.nodes.first().filter(|_| part.kind == "pot")?;
+    spec.inputs.iter().map(|i| i.id.as_str()).find(|i| i == first)
+}
+
+/// What an input takes, and which knob sets how much of it.
+pub(crate) fn about_input(spec: &BlockSpec, port: &Port) -> String {
+    let takes = match port.signal.as_str() {
+        "audio" => "Sound",
+        "gate" => "Gate: on while a key is held",
+        _ if ["voct", "pitch"].contains(&port.id.as_str()) => "Pitch: one volt per octave",
+        _ => "Control voltage",
+    };
+    let knob = spec.parts.iter().find(|p| jack_behind(spec, p) == Some(&port.id)).and_then(|p| p.knob.as_ref());
+    let by = knob.map_or(String::new(), |k| format!(" Its amount: the knob \"{k}\"."));
+    format!("{takes}.{by} The small knob on a cable sets how much of that cable arrives.")
+}
+
 fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut State, p: &PatcherParams, setter: &ParamSetter) -> Option<Rect> {
     let (spec, at) = (blocks::spec(&b.kind)?, *d.layout.get(&b.id)?);
     let rect = Rect::from_min_size(Pos2::from(at) + origin, panel_size(&spec).into());
@@ -121,7 +147,9 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
     for (n, k) in spec.knobs.iter().enumerate() {
         let c = rect.min + vec2(inset + (n % cols) as f32 * CELL[0] + CELL[0] / 2.0, HEAD + (n / cols) as f32 * CELL[1] + 18.0);
         let t = Target::Knob { block: b.id.clone(), knob: k.id.clone() };
-        dial(ui, d, &t, c, 14.0, Some(&k.id), p, setter);
+        if let (Some(r), Some(what)) = (dial(ui, d, &t, c, 14.0, Some(&k.id), p, setter), about_knob(&spec, &k.id)) {
+            r.on_hover_text(what);
+        }
     }
     let top = rect.top() + HEAD + spec.knobs.len().div_ceil(cols) as f32 * CELL[1] + JACK / 2.0;
     for (output, ports) in [(false, &spec.inputs), (true, &spec.outputs)] {
@@ -130,6 +158,7 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
             let (at, align, text) = if output { (pos2(rect.right() - 10.0, y), Align2::RIGHT_CENTER, -9.0) } else { (pos2(rect.left() + 10.0, y), Align2::LEFT_CENTER, 9.0) };
             let j = Jack { end: format!("{}.{}", b.id, port.id), at, output, signal: port.signal.clone() };
             let r = ui.interact(Rect::from_center_size(at, vec2(18.0, JACK)), id.with((output, &port.id)), Sense::drag());
+            let r = if output { r } else { r.on_hover_text(about_input(&spec, port)) };
             if r.drag_started() {
                 // a plugged input gives up its cable, anything else starts a new one
                 let plugged = if output { None } else { d.patch.cables.iter().rfind(|c| c.to == j.end) };

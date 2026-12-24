@@ -45,6 +45,40 @@ fn matches_ngspice() {
     }
 }
 
+/// Audio inputs have a volume or none, as on the original; a jack called cv1 or cv2 always has its amount knob, and it works.
+#[test]
+fn every_modulation_jack_of_a_filter_has_a_working_amount_knob() {
+    for kind in ["arp4072", "moogladder", "ms20", "steiner", "yamaha_cs"] {
+        let s = blocks::spec(kind).unwrap();
+        for jack in ["cv1", "cv2"] {
+            let at = s.inputs.iter().position(|i| i.id == jack).unwrap();
+            let knob = s.knobs.iter().position(|k| k.id == format!("{jack}_amount")).unwrap_or_else(|| panic!("{kind} has no {jack}_amount"));
+            let sound = |amount: f64, volts: f64| -> Vec<f64> {
+                let mut knobs: Vec<f64> = s.knobs.iter().map(|k| k.default).collect();
+                knobs[knob] = amount;
+                let mut c = Circuit::build(&s, &Default::default()).unwrap();
+                c.prepare(192e3);
+                let mut x = vec![0.0; s.inputs.len()];
+                x[at] = volts;
+                (0..4000).map(|n| {
+                    let mut o = vec![0.0; s.outputs.len()];
+                    x[0] = (2.0 * PI * 1000.0 * n as f64 / 192e3).sin();
+                    c.eval(&x, &knobs, &mut o);
+                    c.commit();
+                    o[0]
+                }).collect()
+            };
+            let apart = |amount: f64| {
+                let (a, b) = (sound(amount, 0.0), sound(amount, 2.0));
+                (a.iter().zip(&b).map(|(a, b)| (a - b).powi(2)).sum::<f64>() / a.iter().map(|a| a * a).sum::<f64>()).sqrt()
+            };
+            let (off, on) = (apart(0.0), apart(1.0));
+            println!("{kind} {jack}: 2 V change the sound by {off:.4} with the knob down, {on:.4} with it up");
+            assert!(on > 0.1 && off < 0.02 * on, "{kind} {jack}: {off} {on}");
+        }
+    }
+}
+
 #[test]
 fn a_filter_a_pot_and_a_diode_do_what_the_textbook_says() {
     let mut c = build("", r#"{"ref":"R","kind":"res","value":"10k","nodes":["in","o"]},{"ref":"C","kind":"cap","value":"10n","nodes":["o","0"]}"#).unwrap();

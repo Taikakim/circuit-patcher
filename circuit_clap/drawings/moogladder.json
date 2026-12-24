@@ -222,7 +222,7 @@
   "name": "Cutoff control",
   "size": [960, 585],
   "inspector": [480, 470, 460, 107],
-  "knobs": {"cutoff": [35, 115], "cv1_amount": [35, 220], "low_freq": [420, 85], "voct_trim": [525, 385]},
+  "knobs": {"cutoff": [35, 115], "cv1_amount": [35, 220], "cv2_amount": [35, 350], "low_freq": [420, 85], "voct_trim": [525, 385]},
   "parts": {
    "R34": {"at": [120, 60]},
    "P4": {"at": [120, 115]},
@@ -230,7 +230,8 @@
    "P3": {"at": [120, 220]},
    "R7": {"at": [230, 220], "turn": true},
    "R8": {"at": [230, 290], "turn": true},
-   "R9": {"at": [230, 340], "turn": true},
+   "P6": {"at": [120, 350]},
+   "R9": {"at": [230, 350], "turn": true},
    "Q1": {"at": [560, 235], "up": true},
    "C14": {"at": [370, 275]},
    "R11": {"at": [440, 275]},
@@ -244,7 +245,8 @@
    {"node": "p4t", "path": [[120, 80], [120, 95]]},
    {"node": "p4w", "path": [[140, 115], [210, 115]]},
    {"node": "p3w", "path": [[140, 220], [210, 220]]},
-   {"node": "bus", "path": [[250, 115], [320, 115], [320, 340], [250, 340]]},
+   {"node": "p6w", "path": [[140, 350], [210, 350]]},
+   {"node": "bus", "path": [[250, 115], [320, 115], [320, 350], [250, 350]]},
    {"node": "bus", "path": [[250, 220], [320, 220]]},
    {"node": "bus", "path": [[250, 290], [320, 290]]},
    {"node": "bus", "path": [[320, 235], [540, 235]]},
@@ -263,7 +265,8 @@
    {"node": "cv1", "at": [120, 200], "side": "up"},
    {"node": "0", "at": [120, 240], "side": "down"},
    {"node": "voct", "at": [210, 290], "side": "left"},
-   {"node": "cv2", "at": [210, 340], "side": "left"},
+   {"node": "cv2", "at": [120, 330], "side": "up"},
+   {"node": "0", "at": [120, 370], "side": "down"},
    {"node": "0", "at": [370, 295], "side": "down"},
    {"node": "0", "at": [440, 375], "side": "down"},
    {"node": "vn15", "at": [570, 315], "side": "down"},
@@ -278,7 +281,7 @@
    {"node": "p4w", "at": [150, 100], "side": "right"}
   ],
   "zones": [
-   {"name": "Everything that moves the cutoff", "color": [230, 175, 90], "title": [165, 40], "areas": [[75, 34, 270, 340]], "hint": "Knob, keyboard and modulation meet on one wire, each through its own resistor. A smaller resistor has more say.", "times": [], "tries": [{"parts": ["R8"], "times": 2, "says": "the keyboard moves the cutoff half as far"}]},
+   {"name": "Everything that moves the cutoff", "color": [230, 175, 90], "title": [165, 40], "areas": [[75, 34, 270, 370]], "hint": "Knob, keyboard and modulation meet on one wire, each through its own resistor. A smaller resistor has more say.", "times": [], "tries": [{"parts": ["R8"], "times": 2, "says": "the keyboard moves the cutoff half as far"}]},
    {"name": "One volt, one octave", "color": [175, 145, 235], "title": [600, 345], "areas": [[355, 248, 140, 135]], "hint": "R11 and the trimmer shrink a volt to about 19 mV, which is what doubles the current in the transistor on the right.", "times": [], "tries": [{"parts": ["R11"], "times": 0.5, "says": "every volt counts about half as much"}]},
    {"name": "The current source", "color": [110, 165, 235], "title": [640, 110], "areas": [[540, 128, 200, 130]], "hint": "U1c pulls the current down the ladder. It doubles with every 18 mV, and drifts with heat. Q1 bends the opposite way and takes most of that drift out.", "times": [], "tries": []}
   ]
