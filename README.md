@@ -11,6 +11,11 @@ Second circuit: the low-pass filter of the ARP 2600 (4072), after the YuSynth cl
       cd circuit_engine && cargo test --release
       cd circuit_clap && cargo test --release && cargo xtask bundle circuit_clap --release
 
+**Frozen circuits.** `cargo run --release --example freeze` (in `circuit_engine`) turns the wiring of every circuit into straight-line code,
+`src/circuit/bank/frozen/`, about twice as fast as the general solver and up to four times where a circuit uses formulas. Part values,
+knobs and tolerances stay adjustable. Run it again after changing a parts list's wiring, a formula or the solver: a test says when. Without
+it, or on a processor without AVX2, the general solver plays the circuit, with the same result but slower.
+
 The circuits are checked against ngspice from the same parts lists. That tool and the notes on sources live in the lab repo
 `audio-tools-avp`, `scripts/synth_inversion/boomstar_diff/spice/` (`circuit_check.py`, `circuits/*.md`); the design document is
 `docs/superpowers/specs/2026-12-23-modular-circuit-builder-design.md` in `avp-audio-craft`. This repo was split out of

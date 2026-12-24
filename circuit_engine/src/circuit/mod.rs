@@ -221,18 +221,28 @@ impl Circuit {
     /// `build` with the part values of one voice of the block called `id`. An oscillator is then tuned the way its builder would: its two
     /// trimmers are turned until it plays what the printed values play.
     pub fn build_voice(spec: &BlockSpec, bom: &BTreeMap<String, String>, id: &str, voice: usize, spread: &Spread) -> Result<Circuit, String> {
+        Self::build_in_order(spec, bom, id, voice, spread, bank::frozen::order(&spec.kind))
+    }
+    fn build_in_order(spec: &BlockSpec, bom: &BTreeMap<String, String>, id: &str, voice: usize, spread: &Spread, order: Option<lu::Order>) -> Result<Circuit, String> {
         let mut c = Self::unplanned(spec, bom, id, voice, spread)?;
         let still = vec![0.0; spec.inputs.len()];
         let part = |what: &str| spec.parts.iter().find(|p| p.trim.as_deref() == Some(what));
-        let (Some(pitch), Some(scale), Some(jack)) = (part("pitch"), part("scale"), spec.inputs.iter().position(|p| p.id == "voct")) else { c.settle(&still)?; c.plan()?; return Ok(c) };
+        let (Some(pitch), Some(scale), Some(jack)) = (part("pitch"), part("scale"), spec.inputs.iter().position(|p| p.id == "voct")) else { c.settle(&still)?; c.plan(order)?; return Ok(c) };
         if spread.resistors != 0.0 || spread.capacitors != 0.0 || spread.transistors != 0.0 {
             let want = Self::unplanned(spec, bom, "", 0, &Spread::default())?.notes(jack)?;
             let at = [pitch, scale].map(|p| c.refs.iter().position(|r| *r == p.id).unwrap());
             c.trim(at, want, jack);
         }
         c.settle(&still)?;
-        c.plan()?;
+        c.plan(order)?;
         Ok(c)
+    }
+
+    /// The code that runs this circuit with its wiring fixed: the file for `bank/frozen/`.
+    pub fn freeze(spec: &BlockSpec) -> Result<String, String> {
+        let mut c = Self::build_in_order(spec, &BTreeMap::new(), "", 0, &Spread::default(), None)?;
+        c.prepare(192e3);
+        Ok(bank::frozen_file(c, &spec.kind))
     }
 
     /// Pitches in octaves (from anywhere) at 1 V and 5 V, from the current that charges the oscillator's capacitor.
@@ -573,7 +583,7 @@ impl Circuit {
     }
 
     /// From the resting point: which entries of the matrix are ever used, and in which order to solve it.
-    fn plan(&mut self) -> Result<(), String> {
+    fn plan(&mut self, order: Option<lu::Order>) -> Result<(), String> {
         let (inputs, knobs) = (vec![0.0; self.inputs.len()], self.defaults.clone());
         self.euler = false;
         self.h = 1.0 / 192e3;
@@ -603,7 +613,7 @@ impl Circuit {
                 Dev::Amps { j, .. } => j.iter().for_each(|j| mark(&[j.0, j.1], true)),
             }
         }
-        let lu = Sparse::plan(n, &self.jac[..n * n], &pattern[..n * n], &moving[..n * n]).map_err(|r| format!("node '{}' is not connected to anything that sets its voltage", self.names[self.unknown[r]]))?;
+        let lu = Sparse::plan(n, &self.jac[..n * n], &pattern[..n * n], &moving[..n * n], order).map_err(|r| format!("node '{}' is not connected to anything that sets its voltage", self.names[self.unknown[r]]))?;
         self.raw = vec![0.0; lu.used + 1];
         self.base = vec![0.0; lu.used + 1];
         self.none = lu.used;

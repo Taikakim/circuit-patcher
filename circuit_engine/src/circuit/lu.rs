@@ -16,6 +16,13 @@ pub struct Sparse {
     inv: Vec<f64>,
 }
 
+/// The order of elimination a frozen circuit was written with: (row, column), the first `ahead` of them by `reduce`.
+#[derive(Clone, Copy)]
+pub struct Order {
+    pub ahead: usize,
+    pub pivots: &'static [[u16; 2]],
+}
+
 struct Pivot {
     row: usize,
     col: usize,
@@ -27,41 +34,59 @@ struct Pivot {
 impl Sparse {
     /// `a` = the matrix at a typical working point (row-major), `pattern` = which entries can ever be non-zero.
     /// `moving` = the entries that change from pass to pass. Rows and columns without any are eliminated first: see `reduce`.
-    pub fn plan(n: usize, a: &[f64], pattern: &[bool], moving: &[bool]) -> Result<Sparse, usize> {
+    /// `order` = the one to use, if it works for these values too.
+    pub fn plan(n: usize, a: &[f64], pattern: &[bool], moving: &[bool], order: Option<Order>) -> Result<Sparse, usize> {
         let (mut a, mut fill) = (a.to_vec(), pattern.to_vec());
         let (mut rows, mut cols): (Vec<usize>, Vec<usize>) = ((0..n).collect(), (0..n).collect());
-        let mut order = Vec::new();
+        let told = order.filter(|o| o.pivots.len() == n);
+        let (whole, mut order) = (a.clone(), Vec::new());
         let (still_row, still_col): (Vec<bool>, Vec<bool>) = (0..n).map(|i| ((0..n).all(|j| !moving[i * n + j]), (0..n).all(|j| !moving[j * n + i]))).unzip();
+        // how many pivots each row and column waits for: of equally cheap ones take the earliest, so that the processor can work on several
+        let mut depth = vec![0usize; 2 * n];
         let mut ahead = None; // how many pivots `reduce` does
-        while !rows.is_empty() {
+                while !rows.is_empty() {
+            if told.is_some_and(|o| o.ahead == order.len()) && ahead.is_none() {
+                ahead = Some(order.len());
+            }
             // rows and columns have very different scales (amps, volts): judge a pivot within its row and its column
             let count = |r: usize, c: usize| {
                 let nr = cols.iter().filter(|&&j| fill[r * n + j]).count() - 1;
                 let nc = rows.iter().filter(|&&i| fill[i * n + c]).count() - 1;
                 nr * nc
             };
-            let mut best: Option<(usize, f64, usize, usize)> = None;
-            for &r in &rows {
+            let mut best: Option<((usize, usize), f64, usize, usize)> = None;
+            if let Some([r, c]) = told.map(|o| o.pivots[order.len()].map(usize::from)) {
+                let big = cols.iter().map(|&j| a[r * n + j].abs()).fold(0.0, f64::max);
+                if !(a[r * n + c].abs() >= 1e-3 * big && big > 0.0) || ahead.is_none() && !(still_row[r] && still_col[c]) {
+                    return Self::plan(n, &whole, pattern, moving, None);
+                }
+                best = Some(((0, 0), 0.0, r, c));
+            }
+            for &r in rows.iter().filter(|_| told.is_none()) {
                 let big = cols.iter().map(|&j| a[r * n + j].abs()).fold(0.0, f64::max);
                 for &c in cols.iter().filter(|c| ahead.is_some() || still_row[r] && still_col[**c]) {
                     let x = a[r * n + c].abs();
                     if big == 0.0 || x < 1e-2 * big {
                         continue;
                     }
-                    let key = (count(r, c), -x / big);
+                    let key = ((count(r, c), depth[r].max(depth[n + c])), -x / big);
                     if best.is_none_or(|b| key.0 < b.0 || (key.0 == b.0 && key.1 < b.1)) {
                         best = Some((key.0, key.1, r, c));
                     }
                 }
             }
             // too much fill is not worth it: leave those for the second round
-            let Some((_, _, r, c)) = best.filter(|b| ahead.is_some() || b.0 <= 12) else {
+            let Some((_, _, r, c)) = best.filter(|b| ahead.is_some() || b.0.0 <= 12) else {
                 if ahead.is_some() {
                     return Err(rows[0]);
                 }
                 ahead = Some(order.len());
                 continue;
             };
+            let after = depth[r].max(depth[n + c]) + 1;
+            for i in rows.iter().filter(|i| fill[*i * n + c]).copied().chain(cols.iter().filter(|j| fill[r * n + *j]).map(|j| n + j)) {
+                depth[i] = depth[i].max(after);
+            }
             rows.retain(|x| *x != r);
             cols.retain(|x| *x != c);
             for &i in &rows {

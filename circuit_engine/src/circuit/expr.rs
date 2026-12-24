@@ -4,7 +4,7 @@ use super::bank::{exp_v, tanh_v, V};
 pub const MAX_DEPS: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Op {
+pub(super) enum Op {
     Num(f64),
     Knob(usize),
     Dep(usize),
@@ -19,7 +19,7 @@ enum Op {
     Max,
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Fun {
+pub(super) enum Fun {
     Tanh,
     Exp,
     Exp2,
@@ -186,6 +186,11 @@ impl Expr {
             return Err("formula nested too deeply".into());
         }
         Ok(p.out)
+    }
+
+    /// Reverse Polish, for `bank::freeze`.
+    pub(super) fn code(&self) -> &[Op] {
+        &self.code
     }
 
     fn depth(&self) -> usize {

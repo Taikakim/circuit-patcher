@@ -30,13 +30,19 @@ fn signal(port: &str, voice: usize, i: usize) -> f64 {
 #[test]
 fn a_bank_equals_its_voices_one_by_one() {
     std::thread::scope(|s| {
-        for (kind, n, level) in [("tb303", 8, Level::Avx512), ("tb303", 4, Level::Avx2), ("tb303", 2, Level::Plain), ("tb303", 1, Level::Avx512), ("flt303", 8, Level::Avx512), ("polivoks_parts", 8, Level::Avx512), ("polivoks_parts", 4, Level::Plain), ("arp4072", 8, Level::Avx512), ("arp4072", 4, Level::Avx2), ("arp4072", 1, Level::Plain), ("digisound80", 8, Level::Avx512), ("digisound80", 4, Level::Avx2), ("digisound80", 1, Level::Plain)] {
+        // the general solver, then the same with the wiring as code
+        for (kind, n, level, frozen) in [("tb303", 8, Level::Avx512, false), ("tb303", 4, Level::Avx2, false), ("tb303", 2, Level::Plain, false), ("tb303", 1, Level::Avx512, false), ("flt303", 8, Level::Avx512, false), ("polivoks_parts", 8, Level::Avx512, false), ("polivoks_parts", 4, Level::Plain, false), ("arp4072", 8, Level::Avx512, false), ("arp4072", 4, Level::Avx2, false), ("arp4072", 1, Level::Plain, false), ("digisound80", 8, Level::Avx512, false), ("digisound80", 4, Level::Avx2, false), ("digisound80", 1, Level::Plain, false),
+            ("tb303", 1, Level::Avx512, true), ("tb303", 2, Level::Avx512, true), ("tb303", 4, Level::Avx512, true), ("flt303", 1, Level::Avx512, true), ("flt303", 2, Level::Avx512, true), ("flt303", 4, Level::Avx512, true), ("polivoks_parts", 1, Level::Avx512, true), ("polivoks_parts", 2, Level::Avx512, true), ("polivoks_parts", 4, Level::Avx512, true), ("arp4072", 1, Level::Avx512, true), ("arp4072", 2, Level::Avx512, true), ("arp4072", 4, Level::Avx512, true), ("digisound80", 1, Level::Avx512, true), ("digisound80", 2, Level::Avx512, true), ("digisound80", 4, Level::Avx512, true)] {
             s.spawn(move || {
                 let spec = blocks::spec(kind).unwrap();
                 let (ni, no) = (spec.inputs.len(), spec.outputs.len());
                 let mut single: Vec<Circuit> = (0..n).map(|v| voice(kind, v)).collect();
                 let mut all = bank((0..n).map(|v| voice(kind, v)).collect());
                 all.set_level(level);
+                if !frozen {
+                    all.thaw();
+                }
+                assert_eq!(all.is_frozen(), frozen && Level::best() >= Level::Avx2, "{kind} x{n}");
                 let mut knobs: Vec<f64> = spec.knobs.iter().map(|k| k.default).collect();
                 let (mut x, mut y, mut one) = (vec![0.0; n * ni], vec![0.0; n * no], vec![0.0; no]);
                 let (mut worst, mut loud) = (0.0f64, 0.0f64);
@@ -60,7 +66,7 @@ fn a_bank_equals_its_voices_one_by_one() {
                         }
                     }
                 }
-                println!("{kind} x{n} {level:?}: off by {worst:.1e} V of {loud:.1}, handed over {} of {}", all.handed_over(), n * 50_000);
+                println!("{kind} x{n} {level:?} frozen {frozen}: off by {worst:.1e} V of {loud:.1}, handed over {} of {}", all.handed_over(), n * 50_000);
                 assert!(worst < 1e-3 * loud.max(1.0) && loud > 0.1, "{kind} x{n}: {worst} V apart");
                 assert_eq!(all.failures(), 0);
             });
@@ -100,4 +106,83 @@ fn a_loud_high_whistle_stays_solvable() {
         assert!(passes < most, "cutoff {cut}, resonance {res}: {passes:.1} passes a sample");
         assert!(b.handed_over() < n / 30, "cutoff {cut}, resonance {res}: {} samples had to be cut up", b.handed_over());
     }
+}
+
+#[test]
+fn the_frozen_code_belongs_to_the_circuits_as_they_are() {
+    for kind in blocks::circuits() {
+        let file = format!("{}/src/circuit/bank/frozen/{kind}.rs", env!("CARGO_MANIFEST_DIR"));
+        let now = Circuit::freeze(&blocks::spec(kind).unwrap()).unwrap();
+        assert!(std::fs::read_to_string(file).unwrap() == now, "{kind} has changed: run `cargo run --release --example freeze`");
+    }
+}
+
+/// Other part values keep the frozen code, another wiring or formula does not get it.
+#[test]
+fn values_stay_free_and_wiring_does_not() {
+    if Level::best() < Level::Avx2 {
+        return;
+    }
+    let frozen = |spec: &circuit_engine::BlockSpec, bom: &[(&str, &str)]| {
+        let bom = bom.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
+        let mut c = Circuit::build(spec, &bom).unwrap();
+        c.prepare(SR);
+        bank(vec![c]).is_frozen()
+    };
+    let spec = blocks::spec("tb303").unwrap();
+    let first = |kind: &str| spec.parts.iter().find(|p| p.kind == kind).unwrap().id.clone();
+    assert!(frozen(&spec, &[(&first("res"), "12k"), (&first("cap"), "47n"), ("C18", "10n")]));
+    let mut other = spec.clone();
+    let r = other.parts.iter().position(|p| p.kind == "res").unwrap();
+    other.parts[r].nodes.swap(0, 1); // the same circuit, but not the same list
+    assert!(frozen(&spec, &[]) && frozen(&other, &[]));
+    other.parts[r].nodes[0] = "0".into();
+    assert!(!frozen(&other, &[]));
+}
+
+/// Every knob jumping about, loud input: both ways of solving have to stay together, and neither may fail.
+#[test]
+fn frozen_and_general_agree_while_every_knob_moves() {
+    std::thread::scope(|s| {
+        for kind in blocks::circuits() {
+            s.spawn(move || {
+                let spec = blocks::spec(kind).unwrap();
+                let (ni, no) = (spec.inputs.len(), spec.outputs.len());
+                let mut two = [false, true].map(|general| {
+                    let mut b = bank((0..4).map(|v| voice(kind, v)).collect());
+                    if general {
+                        b.thaw();
+                    }
+                    b
+                });
+                let middle = |k: &circuit_engine::block::Knob| k.from_unit(0.5);
+                let mut knobs: Vec<f64> = spec.knobs.iter().map(middle).collect();
+                let (mut x, mut y) = (vec![0.0; 4 * ni], [vec![0.0; 4 * no], vec![0.0; 4 * no]]);
+                let (mut sum, mut off) = (0.0, 0.0);
+                for i in 0..20_000 {
+                    // one knob after the other glides to a new place; resonance not to the end, where the smallest difference grows
+                    let k = i / 500 % spec.knobs.len();
+                    let to = spec.knobs[k].from_unit(0.1 + 0.6 * ((i / 500 * 7919) % 101) as f64 / 101.0);
+                    knobs[k] += 0.02 * (to - knobs[k]);
+                    for v in 0..4 {
+                        for (p, port) in spec.inputs.iter().enumerate() {
+                            x[v * ni + p] = signal(&port.id, v, i);
+                        }
+                    }
+                    for (b, y) in two.iter_mut().zip(&mut y) {
+                        b.eval(&x, &knobs, y);
+                        b.commit();
+                    }
+                    for (a, b) in y[0].iter().zip(&y[1]) {
+                        (sum, off) = (sum + b * b, off + (a - b) * (a - b));
+                    }
+                }
+                let off = (off / sum).sqrt();
+                println!("{kind}: {off:.1e} apart, passes {} and {}", two[0].passes(), two[1].passes());
+                assert!(off < 1e-4 && sum > 1.0, "{kind}: {off} apart");
+                assert!(two.iter().all(|b| b.failures() == 0));
+                assert!((two[0].passes() as f64) < 1.02 * two[1].passes() as f64, "{kind} needs more passes");
+            });
+        }
+    });
 }

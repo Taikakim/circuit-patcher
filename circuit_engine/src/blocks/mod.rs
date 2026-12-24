@@ -34,6 +34,11 @@ pub fn kinds() -> impl Iterator<Item = &'static str> {
     TABLE.iter().map(|t| t.0)
 }
 
+/// The kinds that run on their parts list.
+pub fn circuits() -> impl Iterator<Item = &'static str> {
+    TABLE.iter().filter(|t| matches!(t.2, Parts)).map(|t| t.0)
+}
+
 pub fn spec(kind: &str) -> Option<BlockSpec> {
     static ALL: std::sync::OnceLock<Vec<BlockSpec>> = std::sync::OnceLock::new();
     let all = ALL.get_or_init(|| TABLE.iter().map(|t| serde_json::from_str(t.1).unwrap_or_else(|e| panic!("blocks/{}.json: {e}", t.0))).collect());

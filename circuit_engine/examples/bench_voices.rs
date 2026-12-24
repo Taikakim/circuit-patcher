@@ -28,12 +28,17 @@ fn main() {
     let us = least(&mut || { let t = Instant::now(); for x in &input { one.eval(&x[..ni], &knobs, &mut y); one.commit(); } t.elapsed().as_secs_f64() / n as f64 * 1e6 });
     show("single", us);
     for w in std::env::args().nth(2).map_or(vec![1, 2, 4, 8], |w| vec![w.parse().unwrap()]) {
-        let mut b = bank((0..w).map(build).collect());
-        for level in [Level::Plain, Level::Avx2, Level::Avx512] {
+        for (level, frozen) in [(Level::Plain, false), (Level::Avx2, false), (Level::Avx512, false), (Level::Avx512, true)] {
+            let mut b = bank((0..w).map(build).collect());
             b.set_level(level);
+            if !frozen {
+                b.thaw();
+            } else if !b.is_frozen() {
+                continue;
+            }
             let (before, passes) = (b.handed_over(), b.passes());
             let us = least(&mut || { let t = Instant::now(); for x in &input { b.eval(&x[..w * ni], &knobs, &mut y); b.commit(); } t.elapsed().as_secs_f64() / n as f64 * 1e6 });
-            show(&format!("{w} {level:?}"), us);
+            show(&if frozen { format!("{w} frozen") } else { format!("{w} {level:?}") }, us);
             println!("{:>18}{} samples handed over, {:.2} passes", "", b.handed_over() - before, (b.passes() - passes) as f64 / 1.2e5);
         }
     }

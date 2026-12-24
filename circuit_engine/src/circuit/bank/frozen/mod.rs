@@ -1,0 +1,485 @@
+//! Circuits whose wiring is code (`freeze` writes it), and what that code is made of.
+use super::*;
+
+mod arp4072;
+mod digisound80;
+mod flt303;
+mod polivoks_parts;
+mod tb303;
+
+pub(super) use lanes::{F64x2, F64x4, Lanes};
+use crate::circuit::lu::Order;
+
+pub(super) type Pass<const W: usize> = unsafe fn(&mut Bank<W>, &[f64], &[f64]) -> [bool; W];
+
+macro_rules! table {
+    ($($kind:ident)*) => {
+        /// The code for a wiring, if there is any.
+        pub(super) fn find<L: Lanes, const W: usize>(fingerprint: u64) -> Option<Pass<W>> {
+            assert_eq!(L::W, W);
+            match fingerprint {
+                $($kind::FINGERPRINT => Some($kind::pass::<L, W>),)*
+                _ => None,
+            }
+        }
+        /// The order of elimination that code was written for.
+        pub(in crate::circuit) fn order(kind: &str) -> Option<Order> {
+            match kind {
+                $(stringify!($kind) => Some($kind::ORDER),)*
+                _ => None,
+            }
+        }
+    };
+}
+table!(arp4072 digisound80 flt303 polivoks_parts tb303);
+
+/// A list of `L`s inside a bank.
+#[derive(Clone, Copy)]
+struct At<L>(*mut f64, std::marker::PhantomData<L>);
+impl<L: Lanes> At<L> {
+    #[inline(always)]
+    unsafe fn at(self, i: usize) -> *mut f64 {
+        self.0.add(i * L::W)
+    }
+}
+#[inline(always)]
+unsafe fn g<L: Lanes>(list: At<L>, i: usize) -> L {
+    L::load(list.at(i))
+}
+#[inline(always)]
+unsafe fn p<L: Lanes>(list: At<L>, i: usize, x: L) {
+    x.store(list.at(i))
+}
+
+struct Places<L> {
+    v: At<L>, // the trial
+    was: At<L>,
+    old: At<L>,
+    ic: At<L>,
+    ic_t: At<L>,
+    k: At<L>,
+    chip: At<L>,
+    base: At<L>,
+    inv: At<L>,
+    x: At<L>,
+    last: At<L>,
+    new: At<L>,
+    amp: *const OpampV,
+    amp_in: [At<L>; 2],
+    amp_out: [At<L>; 3],
+    norton_in: [At<L>; 4],
+    norton_out: [At<L>; 4 + NORTON.len()],
+    q0: At<L>,
+    q1: At<L>,
+    q2: At<L>,
+    q3: At<L>,
+    q4: At<L>,
+    q5: At<L>,
+    di: At<L>,
+    dg: At<L>,
+}
+impl<L: Lanes> Places<L> {
+    #[inline(always)]
+    fn of<const W: usize>(b: &mut Bank<W>) -> Self {
+        let at = |x: *mut f64| At(x, std::marker::PhantomData);
+        let list = |l: &mut List<W>| at(l.room.as_mut_ptr().cast());
+        let [q0, q1, q2, q3, q4, q5] = &mut b.flat.out;
+        Places {
+            v: list(&mut b.t), was: list(&mut b.v), old: list(&mut b.old), ic: list(&mut b.ic), ic_t: list(&mut b.ic_t), k: list(&mut b.k), chip: list(&mut b.vco_src), base: list(&mut b.base),
+            inv: list(&mut b.inv), x: list(&mut b.x), last: list(&mut b.lim), new: list(&mut b.new), amp: b.opamps.as_ptr(),
+            amp_in: b.amp_in.each_mut().map(list), amp_out: b.amp_out.each_mut().map(list), norton_in: b.norton_in.each_mut().map(list), norton_out: b.norton_out.each_mut().map(list),
+            q0: at(q0.as_mut_ptr()), q1: at(q1.as_mut_ptr()), q2: at(q2.as_mut_ptr()), q3: at(q3.as_mut_ptr()), q4: at(q4.as_mut_ptr()), q5: at(q5.as_mut_ptr()), di: list(&mut b.di), dg: list(&mut b.dg),
+        }
+    }
+}
+
+/// Never start far up a junction's exponential: coming down again takes one V_T per pass.
+#[inline(always)]
+fn first_guess<const W: usize>(b: &mut Bank<W>, junctions: usize) {
+    let n = junctions * W;
+    for (last, crit) in flat(&mut b.lim)[..n].iter_mut().zip(&b.crit[..n]) {
+        *last = if *last < *crit { *last } else { *crit };
+    }
+}
+
+/// From the junction voltages in `new`: hold back those that ran too far, then currents and slopes of all transistors and diodes.
+#[inline(always)]
+fn junctions<const W: usize>(b: &mut Bank<W>, nb: usize, nd: usize, open: &[bool; W], held: &mut [bool; W]) {
+    let n = (2 * nb + nd) * W;
+    if n == 0 {
+        return;
+    }
+    let (last, new, crit, vt) = (&mut flat(&mut b.lim)[..n], &flat(&mut b.new)[..n], &b.crit[..n], &b.vt[..n]);
+    let mut far = 0u64;
+    for i in 0..n {
+        far += ((new[i] > crit[i]) & ((new[i] - last[i]).abs() > 2.0 * vt[i])) as u64;
+    }
+    if far == 0 && *open == [true; W] {
+        last.copy_from_slice(new);
+    } else {
+        for i in (0..n).filter(|i| open[i % W]) {
+            held[i % W] |= limit(&mut last[i], new[i], vt[i], crit[i]);
+        }
+    }
+    // SAFETY: lists are rounded up to whole groups of eight numbers and `nb` is a multiple of four, so reading and writing in fours stays inside
+    unsafe {
+        let c = F64x4::all;
+        let last = flat(&mut b.lim).as_ptr();
+        let q = &mut b.flat;
+        let one = c(1.0);
+        // `Flat::work_out`
+        for i in (0..nb * W).step_by(4) {
+            let get = |list: &[f64]| F64x4::load(list.as_ptr().add(i));
+            let (vbe, vbc) = (F64x4::load(last.add(i)), F64x4::load(last.add(nb * W + i)));
+            let (is, br, ikf, vaf, ise, leak, gain, sign) = (get(&q.is), get(&q.br), get(&q.ikf), get(&q.vaf), get(&q.ise), get(&q.leak), get(&q.gain), get(&q.sign));
+            let (ef, er, el) = (is * (vbe * c(1.0 / VT)).exp(), is * (vbc * c(1.0 / VT)).exp(), ise * (vbe * leak).exp());
+            let (fi, fg) = ((ef - is).more(vbe, c(GMIN)), c(GMIN).more(ef, c(1.0 / VT)));
+            let (ri, rg) = ((er - is).more(vbc, c(GMIN)), c(GMIN).more(er, c(1.0 / VT)));
+            let (li, lg) = (el - ise, el * leak);
+            let root = one.more(c(4.0) * fi, ikf).most(c(1e-12)).sqrt();
+            let early = one.less(vbc, vaf);
+            // one division for both 1 / early and 1 / root
+            let both = one / (early * root);
+            let q1 = both * root;
+            let qb = q1 * (one + root) * c(0.5);
+            let (qb_be, qb_bc) = (q1 * fg * ikf * (both * early), q1 * qb * vaf);
+            let per = one / qb;
+            let it = (fi - ri) * per;
+            let (gce, gcc) = (fg.less(it, qb_be) * per, (-rg).less(it, qb_bc).times_less(per, rg * br));
+            let (gbe, gbc) = (lg.more(fg, gain), rg * br);
+            let ic = it.less(ri, br).less(gce, vbe).less(gcc, vbc) * sign;
+            let ib = li.more(fi, gain).more(ri, br).less(gbe, vbe).less(gbc, vbc) * sign;
+            for (list, x) in q.out.iter_mut().zip([ic, ib, gce, gcc, gbe, gbc]) {
+                x.store(list.as_mut_ptr().add(i));
+            }
+        }
+        let (di, dg) = (flat(&mut b.di).as_mut_ptr(), flat(&mut b.dg).as_mut_ptr());
+        for i in (0..nd * W).step_by(4) {
+            let (u, is, per) = (F64x4::load(last.add(2 * nb * W + i)), F64x4::load(b.diode_is.as_ptr().add(i)), F64x4::load(b.diode_per.as_ptr().add(i)));
+            let e = is * (u * per).exp();
+            let g = c(GMIN).more(e, per);
+            (e - is).more(u, c(GMIN)).less(g, u).store(di.add(i));
+            g.store(dg.add(i));
+        }
+    }
+}
+
+/// All lanes still open: moved by less than `tol`, nothing held back, no nonsense?
+#[inline(always)]
+fn settled<L: Lanes, const W: usize>(most: L, sum: L, tol: f64, open: &[bool; W], held: &[bool; W]) -> bool {
+    let (mut m, mut s) = ([0.0; W], [0.0; W]);
+    // SAFETY: L::W = W, see `find`
+    unsafe {
+        most.store(m.as_mut_ptr());
+        sum.store(s.as_mut_ptr());
+    }
+    (0..W).all(|l| !open[l] | (m[l] < tol) & !held[l] & s[l].is_finite())
+}
+
+/// Op-amps side by side, four numbers of each kind at a time: gain, input stage's current, slope, the most its inner node takes, clamp.
+const KINDS: usize = 5;
+pub(super) fn amplifier_numbers<const W: usize>(amps: &[OpampV], h: f64) -> Vec<f64> {
+    let n = (amps.len() * W).next_multiple_of(4);
+    let mut x = vec![0.0; KINDS * n];
+    for i in 0..n {
+        let of = amps.get(i / W).map(|o| &o.k);
+        let all = of.map_or([0.0, 0.0, 0.0, f64::INFINITY, 0.0], |k| [k.gm / k.imax, k.imax, k.gm, k.clip * (k.cc / h + k.gm / k.a0), k.clip]);
+        (0..KINDS).for_each(|k| x[(i / 4 * KINDS + k) * 4 + i % 4] = all[k]);
+    }
+    x
+}
+#[inline(always)]
+unsafe fn first_amplifiers<const W: usize>(b: &mut Bank<W>, n: usize) {
+    let (d, last) = (flat(&mut b.amp_in[0]).as_ptr(), flat(&mut b.lim_amp).as_mut_ptr());
+    for i in (0..n * W).step_by(4) {
+        (F64x4::load(d.add(i)) * F64x4::load(b.amps.as_ptr().add(i * KINDS))).store(last.add(i));
+    }
+}
+/// Every op-amp's input stage as a straight line. In: input voltage, and what the inner node remembers. Out: current at 0 V input with the
+/// clamp's share, slope, slope of the clamp.
+/// # Safety
+/// Lists are rounded up to whole groups of eight numbers, so reading and writing in fours stays inside.
+#[inline(always)]
+unsafe fn amplifiers<const W: usize>(b: &mut Bank<W>, n: usize, h: f64, open: &[bool; W], held: &mut [bool; W]) {
+    let c = F64x4::all;
+    let [d, keep] = [0, 1].map(|k| flat(&mut b.amp_in[k]).as_ptr());
+    let [out, slope, clamp] = [0, 1, 2].map(|k| flat(&mut b.amp_out[k]).as_mut_ptr());
+    let last_at = flat(&mut b.lim_amp).as_mut_ptr();
+    let may = F64x4::each(|l| open[l % W] as u8 as f64);
+    for i in (0..n * W).step_by(4) {
+        let [gain, imax, gm, most_in, clip] = [0, 1, 2, 3, 4].map(|k| F64x4::load(b.amps.as_ptr().add(i * KINDS + 4 * k)));
+        let (d, keep, last) = (F64x4::load(d.add(i)), F64x4::load(keep.add(i)), F64x4::load(last_at.add(i)));
+        let u = may.pick(d * gain, last);
+        // `aim`, where the inner node cannot reach a stop whatever the input does
+        let far = not_above(c(2.0), last.abs()).pick(c(0.0), not_above(u.abs(), c(2.0)).pick(c(0.0), c(1.0)));
+        let mut at = far.pick(u.most(c(-2.0)).least(c(2.0)), u);
+        let mut stop = c(0.0);
+        let near = not_above(most_in, keep.abs() + imax);
+        if near.any() {
+            let (mut a, mut s) = ([0.0; 4], [0.0; 4]);
+            at.store(a.as_mut_ptr());
+            for l in (0..4).filter(|l| i + l < n * W) {
+                (a[l], s[l]) = aim(&b.opamps[(i + l) / W].k, h, keep.lane(l), last.lane(l), u.lane(l));
+            }
+            (at, stop) = (F64x4::load(a.as_ptr()), F64x4::load(s.as_ptr()));
+        }
+        let moved = (at - u).abs();
+        if moved.any() {
+            (0..4).for_each(|l| held[l % W] |= moved.lane(l) > 0.0);
+        }
+        at.store(last_at.add(i));
+        let t = at.tanh();
+        let g = c(1.0).less(t, t) * gm;
+        ((t * imax).more(g, d).less(c(1.0).less(t, t) * imax, at) + stop * c(1e-2) * clip).store(out.add(i));
+        g.store(slope.add(i));
+        (stop.abs() * c(1e-2)).store(clamp.add(i));
+    }
+}
+
+/// All LM3900s' supply sides, see `norton`.
+/// # Safety
+/// As `amplifiers`.
+#[inline(always)]
+unsafe fn nortons<const W: usize>(b: &mut Bank<W>, n: usize) {
+    for i in (0..n * W).step_by(4) {
+        let (y, g) = norton_lanes([0, 1, 2, 3].map(|k| F64x4::load(flat(&mut b.norton_in[k]).as_ptr().add(i))));
+        for (x, to) in y.iter().chain(&g).zip(&mut b.norton_out) {
+            x.store(flat(to).as_mut_ptr().add(i));
+        }
+    }
+}
+
+/// `norton` for all lanes
+#[inline(always)]
+fn norton_lanes<L: Lanes>([x, o, top, ground]: [L; 4]) -> ([L; 4], [L; NORTON.len()]) {
+    let one = L::all(1.0);
+    let zero = L::all(0.0);
+    let tanh = |x: L| {
+        let t = x.tanh();
+        (t, one.less(t, t))
+    };
+    let (load, dl) = tanh((top - L::all(0.8) - x) * L::all(1.0 / 0.2));
+    let (load, dl) = (L::all(4e-6) * load, L::all(4e-6 / 0.2) * dl);
+    let u = (x - o) * L::all(1.0 / 0.05);
+    let e = least(u, zero).exp();
+    let (y, dy) = (L::all(1.3e-3) * (e + most(u, zero)), L::all(1.3e-3 / 0.05) * not_above(u, zero).pick(e, one));
+    let left = most(top - o, zero);
+    let (s, ds) = tanh(left * L::all(1.0 / 0.2));
+    let ds = not_above(top, o).pick(zero, ds * L::all(1.0 / 0.2));
+    let (up, ux, ut) = (y * s, dy * s, y * ds);
+    let uo = -ux - ut;
+    let (down, dd) = tanh((o - ground) * L::all(1.0 / 0.1));
+    let (down, dd) = (L::all(1.3e-3) * down, L::all(1.3e-3 / 0.1) * dd);
+    ([-load, down - up, load + up, -down], [dl, -dl, -ux, dd - uo, -ut, -dd, ux - dl, uo, dl + ut, -dd, dd])
+}
+
+#[inline(always)]
+fn least<L: Lanes>(a: L, b: L) -> L {
+    a.least(b)
+}
+#[inline(always)]
+fn most<L: Lanes>(a: L, b: L) -> L {
+    a.most(b)
+}
+/// 1 where a <= b, else 0
+#[inline(always)]
+fn not_above<L: Lanes>(a: L, b: L) -> L {
+    a.not_above(b)
+}
+
+mod lanes {
+    use super::super::super::exp_one;
+    use std::arch::x86_64::*;
+    use std::ops::{Add, Div, Mul, Neg, Sub};
+
+    #[allow(dead_code)] // some are there for formulas no circuit uses yet
+    /// One number per voice, in one of the processor's registers. Only for code that runs with AVX2 and FMA.
+    pub trait Lanes: Copy + Add<Output = Self> + Sub<Output = Self> + Mul<Output = Self> + Div<Output = Self> + Neg<Output = Self> {
+        const W: usize;
+        fn all(x: f64) -> Self;
+        unsafe fn load(p: *const f64) -> Self;
+        unsafe fn store(self, p: *mut f64);
+        /// self + a b
+        fn more(self, a: Self, b: Self) -> Self;
+        /// self - a b
+        fn less(self, a: Self, b: Self) -> Self;
+        /// self a - b
+        fn times_less(self, a: Self, b: Self) -> Self;
+        fn least(self, o: Self) -> Self;
+        fn most(self, o: Self) -> Self;
+        fn not_above(self, o: Self) -> Self;
+        /// `a` where self > 0, else `b`
+        fn pick(self, a: Self, b: Self) -> Self;
+        fn abs(self) -> Self;
+        fn sqrt(self) -> Self;
+        fn exp(self) -> Self;
+        /// Four in a row; only the first `n` need to arrive.
+        #[inline(always)]
+        unsafe fn pack(p: *mut f64, x: [Self; 4], n: usize) {
+            (0..n).for_each(|i| x[i].store(p.add(i * Self::W)));
+        }
+
+        #[inline(always)]
+        fn each(f: impl Fn(usize) -> f64) -> Self {
+            let mut x = [0.0; 4];
+            (0..Self::W).for_each(|l| x[l] = f(l));
+            // SAFETY: at most four lanes
+            unsafe { Self::load(x.as_ptr()) }
+        }
+        #[inline(always)]
+        fn one_by_one(self, o: Self, f: impl Fn(f64, f64) -> f64) -> Self {
+            let (mut x, mut y) = ([0.0; 4], [0.0; 4]);
+            // SAFETY: at most four lanes
+            unsafe {
+                self.store(x.as_mut_ptr());
+                o.store(y.as_mut_ptr());
+            }
+            Self::each(|l| f(x[l], y[l]))
+        }
+        /// 2 self - o
+        #[inline(always)]
+        fn twice_less(self, o: Self) -> Self {
+            self.times_less(Self::all(2.0), o)
+        }
+        #[inline(always)]
+        fn tanh(self) -> Self {
+            let e = (self.most(Self::all(-20.0)).least(Self::all(20.0)) * Self::all(2.0)).exp();
+            (e - Self::all(1.0)) / (e + Self::all(1.0))
+        }
+        #[inline(always)]
+        fn cap(self) -> Self {
+            self.least(Self::all(200.0))
+        }
+        #[inline(always)]
+        fn within200(self) -> Self {
+            self.most(Self::all(-200.0)).least(Self::all(200.0))
+        }
+        #[inline(always)]
+        fn root(self) -> Self {
+            self.most(Self::all(0.0)).sqrt()
+        }
+        #[inline(always)]
+        fn tiny(self) -> Self {
+            self.most(Self::all(1e-30))
+        }
+        #[inline(always)]
+        fn signum(self) -> Self {
+            self.one_by_one(self, |a, _| a.signum())
+        }
+        #[inline(always)]
+        fn pow(self, o: Self) -> Self {
+            self.one_by_one(o, f64::powf)
+        }
+        #[inline(always)]
+        fn ln_or_0(self) -> Self {
+            self.one_by_one(self, |a, _| if a > 0.0 { a.ln() } else { 0.0 })
+        }
+    }
+
+    impl Lanes for f64 {
+        const W: usize = 1;
+        #[inline(always)]
+        fn all(x: f64) -> f64 { x }
+        #[inline(always)]
+        unsafe fn load(p: *const f64) -> f64 { *p }
+        #[inline(always)]
+        unsafe fn store(self, p: *mut f64) { *p = self }
+        #[inline(always)]
+        fn more(self, a: f64, b: f64) -> f64 { a.mul_add(b, self) }
+        #[inline(always)]
+        fn less(self, a: f64, b: f64) -> f64 { (-a).mul_add(b, self) }
+        #[inline(always)]
+        fn times_less(self, a: f64, b: f64) -> f64 { self.mul_add(a, -b) }
+        #[inline(always)]
+        fn least(self, o: f64) -> f64 { if self < o { self } else { o } }
+        #[inline(always)]
+        fn most(self, o: f64) -> f64 { if self > o { self } else { o } }
+        #[inline(always)]
+        fn not_above(self, o: f64) -> f64 { if self <= o { 1.0 } else { 0.0 } }
+        #[inline(always)]
+        fn pick(self, a: f64, b: f64) -> f64 { if self > 0.0 { a } else { b } }
+        #[inline(always)]
+        fn abs(self) -> f64 { f64::abs(self) }
+        #[inline(always)]
+        fn sqrt(self) -> f64 { f64::sqrt(self) }
+        #[inline(always)]
+        fn exp(self) -> f64 { exp_one(self) }
+        #[inline(always)]
+        unsafe fn pack(p: *mut f64, [a, b, c, d]: [f64; 4], _: usize) { _mm256_storeu_pd(p, _mm256_setr_pd(a, b, c, d)) }
+    }
+
+    macro_rules! wide {
+        ($name:ident $reg:ident $w:literal $set:ident $load:ident $store:ident $add:ident $sub:ident $mul:ident $div:ident $xor:ident $andnot:ident $max:ident $min:ident $sqrt:ident
+         $fmadd:ident $fnmadd:ident $fmsub:ident $le:expr, $gt:expr, $blend:ident $and:ident $to_int:ident $from_int:ident $int_add:ident $int_set:ident $shift:ident) => {
+            #[derive(Clone, Copy)]
+            pub struct $name($reg);
+            // SAFETY of all of these: `Lanes` is only used where AVX2 and FMA are there
+            impl Add for $name { type Output = Self; #[inline(always)] fn add(self, o: Self) -> Self { unsafe { $name($add(self.0, o.0)) } } }
+            impl Sub for $name { type Output = Self; #[inline(always)] fn sub(self, o: Self) -> Self { unsafe { $name($sub(self.0, o.0)) } } }
+            impl Mul for $name { type Output = Self; #[inline(always)] fn mul(self, o: Self) -> Self { unsafe { $name($mul(self.0, o.0)) } } }
+            impl Div for $name { type Output = Self; #[inline(always)] fn div(self, o: Self) -> Self { unsafe { $name($div(self.0, o.0)) } } }
+            impl Neg for $name { type Output = Self; #[inline(always)] fn neg(self) -> Self { unsafe { $name($xor(self.0, $set(-0.0))) } } }
+            impl Lanes for $name {
+                const W: usize = $w;
+                #[inline(always)]
+                fn all(x: f64) -> Self { unsafe { $name($set(x)) } }
+                #[inline(always)]
+                unsafe fn load(p: *const f64) -> Self { $name($load(p)) }
+                #[inline(always)]
+                unsafe fn store(self, p: *mut f64) { $store(p, self.0) }
+                #[inline(always)]
+                fn more(self, a: Self, b: Self) -> Self { unsafe { $name($fmadd(a.0, b.0, self.0)) } }
+                #[inline(always)]
+                fn less(self, a: Self, b: Self) -> Self { unsafe { $name($fnmadd(a.0, b.0, self.0)) } }
+                #[inline(always)]
+                fn times_less(self, a: Self, b: Self) -> Self { unsafe { $name($fmsub(self.0, a.0, b.0)) } }
+                #[inline(always)]
+                fn least(self, o: Self) -> Self { unsafe { $name($min(self.0, o.0)) } }
+                #[inline(always)]
+                fn most(self, o: Self) -> Self { unsafe { $name($max(self.0, o.0)) } }
+                #[inline(always)]
+                fn not_above(self, o: Self) -> Self { unsafe { $name($and($le(self.0, o.0), $set(1.0))) } }
+                #[inline(always)]
+                fn pick(self, a: Self, b: Self) -> Self { unsafe { $name($blend(b.0, a.0, $gt(self.0, $set(0.0)))) } }
+                #[inline(always)]
+                fn abs(self) -> Self { unsafe { $name($andnot($set(-0.0), self.0)) } }
+                #[inline(always)]
+                fn sqrt(self) -> Self { unsafe { $name($sqrt(self.0)) } }
+                /// As `exp_one`.
+                #[inline(always)]
+                fn exp(self) -> Self {
+                    const ROUND: f64 = 6755399441055744.0;
+                    let c = Self::all;
+                    let x = self.least(c(700.0)).most(c(-700.0));
+                    let t = c(ROUND).more(x, c(std::f64::consts::LOG2_E));
+                    let k = t - c(ROUND);
+                    let r = x.less(k, c(6.93147180369123816490e-01)).less(k, c(1.90821492927058770002e-10));
+                    let mut p = c(1.0 / 39916800.0);
+                    for f in [1.0 / 3628800.0, 1.0 / 362880.0, 1.0 / 40320.0, 1.0 / 5040.0, 1.0 / 720.0, 1.0 / 120.0, 1.0 / 24.0, 1.0 / 6.0, 0.5, 1.0, 1.0] {
+                        p = c(f).more(p, r);
+                    }
+                    unsafe { p * $name($from_int($shift::<52>($int_add($to_int(t.0), $int_set(1023))))) }
+                }
+            }
+        };
+    }
+    impl F64x4 {
+        /// Is any of them above 0?
+        #[inline(always)]
+        pub fn any(self) -> bool {
+            // SAFETY: as above
+            unsafe { _mm256_movemask_pd(_mm256_cmp_pd::<_CMP_GT_OQ>(self.0, _mm256_setzero_pd())) != 0 }
+        }
+        #[inline(always)]
+        pub fn lane(self, l: usize) -> f64 {
+            let mut x = [0.0; 4];
+            // SAFETY: four numbers
+            unsafe { self.store(x.as_mut_ptr()) };
+            x[l]
+        }
+    }
+    wide!(F64x4 __m256d 4 _mm256_set1_pd _mm256_loadu_pd _mm256_storeu_pd _mm256_add_pd _mm256_sub_pd _mm256_mul_pd _mm256_div_pd _mm256_xor_pd _mm256_andnot_pd _mm256_max_pd _mm256_min_pd _mm256_sqrt_pd
+          _mm256_fmadd_pd _mm256_fnmadd_pd _mm256_fmsub_pd _mm256_cmp_pd::<_CMP_LE_OQ>, _mm256_cmp_pd::<_CMP_GT_OQ>, _mm256_blendv_pd _mm256_and_pd _mm256_castpd_si256 _mm256_castsi256_pd _mm256_add_epi64 _mm256_set1_epi64x _mm256_slli_epi64);
+    wide!(F64x2 __m128d 2 _mm_set1_pd _mm_loadu_pd _mm_storeu_pd _mm_add_pd _mm_sub_pd _mm_mul_pd _mm_div_pd _mm_xor_pd _mm_andnot_pd _mm_max_pd _mm_min_pd _mm_sqrt_pd
+          _mm_fmadd_pd _mm_fnmadd_pd _mm_fmsub_pd _mm_cmple_pd, _mm_cmpgt_pd, _mm_blendv_pd _mm_and_pd _mm_castpd_si128 _mm_castsi128_pd _mm_add_epi64 _mm_set1_epi64x _mm_slli_epi64);
+}

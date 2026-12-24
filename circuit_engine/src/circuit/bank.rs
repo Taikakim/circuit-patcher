@@ -5,6 +5,12 @@
 //! that is also what defines the right answer (`tests/voices.rs` compares the two).
 use super::*;
 use super::vco3340::STATE;
+mod freeze;
+#[cfg(target_arch = "x86_64")]
+pub(super) mod frozen;
+#[cfg(not(target_arch = "x86_64"))]
+#[path = "bank/frozen/none.rs"]
+pub(super) mod frozen;
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 
 #[derive(Clone, Copy, Debug)]
@@ -280,6 +286,22 @@ pub struct Bank<const W: usize> {
     x_was: Vec<f64>,
     x_now: Vec<f64>,
     k_was: Vec<f64>,
+    n_bjt: usize, // transistors, rounded up to whole groups of four: places in `lim`, `args`, `exps` and `flat`
+    amps: Vec<f64>, // for the frozen code: op-amps' numbers side by side, see `frozen::amplifiers`
+    amp_in: [List<W>; 2],
+    amp_out: [List<W>; 3],
+    norton_in: [List<W>; 4],
+    norton_out: [List<W>; 4 + NORTON.len()],
+    crit: Vec<f64>, // of every junction in `lim`: where it is held back, and its thermal voltage
+    vt: Vec<f64>,
+    new: List<W>, // voltages of the junctions in this pass
+    diode_is: Vec<f64>, // rounded up to whole groups of four; and 1 / n VT
+    diode_per: Vec<f64>,
+    di: List<W>,  // diodes: current less what the slope explains, and slope
+    dg: List<W>,
+    sides: Vec<Vec<freeze::Side>>, // what the numbers in `k` are made of
+    k: List<W>,
+    frozen: Option<frozen::Pass<W>>, // this wiring as code
     by_hand: [bool; W], // lanes whose latest trial came from their own `Circuit`
     level: Level,
     handed_over: u64,
@@ -320,6 +342,10 @@ pub trait Voices: Send {
     /// One voice's voltages with nothing played.
     fn rest(&self, voice: usize) -> &[f64];
     fn take_state(&mut self, from: &mut dyn Voices) -> bool;
+    /// Runs on code written for its wiring?
+    fn is_frozen(&self) -> bool;
+    /// Back to the general solver, for comparing.
+    fn thaw(&mut self);
     /// Never above what the processor has.
     fn set_level(&mut self, level: Level);
     /// Samples (counted per voice) that needed the single-voice solver.
@@ -331,16 +357,21 @@ pub trait Voices: Send {
 /// `lanes` = the same circuit once per voice, already prepared. 1, 2, 4 or 8 of them.
 pub fn bank(lanes: Vec<Circuit>) -> Box<dyn Voices> {
     match lanes.len() {
-        1 => Box::new(Bank::<1>::new(lanes)),
-        2 => Box::new(Bank::<2>::new(lanes)),
-        4 => Box::new(Bank::<4>::new(lanes)),
-        8 => Box::new(Bank::<8>::new(lanes)),
+        1 => Box::new(Bank::<1>::new(lanes, frozen::find::<f64, 1>)),
+        2 => Box::new(Bank::<2>::new(lanes, frozen::find::<frozen::F64x2, 2>)),
+        4 => Box::new(Bank::<4>::new(lanes, frozen::find::<frozen::F64x4, 4>)),
+        8 => Box::new(Bank::<8>::new(lanes, |_| None)),
         n => panic!("no bank of {n} voices"),
     }
 }
 
+/// See `Circuit::freeze`.
+pub(super) fn frozen_file(c: Circuit, kind: &str) -> String {
+    Bank::<1>::new(vec![c], |_| None).frozen_file(kind)
+}
+
 impl<const W: usize> Bank<W> {
-    fn new(lane: Vec<Circuit>) -> Self {
+    fn new(lane: Vec<Circuit>, find: fn(u64) -> Option<frozen::Pass<W>>) -> Self {
         // one plan for all: it depends on the wiring, and only roughly on the values
         let first = &lane[0];
         let lu = first.lu.clone().unwrap();
@@ -353,6 +384,7 @@ impl<const W: usize> Bank<W> {
         let given = |n: usize| first.row[n] == usize::MAX;
         let (mut pots, mut caps, mut stray, mut bjts, mut diodes, mut opamps, mut nortons, mut sources) = (vec![], vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
         let mut flat = Flat { is: vec![], gain: vec![], sign: vec![], vaf: vec![], ikf: vec![], br: vec![], ise: vec![], leak: vec![], out: Default::default() };
+        let n_bjt = first.devs.iter().filter(|d| matches!(d, Dev::Bjt { .. })).count().next_multiple_of(4);
         let empty = |line: &Option<Line>| line.map(|_| (V::ZERO, [V::ZERO; MAX_DEPS]));
         for (i, d) in first.devs.iter().enumerate() {
             match d {
@@ -391,6 +423,10 @@ impl<const W: usize> Bank<W> {
                 Dev::Amps { a, b, f, line, j } => sources.push(Source { f: f.clone(), line: empty(line), given: f.deps.iter().map(|n| given(*n)).collect(), to: Slopes::Amps { rows: [to(*a), to(*b)], j: j.clone() } }),
             }
         }
+        // dummies without current, so that the transistors' numbers fill whole registers
+        for (list, rest) in [(&mut flat.is, 0.0), (&mut flat.gain, 0.0), (&mut flat.sign, 1.0), (&mut flat.vaf, 0.0), (&mut flat.ikf, 0.0), (&mut flat.br, 0.0), (&mut flat.ise, 0.0), (&mut flat.leak, 0.0)] {
+            list.resize(n_bjt * W, rest);
+        }
         let both = |a: usize, b: usize| [(a, b), (b, a)].into_iter().filter(|(me, other)| to(*me) != none && given(*other)).map(|(me, other)| (to(me), other));
         let mut edge: Vec<(usize, usize, usize)> = links.iter().enumerate().flat_map(|(i, k)| both(k.a, k.b).map(move |(r, n)| (i, r, n))).collect();
         edge.sort_by_key(|e| e.1);
@@ -398,7 +434,7 @@ impl<const W: usize> Bank<W> {
         let core: Vec<_> = lu.heads[lu.ahead..].iter().map(|h| h[1] as usize).map(|i| (i, first.unknown[i], first.reach[i])).collect();
         let range = core.iter().map(|c| first.range[c.0]).collect();
         let (n, nn, used) = (first.unknown.len(), first.names.len(), lu.used);
-        let (n_lim, n_exp) = (2 * bjts.len() + diodes.len(), 3 * bjts.len() + diodes.len());
+        let (n_lim, n_exp) = (2 * n_bjt + diodes.len(), 3 * n_bjt + diodes.len());
         let vcos: Vec<_> = first.vcos.iter().map(|o| (o.n, o.n.map(|n| first.row[n].min(none)))).collect();
         let n_vco = vcos.len();
         let n_ic = first.s.ic.len();
@@ -406,12 +442,24 @@ impl<const W: usize> Bank<W> {
         let z = List::<W>::new;
         let n_amp = opamps.len();
         flat.out = std::array::from_fn(|_| vec![0.0; flat.is.len()]);
+        let pick = |get: &dyn Fn(&BjtV<W>) -> V<W>| bjts.iter().flat_map(|q| get(q).0).chain(std::iter::repeat(1.0)).take(n_bjt * W).collect::<Vec<f64>>();
+        let (knees, own): (Vec<f64>, Vec<f64>) = (pick(&|q| q.knee), diodes.iter().flat_map(|d: &DiodeV<W>| d.knee.0).collect());
+        let crit = [&knees[..], &knees, &own].concat();
+        let vt = (0..2 * n_bjt * W).map(|_| VT).chain(diodes.iter().flat_map(|d| [d.nvt; W])).collect();
+        let n_diode = diodes.len();
+        let group = |x: &dyn Fn(&DiodeV<W>, usize) -> f64| (0..(n_diode * W).next_multiple_of(4)).map(|i| diodes.get(i / W).map_or(0.0, |d| x(d, i % W))).collect::<Vec<f64>>();
+        let (diode_is, diode_per) = (group(&|d, l| d.is.0[l]), group(&|d, _| 1.0 / d.nvt));
         let mut b = Bank {
+            n_bjt, amps: vec![], amp_in: std::array::from_fn(|_| z(n_amp)), amp_out: std::array::from_fn(|_| z(n_amp)),
+            norton_in: std::array::from_fn(|_| z(nortons.len())), norton_out: std::array::from_fn(|_| z(nortons.len())),
+            diode_is, diode_per, crit, vt, new: z(n_lim), di: z(n_diode), dg: z(n_diode), sides: vec![], k: z(0), frozen: None,
             v: z(nn), old: z(nn), t: z(nn), ic: z(n_ic), ic_t: z(n_ic), vcos, vco_src: z(16 * n_vco), links, pots, caps, stray, edge, edge_stray, core, range, bjts, flat, nortons, diodes, opamps, sources, lu, inv: z(n),
             knobs: vec![f64::NAN; k_was.len()], base: z(used + 1), jac: z(used + 1), f0: z(n + 1), f: z(n + 1), x: z(n), room: z(n), moved: z(n),
             lim: z(n_lim), lim_amp: z(n_amp), args: z(n_exp), exps: z(n_exp), scratch: vec![(V::ZERO, [V::ZERO; MAX_DEPS]); expr::STACK],
             x_was: vec![0.0; W * n_in], x_now: vec![0.0; W * n_in], k_was, by_hand: [false; W], level: Level::best(), handed_over: 0, passes: 0, lane,
         };
+        let (code, sides) = b.freeze();
+        (b.k, b.sides, b.frozen) = (z(sides.len()), sides, find(freeze::fingerprint(&code)));
         // so that a circuit without knobs gets its conductances too
         b.conductances(&b.lane[0].defaults.clone());
         b.reset();
@@ -475,6 +523,23 @@ impl<const W: usize> Bank<W> {
             }
         }
         self.lu.eliminate_v(&mut self.base, &mut self.inv, true);
+        if self.frozen.is_some() {
+            self.amps = frozen::amplifier_numbers::<W>(&self.opamps, h);
+        }
+        for (k, sides) in self.k.iter_mut().zip(&self.sides) {
+            *k = sides.iter().fold(V::ZERO, |k, s| match s {
+                freeze::Side::Link(l) => k + self.links[*l].g,
+                freeze::Side::Stray(c) => k + c / h,
+            });
+        }
+    }
+
+    /// `conductances` for the frozen code.
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2,fma")]
+    #[inline(never)]
+    unsafe fn knobs_moved(&mut self, knobs: &[f64]) {
+        self.conductances(knobs);
     }
 
     /// One trial sample for all lanes. True where it settled.
@@ -484,7 +549,7 @@ impl<const W: usize> Bank<W> {
             self.conductances(knobs);
         }
         let c = &self.lane[0];
-        let (h, tol) = (c.h, c.tol);
+        let h = c.h;
         for (t, (s, o)) in self.t.iter_mut().zip(self.v.iter().zip(&self.old)) {
             *t = *s * 2.0 - *o; // carry on in the same direction
         }
@@ -548,7 +613,7 @@ impl<const W: usize> Bank<W> {
         }
         self.lu.forward_v(&self.base, f0, true);
 
-        let nb = self.bjts.len();
+        let nb = self.n_bjt;
         let least = |a: f64, b: f64| if a < b { a } else { b };
         for (o, last) in self.opamps.iter().zip(&mut self.lim_amp) {
             *last = (v[o.p] - v[o.m]) * (o.k.gm / o.k.imax);
@@ -707,39 +772,12 @@ impl<const W: usize> Bank<W> {
             self.lu.eliminate_v(jac, &mut self.inv, false);
             self.lu.forward_v(jac, f, false);
             self.lu.back_v(jac, &self.inv, f, &mut self.x, false);
-            let may = V::<W>(std::array::from_fn(|l| open[l] as u8 as f64));
-            let mut big = V::<W>::ZERO;
-            let v = &mut self.t;
-            for (((&(i, n, reach), &(low, high)), moved), room) in self.core.iter().zip(&self.range).zip(&mut self.moved).zip(&mut self.room) {
-                let d = self.x[i] - v[n];
-                let a = d.map(f64::abs);
-                big = big.with(a, |b, a| if a <= b { b } else { a }); // not a number: caught below
-                let before = *moved;
-                let half = before.map(|b| 0.5 * b.abs());
-                let free = reach == f64::INFINITY;
-                let turned = (d * before).with(a - half, |s, over| if !free & (s < 0.0) & (over > 0.0) { 1.0 } else { 0.0 });
-                let wider = room.map(|r| if 4.0 * r < reach { 4.0 * r } else { reach });
-                let rm = V(std::array::from_fn(|l| if turned.0[l] > 0.0 { half.0[l] } else { wider.0[l] }));
-                let m = d.with(rm, |d, r| if d > r { r } else { d }).with(rm, |d, r| if d < -r { -r } else { d });
-                let to = (v[n] + m).map(|x| if x < low { low } else { x }).map(|x| if x > high { high } else { x });
-                let m = (to - v[n]).with(may, |m, o| if o > 0.0 { m } else { 0.0 });
-                (*room, *moved) = (rm, m);
-                v[n] += m;
-            }
-            // a voltage that is not a number makes this sum one too
-            let sum = self.core.iter().fold(V::<W>::ZERO, |s, c| s + self.x[c.0]);
-            for l in 0..W {
-                if open[l] {
-                    let real = sum.0[l].is_finite();
-                    good[l] = big.0[l] < tol && !held[l] && real;
-                    open[l] = !good[l] && real;
-                }
-            }
-            if open == [false; W] {
+            if !self.careful_step(false, &mut open, &mut good, &held) {
                 break;
             }
         }
         // the other nodes follow from these
+        let c = &self.lane[0];
         let v = &mut self.t;
         for (i, n, _) in &self.core {
             self.x[*i] = v[*n];
@@ -754,6 +792,46 @@ impl<const W: usize> Bank<W> {
             *now_i = k.g * ((self.t[k.a] - self.t[k.b]) - (self.v[k.a] - self.v[k.b])) - *was_i;
         }
         good
+    }
+
+    /// Move the nodes that curved parts touch towards the solution in `x`, as `Circuit::advance` does, and see which lanes settled.
+    /// False when none is left. `first` = no such step yet in this sample.
+    #[inline(always)]
+    fn careful_step(&mut self, first: bool, open: &mut [bool; W], good: &mut [bool; W], held: &[bool; W]) -> bool {
+        if first {
+            for ((moved, room), (_, _, reach)) in self.moved.iter_mut().zip(&mut self.room).zip(&self.core) {
+                (*moved, *room) = (V::ZERO, V::all(*reach));
+            }
+        }
+        let may = V::<W>(std::array::from_fn(|l| open[l] as u8 as f64));
+        let mut big = V::<W>::ZERO;
+        let (v, tol) = (&mut self.t, self.lane[0].tol);
+        for (((&(i, n, reach), &(low, high)), moved), room) in self.core.iter().zip(&self.range).zip(&mut self.moved).zip(&mut self.room) {
+            let d = self.x[i] - v[n];
+            let a = d.map(f64::abs);
+            big = big.with(a, |b, a| if a <= b { b } else { a }); // not a number: caught below
+            let before = *moved;
+            let half = before.map(|b| 0.5 * b.abs());
+            let free = reach == f64::INFINITY;
+            let turned = (d * before).with(a - half, |s, over| if !free & (s < 0.0) & (over > 0.0) { 1.0 } else { 0.0 });
+            let wider = room.map(|r| if 4.0 * r < reach { 4.0 * r } else { reach });
+            let rm = V(std::array::from_fn(|l| if turned.0[l] > 0.0 { half.0[l] } else { wider.0[l] }));
+            let m = d.with(rm, |d, r| if d > r { r } else { d }).with(rm, |d, r| if d < -r { -r } else { d });
+            let to = (v[n] + m).map(|x| if x < low { low } else { x }).map(|x| if x > high { high } else { x });
+            let m = (to - v[n]).with(may, |m, o| if o > 0.0 { m } else { 0.0 });
+            (*room, *moved) = (rm, m);
+            v[n] += m;
+        }
+        // a voltage that is not a number makes this sum one too
+        let sum = self.core.iter().fold(V::<W>::ZERO, |s, c| s + self.x[c.0]);
+        for l in 0..W {
+            if open[l] {
+                let real = sum.0[l].is_finite();
+                good[l] = big.0[l] < tol && !held[l] && real;
+                open[l] = !good[l] && real;
+            }
+        }
+        *open != [false; W]
     }
 
     #[cfg(target_arch = "x86_64")]
@@ -791,6 +869,8 @@ impl<const W: usize> Voices for Bank<W> {
             }
         }
         let good = match self.level {
+            // SAFETY: the processor has AVX2 and FMA at these levels, and `new` picked the code by the wiring's fingerprint
+            Level::Avx2 | Level::Avx512 if self.frozen.is_some() => unsafe { self.frozen.unwrap()(self, inputs, knobs) },
             // SAFETY: `Level::best` checked that the processor has these, and `set_level` only goes down from there
             #[cfg(target_arch = "x86_64")]
             Level::Avx512 => unsafe { self.pass_512(inputs, knobs) },
@@ -870,6 +950,12 @@ impl<const W: usize> Voices for Bank<W> {
     fn set_level(&mut self, level: Level) {
         let best = Level::best();
         self.level = if level < best { level } else { best };
+    }
+    fn is_frozen(&self) -> bool {
+        self.frozen.is_some() && self.level >= Level::Avx2
+    }
+    fn thaw(&mut self) {
+        self.frozen = None;
     }
     fn handed_over(&self) -> u64 {
         self.handed_over
