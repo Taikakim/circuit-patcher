@@ -16,7 +16,7 @@
   { "id": "limiter", "min": 0, "max": 1, "default": 0, "switch": true }
  ],
  "parts": [
-  { "ref": "IS", "kind": "volts", "value": "1/(1/(0.5u*exp(0.693147*(cv+cutoff)))+1/220u)+50p", "nodes": [ "is" ], "role": "set current per op-amp, as volts", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "IDEAL" },
+  { "ref": "IS", "kind": "volts", "value": "1/(1/(0.5u*exp(0.693147*(cv+cutoff)))+1/220u)+50p", "nodes": [ "is" ], "role": "set current, as volts", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "IDEAL" },
   { "ref": "IM", "kind": "volts", "value": "1/(1/(2000*is)+1/12m)", "nodes": [ "im" ], "role": "op-amp output current limit", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "IDEAL" },
   { "ref": "IQ", "kind": "volts", "value": "0.0259/(2*(1e3*15u/is))", "nodes": [ "iq" ], "role": "op-amp idle current", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "IDEAL" },
   { "ref": "W2", "kind": "volts", "value": "6.283185307*1.16e6*pwr(is/15u,0.46)", "nodes": [ "w2" ], "role": "op-amp second pole", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "IDEAL" },

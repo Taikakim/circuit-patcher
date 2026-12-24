@@ -149,8 +149,8 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
         let last = shared.rendered.load(Relaxed);
         ui.checkbox(&mut d.render_high, if last > 0 { format!("Render high (last {last}x)") } else { "Render high".into() })
             .on_hover_text("Switch to High while the host renders to a file. Afterwards this shows the oversampling the last render really used; if it shows nothing, the host did not say it was rendering.");
-        ui.label("Volume");
-        ui.add(nih_plug_egui::widgets::ParamSlider::for_param(&p.volume, setter).with_width(90.0));
+        ui.label("Vol");
+        ui.add(nih_plug_egui::widgets::ParamSlider::for_param(&p.volume, setter).with_width(50.0));
         let load = 100.0 * f32::from_bits(shared.load.load(Relaxed));
         let text = RichText::new(format!("CPU {load:.0} %"));
         ui.label(if load > 90.0 { text.color(WARN) } else { text.weak() })

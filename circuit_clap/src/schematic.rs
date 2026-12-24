@@ -94,7 +94,7 @@ pub struct Flag {
     side: String,
 }
 
-const DRAWINGS: [(&str, &str); 3] = [("arp4072", include_str!("../drawings/arp4072.json")), ("flt303", include_str!("../drawings/flt303.json")), ("tb303", include_str!("../drawings/tb303.json"))];
+const DRAWINGS: [(&str, &str); 4] = [("arp4072", include_str!("../drawings/arp4072.json")), ("flt303", include_str!("../drawings/flt303.json")), ("polivoks_parts", include_str!("../drawings/polivoks_parts.json")), ("tb303", include_str!("../drawings/tb303.json"))];
 const BOX: Vec2 = vec2(140.0, 40.0);
 
 /// The pages of a circuit; empty if it has no drawing.

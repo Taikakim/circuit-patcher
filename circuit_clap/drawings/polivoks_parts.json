@@ -1,0 +1,200 @@
+[
+ {
+  "name": "Filter",
+  "size": [960, 585],
+  "inspector": [480, 455, 460, 122],
+  "knobs": {"drive": [50, 135], "resonance": [45, 385], "limiter": [330, 490]},
+  "parts": {
+   "VIN": {"at": [100, 70], "boxed": true},
+   "R24": {"at": [225, 70], "turn": true},
+   "R16": {"at": [225, 130], "turn": true},
+   "R25": {"at": [225, 220], "turn": true, "flip": true},
+   "R15": {"at": [335, 165]},
+   "R13": {"at": [580, 130], "turn": true},
+   "R14": {"at": [640, 165]},
+   "RV3": {"at": [120, 330]},
+   "RL": {"at": [260, 420]},
+   "DL1": {"at": [330, 290], "turn": true, "flip": true},
+   "DL2": {"at": [330, 340], "turn": true},
+   "C6": {"at": [520, 340], "turn": true},
+   "R20": {"at": [580, 375]},
+   "GO": {"at": [690, 340], "boxed": true},
+   "U5": {"at": [840, 350]}
+  },
+  "wires": [
+   {"node": "in", "path": [[14, 70], [30, 70]]},
+   {"node": "ii", "path": [[170, 70], [205, 70]]},
+   {"node": "a", "path": [[245, 70], [285, 70], [285, 220], [245, 220]]},
+   {"node": "a", "path": [[245, 130], [285, 130]]},
+   {"node": "a", "path": [[285, 130], [410, 130]]},
+   {"node": "a", "path": [[335, 130], [335, 145]]},
+   {"node": "bp_core", "path": [[505, 130], [560, 130]]},
+   {"node": "b", "path": [[600, 130], [725, 130]]},
+   {"node": "b", "path": [[640, 130], [640, 145]]},
+   {"node": "lp_core", "path": [[815, 130], [880, 130]]},
+   {"node": "0", "path": [[120, 310], [90, 310]]},
+   {"node": "w", "path": [[140, 330], [175, 330], [175, 220], [205, 220]]},
+   {"node": "w", "path": [[175, 330], [175, 460], [260, 460], [260, 440]]},
+   {"node": "xd", "path": [[260, 400], [260, 290], [310, 290]]},
+   {"node": "xd", "path": [[260, 340], [310, 340]]},
+   {"node": "bp_core", "path": [[350, 290], [395, 290], [395, 340], [350, 340]]},
+   {"node": "o1", "path": [[540, 340], [620, 340]]},
+   {"node": "o1", "path": [[580, 340], [580, 355]]},
+   {"node": "og", "path": [[760, 340], [810, 340]]},
+   {"node": "lp", "path": [[810, 360], [795, 360], [795, 395], [885, 395], [885, 350]]},
+   {"node": "lp", "path": [[870, 350], [905, 350]]}
+  ],
+  "flags": [
+   {"node": "in", "at": [14, 70], "side": "up"},
+   {"node": "lp_core", "at": [205, 130], "side": "left"},
+   {"node": "a", "at": [390, 130], "side": "up"},
+   {"node": "0", "at": [335, 185], "side": "down"},
+   {"node": "bp_core", "at": [530, 130], "side": "up"},
+   {"node": "b", "at": [700, 130], "side": "up"},
+   {"node": "0", "at": [640, 185], "side": "down"},
+   {"node": "lp_core", "at": [880, 130], "side": "right"},
+   {"node": "0", "at": [90, 310], "side": "down"},
+   {"node": "bp_core", "at": [120, 350], "side": "down"},
+   {"node": "bp_core", "at": [395, 290], "side": "up"},
+   {"node": "lp_core", "at": [500, 340], "side": "left"},
+   {"node": "0", "at": [580, 395], "side": "down"},
+   {"node": "lp", "at": [905, 350], "side": "right"}
+  ],
+  "readings": [
+   {"node": "ii", "at": [100, 100], "side": "right"},
+   {"node": "w", "at": [180, 270], "side": "right"},
+   {"node": "o1", "at": [590, 308], "side": "right"},
+   {"node": "og", "at": [765, 308], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Op-amp U3 goes here", "color": [110, 165, 235], "title": [415, 58], "areas": [[410, 85, 95, 90]], "hint": "From a to bp_core sits a whole op-amp; the next page opens it up. It has no capacitor around it: its own slowness is the filter.", "times": [], "tries": []},
+   {"name": "Op-amp U4 goes here", "color": [175, 145, 235], "title": [735, 58], "areas": [[725, 85, 90, 90]], "hint": "The same kind of op-amp again, from b to lp_core. Two slow op-amps after each other make 12 dB per octave.", "times": [], "tries": [{"parts": ["R13"], "times": 2, "says": "less reaches the second op-amp: a lower cutoff"}]},
+   {"name": "Resonance", "color": [230, 175, 90], "title": [16, 252], "areas": [[12, 200, 260, 190]], "hint": "The knob takes away what calms the filter: less of the band-pass comes back through R25, so it rings, and at the end it whistles.", "times": [], "tries": []},
+   {"name": "Resonance limiter", "color": [230, 130, 165], "title": [420, 245], "areas": [[245, 255, 170, 220]], "hint": "The two diodes let the calming signal through once the ringing is louder than about half a volt. The switch puts them in or out.", "times": [], "tries": []},
+   {"name": "Output", "color": [125, 200, 130], "title": [560, 285], "areas": [[498, 280, 440, 130]], "hint": "C6 keeps steady voltage away, then the signal is made eleven times larger.", "times": [], "tries": [{"parts": ["C6"], "times": 0.02, "says": "thinner bass"}]}
+  ]
+ },
+ {
+  "name": "Inside the two op-amps",
+  "size": [960, 585],
+  "inspector": [480, 455, 460, 122],
+  "knobs": {"rail": [222, 50]},
+  "parts": {
+   "U3_in": {"at": [100, 130], "boxed": true},
+   "U3_c": {"at": [215, 170]},
+   "U3_clip": {"at": [340, 60], "boxed": true},
+   "U3_r": {"at": [350, 190], "boxed": true},
+   "U3_p": {"at": [500, 130], "boxed": true},
+   "U3_cp": {"at": [620, 170]},
+   "U3_out": {"at": [740, 130], "boxed": true},
+   "U3_co": {"at": [850, 170]},
+   "U4_in": {"at": [100, 360], "boxed": true},
+   "U4_c": {"at": [215, 400]},
+   "U4_clip": {"at": [340, 290], "boxed": true},
+   "U4_r": {"at": [350, 420], "boxed": true},
+   "U4_p": {"at": [500, 360], "boxed": true},
+   "U4_cp": {"at": [620, 400]},
+   "U4_out": {"at": [740, 360], "boxed": true},
+   "U4_co": {"at": [850, 400]}
+  },
+  "wires": [
+   {"node": "a", "path": [[70, 110], [70, 90]]},
+   {"node": "is", "path": [[130, 110], [130, 90]]},
+   {"node": "n3", "path": [[170, 130], [430, 130]]},
+   {"node": "n3", "path": [[215, 130], [215, 150]]},
+   {"node": "n3", "path": [[300, 80], [300, 130]]},
+   {"node": "n3", "path": [[320, 170], [320, 130]]},
+   {"node": "is", "path": [[420, 190], [440, 190]]},
+   {"node": "w2", "path": [[500, 110], [500, 90]]},
+   {"node": "m3", "path": [[570, 130], [670, 130]]},
+   {"node": "m3", "path": [[620, 130], [620, 150]]},
+   {"node": "im", "path": [[710, 110], [710, 90]]},
+   {"node": "iq", "path": [[770, 110], [770, 90]]},
+   {"node": "bp_core", "path": [[810, 130], [890, 130]]},
+   {"node": "bp_core", "path": [[850, 130], [850, 150]]},
+   {"node": "b", "path": [[70, 340], [70, 320]]},
+   {"node": "is", "path": [[130, 340], [130, 320]]},
+   {"node": "n4", "path": [[170, 360], [430, 360]]},
+   {"node": "n4", "path": [[215, 360], [215, 380]]},
+   {"node": "n4", "path": [[300, 310], [300, 360]]},
+   {"node": "n4", "path": [[320, 400], [320, 360]]},
+   {"node": "is", "path": [[420, 420], [440, 420]]},
+   {"node": "w2", "path": [[500, 340], [500, 320]]},
+   {"node": "m4", "path": [[570, 360], [670, 360]]},
+   {"node": "m4", "path": [[620, 360], [620, 380]]},
+   {"node": "im", "path": [[710, 340], [710, 320]]},
+   {"node": "iq", "path": [[770, 340], [770, 320]]},
+   {"node": "lp_core", "path": [[810, 360], [890, 360]]},
+   {"node": "lp_core", "path": [[850, 360], [850, 380]]}
+  ],
+  "flags": [
+   {"node": "a", "at": [70, 90], "side": "up"},
+   {"node": "is", "at": [130, 90], "side": "up"},
+   {"node": "0", "at": [215, 190], "side": "down"},
+   {"node": "is", "at": [440, 190], "side": "right"},
+   {"node": "w2", "at": [500, 90], "side": "up"},
+   {"node": "0", "at": [620, 190], "side": "down"},
+   {"node": "im", "at": [710, 90], "side": "up"},
+   {"node": "iq", "at": [770, 90], "side": "up"},
+   {"node": "bp_core", "at": [890, 130], "side": "right"},
+   {"node": "0", "at": [850, 190], "side": "down"},
+   {"node": "b", "at": [70, 320], "side": "up"},
+   {"node": "is", "at": [130, 320], "side": "up"},
+   {"node": "0", "at": [215, 420], "side": "down"},
+   {"node": "is", "at": [440, 420], "side": "right"},
+   {"node": "w2", "at": [500, 320], "side": "up"},
+   {"node": "0", "at": [620, 420], "side": "down"},
+   {"node": "im", "at": [710, 320], "side": "up"},
+   {"node": "iq", "at": [770, 320], "side": "up"},
+   {"node": "lp_core", "at": [890, 360], "side": "right"},
+   {"node": "0", "at": [850, 420], "side": "down"}
+  ],
+  "readings": [
+   {"node": "n3", "at": [225, 122], "side": "right"},
+   {"node": "m3", "at": [580, 122], "side": "right"},
+   {"node": "bp_core", "at": [820, 122], "side": "right"},
+   {"node": "n4", "at": [225, 352], "side": "right"},
+   {"node": "m4", "at": [580, 352], "side": "right"},
+   {"node": "lp_core", "at": [820, 352], "side": "right"}
+  ],
+  "zones": [
+   {"name": "The slow part", "color": [110, 165, 235], "title": [20, 224], "areas": [[15, 60, 445, 155], [15, 290, 445, 155]], "hint": "The input pair charges a 16.5 pF capacitor with at most the current you set. A small current charges it slowly: a low cutoff. A loud wave asks for more than there is, and that is the Polivoks growl.", "times": [], "tries": [{"parts": ["U3_c", "U4_c"], "times": 2, "says": "the whole filter an octave lower"}]},
+   {"name": "Output pair", "color": [230, 175, 90], "title": [560, 224], "areas": [[655, 60, 285, 145], [655, 290, 285, 145]], "hint": "It gets weaker along with the set current, and with a low cutoff it can hardly push 47 k: part of the sound, not a fault.", "times": [], "tries": []}
+  ]
+ },
+ {
+  "name": "Cutoff control",
+  "size": [960, 585],
+  "inspector": [480, 455, 460, 122],
+  "knobs": {"cutoff": [180, 215]},
+  "parts": {
+   "IS": {"at": [180, 150], "boxed": true},
+   "IM": {"at": [500, 150], "boxed": true},
+   "IQ": {"at": [500, 220], "boxed": true},
+   "W2": {"at": [500, 290], "boxed": true}
+  },
+  "wires": [
+   {"node": "cv", "path": [[90, 150], [110, 150]]},
+   {"node": "is", "path": [[250, 150], [430, 150]]},
+   {"node": "is", "path": [[340, 150], [340, 290], [430, 290]]},
+   {"node": "is", "path": [[340, 220], [430, 220]]},
+   {"node": "im", "path": [[570, 150], [610, 150]]},
+   {"node": "iq", "path": [[570, 220], [610, 220]]},
+   {"node": "w2", "path": [[570, 290], [610, 290]]}
+  ],
+  "flags": [
+   {"node": "cv", "at": [90, 150], "side": "left"},
+   {"node": "is", "at": [340, 150], "side": "up"},
+   {"node": "im", "at": [610, 150], "side": "right"},
+   {"node": "iq", "at": [610, 220], "side": "right"},
+   {"node": "w2", "at": [610, 290], "side": "right"}
+  ],
+  "readings": [
+   {"node": "is", "at": [262, 142], "side": "right"}
+  ],
+  "zones": [
+   {"name": "One current sets everything", "color": [175, 145, 235], "title": [95, 78], "areas": [[60, 100, 205, 155]], "hint": "Knob and control voltage are turned into a tiny current, doubling per volt, for both op-amps at once. It ends at 220 uA, so the filter never opens all the way.", "times": [], "tries": []},
+   {"name": "What follows from it", "color": [125, 200, 130], "title": [425, 78], "areas": [[420, 100, 240, 215]], "hint": "The same current also decides how hard each op-amp can push, how smoothly it crosses zero, and how fast its second half is.", "times": [], "tries": []}
+  ]
+ }
+]

@@ -12,7 +12,7 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   each cable has a small amount knob. Knobs: drag up/down, Shift = fine, double-click = default, right-click = macro.
 - `schematic.rs`: "open" on a block shows its schematic with live voltages, currents and a waveform, and lets you change parts
   (stored in the patch as `bom`, undoable). Drawn so far: `flt303` (TB-303 filter), `tb303` (the whole TB-303 sound board, four
-  pages) and `arp4072` (ARP 2600 low-pass filter, three pages). A drawing is a data file (`drawings/<kind>.json`, a list of pages; the same name on two pages is a connection); a test checks
+  pages) `arp4072` (ARP 2600 low-pass filter, three pages) and `polivoks_parts` (three pages, the insides of its two op-amps among them; factory patch "Polivoks filter, part by part"). A drawing is a data file (`drawings/<kind>.json`, a list of pages; the same name on two pages is a connection); a test checks
   that it connects exactly what the parts list connects. `drawings/tb303.py` and `arp4072.py` write the `.json` files
   (shared code in `page.py`): edit the script, not the file.
 - `sequencer.rs`: "open" on a control board. Block `control` (`../circuit_engine/src/blocks/control.rs`) is universal: it turns keys into
@@ -53,7 +53,7 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   Normal was 65 % on a quieter one). It opens in Draft. Played live, the accent switches on above
   velocity 0.78 (about 99 of 127): knob `accent_at` on the control board.
 - A key without a pattern is silent. With swing, a pattern with an odd number of steps does not keep the beat.
-- No mod wheel yet. Schematics can be viewed and re-valued, not rewired; `polivoks_parts` has no drawing yet. The drawn view has no zoom, and blocks cannot be renamed.
+- No mod wheel yet. Schematics can be viewed and re-valued, not rewired. The drawn view has no zoom, and blocks cannot be renamed.
 - Editing the patch does not mark the host project as changed; save the project yourself.
 - `clap-validator` 0.4.1, release build: 32 pass, 8 skipped, 4 fail, all inside nih-plug and the same in `boomstar_clap`:
   `state-invalid-random` (aborts on random bytes as state: it allocates an unchecked length) and three state tests (no rescan

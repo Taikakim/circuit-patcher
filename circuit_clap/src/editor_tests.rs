@@ -344,7 +344,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -405,7 +405,7 @@ fn a_drawing_connects_exactly_what_the_parts_list_connects() {
                 if p.kind == "volts" || p.kind == "amps" { // formula parts: every node in the formula, and only those, arrives at the body
                     let edge = |w: &schematic::Wire| ends(w).iter().any(|e| body.expand(0.5).contains(*e) && !body.shrink(0.5).contains(*e));
                     let touch: std::collections::BTreeSet<&str> = d.wires.iter().filter(|w| edge(w)).map(|w| w.node.as_str()).collect();
-                    let words: std::collections::BTreeSet<&str> = p.value.split(|c: char| !c.is_alphanumeric()).collect();
+                    let words: std::collections::BTreeSet<&str> = p.value.split(|c: char| !c.is_alphanumeric() && c != '_').collect();
                     let own = |n: &str| p.nodes.iter().any(|o| o == n);
                     let nodes: std::collections::BTreeSet<&str> = spec.parts.iter().flat_map(|q| &q.nodes).chain(spec.inputs.iter().map(|i| &i.id)).map(|s| s.as_str())
                         .filter(|n| *n != "0" && if pins.is_empty() { words.contains(n) || own(n) } else { words.contains(n) && !own(n) }).collect();
@@ -687,6 +687,73 @@ fn what_the_arp_hints_promise_is_true() {
     assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
     assert!((0.8..1.2).contains(&(up.0 / plain.0).log2()), "one volt is about an octave");
     assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
+}
+
+#[test]
+fn what_the_polivoks_hints_promise_is_true() {
+    use circuit_engine::{block::Block, circuit::expr};
+    let spec = blocks::spec("polivoks_parts").unwrap();
+    const SR: f64 = 192e3;
+    // level that comes through at one frequency
+    let level = |parts: &str, k: f64, knobs: &[(&str, f64)], hz: f64, volts: f64| {
+        let bom = parts.split_whitespace().map(|r| (r.to_string(), format!("{:e}", expr::value(&spec.parts.iter().find(|p| p.id == r).unwrap().value).unwrap() * k))).collect();
+        let mut c = circuit_engine::circuit::Circuit::build(&spec, &bom).unwrap();
+        c.prepare(SR);
+        let k: Vec<f64> = spec.knobs.iter().map(|q| knobs.iter().find(|k| k.0 == q.id).map_or(q.default, |k| k.1)).collect();
+        let (mut o, mut sum, n) = ([0.0], [0.0; 2], (0.2 * SR) as usize);
+        for i in 0..n {
+            let (s, cos) = (2.0 * std::f64::consts::PI * hz * i as f64 / SR).sin_cos();
+            c.eval(&[volts * s, 0.0], &k, &mut o);
+            c.commit();
+            if i >= n / 2 {
+                sum = [sum[0] + o[0] * s, sum[1] + o[0] * cos];
+            }
+        }
+        sum[0].hypot(sum[1]) / n as f64 * 4.0 / volts
+    };
+    // where the level has fallen to half, in octaves above 50 Hz
+    let corner = |parts: &str, k: f64| {
+        let low = level(parts, k, &[("resonance", 0.3)], 20.0, 0.1);
+        (0..60).map(|i| i as f64 / 6.0).find(|o| level(parts, k, &[("resonance", 0.3)], 50.0 * o.exp2(), 0.1) < 0.5 * low).unwrap()
+    };
+    let plain = corner("", 1.0);
+    let measured = [
+        ("U3_c U4_c", 2.0, plain - corner("U3_c U4_c", 2.0), 0.8, 1.2),
+        ("R13", 2.0, plain - corner("R13", 2.0), 0.3, 1.0),
+        ("C6", 0.02, level("C6", 0.02, &[], 40.0, 0.1) / level("", 1.0, &[], 40.0, 0.1), 0.3, 0.6),
+    ];
+    let offered: Vec<(String, f64)> = schematic::drawings("polivoks_parts").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+    println!("corner {plain:.2} octaves above 50 Hz; {measured:?}");
+    assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
+    assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
+    // the diodes: a whistle left to itself is much quieter with them
+    let whistle = |limiter: f64| {
+        let mut c = circuit_engine::circuit::Circuit::build(&spec, &Default::default()).unwrap();
+        c.prepare(SR);
+        let k: Vec<f64> = spec.knobs.iter().map(|q| match q.id.as_str() { "resonance" => 1.0, "limiter" => limiter, "drive" => 1.0, _ => q.default }).collect();
+        let (mut o, n) = ([0.0], (0.3 * SR) as usize);
+        (0..n).map(|i| { c.eval(&[if i < 200 { 2.0 } else { 0.0 }, 0.0], &k, &mut o); c.commit(); if i > n * 3 / 4 { o[0].abs() } else { 0.0 } }).fold(0.0, f64::max)
+    };
+    println!("whistle at full resonance, limiter off and on: {} V {} V", whistle(0.0), whistle(1.0));
+    assert!(whistle(1.0) < 0.7 * whistle(0.0));
+}
+
+#[test]
+fn the_polivoks_opens_page_by_page() {
+    let mut w = Window::new();
+    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name == "Polivoks filter, part by part").unwrap();
+    let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
+    w.player.install(Some(rig), 48e3);
+    (0..3).for_each(|_| w.step(vec![]));
+    w.shot("11_polivoks_patch");
+    w.click("open", 0);
+    w.player.note_on(33, 0.5);
+    for (n, page, sign) in [(0, "Filter", "R25"), (1, "Inside the two op-amps", "U3_out"), (2, "Cutoff control", "IS")] {
+        w.click(page, 0);
+        let sound = (0..8).map(|_| w.play(1100)).fold(0.0, f32::max);
+        assert!(sound > 0.01 && !w.find(sign).is_empty(), "{page}: {sound}");
+        w.shot(&format!("11_polivoks_{n}"));
+    }
 }
 
 #[test]
