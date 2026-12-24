@@ -344,7 +344,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -813,6 +813,22 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("R8", 0.5, howl(("R8", 0.5), "highmid").1, 0.0, 0.05),
         ("C1 C1g", 2.0, howl(("C1 C1g", 2.0), "low").0 / howl(none, "low").0, 0.48, 0.52),
     ]);
+    // the MS-20 filter: pitch and volts of the whistle, and what the control wire makes of a knob, a volt and a wave
+    let korg = |p: (&str, f64), cutoff: f64| tone(&run("ms20", p, &[r1, ("cutoff", cutoff)], &push, "out", 0.06));
+    let wire = |p: (&str, f64), k: f64, volt: f64| *run("ms20", p, &[("cutoff", k)], &|id, _| if id == "voct" { volt } else { 0.0 }, "bus", 0.002).last().unwrap();
+    // far above the cutoff, one stage lets through as much as the cutoff is high; a small wave, as the chip bends large ones
+    let small = |p: (&str, f64)| tone(&run("ms20", p, &[("resonance", 0.0), ("cutoff", 0.5)], &sine(8000.0, 0.2), "out_6db", 0.02)).1;
+    println!("MS-20: {:?}, wide open {:?}, 4.7k {:?}; a volt {} mV; starts at {:?}", korg(none, 0.5), korg(none, 1.0), korg(("R17", 1.0 / 3.0), 1.0), 1e3 * (wire(none, 0.5, 1.0) - wire(none, 0.5, 0.0)),
+        [0.7, 0.72, 0.74, 0.76, 0.78, 0.8].map(|r| tone(&run("ms20", none, &[("resonance", r), ("cutoff", 0.5)], &push, "out", 0.2)).1));
+    assert!(korg(none, 0.5).1 > 3.0 && (16e3..19e3).contains(&korg(none, 1.0).0));
+    test("ms20", &[
+        ("C1 C2", 2.0, korg(("C1 C2", 2.0), 0.5).0 / korg(none, 0.5).0, 0.48, 0.52),
+        ("R2 R3 R6 R7", 2.0, small(("R2 R3 R6 R7", 2.0)) / small(none), 1.75, 2.05),
+        ("R10", 10.0, [0.3, 0.6, 1.0].into_iter().map(|c| korg(("R10", 10.0), c).1).fold(0.0, f64::max), 0.0, 0.05),
+        ("R14", 2.0, (wire(("R14", 2.0), 0.7, 0.0) - wire(("R14", 2.0), 0.3, 0.0)) / (wire(none, 0.7, 0.0) - wire(none, 0.3, 0.0)), 0.48, 0.56),
+        ("R15", 0.5, (wire(("R15", 0.5), 0.7, 1.0) - wire(("R15", 0.5), 0.3, 0.0)) / (wire(none, 0.7, 1.0) - wire(none, 0.3, 0.0)), 0.48, 0.54),
+        ("R17", 1.0 / 3.0, korg(("R17", 1.0 / 3.0), 1.0).0, 25e3, 60e3),
+    ]);
     // it rings but never whistles by itself
     let left = |from: f64| { let y = run("yamaha_cs", none, &[r1, ("cutoff", 0.7)], &push, "lp", 0.4); y[(from * SR) as usize..][..4000].iter().fold(0.0f64, |m, v| m.max(v.abs())) };
     assert!(left(0.3) < 0.01 * left(0.0), "{} {}", left(0.0), left(0.3));
@@ -965,6 +981,7 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Steiner", "16_steiner", [("Filter", "D7"), ("Input and output", "RP5"), ("Cutoff control", "Q1")]),
         ("Wavefolder", "17_folder", [("Folds", "D18"), ("How far it folds", "Q3"), ("Folds", "R27")]),
         ("Monotropa", "18_monotropa", [("Loop", "IC1d"), ("Bands", "IC2d"), ("Loop", "RL")]),
+        ("MS-20", "19_ms20", [("Filter", "O2"), ("Resonance", "D1"), ("Cutoff control", "R17")]),
     ] {
         let mut w = Window::new();
         let mut d = doc::factory().into_iter().find(|d| d.name.starts_with(name)).unwrap();

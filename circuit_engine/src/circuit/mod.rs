@@ -5,6 +5,7 @@
 //!   res [a, b] ohms        cap [a, b] farads        pot [top, wiper, bottom] ohms + knob, optional taper "audio" or "reverse audio" and end ohms
 //!   npn, pnp [c, b, e]     diode [anode, cathode]   opamp [in+, in-, out]        value = model name, see `models`
 //!   norton [in+, in-, out, supply, ground]  an op-amp for currents (LM3900): out rises while more current flows into in+ than into in-
+//!   ota [in+, in-, out, control, supply, low supply]  the control pin's current sets how strongly out follows in+ minus in- (LM13700)
 //!   switch [a, b] formula: 0 = open (1 Gohm), 1 = closed (300 ohm, a CMOS switch), gradual in between
 //!   volts [a] formula: node a is held at this voltage     amps [a, b] formula: this current flows from a to b
 //! Left out compared with ngspice's cards: series resistances inside transistors and diodes, and how their capacitance varies.
@@ -115,6 +116,7 @@ pub mod models {
             "diode" => &["1N4148", "red LED", "yellow LED", "green LED"],
             "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V"],
             "norton" => &["LM3900"],
+            "ota" => &["LM13700"],
             "vco" => &["AS3340"],
             _ => &[],
         }
@@ -129,6 +131,23 @@ pub mod models {
             "green LED" => (1e-26, 1.5, 50e-12),
             _ => return None,
         })
+    }
+    /// 1.23 V on the control pin at 10 uA, 120 mV more for ten times the current (LM13700 data sheet, figure 10)
+    pub(super) const OTA_IS: f64 = 4.67e-16;
+    /// Formulas of an LM13700 half, for its nodes in the order of the part: current from the low supply to the output, and into in+ and in-.
+    /// The control current is shared by a transistor pair: tanh. The output gives out 0.65 V before either supply and pulls
+    /// back when pushed further, as the transistors of figure 16 do in ngspice (figure 5 has 0.5 to 1 V). The inputs take
+    /// 1 % of the pair's current (figures 3 and 9). Left out: output resistance (15 Mohm at 100 uA), 5 pF at the pins, supply current, and
+    /// what happens when an input comes closer than 1.5 V to a supply.
+    pub(super) fn ota([plus, minus, out, control, top, low]: [&String; 6]) -> [String; 3] {
+        let vt2 = 2.0 * super::VT;
+        let i = format!("{OTA_IS}*exp(min(({control}-{low})/{vt2},32))");
+        let t = format!("tanh(({plus}-{minus})/{vt2})");
+        [
+            format!("0.5*{i}*((1+{t})*tanh(({top}-0.65-{out})/0.1)-(1-{t})*tanh(({out}-{low}-0.65)/0.1))"),
+            format!("0.005*{i}*(1+{t})"),
+            format!("0.005*{i}*(1-{t})"),
+        ]
     }
     pub(super) fn opamp(name: &str) -> Option<Opamp> {
         Some(match name {
@@ -403,6 +422,23 @@ impl Circuit {
                     }
                     npn(x, minus, ground, "LM3900 gain")
                 }
+                "ota" => {
+                    want(6)?;
+                    if !models::names("ota").contains(&text.as_str()) {
+                        return Err(unknown());
+                    }
+                    let amps = |a, b, f: String| Ok::<_, String>(Dev::Amps { a, b, f: Expr::parse(&f, &|s| name_of(s, &names)).map_err(|e| format!("{}: {e}", p.id))?, line: None, j: vec![] });
+                    let [out, plus, minus] = models::ota([&p.nodes[0], &p.nodes[1], &p.nodes[2], &p.nodes[3], &p.nodes[4], &p.nodes[5]]);
+                    // the output (listed first: the part's current in the window), then what the inputs draw
+                    for d in [amps(n[5], n[2], out)?, amps(n[0], n[5], plus)?, amps(n[1], n[5], minus)?] {
+                        devs.push(d);
+                        refs.push(p.id.clone());
+                    }
+                    // the control pin: two junctions in a row down to the low supply
+                    n_lim += 1;
+                    let (is, nvt) = (models::OTA_IS, 2.0 * VT);
+                    Dev::Diode { a: n[3], b: n[5], is, nvt, c: 0.0, knee: knee(nvt, is), lim: n_lim - 1, j: [0; 4] }
+                }
                 "vco" => {
                     want(16)?;
                     if !models::names("vco").contains(&text.as_str()) {
@@ -424,7 +460,7 @@ impl Circuit {
         }
         let off = |percent: f64, part: &str, what: &str| 1.0 + percent / 100.0 * spread.draw(voice, id, &format!("{part}{what}"));
         // transistors on one chip are alike
-        let chips: Vec<&String> = spec.parts.iter().filter(|p| p.kind == "norton" || p.kind == "vco").map(|p| &p.id).collect();
+        let chips: Vec<&String> = spec.parts.iter().filter(|p| ["norton", "ota", "vco"].contains(&p.kind.as_str())).map(|p| &p.id).collect();
         for (d, r) in devs.iter_mut().zip(&refs).filter(|(_, r)| !chips.contains(r)) {
             match d {
                 Dev::Res { g, .. } => *g /= off(spread.resistors, r, ""),
@@ -484,7 +520,7 @@ impl Circuit {
             Dev::Amps { a, b, f, .. } => [*a, *b].contains(&n) || f.deps.contains(&n),
             _ => false,
         });
-        let reach = unknown.iter().map(|n| if held[*n] || !bent(*n) { f64::INFINITY } else if on_junction(*n) && !names[*n].ends_with(".x") { 2.0 } else { 24.0 }).collect();
+        let reach = unknown.iter().map(|n| if held[*n] || !bent(*n) || on_junction(*n) && !names[*n].ends_with(".x") { f64::INFINITY } else { 24.0 }).collect();
         // What an amplifier's inner node can reach. A pass that aims past it would only have to come back.
         let mut range = vec![(f64::NEG_INFINITY, f64::INFINITY); n];
         for p in spec.parts.iter().filter(|p| p.kind == "norton") {

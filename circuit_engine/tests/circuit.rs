@@ -89,9 +89,31 @@ fn an_lm3900_weighs_currents() {
 }
 
 #[test]
+fn an_lm13700_keeps_to_its_data_sheet() {
+    // control current through a resistor, output into 100 ohm; typical values: 9600 uS and 500 uA at 500 uA, 1.23 V on the pin at 10 uA
+    let half = |ohms: &str, load: &str| build("", &format!(r#"{{"ref":"VP","kind":"volts","value":"15","nodes":["top"]}},{{"ref":"VN","kind":"volts","value":"0-15","nodes":["low"]}},{{"ref":"RC","kind":"res","value":"{ohms}","nodes":["top","ctl"]}},
+        {{"ref":"R1","kind":"res","value":"100k","nodes":["in","p"]}},{{"ref":"R2","kind":"res","value":"100","nodes":["p","0"]}},{{"ref":"RL","kind":"res","value":"{load}","nodes":["o","0"]}},
+        {{"ref":"U","kind":"ota","value":"LM13700","nodes":["p","0","o","ctl","top","low"]}}"#)).unwrap();
+    let mut c = half("57.14k", "100"); // 28.57 V / 57.14k = 500 uA
+    let y = |c: &mut Circuit, x: f64| run(c, 48e3, &[], 20, |_| x)[19];
+    let gm = (y(&mut c, 1.0) - y(&mut c, -1.0)) / 100.0 / (2.0 * 100.0 / 100.1e3);
+    assert!((9.4e-3..9.9e-3).contains(&gm), "{gm}");
+    let most = y(&mut c, 400.0) / 100.0;
+    assert!((most - 500e-6).abs() < 5e-6, "{most}");
+    // without a load it stops just short of the supplies
+    let mut c = half("57.14k", "10meg");
+    let (up, down) = (y(&mut c, 400.0), y(&mut c, -400.0));
+    assert!((14.0..14.5).contains(&up) && (-14.5..-14.0).contains(&down), "{up} {down}");
+    // the control pin
+    let i = |c: &mut Circuit| { let v = run(c, 48e3, &[], 20, |_| 0.0); let at = c.nodes().iter().position(|n| n == "ctl").unwrap(); let _ = v; c.taps()[at] + 15.0 };
+    let mut c = half("2.877meg", "100");
+    assert!((i(&mut c) - 1.23).abs() < 0.01, "{}", i(&mut c));
+}
+
+#[test]
 fn circuits_survive_full_scale_jumps_on_every_control() {
     let mut bad = 0;
-    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa"] {
+    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20"] {
         let s = blocks::spec(kind).unwrap();
         for sr in [176.4e3, 384e3] {
             let mut c = Circuit::build(&s, &Default::default()).unwrap();
@@ -114,7 +136,7 @@ fn circuits_survive_full_scale_jumps_on_every_control() {
                 assert!(o[0].is_finite());
             }
             println!("{kind} at {sr}: {} of 10000 unsolved, {} cut up, {:.1} passes, peak {worst:.2} V", c.failures(), c.cut, c.passes as f64 / 1e4);
-            bad += c.failures() + (worst > if ["arp4072", "moogladder", "steiner", "wavefolder"].contains(&kind) { 14.0 } else { 13.0 }) as u64;
+            bad += c.failures() + (worst > if ["arp4072", "moogladder", "steiner", "wavefolder", "ms20"].contains(&kind) { 14.0 } else { 13.0 }) as u64;
         }
     }
     assert_eq!(bad, 0);
@@ -159,7 +181,7 @@ fn bad_circuits_are_refused_with_a_reason() {
 
 #[test]
 fn every_knob_corner_and_swapped_part_has_a_resting_point() {
-    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa"] {
+    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20"] {
         let s = blocks::spec(kind).unwrap();
         for corner in 0..1 << s.knobs.len().min(6) {
             let mut s = s.clone();

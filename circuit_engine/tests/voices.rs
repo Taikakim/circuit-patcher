@@ -38,7 +38,8 @@ fn a_bank_equals_its_voices_one_by_one() {
             ("vactrol_vcf", 8, Level::Avx512, false), ("vactrol_vcf", 4, Level::Avx2, false), ("vactrol_vcf", 1, Level::Plain, false), ("vactrol_vcf", 1, Level::Avx512, true), ("vactrol_vcf", 2, Level::Avx512, true), ("vactrol_vcf", 4, Level::Avx512, true),
             ("steiner", 8, Level::Avx512, false), ("steiner", 4, Level::Avx2, false), ("steiner", 1, Level::Plain, false), ("steiner", 1, Level::Avx512, true), ("steiner", 2, Level::Avx512, true), ("steiner", 4, Level::Avx512, true),
             ("wavefolder", 8, Level::Avx512, false), ("wavefolder", 4, Level::Avx2, false), ("wavefolder", 1, Level::Plain, false), ("wavefolder", 1, Level::Avx512, true), ("wavefolder", 2, Level::Avx512, true), ("wavefolder", 4, Level::Avx512, true),
-            ("monotropa", 8, Level::Avx512, false), ("monotropa", 4, Level::Avx2, false), ("monotropa", 1, Level::Plain, false), ("monotropa", 1, Level::Avx512, true), ("monotropa", 2, Level::Avx512, true), ("monotropa", 4, Level::Avx512, true)] {
+            ("monotropa", 8, Level::Avx512, false), ("monotropa", 4, Level::Avx2, false), ("monotropa", 1, Level::Plain, false), ("monotropa", 1, Level::Avx512, true), ("monotropa", 2, Level::Avx512, true), ("monotropa", 4, Level::Avx512, true),
+            ("ms20", 8, Level::Avx512, false), ("ms20", 4, Level::Avx2, false), ("ms20", 1, Level::Plain, false), ("ms20", 1, Level::Avx512, true), ("ms20", 2, Level::Avx512, true), ("ms20", 4, Level::Avx512, true)] {
             s.spawn(move || {
                 let spec = blocks::spec(kind).unwrap();
                 let (ni, no) = (spec.inputs.len(), spec.outputs.len());

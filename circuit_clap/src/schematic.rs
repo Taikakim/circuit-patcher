@@ -94,7 +94,7 @@ pub struct Flag {
     side: String,
 }
 
-const DRAWINGS: [(&str, &str); 11] = [("arp4072", include_str!("../drawings/arp4072.json")), ("digisound80", include_str!("../drawings/digisound80.json")), ("flt303", include_str!("../drawings/flt303.json")), ("moogladder", include_str!("../drawings/moogladder.json")), ("steiner", include_str!("../drawings/steiner.json")), ("wavefolder", include_str!("../drawings/wavefolder.json")), ("monotropa", include_str!("../drawings/monotropa.json")), ("polivoks_parts", include_str!("../drawings/polivoks_parts.json")), ("tb303", include_str!("../drawings/tb303.json")), ("vactrol_vcf", include_str!("../drawings/vactrol_vcf.json")), ("yamaha_cs", include_str!("../drawings/yamaha_cs.json"))];
+const DRAWINGS: [(&str, &str); 12] = [("arp4072", include_str!("../drawings/arp4072.json")), ("digisound80", include_str!("../drawings/digisound80.json")), ("flt303", include_str!("../drawings/flt303.json")), ("moogladder", include_str!("../drawings/moogladder.json")), ("steiner", include_str!("../drawings/steiner.json")), ("wavefolder", include_str!("../drawings/wavefolder.json")), ("monotropa", include_str!("../drawings/monotropa.json")), ("ms20", include_str!("../drawings/ms20.json")), ("polivoks_parts", include_str!("../drawings/polivoks_parts.json")), ("tb303", include_str!("../drawings/tb303.json")), ("vactrol_vcf", include_str!("../drawings/vactrol_vcf.json")), ("yamaha_cs", include_str!("../drawings/yamaha_cs.json"))];
 const BOX: Vec2 = vec2(140.0, 40.0);
 /// The oscillator chip: its pins 1 to 16, sorted by what they do and not by where they are on the package, and their names.
 const VCO_PINS: [[f32; 2]; 16] = [[-70.0, 30.0], [-70.0, 60.0], [30.0, 90.0], [70.0, 0.0], [70.0, 30.0], [-30.0, -90.0], [70.0, 60.0], [70.0, -30.0], [30.0, -90.0], [70.0, -60.0], [-30.0, 90.0], [0.0, 90.0], [-70.0, -60.0], [-70.0, 0.0], [-70.0, -30.0], [0.0, -90.0]];
@@ -117,6 +117,7 @@ pub fn pins(part: &Part, at: &Place) -> &'static [[f32; 2]] {
         "npn" | "pnp" => &[[10.0, -20.0], [-20.0, 0.0], [10.0, 20.0]],
         "opamp" => &[[-30.0, -10.0], [-30.0, 10.0], [30.0, 0.0]],
         "norton" => &[[-30.0, 10.0], [-30.0, -10.0], [30.0, 0.0], [0.0, -20.0], [0.0, 20.0]],
+        "ota" => &[[-30.0, -10.0], [-30.0, 10.0], [30.0, 0.0], [10.0, 20.0], [-10.0, -20.0], [-10.0, 20.0]],
         "vco" => &VCO_PINS,
         "pot" => &[[0.0, -20.0], [20.0, 0.0], [0.0, 20.0]],
         "volts" => &[],
@@ -135,7 +136,7 @@ impl Place {
         match part.kind.as_str() {
             "volts" => {}
             _ if self.boxed => {}
-            "opamp" | "norton" => r.min.y -= 13.0,
+            "opamp" | "norton" | "ota" => r.min.y -= 13.0,
             "npn" | "pnp" if self.flip => r.min.x -= 28.0,
             "npn" | "pnp" => r.max.x += 28.0,
             "amps" => r.max.x += 130.0,
@@ -150,7 +151,7 @@ impl Place {
         let half = match part.kind.as_str() {
             "volts" => BOX / 2.0,
             _ if self.boxed => BOX / 2.0,
-            "opamp" | "norton" => vec2(20.0, 20.0),
+            "opamp" | "norton" | "ota" => vec2(20.0, 20.0),
             "vco" => vec2(60.0, 80.0),
             "amps" => vec2(14.0, 14.0),
             "npn" | "pnp" => vec2(16.0, 16.0),
@@ -401,6 +402,10 @@ fn draw(ui: &Ui, dr: &Drawing, spec: &BlockSpec, bom: &BTreeMap<String, String>,
                     }
                 }
             }
+            "ota" => {
+                text(vec2(3.0, -27.0), Align2::LEFT_CENTER, &part.id, c);
+                text(vec2(20.0, -27.0), Align2::LEFT_CENTER, value, shown);
+            }
             "opamp" | "norton" => {
                 text(vec2(-2.0, -27.0), Align2::RIGHT_CENTER, &part.id, c);
                 text(vec2(2.0, -27.0), Align2::LEFT_CENTER, value, shown);
@@ -486,6 +491,21 @@ fn symbol(paint: &egui::Painter, part: &Part, at: &Place, o: Vec2, c: Color32) {
                 line(&[[x, y], if y.abs() > 80.0 { [x, y.signum() * 80.0] } else { [x.signum() * 60.0, y] }]);
             }
         }
+        "ota" => {
+            line(&[[-20.0, -20.0], [-20.0, 20.0], [20.0, 0.0], [-20.0, -20.0]]);
+            line(&[[-30.0, -10.0], [-20.0, -10.0]]);
+            line(&[[-30.0, 10.0], [-20.0, 10.0]]);
+            line(&[[20.0, 0.0], [30.0, 0.0]]);
+            line(&[[-10.0, -20.0], [-10.0, -15.0]]);
+            line(&[[-10.0, 20.0], [-10.0, 15.0]]);
+            line(&[[10.0, 20.0], [10.0, 5.0]]);
+            // the usual mark: two rings at the tip, for an output that is a current
+            paint.circle_stroke(at.point([3.0, 0.0]) + o, 4.0, Stroke::new(1.0_f32, c));
+            paint.circle_stroke(at.point([8.0, 0.0]) + o, 4.0, Stroke::new(1.0_f32, c));
+            line(&[[-17.0, -10.0], [-11.0, -10.0]]);
+            line(&[[-14.0, -13.0], [-14.0, -7.0]]);
+            line(&[[-17.0, 10.0], [-11.0, 10.0]]);
+        }
         "norton" => {
             line(&[[-20.0, -20.0], [-20.0, 20.0], [20.0, 0.0], [-20.0, -20.0]]);
             line(&[[-30.0, -10.0], [-20.0, -10.0]]);
@@ -547,6 +567,7 @@ fn part_ui(ui: &mut Ui, d: &mut Doc, st: &mut State, at: usize, spec: &BlockSpec
             "pnp" => "PNP transistor",
             "opamp" => "op-amp",
             "norton" => "op-amp for currents",
+            "ota" => "amplifier set by a current (OTA)",
             "vco" => "oscillator chip",
             "pot" => "potentiometer",
             "volts" => "ideal voltage",
@@ -631,7 +652,7 @@ fn zone_ui(ui: &mut Ui, d: &mut Doc, st: &State, at: usize, spec: &BlockSpec, z:
     for t in &z.tries {
         let new: Vec<(&String, String)> = t.parts.iter().filter_map(|id| Some((id, times(&spec.parts.iter().find(|p| &p.id == id)?.value, t.times)?))).collect();
         let on = new.iter().all(|(id, v)| bom.get(*id) == Some(v));
-        let by = if t.times < 1.0 { format!("/{}", 1.0 / t.times) } else { format!("x{}", t.times) };
+        let by = if t.times < 1.0 { format!("/{}", (10.0 / t.times).round() / 10.0) } else { format!("x{}", t.times) };
         let r = ui.selectable_label(on, RichText::new(format!("{} {by}:  {}", t.parts.join(", "), t.says)).size(11.0));
         if r.on_hover_text(if on { "Click to put the original back" } else { "Click to try it" }).clicked() {
             for (id, v) in new {

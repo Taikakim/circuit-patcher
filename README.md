@@ -8,14 +8,18 @@ pages: the Moog ladder after YuSynth (https://www.eddybergman.com/2019/12/synthe
 its chip is partly guessed; https://www.eddybergman.com/2025/02/Yamaha%20CS%20VCF.html), the vactrol filter of Skull & Circuits
 (https://www.eddybergman.com/2021/07/synthesizer-build-part-43-vactrol-vcf-1.html), the Steiner-Parker filter after YuSynth
 (https://www.eddybergman.com/2020/04/synthesizer-build-part-26-steiner-vcf.html; one resistor of the resonance control is ours), the wavefolder after YuSynth
-(https://www.eddybergman.com/2020/04/synthesizer-build-part-28-wavefolder.html) and the Monotropa feedback equalizer of reverselandfill.org
-(https://www.eddybergman.com/2023/03/Feedbackequalizer.html). Mono, or up to eight voices whose parts differ like those of real units.
+(https://www.eddybergman.com/2020/04/synthesizer-build-part-28-wavefolder.html), the Monotropa feedback equalizer of
+reverselandfill.org (https://www.eddybergman.com/2023/03/Feedbackequalizer.html) and the late MS-20 filter after René Schmitz (https://www.schmitzbits.de/ms20.html,
+https://www.eddybergman.com/2019/12/synthesizer-build-part-12-korg-ms20.html; one resistor of the cutoff control is ours). Mono, or up to eight voices whose parts differ like those of real units.
 
 - `circuit_engine/`: the sound, no plugin code. Patches, circuit solver, blocks, parts lists (`circuits/*.json`), control board.
 - `circuit_clap/`: the plugin and its window. Build, install, tests and known limits: `circuit_clap/README.md`.
 
       cd circuit_engine && cargo test --release
       cd circuit_clap && cargo test --release && cargo xtask bundle circuit_clap --release
+
+**A new parts list:** run `cargo run --release --example sweep -- <circuit>` first. It tries hundreds of knob settings and shows where the circuit gets expensive
+or cannot be solved, before any work goes into its drawing. `bench_whistle -- <circuit> [R17:15k ...]` measures the hard corner with other part values.
 
 **Frozen circuits.** `cargo run --release --example freeze` (in `circuit_engine`) turns the wiring of every circuit into straight-line code,
 `src/circuit/bank/frozen/`, about twice as fast as the general solver and up to four times where a circuit uses formulas. Part values,
