@@ -1,0 +1,114 @@
+[
+ {
+  "name": "Corners",
+  "size": [960, 585],
+  "inspector": [480, 440, 460, 130],
+  "knobs": {"shape": [170, 300], "symmetry": [430, 420], "offset": [290, 45]},
+  "parts": {
+   "C1": {"at": [70, 240], "turn": true},
+   "RV1": {"at": [170, 240], "turn": true},
+   "R1": {"at": [230, 280]},
+   "Q1": {"at": [290, 240]},
+   "Q2": {"at": [430, 240], "flip": true},
+   "R2": {"at": [490, 280]},
+   "RV3": {"at": [360, 60], "turn": true},
+   "R5": {"at": [300, 110]},
+   "R6": {"at": [420, 110]},
+   "IC1a": {"at": [660, 180], "up": true},
+   "R3": {"at": [360, 300], "turn": true},
+   "RV2": {"at": [360, 350], "turn": true, "up": true},
+   "R4": {"at": [360, 410]},
+   "R7": {"at": [660, 110], "turn": true},
+   "R8": {"at": [590, 240]},
+   "R9": {"at": [820, 180], "turn": true}
+  },
+  "wires": [
+   {"node": "t0", "path": [[90, 240], [150, 240]]},
+   {"node": "t0", "path": [[170, 220], [120, 220], [120, 240]]},
+   {"node": "b1", "path": [[190, 240], [270, 240]]},
+   {"node": "b1", "path": [[230, 240], [230, 260]]},
+   {"node": "b2", "path": [[450, 240], [490, 240], [490, 260]]},
+   {"node": "rl", "path": [[340, 60], [300, 60], [300, 90]]},
+   {"node": "rr", "path": [[380, 60], [420, 60], [420, 90]]},
+   {"node": "c1", "path": [[300, 130], [300, 220]]},
+   {"node": "c2", "path": [[420, 130], [420, 220]]},
+   {"node": "c1", "path": [[300, 170], [630, 170]]},
+   {"node": "c2", "path": [[420, 190], [630, 190]]},
+   {"node": "e1", "path": [[300, 260], [300, 350]]},
+   {"node": "e1", "path": [[300, 300], [340, 300]]},
+   {"node": "e2", "path": [[420, 260], [420, 350]]},
+   {"node": "e2", "path": [[420, 300], [380, 300]]},
+   {"node": "e1", "path": [[300, 350], [340, 350]]},
+   {"node": "e2", "path": [[420, 350], [380, 350]]},
+   {"node": "es", "path": [[360, 370], [360, 390]]},
+   {"node": "c1", "path": [[590, 170], [590, 110], [640, 110]]},
+   {"node": "ao", "path": [[680, 110], [740, 110], [740, 180]]},
+   {"node": "c2", "path": [[590, 190], [590, 220]]},
+   {"node": "ao", "path": [[690, 180], [800, 180]]},
+   {"node": "out", "path": [[840, 180], [880, 180]]},
+   {"node": "ao", "path": [[740, 180], [740, 230]]}
+  ],
+  "flags": [
+   {"node": "in", "at": [50, 240], "side": "left"},
+   {"node": "0", "at": [230, 300], "side": "down"},
+   {"node": "0", "at": [490, 300], "side": "down"},
+   {"node": "vp", "at": [360, 40], "side": "up"},
+   {"node": "vn", "at": [360, 430], "side": "down"},
+   {"node": "0", "at": [590, 260], "side": "down"},
+   {"node": "out", "at": [880, 180], "side": "right"},
+   {"node": "ao", "at": [740, 230], "side": "down"}
+  ],
+  "readings": [
+   {"node": "b1", "at": [215, 215], "side": "right"},
+   {"node": "ao", "at": [750, 215], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Rounding the corners", "color": [110, 165, 235], "title": [510, 330], "areas": [[265, 205, 200, 165]], "hint": "The two transistors share one current. As the triangle climbs, one of them takes more and more of it, and there is less and less left to take: the straight line bends, like the top of a sine.", "times": [], "tries": [{"parts": ["R3"], "times": 3, "says": "it bends too little: a triangle with soft corners"}]},
+   {"name": "How loud it goes in", "color": [230, 175, 90], "title": [60, 170], "areas": [[125, 205, 130, 105]], "hint": "Too loud and the tops get flat, too quiet and the corners stay. Just right, less than a hundredth of the sound is not sine.", "times": [], "tries": []},
+   {"name": "Difference", "color": [125, 200, 130], "title": [620, 60], "areas": [[570, 85, 145, 185]], "hint": "Takes one side away from the other. What both have in common disappears, the sine stays.", "times": [], "tries": [{"parts": ["R7", "R8"], "times": 2, "says": "twice as loud"}]}
+  ]
+ },
+ {
+  "name": "Second output",
+  "size": [960, 585],
+  "inspector": [480, 440, 460, 130],
+  "knobs": {"lift": [60, 290]},
+  "parts": {
+   "R10": {"at": [160, 180], "turn": true},
+   "IC1d": {"at": [300, 190], "up": true},
+   "R11": {"at": [300, 120], "turn": true},
+   "RV4": {"at": [130, 290]},
+   "R12": {"at": [440, 190], "turn": true},
+   "IC1c": {"at": [580, 200], "up": true},
+   "R13": {"at": [580, 130], "turn": true},
+   "R14": {"at": [720, 200], "turn": true}
+  },
+  "wires": [
+   {"node": "ao", "path": [[90, 180], [140, 180]]},
+   {"node": "d1", "path": [[180, 180], [270, 180]]},
+   {"node": "d1", "path": [[230, 180], [230, 120], [280, 120]]},
+   {"node": "do", "path": [[320, 120], [370, 120], [370, 190]]},
+   {"node": "sh", "path": [[150, 290], [220, 290], [220, 200], [270, 200]]},
+   {"node": "do", "path": [[330, 190], [420, 190]]},
+   {"node": "g1", "path": [[460, 190], [550, 190]]},
+   {"node": "g1", "path": [[510, 190], [510, 130], [560, 130]]},
+   {"node": "go", "path": [[600, 130], [650, 130], [650, 200]]},
+   {"node": "go", "path": [[610, 200], [700, 200]]},
+   {"node": "lifted", "path": [[740, 200], [780, 200]]}
+  ],
+  "flags": [
+   {"node": "ao", "at": [90, 180], "side": "left"},
+   {"node": "vp", "at": [130, 270], "side": "up"},
+   {"node": "vn", "at": [130, 310], "side": "down"},
+   {"node": "0", "at": [550, 210], "side": "down"},
+   {"node": "lifted", "at": [780, 200], "side": "right"}
+  ],
+  "readings": [
+   {"node": "go", "at": [660, 230], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Lifted", "color": [175, 145, 235], "title": [250, 60], "areas": [[110, 90, 270, 235]], "hint": "The same sine, turned over and moved up by the trimmer until it never goes below zero. Some modules want it that way.", "times": [], "tries": []},
+   {"name": "And back", "color": [125, 200, 130], "title": [540, 80], "areas": [[415, 100, 250, 120]], "hint": "Turns it the right way up again.", "times": [], "tries": []}
+  ]
+ }
+]

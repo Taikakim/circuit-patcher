@@ -71,12 +71,13 @@ pub enum Target {
     Cable { from: String, to: String },
 }
 
-const FACTORY: [&str; 23] = [
+const FACTORY: [&str; 28] = [
     include_str!("../patches/polivoks_feedback.json"),
     include_str!("../patches/polivoks_acid.json"),
     include_str!("../patches/cross_modulation.json"),
     include_str!("../patches/polivoks_parts.json"),
     include_str!("../patches/digisound_vco.json"),
+    include_str!("../patches/trisine.json"),
     include_str!("../patches/arp2600_filter.json"),
     include_str!("../patches/moog_ladder.json"),
     include_str!("../patches/yamaha_cs.json"),
@@ -86,6 +87,10 @@ const FACTORY: [&str; 23] = [
     include_str!("../patches/monotropa.json"),
     include_str!("../patches/ms20.json"),
     include_str!("../patches/basspp.json"),
+    include_str!("../patches/proone.json"),
+    include_str!("../patches/digisound_vcf.json"),
+    include_str!("../patches/metalizer.json"),
+    include_str!("../patches/precision_adsr.json"),
     include_str!("../patches/tb303_filter.json"),
     include_str!("../patches/tb303_board.json"),
     include_str!("../patches/tb303_sequencer.json"),

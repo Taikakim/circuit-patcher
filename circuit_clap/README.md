@@ -16,9 +16,9 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   each cable has a small amount knob. Knobs: drag up/down, Shift = fine, double-click = default, right-click = macro.
 - `schematic.rs`: "open" on a block shows its schematic with live voltages, currents and a waveform, and lets you change parts
   (stored in the patch as `bom`, undoable). Drawn so far: `flt303` (TB-303 filter), `tb303` (the whole TB-303 sound board, four
-  pages), `digisound80` (Digisound-80 oscillator with its AS3340 chip, three pages; factory patch "Digisound oscillator, part by part"), `moogladder` (Moog ladder), `yamaha_cs` (Yamaha CS filter; the inside of its chip is partly guessed), `vactrol_vcf` (light-controlled filter; three pages each), `steiner` (Steiner-Parker filter, three pages), `ms20` (late MS-20 filter with an LM13700, three pages), `basspp` (Bass++ drum voice, four pages), `fuzz4`, `filtdist` (two pages each) and `opdist` (one page; distortion pedals), `wavefolder` and `monotropa` (feedback equalizer; two pages each), `arp4072` (ARP 2600 low-pass filter, three pages) and `polivoks_parts` (three pages, the insides of its two op-amps among them; factory patch "Polivoks filter, part by part"). A drawing is a data file (`drawings/<kind>.json`, a list of pages; the same name on two pages is a connection); a test checks
-  that it connects exactly what the parts list connects. `drawings/tb303.py`, `arp4072.py`, `polivoks_parts.py`, `digisound80.py`, `moogladder.py`, `yamaha_cs.py`, `vactrol_vcf.py`, `steiner.py`, `wavefolder.py`, `monotropa.py`, `ms20.py`, `basspp.py`, `fuzz4.py`, `opdist.py` and `filtdist.py` write the `.json` files
-  (shared code in `page.py`): edit the script, not the file.
+  pages), `digisound80` (Digisound-80 oscillator with its AS3340 chip, three pages; factory patch "Digisound oscillator, part by part"), `moogladder` (Moog ladder), `yamaha_cs` (Yamaha CS filter; the inside of its chip is partly guessed), `vactrol_vcf` (light-controlled filter; three pages each), `steiner` (Steiner-Parker filter, three pages), `ms20` (late MS-20 filter with an LM13700, three pages), `basspp` (Bass++ drum voice, four pages), `fuzz4`, `filtdist` (two pages each) and `opdist` (one page; distortion pedals), `wavefolder` and `monotropa` (feedback equalizer; two pages each), `proone` (Pro-One filter, four pages) and `digisound_vcf` (Digisound 80 filter, five pages; both with a 3320 chip), `metalizer` (folder), `precision_adsr` (envelope; three pages each), `trisine` (triangle to sine, two pages), `arp4072` (ARP 2600 low-pass filter, three pages) and `polivoks_parts` (three pages, the insides of its two op-amps among them; factory patch "Polivoks filter, part by part"). A drawing is a data file (`drawings/<kind>.json`, a list of pages; the same name on two pages is a connection); a test checks
+  that it connects exactly what the parts list connects. `drawings/tb303.py`, `arp4072.py`, `polivoks_parts.py`, `digisound80.py`, `moogladder.py`, `yamaha_cs.py`, `vactrol_vcf.py`, `steiner.py`, `wavefolder.py`, `monotropa.py`, `ms20.py`, `basspp.py`, `fuzz4.py`, `opdist.py`, `filtdist.py`, `proone.py`, `digisound_vcf.py`, `metalizer.py`, `precision_adsr.py` and `trisine.py` write the `.json` files
+  (shared code in `page.py`, for the 3320 filters also `chip3320.py`): edit the script, not the file.
 - `sequencer.rs`: "open" on a control board. Block `control` (`../circuit_engine/src/blocks/control.rs`) is universal: it turns keys into
   pitch, gate, accent, velocity and a free `lane` value per step. Keys play live, pick a pattern (first key C1 = MIDI 36), or transpose
   the pattern chosen by the knob `pattern`; a new key restarts, or carries on from the current step. Tempo is the host's; the start is
@@ -65,6 +65,10 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   | Wavefolder, part by part | 11 % | 21 % | 38 % | 35 % |
   | Monotropa, part by part | 7 % | 12 % | 22 % | 27 % |
   | MS-20 filter, part by part | 9 % | 16 % | 29 % | 23 % |
+  | Pro-One filter, part by part | 7 % | 12 % | 21 % | 17 % |
+  | Digisound 80 filter, part by part | 8 % | 16 % | 30 % | 21 % |
+  | Metalizer, part by part | 12 % | 23 % | 40 % | 56 % |
+  | Precision ADSR, part by part (with the Digisound filter) | 11 % | 21 % | 40 % | 28 % |
   | Bass++ drum, part by part | 12 % | 22 % | 37 % | 21 % |
   | TB-303 with sequencer | 15 % (24) | 27 % (46) | 49 % (82) | 30 % (54) |
   | TB-303, the whole sound board | 17 % (27) | 30 % (49) | 52 % (86) | 44 % (69) |

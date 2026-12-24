@@ -1,0 +1,156 @@
+{
+ "name": "Triangle to sine, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.05,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "sine",
+    "type": "trisine"
+   },
+   {
+    "id": "osc",
+    "type": "digisound80"
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.005,
+     "decay": 0.8,
+     "sustain": 0.5,
+     "release": 0.3
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "osc.voct"
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "osc.tri",
+    "to": "sine.in"
+   },
+   {
+    "from": "sine.out",
+    "to": "vca.in",
+    "amount": 0.6
+   },
+   {
+    "from": "env.out",
+    "to": "vca.cv"
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "sine",
+    "knob": "shape"
+   }
+  },
+  {
+   "knob": {
+    "block": "sine",
+    "knob": "symmetry"
+   }
+  },
+  {
+   "knob": {
+    "block": "sine",
+    "knob": "offset"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "osc",
+    "knob": "octave"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "shape"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "osc": [
+   215,
+   20
+  ],
+  "env": [
+   215,
+   400
+  ],
+  "sine": [
+   520,
+   20
+  ],
+  "vca": [
+   712,
+   20
+  ],
+  "out": [
+   862,
+   20
+  ]
+ }
+}

@@ -1,0 +1,308 @@
+[
+ {
+  "name": "Stages 1 and 2",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {},
+  "parts": {
+   "IC_in1": {"at": [260, 172], "boxed": true},
+   "IC_cell1": {"at": [400, 110], "boxed": true},
+   "C9": {"at": [535, 150]},
+   "IC_buf1": {"at": [670, 110], "boxed": true},
+   "R21": {"at": [500, 60], "turn": true},
+   "R23": {"at": [90, 330], "turn": true},
+   "IC_in2": {"at": [260, 392], "boxed": true},
+   "IC_cell2": {"at": [400, 330], "boxed": true},
+   "R22": {"at": [150, 375]},
+   "C8": {"at": [535, 370]},
+   "IC_buf2": {"at": [670, 330], "boxed": true},
+   "R24": {"at": [500, 280], "turn": true}
+  },
+  "wires": [
+   {"node": "i1", "path": [[125, 110], [330, 110]]},
+   {"node": "i1", "path": [[260, 110], [260, 152]]},
+   {"node": "ica", "path": [[400, 130], [400, 146]]},
+   {"node": "s1", "path": [[470, 110], [600, 110]]},
+   {"node": "s1", "path": [[535, 110], [535, 130]]},
+   {"node": "o1", "path": [[740, 110], [810, 110]]},
+   {"node": "i1", "path": [[260, 110], [260, 60], [480, 60]]},
+   {"node": "o1", "path": [[520, 60], [775, 60], [775, 110]]},
+   {"node": "i2", "path": [[110, 330], [125, 330]]},
+   {"node": "i2", "path": [[125, 330], [330, 330]]},
+   {"node": "i2", "path": [[260, 330], [260, 372]]},
+   {"node": "ica", "path": [[400, 350], [400, 366]]},
+   {"node": "i2", "path": [[150, 330], [150, 355]]},
+   {"node": "s2", "path": [[470, 330], [600, 330]]},
+   {"node": "s2", "path": [[535, 330], [535, 350]]},
+   {"node": "o2", "path": [[740, 330], [810, 330]]},
+   {"node": "i2", "path": [[260, 330], [260, 280], [480, 280]]},
+   {"node": "o2", "path": [[520, 280], [775, 280], [775, 330]]}
+  ],
+  "flags": [
+   {"node": "i1", "at": [125, 110], "side": "left"},
+   {"node": "ica", "at": [400, 146], "side": "down"},
+   {"node": "0", "at": [535, 170], "side": "down"},
+   {"node": "o1", "at": [810, 110], "side": "right"},
+   {"node": "o1", "at": [70, 330], "side": "left"},
+   {"node": "ica", "at": [400, 366], "side": "down"},
+   {"node": "vn15", "at": [150, 395], "side": "down"},
+   {"node": "0", "at": [535, 390], "side": "down"},
+   {"node": "o2", "at": [810, 330], "side": "right"}
+  ],
+  "readings": [
+   {"node": "s1", "at": [525, 172], "side": "left"},
+   {"node": "o1", "at": [785, 132], "side": "right"},
+   {"node": "s2", "at": [525, 392], "side": "left"},
+   {"node": "o2", "at": [785, 352], "side": "right"}
+  ],
+  "zones": [
+   {"name": "One stage", "color": [110, 165, 235], "title": [330, 20], "areas": [[185, 40, 575, 155]], "hint": "The chip sends the capacitor more or less current until the output and the input agree. How much more is what the cutoff control sets: more current, faster, brighter.", "times": [], "tries": [{"parts": ["C8", "C9", "C10", "C11"], "times": 2, "says": "the whole filter an octave lower"}]},
+   {"name": "Resting current", "color": [175, 145, 235], "title": [70, 420], "areas": [[120, 345, 60, 60]], "hint": "Every output rests at 6.9 V, not at zero. This resistor takes away what that would push into the next stage.", "times": [], "tries": []}
+  ]
+ },
+ {
+  "name": "Stages 3 and 4",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {},
+  "parts": {
+   "R30": {"at": [90, 110], "turn": true},
+   "IC_in3": {"at": [260, 172], "boxed": true},
+   "IC_cell3": {"at": [400, 110], "boxed": true},
+   "R28": {"at": [150, 155]},
+   "C10": {"at": [535, 150]},
+   "IC_buf3": {"at": [670, 110], "boxed": true},
+   "R29": {"at": [500, 60], "turn": true},
+   "R27": {"at": [90, 330], "turn": true},
+   "IC_in4": {"at": [260, 392], "boxed": true},
+   "IC_cell4": {"at": [400, 330], "boxed": true},
+   "R25": {"at": [150, 375]},
+   "C11": {"at": [535, 370]},
+   "IC_buf4": {"at": [670, 330], "boxed": true},
+   "R26": {"at": [500, 280], "turn": true}
+  },
+  "wires": [
+   {"node": "i3", "path": [[110, 110], [125, 110]]},
+   {"node": "i3", "path": [[125, 110], [330, 110]]},
+   {"node": "i3", "path": [[260, 110], [260, 152]]},
+   {"node": "ica", "path": [[400, 130], [400, 146]]},
+   {"node": "i3", "path": [[150, 110], [150, 135]]},
+   {"node": "s3", "path": [[470, 110], [600, 110]]},
+   {"node": "s3", "path": [[535, 110], [535, 130]]},
+   {"node": "o3", "path": [[740, 110], [810, 110]]},
+   {"node": "i3", "path": [[260, 110], [260, 60], [480, 60]]},
+   {"node": "o3", "path": [[520, 60], [775, 60], [775, 110]]},
+   {"node": "i4", "path": [[110, 330], [125, 330]]},
+   {"node": "i4", "path": [[125, 330], [330, 330]]},
+   {"node": "i4", "path": [[260, 330], [260, 372]]},
+   {"node": "ica", "path": [[400, 350], [400, 366]]},
+   {"node": "i4", "path": [[150, 330], [150, 355]]},
+   {"node": "s4", "path": [[470, 330], [600, 330]]},
+   {"node": "s4", "path": [[535, 330], [535, 350]]},
+   {"node": "o4", "path": [[740, 330], [810, 330]]},
+   {"node": "i4", "path": [[260, 330], [260, 280], [480, 280]]},
+   {"node": "o4", "path": [[520, 280], [775, 280], [775, 330]]}
+  ],
+  "flags": [
+   {"node": "o2", "at": [70, 110], "side": "left"},
+   {"node": "ica", "at": [400, 146], "side": "down"},
+   {"node": "vn15", "at": [150, 175], "side": "down"},
+   {"node": "0", "at": [535, 170], "side": "down"},
+   {"node": "o3", "at": [810, 110], "side": "right"},
+   {"node": "o3", "at": [70, 330], "side": "left"},
+   {"node": "ica", "at": [400, 366], "side": "down"},
+   {"node": "vn15", "at": [150, 395], "side": "down"},
+   {"node": "0", "at": [535, 390], "side": "down"},
+   {"node": "o4", "at": [810, 330], "side": "right"}
+  ],
+  "readings": [
+   {"node": "s3", "at": [525, 172], "side": "left"},
+   {"node": "o3", "at": [785, 132], "side": "right"},
+   {"node": "s4", "at": [525, 392], "side": "left"},
+   {"node": "o4", "at": [785, 352], "side": "right"}
+  ],
+  "zones": []
+ },
+ {
+  "name": "Resonance",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"resonance": [60, 330]},
+  "parts": {
+   "C12": {"at": [90, 130], "turn": true},
+   "R32": {"at": [180, 130], "turn": true},
+   "IC_rin": {"at": [260, 170]},
+   "IC_res": {"at": [420, 130], "boxed": true},
+   "IC_rc": {"at": [480, 370]},
+   "R6": {"at": [130, 260]},
+   "RV3": {"at": [130, 330]},
+   "R7": {"at": [240, 330], "turn": true},
+   "VP": {"at": [700, 130], "boxed": true},
+   "VN": {"at": [700, 190], "boxed": true}
+  },
+  "wires": [
+   {"node": "qa", "path": [[110, 130], [160, 130]]},
+   {"node": "q", "path": [[260, 130], [260, 150]]},
+   {"node": "q", "path": [[200, 130], [350, 130]]},
+   {"node": "i1", "path": [[490, 130], [540, 130]]},
+   {"node": "rc", "path": [[260, 330], [420, 330], [420, 150]]},
+   {"node": "rc", "path": [[420, 330], [480, 330], [480, 350]]},
+   {"node": "rt", "path": [[130, 280], [130, 310]]},
+   {"node": "rw", "path": [[150, 330], [220, 330]]},
+   {"node": "vp15", "path": [[770, 130], [785, 130]]},
+   {"node": "vn15", "path": [[770, 190], [785, 190]]}
+  ],
+  "flags": [
+   {"node": "o4", "at": [70, 130], "side": "left"},
+   {"node": "0", "at": [260, 190], "side": "down"},
+   {"node": "i1", "at": [540, 130], "side": "right"},
+   {"node": "0", "at": [480, 390], "side": "down"},
+   {"node": "vp15", "at": [130, 240], "side": "up"},
+   {"node": "0", "at": [130, 350], "side": "down"},
+   {"node": "vp15", "at": [785, 130], "side": "right"},
+   {"node": "vn15", "at": [785, 190], "side": "right"}
+  ],
+  "readings": [
+   {"node": "rc", "at": [275, 350], "side": "right"}
+  ],
+  "zones": [
+   {"name": "The way back", "color": [230, 130, 165], "title": [250, 60], "areas": [[65, 105, 435, 100]], "hint": "The output returns to the first stage. It whistles by itself only with the knob nearly at the top, as Eddy Bergman describes his.", "times": [], "tries": [{"parts": ["R32"], "times": 2, "says": "too little comes back: no whistle"}]}
+  ]
+ },
+ {
+  "name": "Input and output",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"level": [40, 140], "level2": [40, 230], "offset": [90, 440]},
+  "parts": {
+   "RV1": {"at": [100, 140]},
+   "R1": {"at": [170, 140], "turn": true},
+   "RV2": {"at": [100, 230]},
+   "R2": {"at": [170, 230], "turn": true},
+   "IC1": {"at": [320, 150], "up": true},
+   "R4": {"at": [260, 200]},
+   "R5": {"at": [320, 90], "turn": true},
+   "C5": {"at": [320, 38], "turn": true},
+   "C7": {"at": [440, 150], "turn": true},
+   "R20": {"at": [520, 150], "turn": true},
+   "R16": {"at": [100, 350], "turn": true},
+   "IC2a": {"at": [300, 360], "up": true},
+   "R17": {"at": [160, 390]},
+   "RV8": {"at": [160, 450]},
+   "R18": {"at": [300, 305], "turn": true},
+   "C6": {"at": [300, 258], "turn": true},
+   "R19": {"at": [430, 360], "turn": true}
+  },
+  "wires": [
+   {"node": "l1", "path": [[120, 140], [150, 140]]},
+   {"node": "im", "path": [[190, 140], [220, 140]]},
+   {"node": "l2", "path": [[120, 230], [150, 230]]},
+   {"node": "im", "path": [[190, 230], [220, 230]]},
+   {"node": "im", "path": [[220, 38], [220, 230]]},
+   {"node": "im", "path": [[220, 140], [290, 140]]},
+   {"node": "ip", "path": [[290, 160], [260, 160], [260, 180]]},
+   {"node": "im", "path": [[220, 90], [300, 90]]},
+   {"node": "im", "path": [[220, 38], [300, 38]]},
+   {"node": "io", "path": [[340, 38], [385, 38], [385, 150]]},
+   {"node": "io", "path": [[340, 90], [385, 90]]},
+   {"node": "io", "path": [[350, 150], [420, 150]]},
+   {"node": "a", "path": [[460, 150], [500, 150]]},
+   {"node": "i1", "path": [[540, 150], [575, 150]]},
+   {"node": "om", "path": [[120, 350], [270, 350]]},
+   {"node": "om", "path": [[160, 350], [160, 370]]},
+   {"node": "tz", "path": [[160, 410], [160, 430]]},
+   {"node": "tz", "path": [[180, 450], [205, 450], [205, 420], [160, 420]]},
+   {"node": "om", "path": [[230, 350], [230, 305], [280, 305]]},
+   {"node": "om", "path": [[230, 305], [230, 258], [280, 258]]},
+   {"node": "ao", "path": [[320, 258], [365, 258], [365, 360]]},
+   {"node": "ao", "path": [[320, 305], [365, 305]]},
+   {"node": "ao", "path": [[330, 360], [410, 360]]},
+   {"node": "out", "path": [[450, 360], [480, 360]]}
+  ],
+  "flags": [
+   {"node": "in", "at": [100, 120], "side": "up"},
+   {"node": "0", "at": [100, 160], "side": "down"},
+   {"node": "in2", "at": [100, 210], "side": "up"},
+   {"node": "0", "at": [100, 250], "side": "down"},
+   {"node": "0", "at": [260, 220], "side": "down"},
+   {"node": "i1", "at": [575, 150], "side": "right"},
+   {"node": "o4", "at": [80, 350], "side": "left"},
+   {"node": "0", "at": [270, 370], "side": "down"},
+   {"node": "vn15", "at": [160, 470], "side": "down"},
+   {"node": "out", "at": [480, 360], "side": "right"}
+  ],
+  "readings": [
+   {"node": "io", "at": [395, 190], "side": "right"},
+   {"node": "ao", "at": [380, 395], "side": "right"}
+  ],
+  "zones": [
+   {"name": "A third", "color": [125, 200, 130], "title": [420, 60], "areas": [[245, 20, 150, 202]], "hint": "Synth waves are too big for the chip, so they go in at a third.", "times": [], "tries": [{"parts": ["R5"], "times": 2, "says": "twice as loud into the chip, more distortion"}]},
+   {"name": "Three times", "color": [230, 175, 90], "title": [420, 260], "areas": [[240, 240, 135, 145]], "hint": "And come out three times bigger.", "times": [], "tries": []},
+   {"name": "Resting voltage", "color": [175, 145, 235], "title": [240, 445], "areas": [[135, 370, 85, 115]], "hint": "The chip rests at 6.9 V. This path takes it away again; set the trimmer for 0 V at the output.", "times": [], "tries": []}
+  ]
+ },
+ {
+  "name": "Cutoff control",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"cutoff": [40, 80], "fine": [40, 330], "cv1_amount": [40, 250], "voct_trim": [500, 85]},
+  "parts": {
+   "RV5": {"at": [120, 80]},
+   "R9": {"at": [230, 80], "turn": true},
+   "RV4": {"at": [120, 250]},
+   "R10": {"at": [230, 250], "turn": true},
+   "RV6": {"at": [120, 330]},
+   "R8": {"at": [230, 330], "turn": true},
+   "R12": {"at": [230, 138], "turn": true},
+   "R11": {"at": [230, 190], "turn": true},
+   "IC2b": {"at": [480, 230], "up": true},
+   "R13": {"at": [400, 150], "turn": true},
+   "RV7": {"at": [500, 150], "turn": true, "flip": true},
+   "R14": {"at": [640, 230], "turn": true},
+   "R15": {"at": [710, 270]},
+   "IC_a": {"at": [820, 230], "boxed": true}
+  },
+  "wires": [
+   {"node": "cw", "path": [[140, 80], [210, 80]]},
+   {"node": "cs", "path": [[250, 80], [300, 80]]},
+   {"node": "v1w", "path": [[140, 250], [210, 250]]},
+   {"node": "cs", "path": [[250, 250], [300, 250]]},
+   {"node": "fw", "path": [[140, 330], [210, 330]]},
+   {"node": "cs", "path": [[250, 330], [300, 330]]},
+   {"node": "cs", "path": [[250, 138], [300, 138]]},
+   {"node": "cs", "path": [[250, 190], [300, 190]]},
+   {"node": "cs", "path": [[300, 80], [300, 330]]},
+   {"node": "cs", "path": [[300, 220], [450, 220]]},
+   {"node": "cs", "path": [[300, 150], [380, 150]]},
+   {"node": "ct", "path": [[420, 150], [480, 150]]},
+   {"node": "co", "path": [[520, 150], [570, 150], [570, 230]]},
+   {"node": "co", "path": [[500, 130], [545, 130], [545, 150]]},
+   {"node": "co", "path": [[510, 230], [620, 230]]},
+   {"node": "fc", "path": [[660, 230], [750, 230]]},
+   {"node": "fc", "path": [[710, 230], [710, 250]]},
+   {"node": "ica", "path": [[820, 210], [820, 190]]}
+  ],
+  "flags": [
+   {"node": "vp15", "at": [120, 60], "side": "up"},
+   {"node": "0", "at": [120, 100], "side": "down"},
+   {"node": "cv1", "at": [120, 230], "side": "up"},
+   {"node": "0", "at": [120, 270], "side": "down"},
+   {"node": "vp15", "at": [120, 310], "side": "up"},
+   {"node": "0", "at": [120, 350], "side": "down"},
+   {"node": "vn15", "at": [210, 138], "side": "left"},
+   {"node": "voct", "at": [210, 190], "side": "left"},
+   {"node": "0", "at": [450, 240], "side": "down"},
+   {"node": "0", "at": [710, 290], "side": "down"},
+   {"node": "ica", "at": [820, 190], "side": "up"}
+  ],
+  "readings": [
+   {"node": "co", "at": [480, 275], "side": "right"},
+   {"node": "fc", "at": [695, 290], "side": "left"}
+  ],
+  "zones": [
+   {"name": "Everything that moves the cutoff", "color": [230, 175, 90], "title": [160, 25], "areas": [[75, 38, 240, 340]], "hint": "Two knobs, keyboard and modulation meet on one wire, each through its own resistor. A smaller resistor has more say.", "times": [], "tries": [{"parts": ["R11"], "times": 2, "says": "the keyboard moves the cutoff half as far"}]},
+   {"name": "Upside down", "color": [110, 165, 235], "title": [420, 300], "areas": [[385, 110, 200, 150]], "hint": "The chip gets darker with more voltage. This amplifier turns the sum over.", "times": [], "tries": []},
+   {"name": "18 thousandths of a volt", "color": [175, 145, 235], "title": [640, 310], "areas": [[610, 180, 290, 115]], "hint": "That is one octave at the chip's pin.", "times": [], "tries": []}
+  ]
+ }
+]

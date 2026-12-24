@@ -1,0 +1,121 @@
+{
+ "type": "metalizer",
+ "what": "Metalizer, part by part: four folding stages in a row behind a voltage-controlled volume, after YuSynth. Sharp and metallic, never clean. Feed it a triangle or a sine.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  },
+  {
+   "id": "cv1",
+   "signal": "cv"
+  },
+  {
+   "id": "cv2",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "shape",
+   "min": 0,
+   "max": 1,
+   "default": 0.4
+  },
+  {
+   "id": "cv1_amount",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "cv2_amount",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  }
+ ],
+ "parts": [
+  {"ref": "VP", "kind": "volts", "value": "15", "nodes": ["vp15"], "role": "+15 V supply", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "IDEAL"},
+  {"ref": "VN", "kind": "volts", "value": "0-15", "nodes": ["vn15"], "role": "-15 V supply", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "IDEAL"},
+  {"ref": "R3", "kind": "res", "value": "120k", "nodes": ["in", "b1"], "role": "input", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R4", "kind": "res", "value": "820", "nodes": ["b1", "0"], "role": "input, made small for the pair", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R7", "kind": "res", "value": "1k", "nodes": ["b2", "0"], "role": "rest of the other side", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "Q1", "kind": "npn", "value": "BC547C", "nodes": ["c1", "b1", "em"], "role": "volume pair", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "Q2", "kind": "npn", "value": "BC547C", "nodes": ["c2", "b2", "em"], "role": "volume pair", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "15k", "nodes": ["vp15", "c1"], "role": "load", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R6", "kind": "res", "value": "15k", "nodes": ["vp15", "c2"], "role": "load", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "15k", "nodes": ["c2", "m1"], "role": "difference of the two sides", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R9", "kind": "res", "value": "15k", "nodes": ["c1", "p1"], "role": "difference of the two sides", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R10", "kind": "res", "value": "150k", "nodes": ["p1", "0"], "role": "difference, 10 times", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R11", "kind": "res", "value": "150k", "nodes": ["m1", "o1"], "role": "difference, 10 times", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "IC1b", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["p1", "m1", "o1"], "role": "takes the difference, 10 times", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "VR1", "kind": "pot", "value": "100k", "nodes": ["cv1", "w1", "0"], "role": "CV 1 amount", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK", "knob": "cv1_amount"},
+  {"ref": "R44", "kind": "res", "value": "270k", "nodes": ["w1", "sm"], "role": "CV 1", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "VR2", "kind": "pot", "value": "100k", "nodes": ["cv2", "w2", "0"], "role": "CV 2 amount", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK", "knob": "cv2_amount"},
+  {"ref": "R12", "kind": "res", "value": "270k", "nodes": ["w2", "sm"], "role": "CV 2", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "VR3", "kind": "pot", "value": "100k", "nodes": ["vp15", "w3", "0"], "role": "shape: how loud the wave goes in, and so how often it folds", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK", "knob": "shape"},
+  {"ref": "R13", "kind": "res", "value": "270k", "nodes": ["w3", "sm"], "role": "shape", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R14", "kind": "res", "value": "150k", "nodes": ["sm", "sv"], "role": "adds them up", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "IC1a", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["0", "sm", "sv"], "role": "adds up shape and the two CVs", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R16", "kind": "res", "value": "100k", "nodes": ["sv", "b3"], "role": "control voltage, made small", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R43", "kind": "res", "value": "120k", "nodes": ["vp15", "b3"], "role": "rest: how quiet at zero", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R17", "kind": "res", "value": "1.5k", "nodes": ["b3", "0"], "role": "control voltage, made small", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "Q3", "kind": "npn", "value": "BC547C", "nodes": ["0", "b3", "e3"], "role": "takes away what the volume pair does not get", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "Q4", "kind": "npn", "value": "BC547C", "nodes": ["ct", "0", "e3"], "role": "current for the volume pair", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R18", "kind": "res", "value": "18k", "nodes": ["e3", "vn15"], "role": "the current the two share", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R15", "kind": "res", "value": "10", "nodes": ["em", "ct"], "role": "as drawn", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "C3", "kind": "cap", "value": "680n", "nodes": ["o1", "f1a"], "role": "fold 1: keeps the resting voltage out", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R19", "kind": "res", "value": "27k", "nodes": ["f1a", "f1b"], "role": "fold 1", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R20", "kind": "res", "value": "68k", "nodes": ["f1b", "0"], "role": "fold 1", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "Q5", "kind": "pnp", "value": "BC557C", "nodes": ["f1c", "f1b", "f1p"], "role": "fold 1: lets go when the wave goes up", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "Q6", "kind": "npn", "value": "BC547C", "nodes": ["f1c", "f1b", "f1n"], "role": "fold 1: lets go when the wave goes down", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R21", "kind": "res", "value": "22k", "nodes": ["vp15", "f1p"], "role": "fold 1", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R22", "kind": "res", "value": "22k", "nodes": ["f1n", "vn15"], "role": "fold 1", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R23", "kind": "res", "value": "10k", "nodes": ["f1c", "f1m"], "role": "fold 1", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R24", "kind": "res", "value": "120k", "nodes": ["f1m", "f1o"], "role": "fold 1: gain", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "C4", "kind": "cap", "value": "27p", "nodes": ["f1m", "f1o"], "role": "fold 1: rounds the sharpest corners", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "IC2b", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["0", "f1m", "f1o"], "role": "fold 1: amplifier", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "C5", "kind": "cap", "value": "680n", "nodes": ["f1o", "f2a"], "role": "fold 2: keeps the resting voltage out", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R25", "kind": "res", "value": "27k", "nodes": ["f2a", "f2b"], "role": "fold 2", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R26", "kind": "res", "value": "68k", "nodes": ["f2b", "0"], "role": "fold 2", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "Q7", "kind": "pnp", "value": "BC557C", "nodes": ["f2c", "f2b", "f2p"], "role": "fold 2: lets go when the wave goes up", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "Q8", "kind": "npn", "value": "BC547C", "nodes": ["f2c", "f2b", "f2n"], "role": "fold 2: lets go when the wave goes down", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R27", "kind": "res", "value": "22k", "nodes": ["vp15", "f2p"], "role": "fold 2", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R28", "kind": "res", "value": "22k", "nodes": ["f2n", "vn15"], "role": "fold 2", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R29", "kind": "res", "value": "10k", "nodes": ["f2c", "f2m"], "role": "fold 2", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R30", "kind": "res", "value": "120k", "nodes": ["f2m", "f2o"], "role": "fold 2: gain", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "C6", "kind": "cap", "value": "27p", "nodes": ["f2m", "f2o"], "role": "fold 2: rounds the sharpest corners", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "IC2c", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["0", "f2m", "f2o"], "role": "fold 2: amplifier", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "C7", "kind": "cap", "value": "680n", "nodes": ["f2o", "f3a"], "role": "fold 3: keeps the resting voltage out", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R31", "kind": "res", "value": "27k", "nodes": ["f3a", "f3b"], "role": "fold 3", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R32", "kind": "res", "value": "68k", "nodes": ["f3b", "0"], "role": "fold 3", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "Q9", "kind": "pnp", "value": "BC557C", "nodes": ["f3c", "f3b", "f3p"], "role": "fold 3: lets go when the wave goes up", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "Q10", "kind": "npn", "value": "BC547C", "nodes": ["f3c", "f3b", "f3n"], "role": "fold 3: lets go when the wave goes down", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R33", "kind": "res", "value": "22k", "nodes": ["vp15", "f3p"], "role": "fold 3", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R34", "kind": "res", "value": "22k", "nodes": ["f3n", "vn15"], "role": "fold 3", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R36", "kind": "res", "value": "10k", "nodes": ["f3c", "f3m"], "role": "fold 3", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R35", "kind": "res", "value": "120k", "nodes": ["f3m", "f3o"], "role": "fold 3: gain", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "C8", "kind": "cap", "value": "27p", "nodes": ["f3m", "f3o"], "role": "fold 3: rounds the sharpest corners", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "IC2d", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["0", "f3m", "f3o"], "role": "fold 3: amplifier", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "C9", "kind": "cap", "value": "680n", "nodes": ["f3o", "f4a"], "role": "fold 4: keeps the resting voltage out", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R37", "kind": "res", "value": "27k", "nodes": ["f4a", "f4b"], "role": "fold 4", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R38", "kind": "res", "value": "68k", "nodes": ["f4b", "0"], "role": "fold 4", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "Q11", "kind": "pnp", "value": "BC557C", "nodes": ["f4c", "f4b", "f4p"], "role": "fold 4: lets go when the wave goes up", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "Q12", "kind": "npn", "value": "BC547C", "nodes": ["f4c", "f4b", "f4n"], "role": "fold 4: lets go when the wave goes down", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R39", "kind": "res", "value": "22k", "nodes": ["vp15", "f4p"], "role": "fold 4", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R40", "kind": "res", "value": "22k", "nodes": ["f4n", "vn15"], "role": "fold 4", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R42", "kind": "res", "value": "10k", "nodes": ["f4c", "f4m"], "role": "fold 4", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "R41", "kind": "res", "value": "120k", "nodes": ["f4m", "f4o"], "role": "fold 4: gain", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "C10", "kind": "cap", "value": "27p", "nodes": ["f4m", "f4o"], "role": "fold 4: rounds the sharpest corners", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "IC2a", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["0", "f4m", "f4o"], "role": "fold 4: amplifier", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "C11", "kind": "cap", "value": "10u", "nodes": ["f4o", "out"], "role": "output", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "OK"},
+  {"ref": "RL", "kind": "res", "value": "100k", "nodes": ["out", "0"], "role": "the next module's input", "source": "YuSynth Metalizer, schematic of 2017, as built by Eddy Bergman, build part 41", "status": "IDEAL"}
+ ]
+}

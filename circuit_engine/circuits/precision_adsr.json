@@ -1,0 +1,91 @@
+{
+ "type": "precision_adsr",
+ "what": "Precision ADSR envelope, part by part, after Kassutronics: a 7555 timer and op-amps that make diodes perfect, so it really returns to 0 V. 0 to 8 V; the second output turns it upside down.",
+ "inputs": [
+  {
+   "id": "gate",
+   "signal": "gate"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "cv"
+  },
+  {
+   "id": "scaled",
+   "signal": "cv"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "attack",
+   "min": 0,
+   "max": 1,
+   "default": 0.05
+  },
+  {
+   "id": "decay",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "sustain",
+   "min": 0,
+   "max": 1,
+   "default": 0.3
+  },
+  {
+   "id": "release",
+   "min": 0,
+   "max": 1,
+   "default": 0.4
+  },
+  {
+   "id": "amount",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  }
+ ],
+ "parts": [
+  {"ref": "R2", "kind": "res", "value": "10k", "nodes": ["gate", "b1"], "role": "gate input", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "D1", "kind": "diode", "value": "1N4148", "nodes": ["0", "b1"], "role": "protects against negative gates", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "Q1", "kind": "npn", "value": "BC547C", "nodes": ["c1", "b1", "0"], "role": "squares the gate up", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "R3", "kind": "res", "value": "4.7k", "nodes": ["vp", "c1"], "role": "squares the gate up", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "22k", "nodes": ["c1", "b2"], "role": "squares the gate up", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "Q2", "kind": "npn", "value": "BC547C", "nodes": ["g", "b2", "0"], "role": "squares the gate up", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "R4", "kind": "res", "value": "4.7k", "nodes": ["vp", "g"], "role": "the clean gate, 0 or 12 V", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "C1", "kind": "cap", "value": "1n", "nodes": ["g", "t1"], "role": "only the start of the gate gets through", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "D2", "kind": "diode", "value": "1N4148", "nodes": ["0", "t1"], "role": "eats the pulse at the end of the gate", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "R1", "kind": "res", "value": "10k", "nodes": ["t1", "b3"], "role": "start pulse", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "Q3", "kind": "npn", "value": "BC547C", "nodes": ["tr", "b3", "0"], "role": "start pulse, upside down", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "R7", "kind": "res", "value": "4.7k", "nodes": ["vp", "tr"], "role": "start pulse", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "U1_q", "kind": "amps", "value": "1m*(q-min(max((g-0.7)*5+0.5,0),1)*(min(max((4-tr)*5+0.5,0),1)+(1-min(max((4-tr)*5+0.5,0),1))*(1-min(max((ev-8)*20+0.5,0),1))*(0.5+0.5*tanh(8*(q-0.5)))))", "nodes": ["q", "0"], "role": "timer: charging or not", "source": "ICM7555 data sheet behaviour as formulas", "status": "GENERIC"},
+  {"ref": "U1_c", "kind": "cap", "value": "5n", "nodes": ["q", "0"], "role": "timer: switches in 5 us (the real one is faster)", "source": "ours", "status": "GENERIC"},
+  {"ref": "U1_out", "kind": "amps", "value": "(o-12*(0.5+0.5*tanh(20*(q-0.3))))/200", "nodes": ["o", "0"], "role": "timer: output", "source": "ICM7555 data sheet behaviour as formulas", "status": "GENERIC"},
+  {"ref": "U1_dis", "kind": "amps", "value": "dis*(1n+(1-(0.5+0.5*tanh(20*(q-0.3))))/50)", "nodes": ["dis", "0"], "role": "timer: discharge pin", "source": "ICM7555 data sheet behaviour as formulas", "status": "GENERIC"},
+  {"ref": "R15", "kind": "res", "value": "4.7k", "nodes": ["vp", "st"], "role": "sustain: 8 V at most", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "R14", "kind": "pot", "value": "10k", "nodes": ["st", "sw", "dis"], "role": "sustain", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK", "knob": "sustain"},
+  {"ref": "D5", "kind": "diode", "value": "1N4148", "nodes": ["o", "a0"], "role": "attack: charges only", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "100", "nodes": ["a0", "a1"], "role": "attack, fastest", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "R9", "kind": "pot", "value": "1meg", "nodes": ["e", "e", "a1"], "role": "attack", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK", "knob": "attack", "taper": "audio"},
+  {"ref": "U2d", "kind": "opamp", "value": "TL072", "nodes": ["sw", "dk", "do"], "role": "with D4 a perfect diode down to the sustain level", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "D4", "kind": "diode", "value": "1N4148", "nodes": ["dk", "do"], "role": "decay: discharges only", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "R12", "kind": "res", "value": "100", "nodes": ["dk", "d1"], "role": "decay, fastest", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "R13", "kind": "pot", "value": "1meg", "nodes": ["e", "e", "d1"], "role": "decay", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK", "knob": "decay", "taper": "audio"},
+  {"ref": "U2a", "kind": "opamp", "value": "TL072", "nodes": ["g", "rk", "ro"], "role": "with D3 a perfect diode down to 0 V", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "D3", "kind": "diode", "value": "1N4148", "nodes": ["rk", "ro"], "role": "release: discharges only", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "R10", "kind": "res", "value": "100", "nodes": ["rk", "r1"], "role": "release, fastest", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "R11", "kind": "pot", "value": "1meg", "nodes": ["e", "e", "r1"], "role": "release", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK", "knob": "release", "taper": "audio"},
+  {"ref": "C3", "kind": "cap", "value": "1u", "nodes": ["e", "0"], "role": "its voltage is the envelope", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "U2c", "kind": "opamp", "value": "TL072", "nodes": ["e", "ev", "ev"], "role": "reads C3 without loading it", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "R16", "kind": "res", "value": "1k", "nodes": ["ev", "out"], "role": "output, 0 to 8 V", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "R17", "kind": "res", "value": "100k", "nodes": ["ev", "im"], "role": "second output", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "R18", "kind": "res", "value": "100k", "nodes": ["im", "io"], "role": "second output", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "P5", "kind": "pot", "value": "100k", "nodes": ["ev", "aw", "0"], "role": "second output: from upside down to upright, 0 in the middle", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK", "knob": "amount"},
+  {"ref": "U2b", "kind": "opamp", "value": "TL072", "nodes": ["aw", "im", "io"], "role": "second output", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"},
+  {"ref": "R19", "kind": "res", "value": "1k", "nodes": ["io", "scaled"], "role": "second output", "source": "Kassutronics Precision ADSR, gate part from Rene Schmitz, as built by Eddy Bergman (version 3b)", "status": "OK"}
+ ]
+}

@@ -1,0 +1,180 @@
+[
+ {
+  "name": "Attack, decay, release",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"attack": [300, 145], "decay": [380, 265], "release": [380, 395]},
+  "parts": {
+   "D5": {"at": [100, 90], "turn": true},
+   "R8": {"at": [180, 90], "turn": true},
+   "R9": {"at": [300, 90], "turn": true, "flip": true},
+   "U2d": {"at": [120, 205]},
+   "D4": {"at": [200, 205], "turn": true, "flip": true},
+   "R12": {"at": [290, 205], "turn": true},
+   "R13": {"at": [380, 205], "turn": true, "flip": true},
+   "U2a": {"at": [120, 335]},
+   "D3": {"at": [200, 335], "turn": true, "flip": true},
+   "R10": {"at": [290, 335], "turn": true},
+   "R11": {"at": [380, 335], "turn": true, "flip": true},
+   "C3": {"at": [560, 250]},
+   "U2c": {"at": [680, 215]},
+   "R16": {"at": [800, 215], "turn": true}
+  },
+  "wires": [
+   {"node": "a0", "path": [[120, 90], [160, 90]]},
+   {"node": "a1", "path": [[200, 90], [280, 90]]},
+   {"node": "e", "path": [[300, 70], [340, 70], [340, 90]]},
+   {"node": "e", "path": [[320, 90], [480, 90]]},
+   {"node": "do", "path": [[150, 205], [180, 205]]},
+   {"node": "dk", "path": [[220, 205], [270, 205]]},
+   {"node": "dk", "path": [[240, 205], [240, 255], [70, 255], [70, 215], [90, 215]]},
+   {"node": "d1", "path": [[310, 205], [360, 205]]},
+   {"node": "e", "path": [[380, 185], [420, 185], [420, 205]]},
+   {"node": "e", "path": [[400, 205], [480, 205]]},
+   {"node": "ro", "path": [[150, 335], [180, 335]]},
+   {"node": "rk", "path": [[220, 335], [270, 335]]},
+   {"node": "rk", "path": [[240, 335], [240, 385], [70, 385], [70, 345], [90, 345]]},
+   {"node": "r1", "path": [[310, 335], [360, 335]]},
+   {"node": "e", "path": [[380, 315], [420, 315], [420, 335]]},
+   {"node": "e", "path": [[400, 335], [480, 335]]},
+   {"node": "e", "path": [[480, 90], [480, 335]]},
+   {"node": "e", "path": [[480, 205], [650, 205]]},
+   {"node": "e", "path": [[560, 205], [560, 230]]},
+   {"node": "ev", "path": [[650, 225], [635, 225], [635, 270], [745, 270]]},
+   {"node": "ev", "path": [[745, 215], [745, 270]]},
+   {"node": "ev", "path": [[710, 215], [780, 215]]},
+   {"node": "out", "path": [[820, 215], [850, 215]]}
+  ],
+  "flags": [
+   {"node": "o", "at": [80, 90], "side": "left"},
+   {"node": "sw", "at": [90, 195], "side": "left"},
+   {"node": "g", "at": [90, 325], "side": "left"},
+   {"node": "0", "at": [560, 270], "side": "down"},
+   {"node": "ev", "at": [745, 270], "side": "down"},
+   {"node": "out", "at": [850, 215], "side": "right"}
+  ],
+  "readings": [
+   {"node": "e", "at": [495, 190], "side": "right"}
+  ],
+  "zones": [
+   {"name": "One capacitor", "color": [110, 165, 235], "title": [540, 165], "areas": [[535, 190, 50, 95]], "hint": "Its voltage is the envelope. Three ways lead to it: one fills it, two empty it, each through its own knob.", "times": [], "tries": [{"parts": ["C3"], "times": 10, "says": "everything takes ten times as long"}]},
+   {"name": "Attack", "color": [230, 175, 90], "title": [60, 45], "areas": [[65, 60, 290, 50]], "hint": "The timer's output fills the capacitor until it reaches 8 V.", "times": [], "tries": []},
+   {"name": "Decay, down to sustain", "color": [125, 200, 130], "title": [140, 160], "areas": [[60, 175, 370, 90]], "hint": "A diode alone would stop 0.6 V too early. The amplifier around it makes up for that, so it lands exactly on the sustain level.", "times": [], "tries": []},
+   {"name": "Release, down to zero", "color": [175, 145, 235], "title": [140, 415], "areas": [[60, 305, 370, 90]], "hint": "The same trick with the gate instead of the sustain knob: 0 V when the key is up.", "times": [], "tries": []}
+  ]
+ },
+ {
+  "name": "Timer and sustain",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"sustain": [860, 250]},
+  "parts": {
+   "U1_q": {"at": [300, 200], "boxed": true},
+   "U1_c": {"at": [420, 240]},
+   "U1_out": {"at": [570, 120], "boxed": true},
+   "U1_dis": {"at": [570, 290], "boxed": true},
+   "R15": {"at": [780, 120]},
+   "R14": {"at": [780, 200]}
+  },
+  "wires": [
+   {"node": "g", "path": [[150, 190], [230, 190]]},
+   {"node": "tr", "path": [[170, 210], [230, 210]]},
+   {"node": "ev", "path": [[300, 145], [300, 180]]},
+   {"node": "q", "path": [[370, 200], [470, 200]]},
+   {"node": "q", "path": [[420, 200], [420, 220]]},
+   {"node": "q", "path": [[470, 120], [470, 290]]},
+   {"node": "q", "path": [[470, 120], [500, 120]]},
+   {"node": "o", "path": [[640, 120], [690, 120]]},
+   {"node": "q", "path": [[470, 290], [500, 290]]},
+   {"node": "st", "path": [[780, 140], [780, 180]]},
+   {"node": "dis", "path": [[780, 220], [780, 290]]},
+   {"node": "dis", "path": [[780, 290], [640, 290]]},
+   {"node": "sw", "path": [[800, 200], [840, 200]]}
+  ],
+  "flags": [
+   {"node": "g", "at": [150, 190], "side": "left"},
+   {"node": "tr", "at": [170, 210], "side": "down"},
+   {"node": "ev", "at": [300, 145], "side": "up"},
+   {"node": "0", "at": [420, 260], "side": "down"},
+   {"node": "o", "at": [690, 120], "side": "right"},
+   {"node": "vp", "at": [780, 100], "side": "up"},
+   {"node": "sw", "at": [840, 200], "side": "right"}
+  ],
+  "readings": [
+   {"node": "q", "at": [380, 185], "side": "right"},
+   {"node": "sw", "at": [800, 180], "side": "right"}
+  ],
+  "zones": [
+   {"name": "The timer", "color": [110, 165, 235], "title": [230, 90], "areas": [[215, 95, 435, 225]], "hint": "A 7555. The start pulse switches it on: the attack begins. At 8 V, or when the key goes up, it switches off. It is made of formulas for what the chip does, not its transistors.", "times": [], "tries": []},
+   {"name": "Sustain", "color": [125, 200, 130], "title": [730, 60], "areas": [[740, 90, 110, 135]], "hint": "While charging, the bottom of this knob hangs in the air and decay waits. Then the timer pulls it to ground and the knob sets 0 to 8 V.", "times": [], "tries": [{"parts": ["R15"], "times": 3, "says": "sustain reaches 5 V instead of 8 V"}]}
+  ]
+ },
+ {
+  "name": "Gate and second output",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"amount": [70, 345]},
+  "parts": {
+   "R2": {"at": [90, 160], "turn": true},
+   "Q1": {"at": [200, 160]},
+   "D1": {"at": [145, 200], "up": true},
+   "R3": {"at": [210, 90]},
+   "R5": {"at": [270, 125], "turn": true},
+   "Q2": {"at": [350, 160]},
+   "R4": {"at": [360, 90]},
+   "C1": {"at": [480, 125], "turn": true},
+   "D2": {"at": [530, 165], "up": true},
+   "R1": {"at": [590, 125], "turn": true},
+   "Q3": {"at": [680, 160]},
+   "R7": {"at": [690, 90]},
+   "P5": {"at": [150, 345]},
+   "U2b": {"at": [310, 355]},
+   "R17": {"at": [200, 420], "turn": true},
+   "R18": {"at": [310, 420], "turn": true},
+   "R19": {"at": [420, 355], "turn": true}
+  },
+  "wires": [
+   {"node": "b1", "path": [[110, 160], [180, 160]]},
+   {"node": "b1", "path": [[145, 160], [145, 180]]},
+   {"node": "c1", "path": [[210, 110], [210, 140]]},
+   {"node": "c1", "path": [[210, 125], [250, 125]]},
+   {"node": "b2", "path": [[290, 125], [310, 125], [310, 160], [330, 160]]},
+   {"node": "g", "path": [[360, 110], [360, 140]]},
+   {"node": "g", "path": [[360, 125], [460, 125]]},
+   {"node": "t1", "path": [[500, 125], [530, 125], [530, 145]]},
+   {"node": "t1", "path": [[530, 125], [570, 125]]},
+   {"node": "b3", "path": [[610, 125], [635, 125], [635, 160], [660, 160]]},
+   {"node": "tr", "path": [[690, 110], [690, 140]]},
+   {"node": "tr", "path": [[690, 125], [750, 125]]},
+   {"node": "aw", "path": [[170, 345], [280, 345]]},
+   {"node": "im", "path": [[220, 420], [250, 420], [250, 365], [280, 365]]},
+   {"node": "im", "path": [[250, 420], [290, 420]]},
+   {"node": "io", "path": [[330, 420], [370, 420], [370, 355]]},
+   {"node": "io", "path": [[340, 355], [400, 355]]},
+   {"node": "scaled", "path": [[440, 355], [470, 355]]}
+  ],
+  "flags": [
+   {"node": "gate", "at": [70, 160], "side": "left"},
+   {"node": "0", "at": [145, 220], "side": "down"},
+   {"node": "0", "at": [210, 180], "side": "down"},
+   {"node": "vp", "at": [210, 70], "side": "up"},
+   {"node": "0", "at": [360, 180], "side": "down"},
+   {"node": "vp", "at": [360, 70], "side": "up"},
+   {"node": "g", "at": [420, 125], "side": "up"},
+   {"node": "0", "at": [530, 185], "side": "down"},
+   {"node": "0", "at": [690, 180], "side": "down"},
+   {"node": "vp", "at": [690, 70], "side": "up"},
+   {"node": "tr", "at": [750, 125], "side": "right"},
+   {"node": "ev", "at": [150, 325], "side": "up"},
+   {"node": "0", "at": [150, 365], "side": "down"},
+   {"node": "ev", "at": [180, 420], "side": "left"},
+   {"node": "scaled", "at": [470, 355], "side": "right"}
+  ],
+  "readings": [],
+  "zones": [
+   {"name": "A clean gate", "color": [110, 165, 235], "title": [230, 40], "areas": [[180, 60, 200, 140]], "hint": "Whatever the keyboard sends becomes exactly 0 or 12 V, with steep edges.", "times": [], "tries": []},
+   {"name": "Start pulse", "color": [230, 175, 90], "title": [540, 50], "areas": [[455, 65, 260, 140]], "hint": "Only the edge gets through the small capacitor: a pulse of some hundred-thousandths of a second.", "times": [], "tries": []},
+   {"name": "Up or down", "color": [125, 200, 130], "title": [220, 290], "areas": [[125, 305, 260, 135]], "hint": "Knob in the middle: nothing. To one side the envelope, to the other the same upside down.", "times": [], "tries": []}
+  ]
+ }
+]

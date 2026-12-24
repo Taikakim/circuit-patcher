@@ -1,0 +1,72 @@
+{
+ "type": "trisine",
+ "what": "Triangle to sine, part by part: a pair of transistors rounds the corners of a 10 V triangle. After Thomas Henry and Eddy Bergman.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  },
+  {
+   "id": "lifted",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "shape",
+   "min": 0,
+   "max": 1,
+   "default": 0.55
+  },
+  {
+   "id": "symmetry",
+   "min": 0,
+   "max": 1,
+   "default": 0.505
+  },
+  {
+   "id": "offset",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "lift",
+   "min": 0,
+   "max": 1,
+   "default": 0.39
+  }
+ ],
+ "parts": [
+  {"ref": "C1", "kind": "cap", "value": "1u", "nodes": ["in", "t0"], "role": "takes away a resting voltage", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"},
+  {"ref": "RV1", "kind": "pot", "value": "100k", "nodes": ["t0", "t0", "b1"], "role": "how loud the triangle goes in: too loud flattens the tops, too quiet leaves the corners", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK", "knob": "shape"},
+  {"ref": "R1", "kind": "res", "value": "2.2k", "nodes": ["b1", "0"], "role": "triangle, made small", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"},
+  {"ref": "R2", "kind": "res", "value": "2.2k", "nodes": ["b2", "0"], "role": "rest of the other side", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"},
+  {"ref": "Q1", "kind": "npn", "value": "2N3904", "nodes": ["c1", "b1", "e1"], "role": "rounds one half of the wave", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"},
+  {"ref": "Q2", "kind": "npn", "value": "2N3904", "nodes": ["c2", "b2", "e2"], "role": "rounds the other half", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"},
+  {"ref": "R3", "kind": "res", "value": "390", "nodes": ["e1", "e2"], "role": "how gently the pair bends", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"},
+  {"ref": "RV2", "kind": "pot", "value": "50k", "nodes": ["e1", "es", "e2"], "role": "symmetry: 0.5 = both halves alike", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK", "knob": "symmetry"},
+  {"ref": "R4", "kind": "res", "value": "18k", "nodes": ["es", "vn"], "role": "current for the pair", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"},
+  {"ref": "RV3", "kind": "pot", "value": "1k", "nodes": ["rl", "vp", "rr"], "role": "trims away a resting voltage", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK", "knob": "offset"},
+  {"ref": "R5", "kind": "res", "value": "10k", "nodes": ["rl", "c1"], "role": "load", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"},
+  {"ref": "R6", "kind": "res", "value": "10k", "nodes": ["rr", "c2"], "role": "load", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"},
+  {"ref": "IC1a", "kind": "opamp", "value": "TL072", "nodes": ["c2", "c1", "ao"], "role": "difference of the two sides", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"},
+  {"ref": "R7", "kind": "res", "value": "15k", "nodes": ["c1", "ao"], "role": "gain", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "15k", "nodes": ["c2", "0"], "role": "gain", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"},
+  {"ref": "R9", "kind": "res", "value": "1k", "nodes": ["ao", "out"], "role": "output", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"},
+  {"ref": "R10", "kind": "res", "value": "100k", "nodes": ["ao", "d1"], "role": "turns it over", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"},
+  {"ref": "R11", "kind": "res", "value": "100k", "nodes": ["d1", "do"], "role": "turns it over", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"},
+  {"ref": "RV4", "kind": "pot", "value": "100k", "nodes": ["vp", "sh", "vn"], "role": "how far the second output is lifted", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK", "knob": "lift"},
+  {"ref": "IC1d", "kind": "opamp", "value": "TL072", "nodes": ["sh", "d1", "do"], "role": "turns it over and lifts it", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"},
+  {"ref": "R12", "kind": "res", "value": "100k", "nodes": ["do", "g1"], "role": "and back", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"},
+  {"ref": "R13", "kind": "res", "value": "100k", "nodes": ["g1", "go"], "role": "and back", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"},
+  {"ref": "IC1c", "kind": "opamp", "value": "TL072", "nodes": ["0", "g1", "go"], "role": "and back", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"},
+  {"ref": "R14", "kind": "res", "value": "1k", "nodes": ["go", "lifted"], "role": "second output", "source": "Triangle to sine converter, Eddy Bergman, build part 3, schematic of November 2025, after Thomas Henry; on +-12 V", "status": "OK"}
+ ]
+}

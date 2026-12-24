@@ -1,0 +1,169 @@
+{
+ "name": "Precision ADSR, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.05,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "vco",
+    "type": "vco"
+   },
+   {
+    "id": "adsr",
+    "type": "precision_adsr",
+    "knobs": {
+     "attack": 0.05,
+     "decay": 0.45,
+     "sustain": 0.35,
+     "release": 0.35
+    }
+   },
+   {
+    "id": "flt",
+    "type": "digisound_vcf",
+    "knobs": {
+     "cutoff": 0.3,
+     "resonance": 0.6
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.pitch"
+   },
+   {
+    "from": "keys.pitch",
+    "to": "flt.voct"
+   },
+   {
+    "from": "vco.saw",
+    "to": "flt.in"
+   },
+   {
+    "from": "keys.gate",
+    "to": "adsr.gate"
+   },
+   {
+    "from": "adsr.out",
+    "to": "flt.cv1",
+    "amount": 0.5
+   },
+   {
+    "from": "flt.out",
+    "to": "vca.in"
+   },
+   {
+    "from": "adsr.out",
+    "to": "vca.cv",
+    "amount": 0.6
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "adsr",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "adsr",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "adsr",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "adsr",
+    "knob": "release"
+   }
+  },
+  {
+   "cable": {
+    "from": "adsr.out",
+    "to": "flt.cv1"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "semi"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "shape"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "vco": [
+   215,
+   20
+  ],
+  "adsr": [
+   215,
+   210
+  ],
+  "flt": [
+   420,
+   20
+  ],
+  "vca": [
+   712,
+   20
+  ],
+  "out": [
+   862,
+   20
+  ]
+ }
+}

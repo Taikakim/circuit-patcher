@@ -354,7 +354,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -777,6 +777,44 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("R8", 2.0, (moog(("R8", 2.0), 1.0).0 / moog(("R8", 2.0), 0.0).0).log2() / (moog(none, 1.0).0 / m0.0).log2(), 0.45, 0.55),
         ("R11", 0.5, bus(("R11", 0.5)) / bus(none), 0.45, 0.62),
     ]);
+    let kick = |id: &str, t: f64| if id == "in" && t < 1e-3 { 1.0 } else { 0.0 };
+    let sings = |kind: &str, p: (&str, f64), volt: f64| tone(&run(kind, p, &[("resonance", 1.0)], &|id, t| if id == "voct" { volt } else { kick(id, t) }, "out", 0.4));
+    let (one, digi) = (sings("proone", none, 0.0), sings("digisound_vcf", none, 0.0));
+    let track = |kind: &str, p: (&str, f64)| (sings(kind, p, 1.0).0 / sings(kind, p, 0.0).0).log2();
+    let size = |kind: &str, p: (&str, f64), knobs: &[(&str, f64)], volts: f64, node: &str| { let y = run(kind, p, knobs, &sine(100.0, volts), node, 0.2); let y = &y[y.len() / 2..]; let m = y.iter().sum::<f64>() / y.len() as f64; (y.iter().map(|v| (v - m).powi(2)).sum::<f64>() / y.len() as f64).sqrt() };
+    let open: [(&str, f64); 2] = [("resonance", 0.0), ("cutoff", 0.8)];
+    test("proone", &[
+        ("C1 C2 C3 C4", 2.0, sings("proone", ("C1 C2 C3 C4", 2.0), 0.0).0 / one.0, 0.48, 0.52),
+        ("R3k", 0.3, sings("proone", ("R3k", 0.3), 0.0).1, 0.0, 0.05),
+        ("R240", 0.5, size("proone", ("R240", 0.5), &open, 1.0, "out") / size("proone", none, &open, 1.0, "out"), 0.5, 0.75),
+        ("R11", 2.0, track("proone", ("R11", 2.0)) / track("proone", none), 0.45, 0.55),
+    ]);
+    test("digisound_vcf", &[
+        ("C8 C9 C10 C11", 2.0, sings("digisound_vcf", ("C8 C9 C10 C11", 2.0), 0.0).0 / digi.0, 0.48, 0.52),
+        ("R32", 2.0, sings("digisound_vcf", ("R32", 2.0), 0.0).1, 0.0, 0.05),
+        ("R5", 2.0, size("digisound_vcf", ("R5", 2.0), &open, 1.0, "out") / size("digisound_vcf", none, &open, 1.0, "out"), 1.8, 2.05),
+        ("R11", 2.0, track("digisound_vcf", ("R11", 2.0)) / track("digisound_vcf", none), 0.45, 0.55),
+    ]);
+    let first = |p: (&str, f64)| run("metalizer", p, &[("shape", 0.8)], &sine(100.0, 1.0), "f1b", 0.2).iter().skip(19200).fold(0.0f64, |m, v| m.max(v.abs()));
+    test("metalizer", &[
+        ("R20", 0.3, first(("R20", 0.3)) / first(none), 0.3, 0.7),
+        ("R41", 0.5, size("metalizer", ("R41", 0.5), &[], 5.0, "out") / size("metalizer", none, &[], 5.0, "out"), 0.45, 0.55),
+        ("R4", 0.5, size("metalizer", ("R4", 0.5), &[], 1.0, "o1") / size("metalizer", none, &[], 1.0, "o1"), 0.48, 0.55),
+    ]);
+    let tri = |id: &str, t: f64| if id == "in" { 20.0 * ((t * 200.0).fract() - 0.5).abs() - 5.0 } else { 0.0 };
+    // (loudness, everything that is not the sine itself, as a share)
+    let pure = |p: (&str, f64), knobs: &[(&str, f64)]| { let y = run("trisine", p, knobs, &tri, "ao", 0.4); let y = &y[y.len() / 2..]; let n = y.len() as f64;
+        let m = y.iter().sum::<f64>() / n; let part = |q: f64| 2.0 / n * y.iter().enumerate().map(|(i, v)| (v - m) * (std::f64::consts::TAU * 200.0 * i as f64 / SR + q).sin()).sum::<f64>();
+        let one = part(0.0).hypot(part(std::f64::consts::FRAC_PI_2)); let all = y.iter().map(|v| (v - m).powi(2)).sum::<f64>() / n; (one, (2.0 * all / one.powi(2) - 1.0).max(0.0).sqrt()) };
+    let clean = pure(none, &[]);
+    println!("sine: {} V, rest {}; triangle too loud {:?}", clean.0, clean.1, pure(none, &[("shape", 0.2)]));
+    assert!(clean.1 < 0.01 && (5.0..5.8).contains(&clean.0));
+    test("trisine", &[("R3", 3.0, pure(("R3", 3.0), &[]).1 / clean.1, 5.0, 30.0), ("R7 R8", 2.0, pure(("R7 R8", 2.0), &[]).0 / clean.0, 1.85, 2.05)]);
+    let key = |id: &str, t: f64| if id == "gate" && t > 0.01 { 5.0 } else { 0.0 };
+    let rise = |p: (&str, f64)| run("precision_adsr", p, &[("attack", 0.1)], &key, "ev", 0.4).iter().position(|v| *v > 7.0).unwrap_or(0) as f64 / SR - 0.01;
+    let held = |p: (&str, f64)| *run("precision_adsr", p, &[("attack", 0.0), ("decay", 0.0), ("sustain", 1.0)], &key, "out", 0.2).last().unwrap();
+    println!("envelope: 7 V after {} s, full sustain {} V", rise(none), held(none));
+    test("precision_adsr", &[("C3", 10.0, rise(("C3", 10.0)) / rise(none), 9.0, 10.5), ("R15", 3.0, held(("R15", 3.0)), 4.8, 5.2)]);
     test("yamaha_cs", &[
         ("C3 C4", 2.0, yamaha(("C3 C4", 2.0), 0.5).0 / y0.0, 0.48, 0.52),
         ("R3", 2.0, yamaha(("R3", 2.0), 0.5).1 / y0.1, 1.6, 2.0),
@@ -1040,6 +1078,12 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Monotropa", "18_monotropa", [("Loop", "IC1d"), ("Bands", "IC2d"), ("Loop", "RL")]),
         ("MS-20", "19_ms20", [("Filter", "O2"), ("Resonance", "D1"), ("Cutoff control", "R17")]),
         ("Bass++", "20_basspp", [("Trigger", "Q1"), ("Shell", "C2"), ("Loudness", "R22")]),
+        ("Pro-One", "25_proone", [("Stages 1 and 2", "IC_in2"), ("Stages 3 and 4", "C4"), ("Resonance and output", "R3k")]),
+        ("Pro-One", "26_proone", [("Cutoff control", "IC2b"), ("Resonance and output", "R240"), ("Stages 1 and 2", "RN2")]),
+        ("Digisound 80 filter", "27_digisound", [("Resonance", "R32"), ("Input and output", "RV8"), ("Cutoff control", "R15")]),
+        ("Metalizer", "28_metalizer", [("Folds 1 and 2", "Q8"), ("Folds 3 and 4", "RL"), ("How loud it goes in", "R43")]),
+        ("Triangle", "30_sine", [("Corners", "R3"), ("Second output", "IC1d"), ("Corners", "RV2")]),
+        ("Precision", "29_adsr", [("Attack, decay, release", "U2c"), ("Timer and sustain", "R14"), ("Gate and second output", "Q3")]),
         ("Effect: four", "22_fuzz4", [("First clipper", "Q2"), ("Second clipper and tone", "R20"), ("First clipper", "C6")]),
         ("Effect: op-amp distortion, g", "23_opdist", [("Distortion", "D1"), ("Distortion", "IC1"), ("Distortion", "R10")]),
         ("Effect: op-amp distortion w", "24_filtdist", [("Amplifier", "U1_d1"), ("Clipping and filter", "J1"), ("Amplifier", "C8")]),
