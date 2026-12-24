@@ -4,11 +4,8 @@
   "blocks": [
    {
     "id": "keys",
-    "type": "host",
-    "knobs": {
-     "glide": 0.11,
-     "shape": 1.0
-    }
+    "type": "control",
+    "load": "TB-303, played by keys"
    },
    {
     "id": "vco",
@@ -17,13 +14,7 @@
    {
     "id": "board",
     "type": "tb303",
-    "knobs": {
-     "cutoff": 0.45,
-     "resonance": 0.8,
-     "env_mod": 0.5,
-     "decay": 0.4,
-     "accent": 0.7
-    }
+    "load": "TB-303 acid"
    },
    {
     "id": "out",
@@ -44,7 +35,7 @@
     "to": "board.gate"
    },
    {
-    "from": "keys.velocity",
+    "from": "keys.accent",
     "to": "board.acc"
    },
    {

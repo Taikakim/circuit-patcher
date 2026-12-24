@@ -108,9 +108,9 @@ fn circuits_survive_full_scale_jumps_on_every_control() {
 fn other_parts_change_the_sound_without_a_jump() {
     let patch = |bom: &[(&str, &str)]| Patch {
         blocks: vec![
-            Instance { id: "o".into(), kind: "vco".into(), knobs: [("f0".to_string(), 110.0)].into(), bom: Default::default() },
-            Instance { id: "f".into(), kind: "flt303".into(), knobs: Default::default(), bom: bom.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect() },
-            Instance { id: "out".into(), kind: "out".into(), knobs: Default::default(), bom: Default::default() },
+            Instance { id: "o".into(), kind: "vco".into(), knobs: [("f0".to_string(), 110.0)].into(), bom: Default::default(), ..Default::default() },
+            Instance { id: "f".into(), kind: "flt303".into(), knobs: Default::default(), bom: bom.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(), ..Default::default() },
+            Instance { id: "out".into(), kind: "out".into(), knobs: Default::default(), bom: Default::default(), ..Default::default() },
         ],
         cables: [("o.saw", "f.in"), ("f.out", "out.in")].map(|(a, b)| Cable { from: a.into(), to: b.into(), amount: 1.0 }).into(),
     };

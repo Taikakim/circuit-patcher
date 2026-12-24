@@ -186,6 +186,7 @@ pub struct Player {
     pitch: f64,
     velocity: f64,
     bend: f64,
+    tempo: f64,
     gap: bool,       // hold the gate low for one sample, so a note repeated without a pause restarts the envelopes
     last: f64,
     offset: f64, // what is left of the jump after re-patching
@@ -197,7 +198,7 @@ pub struct Player {
 impl Player {
     pub fn new() -> (Player, Sender) {
         let (tx, inbox) = TripleBuffer::new(&Parcel(None)).split();
-        let p = Player { rig: None, inbox, sample_rate: 48e3, held: [(0, 0.0); 16], n_held: 0, pitch: 0.0, velocity: 0.0, bend: 0.0,
+        let p = Player { rig: None, inbox, sample_rate: 48e3, held: [(0, 0.0); 16], n_held: 0, pitch: 0.0, velocity: 0.0, bend: 0.0, tempo: 120.0,
                          gap: false, last: 0.0, offset: 0.0, swapped: false, probe: Arc::default(), meter: Meter::new() };
         (p, tx)
     }
@@ -233,6 +234,7 @@ impl Player {
             }
         }
         if let Some(r) = &mut self.rig {
+            r.engine.set_tempo(self.tempo);
             for (i, slot, range) in &r.macros {
                 let v = range.from_unit(macros[*i] as f64);
                 match slot {
@@ -276,6 +278,11 @@ impl Player {
         if let Some(&(n, v)) = self.held[..self.n_held].last() {
             (self.pitch, self.velocity) = ((n as f64 - 33.0) / 12.0, v as f64);
         }
+    }
+
+    /// Beats per minute, used from the next block on.
+    pub fn tempo(&mut self, bpm: f64) {
+        self.tempo = bpm;
     }
 
     pub fn bend(&mut self, semitones: f64) {

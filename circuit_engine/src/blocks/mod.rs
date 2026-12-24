@@ -1,5 +1,6 @@
 //! Block registry. Adding a block = one JSON description in `blocks/`, one Rust file here, one line in the table.
 mod basic;
+pub mod control;
 mod polivoks;
 
 use crate::block::{Block, BlockSpec};
@@ -16,6 +17,7 @@ use Make::*;
 
 const TABLE: &[(&str, &str, Make)] = &[
     ("host", include_str!("../../blocks/host.json"), Fast(|| Box::<basic::Host>::default())),
+    ("control", include_str!("../../blocks/control.json"), Fast(|| Box::<control::Control>::default())),
     ("out", include_str!("../../blocks/out.json"), Fast(|| Box::new(basic::Out))),
     ("vco", include_str!("../../blocks/vco.json"), Fast(|| Box::<basic::Vco>::default())),
     ("env", include_str!("../../blocks/env.json"), Fast(|| Box::<basic::Env>::default())),
@@ -34,6 +36,11 @@ pub fn spec(kind: &str) -> Option<BlockSpec> {
     static ALL: std::sync::OnceLock<Vec<BlockSpec>> = std::sync::OnceLock::new();
     let all = ALL.get_or_init(|| TABLE.iter().map(|t| serde_json::from_str(t.1).unwrap_or_else(|e| panic!("blocks/{}.json: {e}", t.0))).collect());
     all.iter().find(|s| s.kind == kind).cloned()
+}
+
+/// The kinds that hear the host's notes; a patch has at most one such block.
+pub fn plays_notes(kind: &str) -> bool {
+    kind == "host" || kind == "control"
 }
 
 /// `bom` = part values changed from the block's own list.

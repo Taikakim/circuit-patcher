@@ -14,13 +14,27 @@ pub struct Host {
     trial: Glide,
 }
 #[derive(Default, Clone, Copy)]
-struct Glide {
+pub(super) struct Glide {
     from: f64,
-    to: f64,
+    pub to: f64,
     x: f64, // progress 0..1
-    v: f64,
+    pub v: f64,
 }
-const NO_GLIDE: f64 = 0.001; // the knob's lowest setting switches it off
+impl Glide {
+    pub fn at(v: f64) -> Glide {
+        Glide { from: v, to: v, x: 1.0, v }
+    }
+    pub fn toward(self, to: f64) -> Glide {
+        if to == self.to { self } else { Glide { from: self.v, to, x: 0.0, v: self.v } }
+    }
+    pub fn advance(&mut self, dx: f64, shape: f64) {
+        if self.x < 1.0 {
+            self.x = (self.x + dx).min(1.0);
+            self.v = self.from + (self.to - self.from) * glide_curve(self.x, shape);
+        }
+    }
+}
+pub(super) const NO_GLIDE: f64 = 0.001; // the knob's lowest setting switches it off
 const BEND: f64 = 5.0; // at +-1 the curve spans five time constants
 
 /// 0..1 -> 0..1 through (e^kx - 1) / (e^k - 1); always hits both ends, never overshoots, and is x itself at k = 0.
@@ -46,17 +60,12 @@ impl Block for Host {
         let struck = gate && !self.gate;
         if pitch != g.to || struck {
             if self.played && time > NO_GLIDE * 1.001 && (always || (gate && self.gate)) {
-                if pitch != g.to {
-                    g = Glide { from: g.v, to: pitch, x: 0.0, v: g.v };
-                }
+                g = g.toward(pitch);
             } else {
-                g = Glide { from: pitch, to: pitch, x: 1.0, v: pitch };
+                g = Glide::at(pitch);
             }
         }
-        if g.x < 1.0 {
-            g.x = (g.x + self.dt / time).min(1.0);
-            g.v = g.from + (g.to - g.from) * glide_curve(g.x, shape);
-        }
+        g.advance(self.dt / time, shape);
         self.trial = g;
         o[0] = g.v + bend;
         o[1] = if gate { 5.0 } else { 0.0 };

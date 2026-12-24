@@ -1,0 +1,22 @@
+{
+ "type": "control",
+ "what": "Control board: turns the host's notes into what the instrument needs. Live keys, or a step sequencer whose patterns are picked or transposed by the keys. pitch 1 V/oct, gate 0/5 V, accent 0/1, velocity 0..1, lane = a free value per step, 0..1. A step with slide holds its gate and the next note glides.",
+ "inputs": [],
+ "outputs": [
+  {"id": "pitch", "signal": "cv"},
+  {"id": "gate", "signal": "gate"},
+  {"id": "accent", "signal": "cv"},
+  {"id": "velocity", "signal": "cv"},
+  {"id": "lane", "signal": "cv"}
+ ],
+ "knobs": [
+  {"id": "glide", "min": 0.001, "max": 5, "default": 0.001, "log": true},
+  {"id": "shape", "min": -1, "max": 1, "default": 0},
+  {"id": "always", "min": 0, "max": 1, "default": 0, "switch": true},
+  {"id": "accent_at", "min": 0, "max": 1, "default": 0.78},
+  {"id": "length", "min": 0.05, "max": 1, "default": 0.5},
+  {"id": "swing", "min": 0, "max": 0.6, "default": 0},
+  {"id": "root", "min": 12, "max": 72, "default": 36},
+  {"id": "pattern", "min": 1, "max": 32, "default": 1}
+ ]
+}

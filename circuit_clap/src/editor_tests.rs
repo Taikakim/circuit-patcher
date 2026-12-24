@@ -519,7 +519,7 @@ fn the_whole_board_opens_page_by_page() {
     let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
     w.player.install(Some(rig), 48e3);
     (0..3).for_each(|_| w.step(vec![]));
-    w.click("open", 0);
+    w.click("open", 1);
     w.player.note_on(33, 1.0);
     for (n, (page, part)) in [("Waveform and filter", "Q13"), ("Cutoff and resonance", "VR4a"), ("Envelopes", "VR6"), ("Accent and volume", "D24")].iter().enumerate() {
         w.click(page, 0);
@@ -655,7 +655,7 @@ fn a_hint_is_read_and_tried_by_clicking() {
     let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
     w.player.install(Some(rig), 48e3);
     (0..3).for_each(|_| w.step(vec![]));
-    w.click("open", 0);
+    w.click("open", 1);
     w.player.note_on(33, 0.5);
     for (n, page) in ["Waveform and filter", "Cutoff and resonance", "Accent and volume", "Envelopes"].iter().enumerate() {
         w.click(page, 0);
@@ -673,4 +673,109 @@ fn a_hint_is_read_and_tried_by_clicking() {
     assert!(bom(&w).is_empty());
     w.click("Hints", 0);
     assert!(w.find("Filter envelope: decay").len() < 2, "the areas are still drawn");
+}
+
+// ---- the control board
+
+fn sequencer() -> Window {
+    let mut w = Window::new();
+    let mut d = doc::factory().into_iter().find(|d| d.name.contains("sequencer")).unwrap();
+    d.macros.fill(None); // the host of these tests notes parameter changes but does not carry them out
+    *w.p.doc.lock().unwrap() = d;
+    let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
+    w.player.install(Some(rig), 48e3);
+    (0..3).for_each(|_| w.step(vec![]));
+    w.click("open", 0);
+    w
+}
+
+impl Window {
+    fn steps(&self) -> circuit_engine::blocks::control::Setup {
+        self.doc().patch.blocks.iter().find(|b| b.kind == "control").unwrap().setup.clone().unwrap()
+    }
+    /// Middle of a grid cell; rows below the notes: 0 accent, 1 slide, 2 tie.
+    fn cell(&self, step: usize, note: i8) -> egui::Pos2 {
+        let (o, c) = self.view.steps.as_ref().unwrap().grid;
+        o + egui::vec2((step as f32 + 0.5) * c.x, (sequencer::TOP - note) as f32 * c.y + c.y / 2.0)
+    }
+    fn flag(&self, step: usize, row: usize) -> egui::Pos2 {
+        let (o, _) = self.view.steps.as_ref().unwrap().grid;
+        egui::pos2(self.cell(step, 0).x, o.y + 37.0 * sequencer::ROW + (row as f32 + 0.5) * sequencer::FLAG)
+    }
+}
+
+#[test]
+fn patterns_are_drawn_with_the_mouse() {
+    let mut w = sequencer();
+    w.shot("9_sequencer");
+    let tap = |w: &mut Window, at| w.press(at, at, egui::PointerButton::Primary);
+    let at = w.cell(1, 7);
+    tap(&mut w, at);
+    let s = w.steps().patterns[0][1];
+    assert!(s.on && s.note == 7, "{s:?}");
+    assert!(w.player.begin_block(&w.p.positions()), "the edit did not reach the audio side");
+    tap(&mut w, at);
+    assert!(!w.steps().patterns[0][1].on, "a click on the note removes it");
+    let (a, b) = (w.flag(3, 0), w.flag(6, 0));
+    w.drag(a, b); // paint accents over four steps
+    assert!((3..=6).all(|i| w.steps().patterns[0][i].accent));
+    let at = w.flag(9, 1);
+    let was = w.steps().patterns[0][9].slide;
+    tap(&mut w, at);
+    assert_eq!(w.steps().patterns[0][9].slide, !was);
+    let n = w.steps().patterns.len();
+    w.click("+ pattern", 0);
+    assert_eq!((w.steps().patterns.len(), w.view.steps.as_ref().unwrap().pattern), (n + 1, n));
+    w.click("Clear", 0);
+    assert!(w.steps().patterns[n].iter().all(|s| !s.on) && w.steps().patterns[0].iter().any(|s| s.on));
+    w.click("Undo", 0);
+    assert_eq!(w.steps().patterns[n], w.steps().patterns[0]);
+    w.click("Remove", 0);
+    w.click("Carry on", 0);
+    assert!(w.steps().patterns.len() == n && !w.steps().restart);
+    assert_eq!(*w.shared.error.lock().unwrap(), "");
+}
+
+#[test]
+fn the_window_follows_the_pattern_that_plays() {
+    let mut w = sequencer();
+    w.player.note_on(38, 0.8); // the third pattern
+    (0..16).for_each(|_| { w.play(1000); });
+    assert_eq!(w.view.steps.as_ref().unwrap().pattern, 2);
+    let r = w.shared.probe.read().unwrap();
+    assert_eq!([r.nodes[0][3], r.nodes[1][3], r.nodes[2][3]], [2.0, 2.0, 1.0], "a step is 6000 samples at 120 bpm");
+    w.shot("9_playing");
+    // drawing while it plays does not start the pattern over
+    let at = w.cell(14, 3);
+    w.press(at, at, egui::PointerButton::Primary);
+    w.play(4000);
+    assert_eq!(w.shared.probe.read().unwrap().nodes[1][3], 3.0);
+}
+
+#[test]
+fn a_module_preset_changes_one_block_only() {
+    let mut w = sequencer();
+    w.click("< Patch", 0);
+    let before = w.doc();
+    w.click("v", 0); // the first panel is the control board
+    w.shot("9_modules");
+    w.click("TB-303, played by keys", 0);
+    let after = w.doc();
+    assert_eq!(after.patch.cables, before.patch.cables);
+    assert_eq!(after.patch.blocks[1..], before.patch.blocks[1..]);
+    assert_eq!(after.patch.blocks[0].preset.as_deref(), Some("TB-303, played by keys"));
+    assert_eq!(w.steps().keys, circuit_engine::blocks::control::Keys::Live);
+    w.click("Undo", 0);
+    assert_eq!(w.doc().patch, before.patch);
+}
+
+#[test]
+fn an_older_patch_gets_a_control_board_in_place() {
+    let mut w = Window::new();
+    let cables = w.doc().patch.cables;
+    w.press(w.find("keys")[0], w.find("keys")[0], egui::PointerButton::Secondary);
+    w.click("Make it a control board", 0);
+    assert_eq!(w.doc().patch.cables, cables);
+    assert!(w.doc().patch.blocks.iter().any(|b| b.id == "keys" && b.kind == "control"));
+    assert_eq!(*w.shared.error.lock().unwrap(), "");
 }

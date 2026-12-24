@@ -35,9 +35,9 @@ fn factory_patches_play_and_fall_silent() {
         for sr in [44.1e3, 96e3] {
             let ((mut p, _tx), m) = (start(&d, sr), positions(&d));
             assert!(peak(&play(&mut p, &m, 4800)) < 0.02, "{}: sounds without a note", d.name);
-            p.note_on(45, 0.8);
+            p.note_on(36, 0.8);
             let loud = peak(&play(&mut p, &m, sr as usize / 2));
-            p.note_off(45);
+            p.note_off(36);
             play(&mut p, &m, 3 * sr as usize / 2);
             let tail = peak(&play(&mut p, &m, 4800));
             println!("{} at {sr}: peak {loud:.3}, tail {tail:.1e}, unsettled {}", d.name, p.troubles());
@@ -173,7 +173,7 @@ fn editing_while_playing_is_smooth_and_allocates_nothing() {
     p.note_on(40, 1.0);
     let normal = steepest(&play(&mut p, &m, 12_000));
     let mut e = d.clone();
-    e.patch.blocks.push(Instance { id: "lfo".into(), kind: "vco".into(), knobs: [("f0".to_string(), 5.0)].into(), bom: Default::default() });
+    e.patch.blocks.push(Instance { id: "lfo".into(), kind: "vco".into(), knobs: [("f0".to_string(), 5.0)].into(), bom: Default::default(), ..Default::default() });
     e.patch.cables.push(Cable { from: "lfo.tri".into(), to: "flt.cv".into(), amount: 0.1 });
     let mut gone = e.clone();
     gone.patch.blocks.retain(|b| b.id != "flt");
@@ -259,7 +259,7 @@ fn draft_plays_every_factory_patch_and_rendering_switches_to_high() {
                 let mut d = d.clone();
                 d.quality = q;
                 let ((mut p, _tx), m) = (start(&d, 48e3), positions(&d));
-                p.note_on(45, 0.9);
+                p.note_on(36, 0.9);
                 let v = play(&mut p, &m, 24_000);
                 (v, p.troubles(), p.oversampling())
             };
@@ -279,4 +279,43 @@ fn draft_plays_every_factory_patch_and_rendering_switches_to_high() {
     let o = old.as_object_mut().unwrap();
     (o.remove("quality"), o.remove("render_high"), o.insert("high_quality".into(), true.into()));
     assert_eq!(Doc::parse(&old.to_string()).unwrap().quality, Quality::High);
+}
+
+#[test]
+fn a_master_preset_loads_its_modules() {
+    let src = |own: &str| format!(r#"{{"name":"m","patch":{{"blocks":[{{"id":"b","type":"tb303","load":"TB-303 acid"{own}}},{{"id":"o","type":"out"}}],"cables":[]}}}}"#);
+    let knobs = |s: &str| Doc::parse(s).unwrap().patch.blocks[0].knobs.clone();
+    let plain = knobs(&src(""));
+    let own = knobs(&src(r#","knobs":{"cutoff":0.1}"#));
+    assert!(plain["resonance"] == 0.8 && own["resonance"] == 0.8 && plain["cutoff"] != 0.1 && own["cutoff"] == 0.1);
+    let e = Doc::parse(&src("").replace("acid", "nothing")).unwrap_err();
+    assert!(e.contains("TB-303 nothing"), "{e}");
+    // what is saved is complete: loading it needs no module presets
+    for d in factory() {
+        let s = serde_json::to_string(&d).unwrap();
+        assert!(!s.contains("\"load\""));
+        assert_eq!(serde_json::from_str::<Doc>(&s).unwrap(), d);
+    }
+}
+
+/// Accents, slides and rests of the first pattern, heard on the control board's own gate, at the host's tempo.
+#[test]
+fn the_sequencer_keeps_the_hosts_tempo() {
+    let mut d = factory().into_iter().find(|d| d.name.contains("sequencer")).unwrap();
+    d.patch.blocks.retain(|b| b.kind == "control" || b.kind == "out");
+    d.patch.cables = vec![Cable { from: "keys.gate".into(), to: "out.in".into(), amount: 1.0 }];
+    d.macros.clear();
+    for (bpm, step) in [(120.0, 6000), (150.0, 4800)] {
+        let (mut p, _tx) = start(&d, 48e3);
+        p.tempo(bpm);
+        play(&mut p, &[0.5; MACROS], 64);
+        p.note_on(36, 0.8);
+        let v = play(&mut p, &[0.5; MACROS], 17 * step);
+        let starts: Vec<usize> = (1..v.len()).filter(|&i| v[i] > 0.1 && v[i - 1] <= 0.1).map(|i| i / (step / 10)).collect();
+        println!("{bpm}: {starts:?}");
+        assert!(starts.iter().all(|t| t % 10 == 0), "off the grid: {starts:?}");
+        let patt = &d.patch.blocks[0].setup.as_ref().unwrap().patterns[0];
+        let want: Vec<usize> = (0..17).map(|i| i % 16).enumerate().filter(|&(n, i)| patt[i].on && (n == 0 || !(patt[(i + 15) % 16].on && patt[(i + 15) % 16].slide))).map(|(n, _)| 10 * n).collect();
+        assert_eq!(starts, want);
+    }
 }

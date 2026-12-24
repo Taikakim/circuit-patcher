@@ -86,6 +86,14 @@ impl Engine {
                 knobs[i] = *v;
             }
             let mut block = blocks::create(&inst.kind, &inst.bom).map_err(|e| format!("block '{}': {e}", inst.id))?;
+            match (&inst.setup, block.setup()) {
+                (Some(new), Some(own)) => {
+                    new.check().map_err(|e| format!("block '{}': {e}", inst.id))?;
+                    own.clone_from(new);
+                }
+                (Some(_), None) => return Err(format!("block '{}' has no patterns", inst.id)),
+                _ => {}
+            }
             block.prepare(sr);
             nodes.push(Node {
                 id: inst.id.clone(), kind: inst.kind.clone(), bom: inst.bom.clone(), block, inputs: vec![Vec::new(); spec.inputs.len()],
@@ -110,9 +118,9 @@ impl Engine {
         }
         let outs: Vec<usize> = nodes.iter().enumerate().filter(|(_, n)| n.kind == "out").map(|(i, _)| i).collect();
         let [out] = outs[..] else { return Err(format!("a patch needs exactly one 'out' block, found {}", outs.len())) };
-        let hosts: Vec<usize> = nodes.iter().enumerate().filter(|(_, n)| n.kind == "host").map(|(i, _)| i).collect();
+        let hosts: Vec<usize> = nodes.iter().enumerate().filter(|(_, n)| crate::blocks::plays_notes(&n.kind)).map(|(i, _)| i).collect();
         if hosts.len() > 1 {
-            return Err("a patch can have only one 'host' block".into());
+            return Err("a patch can have only one block that plays the host's notes".into());
         }
         let groups = order(nodes.len(), &edges);
         groups.iter().filter(|g| !g.cuts.is_empty()).flat_map(|g| &g.nodes).for_each(|n| nodes[*n].block.in_loop(true));
@@ -139,6 +147,12 @@ impl Engine {
     pub fn set_host(&mut self, pitch_v: f64, gate: bool, velocity: f64) {
         if let Some(h) = self.host {
             self.nodes[h].block.notes(pitch_v, self.bend, gate, velocity);
+        }
+    }
+
+    pub fn set_tempo(&mut self, beats_per_minute: f64) {
+        if let Some(h) = self.host {
+            self.nodes[h].block.tempo(beats_per_minute / 60.0);
         }
     }
 
@@ -182,6 +196,9 @@ impl Engine {
             if let Some(o) = old.nodes.iter_mut().find(|o| o.id == n.id && o.kind == n.kind) {
                 if n.bom == o.bom {
                     std::mem::swap(&mut n.block, &mut o.block);
+                    if let (Some(a), Some(b)) = (n.block.setup(), o.block.setup()) {
+                        std::mem::swap(a, b); // plays on, but by the new patterns
+                    }
                 } else {
                     n.block.take_state(o.block.taps(), o.block.cap_currents());
                 }

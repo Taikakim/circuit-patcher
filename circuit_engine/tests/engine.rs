@@ -19,7 +19,7 @@ unsafe impl GlobalAlloc for Counting {
 static A: Counting = Counting;
 
 fn block(id: &str, kind: &str, knobs: &[(&str, f64)]) -> Instance {
-    Instance { id: id.into(), kind: kind.into(), knobs: knobs.iter().map(|(k, v)| (k.to_string(), *v)).collect(), bom: Default::default() }
+    Instance { id: id.into(), kind: kind.into(), knobs: knobs.iter().map(|(k, v)| (k.to_string(), *v)).collect(), bom: Default::default(), ..Default::default() }
 }
 fn cable(from: &str, to: &str, amount: f64) -> Cable {
     Cable { from: from.into(), to: to.into(), amount }

@@ -10,6 +10,12 @@ pub trait Block: Send {
     fn commit(&mut self);
     /// Only for the block that plays the host's notes: pitch and bend in volts (1 V/oct), gate, velocity 0..1.
     fn notes(&mut self, _pitch: f64, _bend: f64, _gate: bool, _velocity: f64) {}
+    /// The host's tempo.
+    fn tempo(&mut self, _beats_per_second: f64) {}
+    /// Patterns and modes, for the control board only.
+    fn setup(&mut self) -> Option<&mut crate::blocks::control::Setup> {
+        None
+    }
     /// The block sits in a feedback loop between blocks: answers must be exact enough for the loop to settle on.
     fn in_loop(&mut self, _yes: bool) {}
     /// Every inner voltage after the last committed sample, for looking inside (order: `Circuit::nodes`). Empty = sealed.

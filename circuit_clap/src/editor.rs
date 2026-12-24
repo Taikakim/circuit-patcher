@@ -4,6 +4,8 @@
 mod canvas;
 #[path = "schematic.rs"]
 mod schematic;
+#[path = "sequencer.rs"]
+mod sequencer;
 
 use crate::doc::{Quality, self, Doc, Target, MACROS};
 use crate::player::{Parcel, Rig};
@@ -29,6 +31,7 @@ struct View {
     to: String,
     as_list: bool,
     canvas: canvas::State,
+    steps: Option<sequencer::State>,  // editing a control board's patterns
     inside: Option<schematic::State>, // looking into a block instead of at the patch
     undo: Vec<Doc>,
     in_gesture: bool, // everything done during one press of the mouse button is one undo step
@@ -180,8 +183,45 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
         ui.label(RichText::new(error).color(WARN));
     }
     ui.separator();
+    if let Some((id, name)) = &mut view.canvas.save {
+        let kind = d.patch.blocks.iter().find(|b| &b.id == id).map(|b| b.kind.clone());
+        let mut done = kind.is_none();
+        ui.horizontal(|ui| {
+            ui.label(format!("Module preset from '{id}':"));
+            ui.text_edit_singleline(name);
+            let exists = kind.as_ref().and_then(|k| doc::module_file(k, name)).is_some_and(|f| f.exists());
+            if ui.button(if exists { "Replace module" } else { "Save module" }).clicked() {
+                let mut now = d.clone();
+                now.bake(&p.positions());
+                if let Some(b) = now.patch.blocks.iter().find(|b| &b.id == id) {
+                    match doc::save_module(&doc::Module::of(b, name.trim())) {
+                        Ok(()) => {
+                            d.patch.blocks.iter_mut().filter(|b| &b.id == id).for_each(|b| b.preset = Some(name.trim().into()));
+                            done = true;
+                        }
+                        Err(e) => *shared.error.lock().unwrap_or_else(|e| e.into_inner()) = format!("not saved: {e}"),
+                    }
+                }
+            }
+            done |= ui.button("Cancel").clicked();
+        });
+        if done {
+            view.canvas.save = None;
+        }
+    }
     if let Some(id) = view.canvas.open.take() {
-        view.inside = Some(schematic::State::new(id));
+        if d.patch.blocks.iter().any(|b| b.id == id && b.kind == "control") {
+            view.steps = Some(sequencer::State::new(id));
+        } else {
+            view.inside = Some(schematic::State::new(id));
+        }
+    }
+    if let Some(s) = &mut view.steps {
+        if sequencer::show(ui, d, s, &mut view.canvas.save, p, shared, setter) {
+            return undone;
+        }
+        view.steps = None;
+        shared.probe.block.store(0, Relaxed);
     }
     if let Some(s) = &mut view.inside {
         if schematic::show(ui, d, s, p, shared, setter) {
@@ -209,6 +249,32 @@ fn add_menu(ui: &mut Ui, d: &mut Doc, at: Option<[f32; 2]>) {
             d.add_block(kind, at);
             ui.close_menu();
         }
+    }
+}
+
+/// Presets for one block. Loading one leaves the cables and the other blocks alone.
+fn module_menu(ui: &mut Ui, d: &mut Doc, id: &str, save: &mut Option<(String, String)>, p: &PatcherParams, setter: &ParamSetter) {
+    let Some(b) = d.patch.blocks.iter().find(|b| b.id == id).cloned() else { return };
+    if let Some(now) = &b.preset {
+        ui.label(RichText::new(format!("from: {now}")).weak());
+    }
+    for (title, list) in [("Factory", doc::factory_modules()), ("Yours", doc::user_modules())] {
+        for (n, m) in list.iter().filter(|m| m.kind == b.kind).enumerate() {
+            if n == 0 {
+                ui.label(RichText::new(title).weak());
+            }
+            if ui.button(&m.name).clicked() {
+                let mut new = d.clone();
+                new.bake(&p.positions());
+                new.patch.blocks.iter_mut().filter(|b| b.id == id).for_each(|b| m.apply(b));
+                open(d, new, p, setter);
+                ui.close_menu();
+            }
+        }
+    }
+    if ui.button("Save this module...").clicked() {
+        *save = Some((id.into(), b.preset.unwrap_or_default()));
+        ui.close_menu();
     }
 }
 
@@ -254,7 +320,7 @@ fn blocks_ui(ui: &mut Ui, d: &mut Doc, p: &PatcherParams, setter: &ParamSetter) 
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(&id).strong().color(ACCENT)).on_hover_text(&spec.what);
                         ui.label(RichText::new(&kind).weak());
-                        if kind != "out" && kind != "host" && ui.small_button("remove").clicked() {
+                        if kind != "out" && !blocks::plays_notes(&kind) && ui.small_button("remove").clicked() {
                             remove = Some(i);
                         }
                     });

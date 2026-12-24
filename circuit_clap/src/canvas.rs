@@ -12,6 +12,8 @@ pub struct State {
     menu_at: [f32; 2],
     /// The block whose inside was asked for.
     pub open: Option<String>,
+    /// The block to be saved as a module preset, and the name typed so far.
+    pub save: Option<(String, String)>,
     /// Where things were drawn last frame.
     pub jacks: Vec<Jack>,
     pub beads: Vec<(Target, Pos2)>,
@@ -90,16 +92,27 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
             d.patch.blocks.retain(|o| o.id != b.id);
             ui.close_menu();
         }
+        if b.kind == "host" && ui.button("Make it a control board").on_hover_text("Same notes and cables, plus a step sequencer and an accent threshold").clicked() {
+            d.patch.blocks.iter_mut().filter(|o| o.id == b.id).for_each(|o| o.kind = "control".into());
+            ui.close_menu();
+        }
     });
     let paint = ui.painter().clone();
     paint.rect(rect, 5.0, PANEL, Stroke::new(1.0_f32, if head.hovered() { ACCENT } else { LINE }), egui::StrokeKind::Inside);
     paint.text(rect.min + vec2(8.0, 12.0), Align2::LEFT_CENTER, &b.id, FontId::proportional(13.0), ACCENT);
-    if b.id != b.kind && schematic::drawings(&b.kind).is_empty() {
-        paint.text(rect.right_top() + vec2(-8.0, 12.0), Align2::RIGHT_CENTER, &b.kind, FontId::proportional(10.0), DIM);
+    let opens = b.kind == "control" || !schematic::drawings(&b.kind).is_empty();
+    if b.id != b.kind && !opens {
+        paint.text(rect.right_top() + vec2(-26.0, 12.0), Align2::RIGHT_CENTER, &b.kind, FontId::proportional(10.0), DIM);
     }
-    if !schematic::drawings(&b.kind).is_empty() {
-        let at = Rect::from_min_size(rect.right_top() + vec2(-46.0, 4.0), vec2(40.0, 16.0));
-        if ui.put(at, egui::Button::new(RichText::new("open").size(10.0)).small()).on_hover_text("Look inside: the parts, live voltages, and other values").clicked() {
+    if b.kind != "out" {
+        let at = Rect::from_min_size(rect.right_top() + vec2(-22.0, 4.0), vec2(18.0, 16.0));
+        let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(at).id_salt(id.with("presets")));
+        inner.spacing_mut().button_padding = vec2(4.0, 0.0);
+        inner.menu_button(RichText::new("v").size(10.0), |ui| module_menu(ui, d, &b.id, &mut st.save, p, setter));
+    }
+    if opens {
+        let at = Rect::from_min_size(rect.right_top() + vec2(-64.0, 4.0), vec2(40.0, 16.0));
+        if ui.put(at, egui::Button::new(RichText::new("open").size(10.0)).small()).on_hover_text(if b.kind == "control" { "Patterns, and what the keys do" } else { "Look inside: the parts, live voltages, and other values" }).clicked() {
             st.open = Some(b.id.clone());
         }
     }

@@ -130,6 +130,9 @@ impl Plugin for Patcher {
     }
 
     fn process(&mut self, buffer: &mut Buffer, _: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
+        if let Some(bpm) = context.transport().tempo {
+            self.player.tempo(bpm);
+        }
         if self.player.begin_block(&self.params.positions()) {
             context.set_latency_samples(self.player.latency());
         }

@@ -1,0 +1,90 @@
+{
+ "name": "TB-303, played by keys",
+ "kind": "control",
+ "knobs": {
+  "glide": 0.11,
+  "shape": 1.0,
+  "accent_at": 0.78,
+  "length": 0.58
+ },
+ "setup": {
+  "keys": "live",
+  "restart": true,
+  "step": 0.25,
+  "first": 36,
+  "patterns": [
+   [
+    {"on": true, "accent": true},
+    {"on": true},
+    {"note": 12, "on": true, "slide": true},
+    {"on": true},
+    {},
+    {"note": 3, "on": true, "accent": true},
+    {"on": true, "slide": true},
+    {"note": 5, "on": true},
+    {"on": true},
+    {},
+    {"note": 12, "on": true, "accent": true, "slide": true},
+    {"note": 10, "on": true},
+    {"on": true},
+    {"note": 7, "on": true, "slide": true},
+    {"note": 3, "on": true},
+    {"on": true}
+   ],
+   [
+    {"on": true},
+    {},
+    {"on": true, "accent": true},
+    {"note": 12, "on": true, "slide": true},
+    {"note": 13, "on": true},
+    {},
+    {"on": true},
+    {"on": true, "accent": true},
+    {},
+    {"note": 7, "on": true},
+    {"on": true, "slide": true},
+    {"note": 1, "on": true, "accent": true},
+    {"on": true},
+    {},
+    {"note": 10, "on": true, "slide": true},
+    {"note": 12, "on": true, "accent": true}
+   ],
+   [
+    {"on": true, "accent": true, "slide": true},
+    {"note": 12, "on": true},
+    {"tie": true},
+    {},
+    {"on": true},
+    {"on": true, "accent": true},
+    {"note": 3, "on": true, "slide": true},
+    {"on": true},
+    {},
+    {"on": true},
+    {"note": 15, "on": true, "accent": true, "slide": true},
+    {"note": 12, "on": true},
+    {"on": true},
+    {},
+    {"note": 1, "on": true, "slide": true},
+    {"on": true}
+   ],
+   [
+    {"on": true},
+    {"on": true},
+    {"on": true, "accent": true},
+    {"on": true},
+    {"note": 12, "on": true},
+    {"on": true},
+    {"on": true, "accent": true, "slide": true},
+    {"note": 3, "on": true},
+    {"note": 5, "on": true, "slide": true},
+    {"note": 7, "on": true, "accent": true},
+    {"on": true},
+    {},
+    {"on": true},
+    {"note": 24, "on": true, "accent": true, "slide": true},
+    {"note": 12, "on": true, "slide": true},
+    {"on": true}
+   ]
+  ]
+ }
+}

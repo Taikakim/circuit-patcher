@@ -1,7 +1,8 @@
 //! What the project and preset files store: the patch, what the macro knobs turn, and the quality setting.
 use circuit_engine::{
     block::{BlockSpec, Knob},
-    blocks, Cable, Instance, Patch,
+    blocks::{self, control::Setup},
+    Cable, Instance, Patch,
 };
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs, io, path::PathBuf};
@@ -50,13 +51,77 @@ pub enum Target {
     Cable { from: String, to: String },
 }
 
-const FACTORY: [&str; 5] = [
+const FACTORY: [&str; 6] = [
     include_str!("../patches/polivoks_feedback.json"),
     include_str!("../patches/polivoks_acid.json"),
     include_str!("../patches/cross_modulation.json"),
     include_str!("../patches/tb303_filter.json"),
     include_str!("../patches/tb303_board.json"),
+    include_str!("../patches/tb303_sequencer.json"),
 ];
+
+/// A preset for one block. A patch file can name one for a block ("load"); whatever the file sets itself wins.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Module {
+    pub name: String,
+    pub kind: String,
+    #[serde(default)]
+    pub knobs: BTreeMap<String, f64>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bom: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setup: Option<Setup>,
+}
+
+const MODULES: [&str; 3] = [
+    include_str!("../modules/tb303_sequencer.json"),
+    include_str!("../modules/tb303_live.json"),
+    include_str!("../modules/tb303_acid.json"),
+];
+
+pub fn factory_modules() -> Vec<Module> {
+    MODULES.iter().map(|s| serde_json::from_str(s).expect("factory module")).collect()
+}
+
+impl Module {
+    pub fn of(b: &Instance, name: &str) -> Module {
+        // the default of every knob is written out, so the module sounds the same even if a default changes
+        let mut knobs: BTreeMap<_, _> = blocks::spec(&b.kind).map_or(vec![], |s| s.knobs).into_iter().map(|k| (k.id, k.default)).collect();
+        knobs.extend(b.knobs.clone());
+        Module { name: name.into(), kind: b.kind.clone(), knobs, bom: b.bom.clone(), setup: b.setup.clone() }
+    }
+    pub fn apply(&self, b: &mut Instance) {
+        (b.knobs, b.bom, b.setup, b.preset) = (self.knobs.clone(), self.bom.clone(), self.setup.clone(), Some(self.name.clone()));
+    }
+}
+
+/// Replace every "load" in a patch file by what the module preset of that name holds.
+fn load_modules(v: &mut serde_json::Value) -> Result<(), String> {
+    let blocks = v.pointer_mut("/patch/blocks").and_then(|b| b.as_array_mut()).into_iter().flatten().filter_map(|b| b.as_object_mut());
+    for b in blocks {
+        let Some(name) = b.remove("load") else { continue };
+        let (name, kind) = (name.as_str().unwrap_or_default().to_string(), b.get("type").and_then(|k| k.as_str()).unwrap_or_default().to_string());
+        let own = |m: &Module| m.name == name && m.kind == kind;
+        let m = factory_modules().into_iter().find(own).or_else(|| user_modules().into_iter().find(own));
+        let m = m.ok_or_else(|| format!("needs the module preset '{name}' for a '{kind}' block, which is not here"))?;
+        let mut from = serde_json::to_value(&m).map_err(|e| e.to_string())?;
+        for key in ["knobs", "bom"] {
+            if let (Some(all), Some(own)) = (from.get_mut(key).and_then(|a| a.as_object_mut()), b.get(key).and_then(|o| o.as_object())) {
+                all.extend(own.clone());
+            }
+        }
+        for key in ["knobs", "bom", "setup"] {
+            if let Some(new) = from.get_mut(key) {
+                if key != "setup" || !b.contains_key(key) {
+                    b.insert(key.into(), new.take());
+                }
+            }
+        }
+        b.insert("preset".into(), name.into());
+    }
+    Ok(())
+}
 
 pub fn factory() -> Vec<Doc> {
     FACTORY.iter().map(|s| Doc::parse(s).expect("factory patch")).collect()
@@ -90,7 +155,9 @@ pub fn cable_range() -> Knob {
 
 impl Doc {
     pub fn parse(s: &str) -> Result<Doc, String> {
-        let mut d: Doc = serde_json::from_str(s).map_err(|e| e.to_string())?;
+        let mut v: serde_json::Value = serde_json::from_str(s).map_err(|e| e.to_string())?;
+        load_modules(&mut v)?;
+        let mut d: Doc = serde_json::from_value(v).map_err(|e| e.to_string())?;
         d.tidy();
         Ok(d)
     }
@@ -177,12 +244,12 @@ impl Doc {
         if let Some(at) = at {
             self.layout.insert(id.clone(), at);
         }
-        self.patch.blocks.push(Instance { id, kind: kind.into(), knobs: Default::default(), bom: Default::default() });
+        self.patch.blocks.push(Instance { id, kind: kind.into(), knobs: Default::default(), bom: Default::default(), ..Default::default() });
     }
 
     /// Kinds that can still be added (one output and at most one source of notes per patch).
     pub fn addable(&self) -> impl Iterator<Item = &'static str> + '_ {
-        blocks::kinds().filter(|k| *k != "out" && (*k != "host" || self.patch.blocks.iter().all(|b| b.kind != "host")))
+        blocks::kinds().filter(|k| *k != "out" && (!blocks::plays_notes(k) || self.patch.blocks.iter().all(|b| !blocks::plays_notes(&b.kind))))
     }
 
     /// Fill in what an older or hand-written file leaves out.
@@ -253,20 +320,58 @@ impl Doc {
     }
 }
 
+fn data_dir() -> Option<PathBuf> {
+    Some(directories::ProjectDirs::from("online", "aavepyora", "circuit-patcher")?.data_dir().into())
+}
+
 pub fn user_dir() -> Option<PathBuf> {
-    Some(directories::ProjectDirs::from("online", "aavepyora", "circuit-patcher")?.data_dir().join("patches"))
+    Some(data_dir()?.join("patches"))
+}
+
+fn safe(name: &str) -> Option<String> {
+    let safe: String = name.trim().chars().map(|c| if c.is_alphanumeric() || " -_".contains(c) { c } else { '_' }).collect();
+    (!safe.is_empty()).then_some(safe)
 }
 
 pub fn file_for(name: &str) -> Option<PathBuf> {
-    let safe: String = name.trim().chars().map(|c| if c.is_alphanumeric() || " -_".contains(c) { c } else { '_' }).collect();
-    if safe.is_empty() { None } else { Some(user_dir()?.join(safe + ".json")) }
+    Some(user_dir()?.join(safe(name)? + ".json"))
+}
+
+/// Module presets lie in one folder per kind of block.
+pub fn module_file(kind: &str, name: &str) -> Option<PathBuf> {
+    Some(data_dir()?.join("modules").join(safe(kind)?).join(safe(name)? + ".json"))
+}
+
+fn json_files(dir: Option<PathBuf>) -> impl Iterator<Item = PathBuf> {
+    dir.and_then(|d| fs::read_dir(d).ok()).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "json"))
+}
+
+/// Every readable module preset of the user, by name.
+pub fn user_modules() -> Vec<Module> {
+    let mut all: Vec<Module> = blocks::kinds()
+        .flat_map(|k| json_files(data_dir().map(|d| d.join("modules").join(k))))
+        .filter_map(|p| serde_json::from_str(&fs::read_to_string(p).ok()?).ok())
+        .collect();
+    all.sort_by(|a, b| a.name.cmp(&b.name));
+    all
+}
+
+pub fn save_module(m: &Module) -> io::Result<()> {
+    write(module_file(&m.kind, &m.name), m)
+}
+
+fn write(file: Option<PathBuf>, what: &impl Serialize) -> io::Result<()> {
+    let p = file.ok_or_else(|| io::Error::other("it needs a name"))?;
+    fs::create_dir_all(p.parent().unwrap())?;
+    let tmp = p.with_extension("tmp");
+    fs::write(&tmp, serde_json::to_string_pretty(what)?)?;
+    fs::rename(tmp, p)
 }
 
 /// Every readable patch in the user's folder, by name; unreadable files come back as (file name, reason).
 pub fn user_patches() -> (Vec<Doc>, Vec<(String, String)>) {
     let (mut good, mut bad) = (Vec::new(), Vec::new());
-    let files = user_dir().and_then(|d| fs::read_dir(d).ok()).into_iter().flatten().flatten().map(|e| e.path());
-    for p in files.filter(|p| p.extension().is_some_and(|e| e == "json")) {
+    for p in json_files(user_dir()) {
         match fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|s| Doc::parse(&s)) {
             Ok(d) => good.push(d),
             Err(e) => bad.push((p.file_name().unwrap_or_default().to_string_lossy().into(), e)),
@@ -277,9 +382,5 @@ pub fn user_patches() -> (Vec<Doc>, Vec<(String, String)>) {
 }
 
 pub fn save(doc: &Doc) -> io::Result<()> {
-    let p = file_for(&doc.name).ok_or_else(|| io::Error::other("the patch needs a name"))?;
-    fs::create_dir_all(p.parent().unwrap())?;
-    let tmp = p.with_extension("tmp");
-    fs::write(&tmp, serde_json::to_string_pretty(doc)?)?;
-    fs::rename(tmp, p)
+    write(file_for(&doc.name), doc)
 }
