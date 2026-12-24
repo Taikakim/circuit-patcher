@@ -1,6 +1,6 @@
 # Circuit Patcher (`circuit_clap`)
-A mono CLAP synth whose blocks and cables can be changed while it plays. Sound: `../circuit_engine`. Owner: SENDAI.
-The older fixed-voice `../boomstar_clap` is separate and unchanged.
+A CLAP synth, mono or with 2, 4 or 8 voices, whose blocks and cables can be changed while it plays. Sound: `../circuit_engine`. Owner: SENDAI.
+The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and unchanged.
 
     cargo test                                   # audio side, and the window driven without a display
     PATCHER_SHOT=/some/dir cargo test --lib      # also paints the window to .ppm files
@@ -18,6 +18,13 @@ The older fixed-voice `../boomstar_clap` is separate and unchanged.
   pitch, gate, accent, velocity and a free `lane` value per step. Keys play live, pick a pattern (first key C1 = MIDI 36), or transpose
   the pattern chosen by the knob `pattern`; a new key restarts, or carries on from the current step. Tempo is the host's; the start is
   the note, not the song position. A step with slide holds its gate and the next note glides. What makes it a TB-303's is a preset.
+- Voices (menu "Mono" / "Poly 4" in the top bar, stored in the patch as `play`):
+  - Mono: the last key wins. A key pressed while another is down slides on with the envelopes running, or restarts them, as you choose
+    (`restart`). Letting go of it returns to the key still held, never with a new start. No effect on a control board that plays patterns.
+  - Poly 2/4/8: every key gets its own copy of the whole patch. Resistors, capacitors, transistors and tuning differ from voice to voice by
+    up to the set amounts; another `seed` = other parts. Mono plays the printed values. When no voice is free, the oldest key loses its own.
+  - Sequencer in poly: every key held plays its own pattern (or transposition). Set to carry on, all voices share one position: a key
+    pressed later joins with the next step. The window shows the voice that started last.
 - Module presets ("v" on a block): one block's knobs, parts and patterns. Factory `modules/*.json`, yours
   `~/.local/share/circuit-patcher/modules/<kind>/*.json`. A patch file is the master preset: `"load": "<module name>"` on a block fetches
   one (the block's own knobs win). Saved patches and projects hold full copies, so changing a module never changes an old song.
@@ -33,11 +40,15 @@ The older fixed-voice `../boomstar_clap` is separate and unchanged.
   measured on the circuit by the test `what_the_hints_promise_is_true`; a new one without a line there fails the test.
 
 ## Known limits
-- CPU of "TB-303, the whole sound board" at 48 kHz: Draft 45 %, Normal 86 %, High 138 % of one core (2026-12-24, very busy machine;
+- CPU by voices, whole TB-303 board in Draft at 48 kHz, 256-sample blocks, share of the time available, busy machine (2026-12-24,
+  `cargo run --release --example bench_poly` in `../circuit_engine`): 1: 32 %, 2: 46 %, 4: 63 %, 8: 75 % on two cores. The slowest single
+  blocks took 73, 85, 118 and 132 % there, so 4 and 8 voices can crackle while other programs use the processor. Different tolerances
+  cost nothing; different notes do (all voices wait for the slowest). Normal quality costs about twice as much.
+- CPU, one voice, older solver: "TB-303, the whole sound board" at 48 kHz: Draft 45 %, Normal 86 %, High 138 % of one core (2026-12-24, very busy machine;
   Normal was 65 % on a quieter one). It opens in Draft. Played live, the accent switches on above
   velocity 0.78 (about 99 of 127): knob `accent_at` on the control board.
 - A key without a pattern is silent. With swing, a pattern with an odd number of steps does not keep the beat.
-- Mono, last note wins, held notes play legato. No mod wheel yet. Schematics can be viewed and re-valued, not rewired; `polivoks_parts` has no drawing yet. The drawn view has no zoom, and blocks cannot be renamed.
+- No mod wheel yet. Schematics can be viewed and re-valued, not rewired; `polivoks_parts` has no drawing yet. The drawn view has no zoom, and blocks cannot be renamed.
 - Editing the patch does not mark the host project as changed; save the project yourself.
 - `clap-validator` 0.4.1, release build: 32 pass, 8 skipped, 4 fail, all inside nih-plug and the same in `boomstar_clap`:
   `state-invalid-random` (aborts on random bytes as state: it allocates an unchecked length) and three state tests (no rescan

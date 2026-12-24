@@ -12,6 +12,7 @@ pub struct Host {
     gate: bool,
     played: bool,
     trial: Glide,
+    dip: f64, // seconds the gate still stays down
 }
 #[derive(Default, Clone, Copy)]
 pub(super) struct Glide {
@@ -35,6 +36,8 @@ impl Glide {
     }
 }
 pub(super) const NO_GLIDE: f64 = 0.001; // the knob's lowest setting switches it off
+/// How long the gate drops between two notes that touch. The TB-303's trigger circuit needs about 1 ms to notice.
+pub const GAP_S: f64 = 0.002;
 const BEND: f64 = 5.0; // at +-1 the curve spans five time constants
 
 /// 0..1 -> 0..1 through (e^kx - 1) / (e^k - 1); always hits both ends, never overshoots, and is x itself at k = 0.
@@ -53,6 +56,9 @@ impl Block for Host {
     fn notes(&mut self, pitch: f64, bend: f64, gate: bool, velocity: f64) {
         self.note = (pitch, bend, gate, velocity);
     }
+    fn strike(&mut self) {
+        self.dip = GAP_S;
+    }
     fn eval(&mut self, _: &[f64], k: &[f64], o: &mut [f64]) {
         let (pitch, bend, gate, velocity) = self.note;
         let (time, shape, always) = (k[0], k[1], k[2] > 0.5);
@@ -68,11 +74,12 @@ impl Block for Host {
         g.advance(self.dt / time, shape);
         self.trial = g;
         o[0] = g.v + bend;
-        o[1] = if gate { 5.0 } else { 0.0 };
+        o[1] = if gate && self.dip <= 0.0 { 5.0 } else { 0.0 };
         o[2] = velocity;
     }
     fn commit(&mut self) {
         self.glide = self.trial;
+        self.dip = (self.dip - self.dt).max(0.0);
         self.gate = self.note.2;
         self.played |= self.gate;
     }

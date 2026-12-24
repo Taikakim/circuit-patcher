@@ -319,3 +319,120 @@ fn the_sequencer_keeps_the_hosts_tempo() {
         assert_eq!(starts, want);
     }
 }
+
+#[test]
+fn legato_restarts_the_envelopes_only_if_asked() {
+    for restart in [false, true] {
+        let mut d = gate_doc();
+        d.play.restart = restart;
+        let ((mut p, _tx), m) = (start(&d, 48e3), positions(&d));
+        p.note_on(36, 0.8);
+        let first = peak(&play(&mut p, &m, 4800));
+        play(&mut p, &m, 24000);
+        p.note_on(43, 0.8);
+        let second = peak(&play(&mut p, &m, 4800));
+        play(&mut p, &m, 24000);
+        p.note_off(43); // back to the key still down: never a new start
+        let back = peak(&play(&mut p, &m, 4800));
+        assert!(if restart { second > 0.8 * first } else { second < 0.05 * first }, "restart {restart}: {first} then {second}");
+        assert!(back < 0.05 * first, "restart {restart}: {back} on return");
+    }
+}
+
+fn poly(name: &str, voices: usize) -> Doc {
+    let mut d = factory().into_iter().find(|d| d.name == name).unwrap_or_else(|| panic!("{name}?"));
+    d.play.voices = voices;
+    d.quality = Quality::Draft;
+    d
+}
+
+/// As the host does it: whole blocks.
+fn blocks(p: &mut Player, m: &[f32; MACROS], n: usize) -> Vec<f32> {
+    let mut v = vec![0.0; n * 256];
+    for b in v.chunks_mut(256) {
+        p.begin_block(m);
+        p.render(b);
+    }
+    v
+}
+
+#[test]
+fn chords_play_every_factory_patch_and_fall_silent() {
+    std::thread::scope(|s| {
+        for name in factory().into_iter().map(|d| d.name) {
+            s.spawn(move || {
+                let peaks: Vec<f32> = [1, 4, 8].into_iter().map(|n| {
+                    let d = poly(&name, n);
+                    let ((mut p, _tx), m) = (start(&d, 48e3), positions(&d));
+                    [36, 43, 48, 52, 55, 60, 64, 67][..n].iter().for_each(|k| p.note_on(*k, 0.8));
+                    let loud = peak(&blocks(&mut p, &m, 60));
+                    (36..68).for_each(|k| p.note_off(k));
+                    blocks(&mut p, &m, 280);
+                    let tail = peak(&blocks(&mut p, &m, 10));
+                    assert!(tail < 0.03 && p.troubles() == 0, "{name} with {n}: tail {tail}, troubles {}", p.troubles());
+                    loud
+                }).collect();
+                println!("{name}: peak with 1, 4 and 8 keys {peaks:.2?}");
+                // with patterns on keys, only the lowest keys here have one
+                assert!(peaks[2] < 8.5 * peaks[0] && (peaks[1] > 1.5 * peaks[0] || name.contains("sequencer")));
+            });
+        }
+    });
+}
+
+#[test]
+fn keys_beyond_the_last_voice_take_the_oldest_and_nothing_allocates() {
+    let mut d = gate_doc(); // no sustain: only new notes are heard
+    d.play.voices = 2;
+    let ((mut p, _tx), m) = (start(&d, 48e3), positions(&d));
+    let mut out = vec![0.0; 256];
+    assert_no_alloc(|| {
+        for (i, key) in [36, 40, 43, 47, 36].into_iter().enumerate() {
+            p.note_on(key, 0.8);
+            let mut top = 0.0f32;
+            for _ in 0..80 {
+                p.begin_block(&m);
+                p.render(&mut out);
+                top = top.max(peak(&out));
+            }
+            assert!(top > 0.1, "key {i} was not played: {top}");
+        }
+        [36, 40, 43, 47].into_iter().for_each(|k| p.note_off(k));
+        p.begin_block(&m);
+        p.render(&mut out);
+    });
+}
+
+#[test]
+fn eight_voices_on_two_threads_allocate_nothing() {
+    let d = poly("TB-303, the whole sound board", 8);
+    let ((mut p, _tx), m) = (start(&d, 48e3), positions(&d));
+    let mut out = vec![0.0; 256];
+    assert_no_alloc(|| {
+        for i in 0..100u8 {
+            p.note_on(30 + i % 40, 0.7);
+            p.begin_block(&m);
+            p.render(&mut out);
+            p.note_off(24 + i % 40);
+        }
+    });
+    assert_eq!(p.troubles(), 0);
+}
+
+#[test]
+fn the_number_of_voices_changes_under_held_keys() {
+    let ((mut p, mut tx), m) = (start(&poly("TB-303, the whole sound board", 1), 48e3), positions(&poly("TB-303, the whole sound board", 1)));
+    p.note_on(36, 0.8);
+    p.note_on(43, 0.8);
+    let before = blocks(&mut p, &m, 40);
+    for n in [4, 8, 2, 1] {
+        tx.write(Parcel(Some(Box::new(Rig::build(&poly("TB-303, the whole sound board", n), 48e3, false).unwrap()))));
+        let v = blocks(&mut p, &m, 40);
+        assert!(peak(&v[4096..]) > 0.3 * peak(&before[4096..]), "{n} voices: the held keys fell silent");
+        assert!((v[0] - before[before.len() - 1]).abs() < 3.0 * steepest(&before).max(0.2), "{n}: a jump");
+    }
+    p.note_off(36);
+    p.note_off(43);
+    blocks(&mut p, &m, 280);
+    assert!(peak(&blocks(&mut p, &m, 10)) < 0.01);
+}

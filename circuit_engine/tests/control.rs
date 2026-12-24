@@ -155,3 +155,25 @@ fn a_live_note_repeated_without_a_pause_starts_anew() {
     b.run(None, 200);
     assert_eq!(up(&b.run(Some(40), 500)), 500, "after a pause: no extra delay");
 }
+
+#[test]
+fn a_strike_dips_the_gate_and_keeps_the_glide() {
+    for kind in ["control", "host"] {
+        let spec = blocks::spec(kind).unwrap();
+        let mut b = blocks::create(kind, &Default::default()).unwrap();
+        b.prepare(SR);
+        let k: Vec<f64> = spec.knobs.iter().map(|k| if k.id == "glide" { 0.05 } else { k.default }).collect();
+        let mut run = |pitch: f64, strike: bool, n: usize| -> Vec<[f64; 5]> {
+            b.notes(pitch, 0.0, true, 0.5);
+            if strike {
+                b.strike();
+            }
+            (0..n).map(|_| { let mut o = [0.0; 5]; b.eval(&[], &k, &mut o); b.commit(); o }).collect()
+        };
+        run(0.0, false, 1000);
+        let v = run(1.0, true, 2400);
+        assert!(near(2400 - up(&v), 96) && v[2000][1] > 2.5, "{kind}: {}", up(&v));
+        assert!((v[1199][0] - 0.5).abs() < 0.01, "{kind}: the glide runs on, {}", v[1199][0]);
+        assert_eq!(up(&run(2.0, false, 500)), 500, "{kind}: legato without a strike");
+    }
+}

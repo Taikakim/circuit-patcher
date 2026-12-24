@@ -1,4 +1,6 @@
 //! Formulas for idealised parts ("0.5*tanh(v/2)"), over node voltages and knobs, evaluated together with their slopes.
+use super::bank::{exp_v, tanh_v, V};
+
 pub const MAX_DEPS: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -285,5 +287,71 @@ impl Expr {
         }
         st[0]
     }
+
+    /// `eval` for several voices at once. `st` = scratch space of `STACK` entries.
+    #[inline(always)]
+    pub fn eval_v<'a, const W: usize>(&self, v: &[V<W>], knobs: &[f64], st: &'a mut [(V<W>, [V<W>; MAX_DEPS])]) -> &'a (V<W>, [V<W>; MAX_DEPS]) {
+        let n = self.deps.len();
+        let one = V::all(1.0);
+        let cap = |x: V<W>| x.map(|x| if x < 200.0 { x } else { 200.0 });
+        let mut top = 0;
+        for op in &self.code {
+            let fresh = match *op {
+                Op::Num(x) => Some(V::all(x)),
+                Op::Knob(k) => Some(V::all(knobs[k])),
+                Op::Dep(d) => Some(v[self.deps[d]]),
+                _ => None,
+            };
+            if let Some(x) = fresh {
+                st[top].0 = x;
+                st[top].1[..n].fill(V::ZERO);
+                if let Op::Dep(d) = *op {
+                    st[top].1[d] = one;
+                }
+                top += 1;
+                continue;
+            }
+            match *op {
+                Op::Neg => {
+                    let a = &mut st[top - 1];
+                    a.0 = -a.0;
+                    a.1[..n].iter_mut().for_each(|d| *d = -*d);
+                }
+                Op::Fun(f) => {
+                    let a = &mut st[top - 1];
+                    let (y, s) = match f {
+                        Fun::Tanh => { let y = tanh_v(a.0); (y, -(y * y) + 1.0) }
+                        Fun::Exp => { let y = exp_v(cap(a.0)); (y, y) }
+                        Fun::Exp2 => { let y = exp_v(cap(a.0) * std::f64::consts::LN_2); (y, y * std::f64::consts::LN_2) }
+                        Fun::Sinh => { let e = exp_v(a.0.map(|x| x.clamp(-200.0, 200.0))); let i = one / e; ((e - i) * 0.5, (e + i) * 0.5) }
+                        Fun::Sqrt => { let y = a.0.map(|x| if x > 0.0 { x } else { 0.0 }.sqrt()); (y, y.map(|y| 0.5 / if y > 1e-30 { y } else { 1e-30 })) }
+                        Fun::Abs => (a.0.map(f64::abs), a.0.map(f64::signum)),
+                    };
+                    a.0 = y;
+                    a.1[..n].iter_mut().for_each(|d| *d = *d * s);
+                }
+                _ => {
+                    top -= 1;
+                    let (low, high) = st.split_at_mut(top);
+                    let (a, b) = (&mut low[top - 1], &high[0]);
+                    let not_above = |a: V<W>, b: V<W>| a.with(b, |a, b| if a <= b { 1.0 } else { 0.0 });
+                    let (y, sa, sb) = match *op {
+                        Op::Add => (a.0 + b.0, one, one),
+                        Op::Sub => (a.0 - b.0, one, -one),
+                        Op::Mul => (a.0 * b.0, b.0, a.0),
+                        Op::Div => (a.0 / b.0, one / b.0, -a.0 / (b.0 * b.0)),
+                        Op::Min => { let s = not_above(a.0, b.0); (a.0.with(b.0, |a, b| if a <= b { a } else { b }), s, one - s) }
+                        Op::Max => { let s = not_above(b.0, a.0); (a.0.with(b.0, |a, b| if a >= b { a } else { b }), s, one - s) }
+                        _ => { let y = a.0.with(b.0, f64::powf); (y, b.0 * a.0.with(b.0, |a, b| a.powf(b - 1.0)), y * a.0.map(|a| if a > 0.0 { a.ln() } else { 0.0 })) }
+                    };
+                    a.0 = y;
+                    for i in 0..n {
+                        a.1[i] = sa * a.1[i] + sb * b.1[i];
+                    }
+                }
+            }
+        }
+        &st[0]
+    }
 }
-const STACK: usize = 12;
+pub const STACK: usize = 12;

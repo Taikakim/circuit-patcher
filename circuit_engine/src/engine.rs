@@ -5,6 +5,7 @@
 //! cable carries a hidden one-sample delay.
 use crate::block::{Block, BlockSpec};
 use crate::blocks;
+use crate::circuit::{Circuit, Spread};
 use crate::patch::Patch;
 
 /// Run at least this fast internally (4x at 44.1 / 48 kHz). Below it, hot feedback does not always settle.
@@ -13,21 +14,30 @@ const LOOP_TOL: f64 = 1e-7; // volts
 const LOOP_ITERS: usize = 25;
 const SMOOTH_S: f64 = 0.005; // knob and cable moves glide over ~5 ms
 
-struct Node {
-    id: String,
-    kind: String,
-    bom: std::collections::BTreeMap<String, String>,
-    block: Box<dyn Block>,
+pub(crate) struct Node {
+    pub id: String,
+    pub kind: String,
+    pub bom: std::collections::BTreeMap<String, String>,
+    pub block: Box<dyn Block>,
     inputs: Vec<Vec<(usize, usize)>>, // per input port: (output slot, cable index)
-    in_buf: Vec<f64>,
-    knobs: Vec<f64>,
+    pub in_buf: Vec<f64>,
+    pub knobs: Vec<f64>,
     knob_target: Vec<f64>,
-    out_at: usize,
-    n_out: usize,
+    pub out_at: usize,
+    pub n_out: usize,
 }
 
-struct Group {
-    nodes: Vec<usize>, // execution order
+/// Stands where a circuit was that is solved elsewhere, together with the other voices'.
+struct Elsewhere;
+impl Block for Elsewhere {
+    fn prepare(&mut self, _: f64) {}
+    fn reset(&mut self) {}
+    fn eval(&mut self, _: &[f64], _: &[f64], _: &mut [f64]) {}
+    fn commit(&mut self) {}
+}
+
+pub(crate) struct Group {
+    pub nodes: Vec<usize>, // execution order
     cuts: Vec<usize>,  // output slots where a loop is cut; empty = no feedback
     x: Vec<f64>,
     r: Vec<f64>,
@@ -39,21 +49,20 @@ struct Group {
 }
 
 pub struct Engine {
-    nodes: Vec<Node>,
-    groups: Vec<Group>,
-    slots: Vec<f64>,
+    pub(crate) nodes: Vec<Node>,
+    pub(crate) groups: Vec<Group>,
+    pub(crate) slots: Vec<f64>,
     cable: Vec<f64>,
     cable_target: Vec<f64>,
     cable_ends: Vec<(String, String)>,
     rate: f64,
-    host: Option<usize>, // the "host" block
+    spread: Spread,
+    pub(crate) host: Option<usize>, // the "host" block
     bend: f64,
-    out: usize,
+    pub(crate) out: usize,
     smooth: f64,
     os: usize,
-    fir: Vec<f64>,
-    hist: Vec<f64>,
-    pos: usize,
+    down: Down,
     /// Samples whose loop did not settle within the iteration limit (0 in a healthy patch), and the worst residual in volts.
     pub unsettled: u64,
     pub worst_residual: f64,
@@ -66,6 +75,17 @@ fn split<'a>(s: &'a str) -> Result<(&'a str, &'a str), String> {
 impl Engine {
     /// Allocates; call it off the audio thread. Every error names the offending block or cable.
     pub fn build(patch: &Patch, sample_rate: f64, oversample: usize) -> Result<Self, String> {
+        let (mut e, apart) = Self::build_voice(patch, sample_rate, oversample, 0, &Spread::default())?;
+        for (n, c) in apart {
+            e.nodes[n].block = Box::new(c);
+        }
+        Ok(e)
+    }
+
+    /// One voice, with its own part values. Circuits outside feedback loops come separately, as (block number, circuit): they can
+    /// be solved together with those of the other voices.
+    pub(crate) fn build_voice(patch: &Patch, sample_rate: f64, oversample: usize, voice: usize, spread: &Spread) -> Result<(Self, Vec<(usize, Circuit)>), String> {
+        let mut circuits = Vec::new();
         let os = oversample.max(1);
         let sr = sample_rate * os as f64;
         let mut nodes: Vec<Node> = Vec::new();
@@ -85,7 +105,16 @@ impl Engine {
                 }
                 knobs[i] = *v;
             }
-            let mut block = blocks::create(&inst.kind, &inst.bom).map_err(|e| format!("block '{}': {e}", inst.id))?;
+            let err = |e| format!("block '{}': {e}", inst.id);
+            let mut block: Box<dyn Block> = match blocks::circuit(&inst.kind, &inst.bom, &inst.id, voice, spread) {
+                Some(c) => {
+                    let mut c = c.map_err(err)?;
+                    c.prepare(sr);
+                    circuits.push((nodes.len(), c));
+                    Box::new(Elsewhere)
+                }
+                None => blocks::create(&inst.kind, &inst.bom).map_err(err)?,
+            };
             match (&inst.setup, block.setup()) {
                 (Some(new), Some(own)) => {
                     new.check().map_err(|e| format!("block '{}': {e}", inst.id))?;
@@ -123,15 +152,19 @@ impl Engine {
             return Err("a patch can have only one block that plays the host's notes".into());
         }
         let groups = order(nodes.len(), &edges);
+        let looped = |n: usize| groups.iter().any(|g| !g.cuts.is_empty() && g.nodes.contains(&n));
+        let (inside, apart): (Vec<_>, Vec<_>) = circuits.into_iter().partition(|c| looped(c.0));
+        for (n, c) in inside {
+            nodes[n].block = Box::new(c);
+        }
         groups.iter().filter(|g| !g.cuts.is_empty()).flat_map(|g| &g.nodes).for_each(|n| nodes[*n].block.in_loop(true));
         let cable: Vec<f64> = patch.cables.iter().map(|c| c.amount).collect();
-        let taps = if os == 1 { 1 } else { 48 * os };
-        Ok(Engine {
+        Ok((Engine {
             out: nodes[out].out_at, nodes, groups, slots: vec![0.0; n_slots], cable_target: cable.clone(), cable,
-            host: hosts.first().copied(), bend: 0.0, smooth: 1.0 - (-1.0 / (SMOOTH_S * sr)).exp(), os, fir: lowpass(taps, os),
+            host: hosts.first().copied(), bend: 0.0, smooth: 1.0 - (-1.0 / (SMOOTH_S * sr)).exp(), os, down: Down::new(os), spread: *spread,
             cable_ends: patch.cables.iter().map(|c| (c.from.clone(), c.to.clone())).collect(), rate: sr,
-            hist: vec![0.0; taps], pos: 0, unsettled: 0, worst_residual: 0.0,
-        })
+            unsettled: 0, worst_residual: 0.0,
+        }, apart))
     }
 
     /// The inner voltages of block number `block`, see `Block::taps`.
@@ -150,6 +183,13 @@ impl Engine {
         }
     }
 
+    /// See `Block::strike`.
+    pub fn strike(&mut self) {
+        if let Some(h) = self.host {
+            self.nodes[h].block.strike();
+        }
+    }
+
     pub fn set_tempo(&mut self, beats_per_minute: f64) {
         if let Some(h) = self.host {
             self.nodes[h].block.tempo(beats_per_minute / 60.0);
@@ -163,7 +203,7 @@ impl Engine {
 
     /// Delay of the output filter in host samples (it is not in any feedback loop).
     pub fn latency(&self) -> u32 {
-        ((self.fir.len() - 1) as f64 / 2.0 / self.os as f64).round() as u32
+        self.down.latency()
     }
 
     /// (block index, knob index) for `set_knob`; look it up once, off the audio thread.
@@ -194,22 +234,19 @@ impl Engine {
         self.worst_residual = self.worst_residual.max(old.worst_residual);
         for n in &mut self.nodes {
             if let Some(o) = old.nodes.iter_mut().find(|o| o.id == n.id && o.kind == n.kind) {
-                if n.bom == o.bom {
+                if n.bom == o.bom && (self.spread == old.spread || n.block.taps().is_empty() || crate::blocks::plays_notes(&n.kind)) {
                     std::mem::swap(&mut n.block, &mut o.block);
                     if let (Some(a), Some(b)) = (n.block.setup(), o.block.setup()) {
                         std::mem::swap(a, b); // plays on, but by the new patterns
                     }
                 } else {
-                    n.block.take_state(o.block.taps(), o.block.cap_currents());
+                    n.block.take_state(o.block.taps(), o.block.cap_currents(), o.block.rest());
                 }
                 n.knobs.copy_from_slice(&o.knobs);
                 self.slots[n.out_at..n.out_at + n.n_out].copy_from_slice(&old.slots[o.out_at..o.out_at + o.n_out]);
             }
         }
-        if self.hist.len() == old.hist.len() {
-            self.hist.copy_from_slice(&old.hist);
-            self.pos = old.pos;
-        }
+        self.down.follow(&old.down);
         true
     }
 
@@ -217,23 +254,29 @@ impl Engine {
         self.nodes.iter_mut().for_each(|n| n.block.reset());
         self.groups.iter_mut().for_each(|g| g.fresh = true);
         self.slots.fill(0.0);
-        self.hist.fill(0.0);
+        self.down.hist.fill(0.0);
     }
 
     /// One output sample in volts, at the host rate.
     pub fn process(&mut self) -> f64 {
         for _ in 0..self.os {
             let v = self.step();
-            self.hist[self.pos] = v;
-            self.pos = (self.pos + 1) % self.hist.len();
+            self.down.push(v);
         }
-        let (new, old) = self.hist.split_at(self.pos);
-        let k = old.len();
-        old.iter().zip(&self.fir[..k]).map(|(a, b)| a * b).sum::<f64>() + new.iter().zip(&self.fir[k..]).map(|(a, b)| a * b).sum::<f64>()
+        self.down.out()
     }
 
     /// One step at the internal (oversampled) rate.
     pub fn step(&mut self) -> f64 {
+        self.glide();
+        for g in 0..self.groups.len() {
+            self.run_group(g);
+        }
+        self.slots[self.out]
+    }
+
+    /// Knobs and cables on their way to where they were set.
+    pub(crate) fn glide(&mut self) {
         for (c, t) in self.cable.iter_mut().zip(&self.cable_target) {
             *c += (t - *c) * self.smooth;
         }
@@ -242,28 +285,73 @@ impl Engine {
                 *k += (t - *k) * self.smooth;
             }
         }
-        for g in &mut self.groups {
-            if !g.cuts.is_empty() {
-                let res = solve(g, &mut self.nodes, &mut self.slots, &self.cable);
-                self.unsettled += (res > LOOP_TOL) as u64;
-                self.worst_residual = self.worst_residual.max(res);
-            } else {
-                run(&g.nodes, &mut self.nodes, &mut self.slots, &self.cable);
-            }
-            for &n in &g.nodes {
-                self.nodes[n].block.commit();
-            }
+    }
+
+    pub(crate) fn run_group(&mut self, g: usize) {
+        let g = &mut self.groups[g];
+        if !g.cuts.is_empty() {
+            let res = solve(g, &mut self.nodes, &mut self.slots, &self.cable);
+            self.unsettled += (res > LOOP_TOL) as u64;
+            self.worst_residual = self.worst_residual.max(res);
+        } else {
+            run(&g.nodes, &mut self.nodes, &mut self.slots, &self.cable);
         }
-        self.slots[self.out]
+        for &n in &g.nodes {
+            self.nodes[n].block.commit();
+        }
+    }
+
+    /// Fill the block's inputs from its cables.
+    pub(crate) fn gather(&mut self, node: usize) {
+        self.nodes[node].gather(&self.slots, &self.cable);
+    }
+}
+
+impl Node {
+    #[inline]
+    fn gather(&mut self, slots: &[f64], cable: &[f64]) {
+        for (v, src) in self.in_buf.iter_mut().zip(&self.inputs) {
+            *v = src.iter().map(|&(s, c)| slots[s] * cable[c]).sum();
+        }
+    }
+}
+
+/// From the internal rate down to the host's.
+pub(crate) struct Down {
+    fir: Vec<f64>,
+    pub hist: Vec<f64>,
+    pos: usize,
+    os: usize,
+}
+impl Down {
+    pub fn new(os: usize) -> Down {
+        let taps = if os == 1 { 1 } else { 48 * os };
+        Down { fir: lowpass(taps, os), hist: vec![0.0; taps], pos: 0, os }
+    }
+    pub fn latency(&self) -> u32 {
+        ((self.fir.len() - 1) as f64 / 2.0 / self.os as f64).round() as u32
+    }
+    pub fn follow(&mut self, old: &Down) {
+        if self.hist.len() == old.hist.len() {
+            self.hist.copy_from_slice(&old.hist);
+            self.pos = old.pos;
+        }
+    }
+    pub fn push(&mut self, v: f64) {
+        self.hist[self.pos] = v;
+        self.pos = (self.pos + 1) % self.hist.len();
+    }
+    pub fn out(&self) -> f64 {
+        let (new, old) = self.hist.split_at(self.pos);
+        let k = old.len();
+        old.iter().zip(&self.fir[..k]).map(|(a, b)| a * b).sum::<f64>() + new.iter().zip(&self.fir[k..]).map(|(a, b)| a * b).sum::<f64>()
     }
 }
 
 fn run(order: &[usize], nodes: &mut [Node], slots: &mut [f64], cable: &[f64]) {
     for &i in order {
         let n = &mut nodes[i];
-        for (v, src) in n.in_buf.iter_mut().zip(&n.inputs) {
-            *v = src.iter().map(|&(s, c)| slots[s] * cable[c]).sum();
-        }
+        n.gather(slots, cable);
         n.block.eval(&n.in_buf, &n.knobs, &mut slots[n.out_at..n.out_at + n.n_out]);
     }
 }

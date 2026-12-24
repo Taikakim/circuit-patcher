@@ -1,13 +1,11 @@
 //! Control board: live keys or a step sequencer between the host and the instrument. Knows nothing about any synth; what makes it
 //! a TB-303's is a preset. Step rules (slide, tie, accent) as in `boomstar_diff/mode303.py`, which sources them.
-use super::basic::{Glide, NO_GLIDE};
+use super::basic::{Glide, GAP_S, NO_GLIDE};
 use crate::block::Block;
 use serde::{Deserialize, Serialize};
 
 pub const MAX_STEPS: usize = 32;
 pub const MAX_PATTERNS: usize = 32;
-/// How long the gate drops between two notes that touch. The TB-303's trigger circuit needs about 1 ms to notice.
-pub const GAP_S: f64 = 0.002;
 /// Hosts send touching notes as "off, on" at one instant, which can fall a hair before or after a step begins. Within this
 /// time a key counts as never lifted, and a new key as pressed exactly on the step.
 const NEAR_S: f64 = 0.003;
@@ -101,6 +99,16 @@ struct State {
     glide: Glide,
 }
 
+/// The place in a pattern, for handing it to another voice.
+#[derive(Clone, Copy, Debug)]
+pub struct Clock {
+    running: bool,
+    pattern: usize,
+    step: usize,
+    x: f64,
+    since: f64,
+}
+
 #[derive(Default)]
 pub struct Control {
     dt: f64,
@@ -152,11 +160,26 @@ impl Block for Control {
     fn notes(&mut self, pitch: f64, bend: f64, gate: bool, velocity: f64) {
         self.note = (pitch, bend, gate, velocity);
     }
+    fn strike(&mut self) {
+        if self.setup.keys == Keys::Live {
+            self.now.since = 0.0;
+        }
+    }
     fn tempo(&mut self, beats_per_second: f64) {
         self.beats = beats_per_second.clamp(0.05, 50.0);
     }
     fn setup(&mut self) -> Option<&mut Setup> {
         Some(&mut self.setup)
+    }
+    fn clock(&self) -> Option<Clock> {
+        let s = &self.now;
+        s.played.then_some(Clock { running: s.running, pattern: s.pattern, step: s.step, x: s.x, since: s.since })
+    }
+    fn join(&mut self, c: Clock) {
+        if self.setup.keys != Keys::Live && !self.setup.restart && !self.now.running {
+            // no base yet: the key brings it, with the next step or, if this one has only just begun, at once
+            self.now = State { running: c.running, played: true, pattern: c.pattern, step: c.step, x: c.x, since: c.since, base: f64::NAN, glide: self.now.glide, gate: self.now.gate, velocity: self.now.velocity, ..State::default() };
+        }
     }
     fn taps(&self) -> &[f64] {
         &self.seen
@@ -220,7 +243,8 @@ impl Block for Control {
                     let rest = (1.0 - s.x) * self.setup.step / self.beats;
                     // a slide into the new pattern survives if the key came on the beat
                     s.slide = if just_begun { s.handed } else { s.slide && rest < NEAR_S };
-                    (s.pattern, s.base, s.x, s.running) = (n, base, 0.0, true);
+                    let x = if s.running && s.base.is_nan() { s.x } else { 0.0 }; // a voice that joined others stays with them
+                    (s.pattern, s.base, s.x, s.running) = (n, base, x, true);
                     self.enter(&mut s, at, fresh, time);
                 }
             } else if s.running {

@@ -7,13 +7,50 @@
 //!   switch [a, b] formula: 0 = open (1 Gohm), 1 = closed (300 ohm, a CMOS switch), gradual in between
 //!   volts [a] formula: node a is held at this voltage     amps [a, b] formula: this current flows from a to b
 //! Left out compared with ngspice's cards: series resistances inside transistors and diodes, and how their capacitance varies.
+pub mod bank;
 pub mod expr;
 pub mod lu;
 
 use crate::block::{Block, BlockSpec, Part};
 use expr::{value, Expr, Name, MAX_DEPS};
 use lu::{dense, Sparse};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+
+/// How far the parts of one voice may lie from the printed values: plus or minus so many percent, and cents for the tuning.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Spread {
+    /// resistors and pot tracks
+    pub resistors: f64,
+    pub capacitors: f64,
+    /// transistors and diodes: saturation current by this much, current gain by twice as much
+    pub transistors: f64,
+    pub tuning: f64,
+    /// Another number, another set of parts.
+    pub seed: u32,
+}
+impl Default for Spread {
+    fn default() -> Self {
+        Spread { resistors: 0.0, capacitors: 0.0, transistors: 0.0, tuning: 0.0, seed: 1 }
+    }
+}
+impl Spread {
+    /// Between -1 and 1, small values more often than large ones, and always the same for the same part of the same voice.
+    pub fn draw(&self, voice: usize, block: &str, part: &str) -> f64 {
+        let mut h = 0xcbf29ce484222325u64 ^ ((self.seed as u64) << 32 | voice as u64);
+        for b in block.bytes().chain([0]).chain(part.bytes()) {
+            h = (h ^ b as u64).wrapping_mul(0x100000001b3);
+        }
+        let mut next = || {
+            h = h.wrapping_add(0x9e3779b97f4a7c15);
+            let z = (h ^ (h >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+            let z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+            ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
+        };
+        next() + next() - 1.0
+    }
+}
 
 const VT: f64 = 1.380649e-23 * 300.15 / 1.602176634e-19;
 const TOL: f64 = 1e-5; // volts moved by the last Newton pass; the error left is far smaller (about 1e-6 V at a TB-303's output)
@@ -161,6 +198,11 @@ fn at(node: &str) -> bool {
 impl Circuit {
     /// `bom` replaces part values by reference, e.g. {"C18": "22n"}. Errors name the part.
     pub fn build(spec: &BlockSpec, bom: &BTreeMap<String, String>) -> Result<Circuit, String> {
+        Self::build_voice(spec, bom, "", 0, &Spread::default())
+    }
+
+    /// `build` with the part values of one voice of the block called `id`.
+    pub fn build_voice(spec: &BlockSpec, bom: &BTreeMap<String, String>, id: &str, voice: usize, spread: &Spread) -> Result<Circuit, String> {
         let mut names: Vec<String> = ["0", "vp", "vn"].map(String::from).into();
         names.extend(spec.inputs.iter().map(|p| p.id.clone()));
         let given = names.len();
@@ -256,6 +298,24 @@ impl Circuit {
                 "amps" | "switch" => { want(2)?; Dev::Amps { a: n[0], b: n[1], f: formula(p, &names)?, line: None, j: vec![] } }
                 k => return Err(format!("{}: unknown kind of part '{k}'", p.id)),
             });
+        }
+        let off = |percent: f64, part: &str, what: &str| 1.0 + percent / 100.0 * spread.draw(voice, id, &format!("{part}{what}"));
+        for (d, r) in devs.iter_mut().zip(&refs) {
+            match d {
+                Dev::Res { g, .. } => *g /= off(spread.resistors, r, ""),
+                Dev::Pot { r: track, .. } => *track *= off(spread.resistors, r, ""),
+                Dev::Cap { c, .. } => *c *= off(spread.capacitors, r, ""),
+                Dev::Bjt { m, .. } => {
+                    m.is *= off(spread.transistors, r, "");
+                    m.bf *= off(2.0 * spread.transistors, r, " gain");
+                    m.knee = knee(VT, m.is);
+                }
+                Dev::Diode { is, nvt, knee: k, .. } => {
+                    *is *= off(spread.transistors, r, "");
+                    *k = knee(*nvt, *is);
+                }
+                _ => {}
+            }
         }
         let unknown: Vec<usize> = (0..names.len()).filter(|n| !known[*n]).collect();
         let mut row = vec![usize::MAX; names.len()];
@@ -767,9 +827,12 @@ impl Circuit {
 
 /// e^x for a whole list, written so that the compiler can do several at once. Relative error below 1e-14 for |x| < 700.
 fn exp_all(x: &[f64], y: &mut [f64]) {
-    const ROUND: f64 = 6755399441055744.0; // adding it leaves the nearest whole number in the lowest bits
-    for (x, y) in x.iter().zip(y) {
-        let x = if *x > 700.0 { 700.0 } else if *x < -700.0 { -700.0 } else { *x };
+    x.iter().zip(y).for_each(|(x, y)| *y = exp_one(*x));
+}
+#[inline(always)]
+fn exp_one(x: f64) -> f64 {
+        const ROUND: f64 = 6755399441055744.0; // adding it leaves the nearest whole number in the lowest bits
+        let x = if x > 700.0 { 700.0 } else if x < -700.0 { -700.0 } else { x };
         let t = x * std::f64::consts::LOG2_E + ROUND;
         let k = t - ROUND;
         let r = (x - k * 6.93147180369123816490e-01) - k * 1.90821492927058770002e-10;
@@ -785,8 +848,7 @@ fn exp_all(x: &[f64], y: &mut [f64]) {
         let p = p * r + 0.5;
         let p = p * r + 1.0;
         let p = p * r + 1.0;
-        *y = p * f64::from_bits(t.to_bits().wrapping_add(1023) << 52);
-    }
+        p * f64::from_bits(t.to_bits().wrapping_add(1023) << 52)
 }
 
 fn straight(f: &Expr, l: &Line, v: &[f64]) -> f64 {
@@ -891,12 +953,17 @@ impl Block for Circuit {
     fn cap_currents(&self) -> &[f64] {
         &self.s.ic
     }
-    fn take_state(&mut self, v: &[f64], ic: &[f64]) -> bool {
-        if v.len() != self.s.v.len() || ic.len() != self.s.ic.len() {
+    fn rest(&self) -> &[f64] {
+        &self.start.v
+    }
+    fn take_state(&mut self, v: &[f64], ic: &[f64], rest: &[f64]) -> bool {
+        if v.len() != self.s.v.len() || rest.len() != v.len() || ic.len() != self.s.ic.len() {
             return false;
         }
-        self.s.v.copy_from_slice(v);
-        self.old_v.copy_from_slice(v);
+        for (i, x) in self.s.v.iter_mut().enumerate() {
+            *x = self.start.v[i] + (v[i] - rest[i]);
+        }
+        self.old_v.copy_from_slice(&self.s.v);
         self.s.ic.copy_from_slice(ic);
         true
     }

@@ -10,20 +10,32 @@ pub trait Block: Send {
     fn commit(&mut self);
     /// Only for the block that plays the host's notes: pitch and bend in volts (1 V/oct), gate, velocity 0..1.
     fn notes(&mut self, _pitch: f64, _bend: f64, _gate: bool, _velocity: f64) {}
+    /// The note just set starts the envelopes anew although the key before is still down: the gate dips, the glide goes on.
+    fn strike(&mut self) {}
     /// The host's tempo.
     fn tempo(&mut self, _beats_per_second: f64) {}
     /// Patterns and modes, for the control board only.
     fn setup(&mut self) -> Option<&mut crate::blocks::control::Setup> {
         None
     }
+    /// Where a running sequencer is, and starting another voice's sequencer at that place (it sounds from its next step on).
+    fn clock(&self) -> Option<crate::blocks::control::Clock> {
+        None
+    }
+    fn join(&mut self, _clock: crate::blocks::control::Clock) {}
     /// The block sits in a feedback loop between blocks: answers must be exact enough for the loop to settle on.
     fn in_loop(&mut self, _yes: bool) {}
     /// Every inner voltage after the last committed sample, for looking inside (order: `Circuit::nodes`). Empty = sealed.
     fn taps(&self) -> &[f64] {
         &[]
     }
-    /// Take over the state of the same circuit with other part values. False if the block cannot.
-    fn take_state(&mut self, _voltages: &[f64], _currents: &[f64]) -> bool {
+    /// The same voltages with nothing played.
+    fn rest(&self) -> &[f64] {
+        &[]
+    }
+    /// Take over the state of the same circuit with other part values: as far from this one's rest as that one was from its own.
+    /// (With the voltages themselves, the way to the new resting point would be a click.) False if the block cannot.
+    fn take_state(&mut self, _voltages: &[f64], _currents: &[f64], _rest: &[f64]) -> bool {
         false
     }
     fn cap_currents(&self) -> &[f64] {

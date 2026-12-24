@@ -1,16 +1,18 @@
 //! Sparse linear solver with a fixed order of operations, worked out once per circuit. Circuits touch few nodes per part, so
 //! this needs far fewer steps than a full matrix.
+#[derive(Clone)]
 pub struct Sparse {
-    ahead: usize,
-    n: usize,
+    pub(super) ahead: usize,
+    pub(super) tail: usize, // first slot of the part that `solve` still has to eliminate
+    pub(super) n: usize,
     slot: Vec<usize>, // row * n + col -> place in the value list; `used` = never touched
     pub used: usize,
-    skip: [usize; 3], // where the lists below continue after `reduce`
+    pub(super) skip: [usize; 3], // where the lists below continue after `reduce`
     // the plan, flattened for speed: per pivot, how many of each list follow
-    heads: Vec<[u32; 5]>,      // row, col, slot, number of rows below, number of columns to the right
-    below: Vec<[u32; 2]>,      // (row, slot in the pivot column)
-    targets: Vec<u32>,         // for each row below, one target per column to the right
-    right: Vec<[u32; 2]>,      // (slot, column)
+    pub(super) heads: Vec<[u32; 5]>,      // row, col, slot, number of rows below, number of columns to the right
+    pub(super) below: Vec<[u32; 2]>,      // (row, slot in the pivot column)
+    pub(super) targets: Vec<u32>,         // for each row below, one target per column to the right
+    pub(super) right: Vec<[u32; 2]>,      // (slot, column)
     inv: Vec<f64>,
 }
 
@@ -75,8 +77,21 @@ impl Sparse {
             }
             order.push((r, c));
         }
+        // what is left after `reduce` gets the last places, so that it lies together
+        let (mut late_row, mut late_col) = (vec![true; n], vec![true; n]);
+        for &(r, c) in &order[..ahead.unwrap_or(n)] {
+            (late_row[r], late_col[c]) = (false, false);
+        }
         let mut used = 0;
-        let mut slot: Vec<usize> = fill.iter().map(|f| if *f { used += 1; used - 1 } else { usize::MAX }).collect();
+        let mut slot = vec![usize::MAX; n * n];
+        let mut tail = 0;
+        for late in [false, true] {
+            tail = used;
+            for i in (0..n * n).filter(|i| fill[*i] && (late_row[i / n] && late_col[i % n]) == late) {
+                slot[i] = used;
+                used += 1;
+            }
+        }
         slot.iter_mut().filter(|s| **s == usize::MAX).for_each(|s| *s = used);
         let at = |r: usize, c: usize| slot[r * n + c];
         let pivots: Vec<Pivot> = order.iter().enumerate().map(|(k, &(r, c))| {
@@ -93,7 +108,7 @@ impl Sparse {
         let below = pivots.iter().flat_map(|p| p.below.iter().map(|b| [u(b.0), u(b.1)])).collect();
         let targets = pivots.iter().flat_map(|p| p.below.iter().flat_map(|b| b.2.iter().map(|t| u(t.0)))).collect();
         let right = pivots.iter().flat_map(|p| p.right.iter().map(|r| [u(r.0), u(r.1)])).collect();
-        Ok(Sparse { ahead: ahead.unwrap_or(order.len()), n, slot, used, skip, heads, below, targets, right, inv: vec![0.0; n] })
+        Ok(Sparse { tail, ahead: ahead.unwrap_or(order.len()), n, slot, used, skip, heads, below, targets, right, inv: vec![0.0; n] })
     }
 
     pub fn at(&self, row: usize, col: usize) -> usize {

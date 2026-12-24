@@ -1,6 +1,6 @@
 //! The audio side: plays the current engine, swaps in new ones, turns notes into pitch and gate. Never allocates or locks.
 use crate::doc::{Quality, Doc, Target, MACROS};
-use circuit_engine::{block::Knob, engine::MIN_RATE, Engine};
+use circuit_engine::{block::Knob, circuit::Spread, engine::MIN_RATE, poly::{Key, LONGEST}, Poly};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::atomic::{fence, AtomicU32, AtomicUsize, Ordering::*};
 use std::sync::Arc;
@@ -13,7 +13,8 @@ enum Slot {
 
 /// A ready-to-play patch, built off the audio thread.
 pub struct Rig {
-    engine: Engine,
+    engine: Poly,
+    restart: bool, // see `doc::Play`
     macros: Vec<(usize, Slot, Knob)>, // (macro number, what it turns, range)
     pub oversample: usize,
     shape: u64,                       // blocks, their parts and cables, without knob values
@@ -36,7 +37,9 @@ impl Rig {
     /// `rendering` = the host is writing a file, not playing live.
     pub fn build(doc: &Doc, sample_rate: f64, rendering: bool) -> Result<Rig, String> {
         let os = oversample(sample_rate, doc.quality_when(rendering));
-        let engine = Engine::build(&doc.patch, sample_rate, os)?;
+        let play = &doc.play;
+        let spread = if play.voices > 1 { play.spread } else { Spread::default() };
+        let engine = Poly::build(&doc.patch, sample_rate, os, play.voices, &spread)?;
         let mut macros = Vec::new();
         for (i, t) in doc.macros.iter().take(MACROS).enumerate() {
             let Some(t) = t else { continue };
@@ -51,8 +54,8 @@ impl Rig {
         let mut h = DefaultHasher::new();
         doc.patch.blocks.iter().for_each(|b| (&b.id, &b.kind, &b.bom).hash(&mut h));
         doc.patch.cables.iter().for_each(|c| (&c.from, &c.to).hash(&mut h));
-        os.hash(&mut h);
-        Ok(Rig { engine, macros, shape: h.finish(), oversample: os })
+        (os, play.voices, format!("{spread:?}")).hash(&mut h);
+        Ok(Rig { engine, restart: play.restart, macros, shape: h.finish(), oversample: os })
     }
 }
 
@@ -115,12 +118,9 @@ impl Meter {
         Meter { watching: (0, 0), n: 0, lo: [f32::MAX; TAPS], hi: [f32::MIN; TAPS], sum: [0.0; TAPS], trace: [0.0; SCOPE], at: 0, waited: 0, mean: 0.0, before: 0.0 }
     }
 
-    fn sample(&mut self, probe: &Probe, engine: &Engine) {
+    /// `v` = all voltages inside the block that is watched.
+    fn sample(&mut self, probe: &Probe, v: &[f64]) {
         let (block, node) = (probe.block.load(Relaxed), probe.node.load(Relaxed));
-        if block == 0 {
-            return;
-        }
-        let v = engine.taps(block - 1);
         let v = &v[..v.len().min(TAPS)];
         if self.watching != (block, node) {
             *self = Meter { watching: (block, node), ..Meter::new() };
@@ -175,19 +175,31 @@ impl Clone for Parcel {
 }
 pub type Sender = Input<Parcel>;
 
+fn volts(note: u8) -> f64 {
+    (note as f64 - 33.0) / 12.0
+}
+
 const DECLICK_S: f64 = 0.005;
+
+/// What a voice is doing. `stamp` = when it last started or was let go.
+#[derive(Clone, Copy, Default)]
+struct Voice {
+    note: Option<u8>,
+    stamp: u64,
+}
 
 pub struct Player {
     rig: Option<Box<Rig>>,
     inbox: Output<Parcel>,
     sample_rate: f64,
-    held: [(u8, f32); 16],
+    held: [(u8, f32); 16], // all keys that are down, in the order they were pressed
     n_held: usize,
-    pitch: f64,
-    velocity: f64,
+    voices: [Voice; 8],
+    events: u64,
+    latest: usize, // the voice that started last: the one the window shows
     bend: f64,
     tempo: f64,
-    gap: bool,       // hold the gate low for one sample, so a note repeated without a pause restarts the envelopes
+    volts: Vec<f64>,
     last: f64,
     offset: f64, // what is left of the jump after re-patching
     swapped: bool,
@@ -198,8 +210,8 @@ pub struct Player {
 impl Player {
     pub fn new() -> (Player, Sender) {
         let (tx, inbox) = TripleBuffer::new(&Parcel(None)).split();
-        let p = Player { rig: None, inbox, sample_rate: 48e3, held: [(0, 0.0); 16], n_held: 0, pitch: 0.0, velocity: 0.0, bend: 0.0, tempo: 120.0,
-                         gap: false, last: 0.0, offset: 0.0, swapped: false, probe: Arc::default(), meter: Meter::new() };
+        let p = Player { rig: None, inbox, sample_rate: 48e3, held: [(0, 0.0); 16], n_held: 0, voices: Default::default(), events: 0, latest: 0, bend: 0.0, tempo: 120.0,
+                         volts: vec![0.0; LONGEST], last: 0.0, offset: 0.0, swapped: false, probe: Arc::default(), meter: Meter::new() };
         (p, tx)
     }
 
@@ -216,7 +228,8 @@ impl Player {
         if let Some(r) = &mut self.rig {
             r.engine.reset();
         }
-        (self.n_held, self.bend, self.gap, self.last, self.offset, self.swapped) = (0, 0.0, false, 0.0, 0.0, false);
+        (self.voices, self.latest) = Default::default();
+        (self.n_held, self.bend, self.last, self.offset, self.swapped) = (0, 0.0, 0.0, 0.0, false);
     }
 
     /// Once per block: take over a new patch if one arrived, and follow the macro knobs. Returns true after a swap.
@@ -224,13 +237,22 @@ impl Player {
         let mut swapped = false;
         if self.inbox.update() {
             if let Some(mut new) = self.inbox.output_buffer_mut().0.take() {
-                let mut same = false;
+                let (mut adopted, mut same) = (false, false);
                 if let Some(old) = &mut self.rig {
-                    same = new.engine.adopt(&mut old.engine) && new.shape == old.shape;
+                    adopted = new.engine.adopt(&mut old.engine);
+                    same = adopted && new.shape == old.shape;
                 }
                 self.inbox.output_buffer_mut().0 = self.rig.replace(new);
                 self.swapped = !same;
                 swapped = true;
+                if !adopted {
+                    // another number of voices or another rate: the keys that are down start again
+                    (self.voices, self.latest) = Default::default();
+                    let voices = self.rig.as_ref().map_or(1, |r| r.engine.voices());
+                    for i in self.n_held.saturating_sub(voices)..self.n_held {
+                        self.start(self.held[i], false);
+                    }
+                }
             }
         }
         if let Some(r) = &mut self.rig {
@@ -246,38 +268,80 @@ impl Player {
         swapped
     }
 
-    /// Last note wins; releasing it returns to the one still held.
+    /// Mono: the last key wins, and letting go of it returns to the one still held. Poly: every key gets a voice; when none is
+    /// free, the one that started first is taken.
     pub fn note_on(&mut self, note: u8, velocity: f32) {
-        self.release(note);
+        if self.is_mono() {
+            self.note_off(note); // the same key twice
+        } else {
+            self.forget(note);
+        }
         if self.n_held == self.held.len() {
             self.held.copy_within(1.., 0);
             self.n_held -= 1;
         }
         self.held[self.n_held] = (note, velocity);
         self.n_held += 1;
-        self.follow();
+        self.start((note, velocity), self.n_held > 1);
     }
 
     /// Note numbers that are not held are ignored.
     pub fn note_off(&mut self, note: u8) {
-        self.release(note);
-        self.follow();
+        if !self.forget(note) {
+            return;
+        }
+        let Some(r) = &mut self.rig else { return };
+        if r.engine.voices() == 1 {
+            let k = r.engine.key(0);
+            match self.held[..self.n_held].last() {
+                Some(&(n, v)) => (k.pitch, k.velocity) = (volts(n), v as f64),
+                None => (k.gate, k.gap) = (false, true),
+            }
+        } else if let Some(i) = self.voices.iter().position(|v| v.note == Some(note)) {
+            self.events += 1;
+            self.voices[i] = Voice { note: None, stamp: self.events };
+            let k = r.engine.key(i);
+            (k.gate, k.gap) = (false, true);
+        }
     }
 
-    fn release(&mut self, note: u8) {
-        if let Some(i) = self.held[..self.n_held].iter().position(|h| h.0 == note) {
+    fn is_mono(&self) -> bool {
+        self.rig.as_ref().map_or(true, |r| r.engine.voices() == 1)
+    }
+
+    fn forget(&mut self, note: u8) -> bool {
+        let at = self.held[..self.n_held].iter().position(|h| h.0 == note);
+        if let Some(i) = at {
             self.held.copy_within(i + 1..self.n_held, i);
             self.n_held -= 1;
-            if self.n_held == 0 {
-                self.gap = true;
-            }
         }
+        at.is_some()
     }
 
-    fn follow(&mut self) {
-        if let Some(&(n, v)) = self.held[..self.n_held].last() {
-            (self.pitch, self.velocity) = ((n as f64 - 33.0) / 12.0, v as f64);
+    /// Play a key that was just pressed. `legato` = others are down.
+    fn start(&mut self, (note, velocity): (u8, f32), legato: bool) {
+        let Some(r) = &mut self.rig else { return };
+        let n = r.engine.voices();
+        let new = Key { pitch: volts(note), gate: true, velocity: velocity as f64, ..Key::default() };
+        if n == 1 {
+            let k = r.engine.key(0);
+            // let go and pressed again within one sample: the gap must be long enough for a circuit to notice
+            *k = Key { gap: k.gap, strike: k.gap || (legato && r.restart), ..new };
+            return;
         }
+        let v = &self.voices[..n];
+        let i = v.iter().position(|v| v.note == Some(note)).or_else(|| (0..n).min_by_key(|i| (v[*i].note.is_some(), v[*i].stamp))).unwrap_or(0);
+        // a sequencer set to carry on is one for all voices
+        let leader = (0..n).filter(|j| v[*j].note.is_some()).max_by_key(|j| v[*j].stamp).unwrap_or(self.latest);
+        if v[i].note.is_none() && leader != i {
+            r.engine.join(i, leader);
+        }
+        let k = r.engine.key(i);
+        let taken = k.gate || k.gap; // still sounding another note
+        *k = Key { gap: taken, strike: taken, ..new };
+        self.events += 1;
+        self.voices[i] = Voice { note: Some(note), stamp: self.events };
+        self.latest = i;
     }
 
     /// Beats per minute, used from the next block on.
@@ -289,25 +353,37 @@ impl Player {
         self.bend = semitones / 12.0;
     }
 
-    /// One sample, 1.0 = 10 V.
+    /// The next samples, 1.0 = 10 V. Long stretches are cheaper than single samples: eight voices then share two processor cores.
+    pub fn render(&mut self, out: &mut [f32]) {
+        for out in out.chunks_mut(LONGEST) {
+            let Some(r) = &mut self.rig else {
+                out.fill(0.0);
+                continue;
+            };
+            let volts = &mut self.volts[..out.len()];
+            r.engine.set_bend(self.bend);
+            let (meter, probe) = (&mut self.meter, &self.probe);
+            match probe.block.load(Relaxed) {
+                0 => r.engine.render(volts, None),
+                b => r.engine.render(volts, Some((self.latest, b - 1, &mut |v| meter.sample(probe, v)))),
+            }
+            for (o, v) in out.iter_mut().zip(volts) {
+                let mut v = *v / 10.0;
+                if std::mem::take(&mut self.swapped) {
+                    self.offset = self.last - v;
+                }
+                v += self.offset;
+                self.offset *= 1.0 - 1.0 / (DECLICK_S * self.sample_rate);
+                self.last = v;
+                *o = v as f32;
+            }
+        }
+    }
+
     pub fn sample(&mut self) -> f32 {
-        let Some(r) = &mut self.rig else { return 0.0 };
-        let gate = self.n_held > 0 && !std::mem::take(&mut self.gap);
-        r.engine.set_bend(self.bend);
-        r.engine.set_host(self.pitch, gate, self.velocity);
-        let mut v = r.engine.process() / 10.0;
-        self.meter.sample(&self.probe, &r.engine);
-        if !v.is_finite() {
-            r.engine.reset();
-            v = 0.0;
-        }
-        if std::mem::take(&mut self.swapped) {
-            self.offset = self.last - v;
-        }
-        v += self.offset;
-        self.offset *= 1.0 - 1.0 / (DECLICK_S * self.sample_rate);
-        self.last = v;
-        v as f32
+        let mut v = [0.0];
+        self.render(&mut v);
+        v[0]
     }
 
     pub fn oversampling(&self) -> usize {
@@ -320,6 +396,6 @@ impl Player {
 
     /// Samples on which the feedback or a block's solver did not settle.
     pub fn troubles(&self) -> u64 {
-        self.rig.as_ref().map_or(0, |r| r.engine.unsettled + r.engine.block_failures())
+        self.rig.as_ref().map_or(0, |r| r.engine.troubles())
     }
 }

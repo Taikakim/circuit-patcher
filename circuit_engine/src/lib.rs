@@ -9,7 +9,9 @@ pub mod blocks;
 pub mod circuit;
 pub mod engine;
 pub mod patch;
+pub mod poly;
 
 pub use block::{Block, BlockSpec};
 pub use engine::Engine;
 pub use patch::{Cable, Instance, Patch};
+pub use poly::Poly;

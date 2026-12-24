@@ -1,4 +1,5 @@
 //! What the project and preset files store: the patch, what the macro knobs turn, and the quality setting.
+use circuit_engine::circuit::Spread;
 use circuit_engine::{
     block::{BlockSpec, Knob},
     blocks::{self, control::Setup},
@@ -21,12 +22,31 @@ pub struct Doc {
     /// Use High while the host renders to a file, whatever `quality` says.
     #[serde(default = "yes")]
     pub render_high: bool,
+    #[serde(default)]
+    pub play: Play,
     /// How files from before 2026-12-24 said Quality::High; `tidy` translates it.
     #[serde(default, skip_serializing)]
     pub(crate) high_quality: bool,
     /// Where each block sits in the drawn view.
     #[serde(default)]
     pub layout: BTreeMap<String, [f32; 2]>,
+}
+
+/// How keys become voices.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Play {
+    /// 1 = mono; 2, 4 or 8.
+    pub voices: usize,
+    /// Mono: a key pressed while another is down starts the envelopes anew.
+    pub restart: bool,
+    /// Poly: how much the parts differ from voice to voice. Mono plays the printed values.
+    pub spread: Spread,
+}
+impl Default for Play {
+    fn default() -> Self {
+        Play { voices: 1, restart: false, spread: Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: 1 } }
+    }
 }
 
 /// The internal sample rate, and with it the CPU load: half, normal, or twice.

@@ -4,7 +4,7 @@ pub mod control;
 mod polivoks;
 
 use crate::block::{Block, BlockSpec};
-use crate::circuit::Circuit;
+use crate::circuit::{Circuit, Spread};
 use std::collections::BTreeMap;
 
 enum Make {
@@ -45,10 +45,18 @@ pub fn plays_notes(kind: &str) -> bool {
 
 /// `bom` = part values changed from the block's own list.
 pub fn create(kind: &str, bom: &BTreeMap<String, String>) -> Result<Box<dyn Block>, String> {
+    if let Some(c) = circuit(kind, bom, "", 0, &Spread::default()) {
+        return Ok(Box::new(c?));
+    }
     let t = TABLE.iter().find(|t| t.0 == kind).ok_or_else(|| format!("unknown type '{kind}'"))?;
     match &t.2 {
-        Parts => Ok(Box::new(Circuit::build(&spec(kind).unwrap(), bom)?)),
         Fast(_) if !bom.is_empty() => Err("its parts cannot be changed: it runs on hand-written equations".into()),
         Fast(f) => Ok(f()),
+        Parts => unreachable!(),
     }
+}
+
+/// For kinds that run on their parts list: the circuit as it is in one voice of the block called `id`.
+pub fn circuit(kind: &str, bom: &BTreeMap<String, String>, id: &str, voice: usize, spread: &Spread) -> Option<Result<Circuit, String>> {
+    TABLE.iter().find(|t| t.0 == kind && matches!(t.2, Parts)).map(|_| Circuit::build_voice(&spec(kind).unwrap(), bom, id, voice, spread))
 }

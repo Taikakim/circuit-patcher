@@ -779,3 +779,39 @@ fn an_older_patch_gets_a_control_board_in_place() {
     assert!(w.doc().patch.blocks.iter().any(|b| b.id == "keys" && b.kind == "control"));
     assert_eq!(*w.shared.error.lock().unwrap(), "");
 }
+
+#[test]
+fn voices_are_chosen_in_the_top_bar() {
+    let mut w = Window::new();
+    w.click("Mono  v", 0);
+    w.shot("20_mono");
+    w.click("restarts the envelopes", 0);
+    assert!(w.doc().play.restart && w.doc().play.voices == 1);
+    w.click("Poly 4", 0);
+    assert_eq!(w.doc().play.voices, 4);
+    w.shot("21_poly");
+    let seed = w.doc().play.spread.seed;
+    w.click("Other parts from the same bins", 0);
+    assert_eq!(w.doc().play.spread.seed, seed + 1);
+    for k in [36, 43, 48] {
+        w.player.note_on(k, 0.8);
+    }
+    assert!(w.play(9600) > 0.01 && w.shared.error.lock().unwrap().is_empty());
+    let stored = serde_json::to_string(&w.doc()).unwrap();
+    assert_eq!(Doc::parse(&stored).unwrap().play, w.doc().play);
+}
+
+#[test]
+fn looking_inside_follows_the_voice_played_last() {
+    let mut w = inside();
+    let mut d = w.doc();
+    d.play.voices = 4;
+    let before = w.doc();
+    assert!(commit(d, &before, &w.p, &w.shared));
+    w.player.note_on(36, 0.8);
+    assert!(w.play(9600) > 0.001);
+    w.player.note_on(43, 0.8);
+    assert!(w.play(9600) > 0.001);
+    let r = w.shared.probe.read().expect("no readings");
+    assert!(r.nodes.iter().any(|n| n[1] - n[0] > 0.01), "the voice shown is still");
+}

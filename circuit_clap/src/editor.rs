@@ -145,6 +145,7 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
                 ui.selectable_value(&mut d.quality, q, format!("{q:?}: {about}"));
             }
         });
+        voices_menu(ui, &mut d.play);
         let last = shared.rendered.load(Relaxed);
         ui.checkbox(&mut d.render_high, if last > 0 { format!("Render high (last {last}x)") } else { "Render high".into() })
             .on_hover_text("Switch to High while the host renders to a file. Afterwards this shows the oversampling the last render really used; if it shows nothing, the host did not say it was rendering.");
@@ -240,6 +241,37 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
         cables_ui(ui, d, view, p, setter);
     });
     undone
+}
+
+fn voices_menu(ui: &mut Ui, play: &mut doc::Play) {
+    let name = |n: usize| if n == 1 { "Mono".into() } else { format!("Poly {n}") };
+    ui.menu_button(format!("{}  v", name(play.voices)), |ui| {
+        ui.set_min_width(300.0);
+        ui.horizontal(|ui| {
+            for n in circuit_engine::poly::COUNTS {
+                ui.selectable_value(&mut play.voices, n, name(n));
+            }
+        });
+        ui.separator();
+        if play.voices == 1 {
+            ui.label("A key pressed while another is down");
+            ui.radio_value(&mut play.restart, false, "slides on, envelopes keep running");
+            ui.radio_value(&mut play.restart, true, "restarts the envelopes");
+            ui.label(RichText::new("Patterns of a control board go their own way.").weak());
+        } else {
+            ui.label("Every voice is its own copy of the circuit. Parts differ by up to");
+            let s = &mut play.spread;
+            for (v, most, unit, label) in [(&mut s.resistors, 10.0, " %", "resistors"), (&mut s.capacitors, 20.0, " %", "capacitors"),
+                                           (&mut s.transistors, 50.0, " %", "transistors, diodes"), (&mut s.tuning, 50.0, " cents", "tuning")] {
+                ui.add(egui::Slider::new(v, 0.0..=most).suffix(unit).max_decimals(1).text(label));
+            }
+            if ui.button("Other parts from the same bins").clicked() {
+                s.seed = s.seed.wrapping_add(1);
+            }
+        }
+    })
+    .response
+    .on_hover_text("One voice or several. Each voice costs CPU; Draft helps most.");
 }
 
 fn add_menu(ui: &mut Ui, d: &mut Doc, at: Option<[f32; 2]>) {

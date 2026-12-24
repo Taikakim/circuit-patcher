@@ -58,6 +58,9 @@ impl PatcherParams {
     }
 }
 
+/// +12 dB: chords may pass full scale, which hosts allow inside, but nothing gets out that is far louder than meant.
+const LOUDEST: f32 = 4.0;
+
 /// Between the window and the audio side.
 pub struct Shared {
     pub sample_rate: AtomicU32, // f32 bits; 0 = not running yet
@@ -137,8 +140,11 @@ impl Plugin for Patcher {
             context.set_latency_samples(self.player.latency());
         }
         let mut next = context.next_event();
-        for (i, channels) in buffer.iter_samples().enumerate() {
-            while let Some(event) = next.filter(|e| e.timing() <= i as u32) {
+        let out = buffer.as_slice();
+        let n = out.first().map_or(0, |c| c.len());
+        let mut at = 0;
+        while at < n {
+            while let Some(event) = next.filter(|e| e.timing() as usize <= at) {
                 match event {
                     NoteEvent::NoteOn { note, velocity, .. } => self.player.note_on(note, velocity),
                     NoteEvent::NoteOff { note, .. } | NoteEvent::Choke { note, .. } => self.player.note_off(note),
@@ -147,9 +153,15 @@ impl Plugin for Patcher {
                 }
                 next = context.next_event();
             }
-            let gain = util::db_to_gain_fast(self.params.volume.smoothed.next());
-            let v = (self.player.sample() * gain).clamp(-1.0, 1.0);
-            channels.into_iter().for_each(|c| *c = v);
+            let end = next.map_or(n, |e| n.min(e.timing() as usize));
+            let (first, others) = out.split_at_mut(1);
+            let first = &mut first[0][at..end];
+            self.player.render(first);
+            for v in first.iter_mut() {
+                *v = (*v * util::db_to_gain_fast(self.params.volume.smoothed.next())).clamp(-LOUDEST, LOUDEST);
+            }
+            others.iter_mut().for_each(|c| c[at..end].copy_from_slice(first));
+            at = end;
         }
         self.shared.troubles.store(self.player.troubles(), Relaxed);
         ProcessStatus::KeepAlive

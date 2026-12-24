@@ -1,0 +1,136 @@
+//! Voices of a whole patch.
+use circuit_engine::{circuit::Spread, Cable, Engine, Instance, Patch, Poly};
+
+fn board() -> Patch {
+    let b = |id: &str, kind: &str, knobs: &[(&str, f64)]| Instance { id: id.into(), kind: kind.into(), knobs: knobs.iter().map(|(k, v)| (k.to_string(), *v)).collect(), ..Default::default() };
+    let c = |a: &str, b: &str| Cable { from: a.into(), to: b.into(), amount: 1.0 };
+    Patch {
+        blocks: vec![b("k", "host", &[]), b("o", "vco", &[]), b("b", "tb303", &[("cutoff", 0.5), ("resonance", 0.7)]), b("out", "out", &[])],
+        cables: vec![c("k.pitch", "o.pitch"), c("k.gate", "b.gate"), c("o.saw", "b.saw"), c("b.out", "out.in")],
+    }
+}
+const WIDE: Spread = Spread { resistors: 5.0, capacitors: 10.0, transistors: 20.0, tuning: 10.0, seed: 3 };
+/// `notes` = (voice, from sample, pitch)
+fn play(p: &mut Poly, notes: &[(usize, usize, f64)], n: usize, block: usize) -> Vec<f64> {
+    let mut v = vec![0.0; n];
+    for (i, out) in v.chunks_mut(block).enumerate() {
+        for (voice, from, pitch) in notes {
+            let k = p.key(*voice);
+            (k.pitch, k.gate, k.velocity) = (*pitch, i * block >= *from && i * block < from + 4096, 0.5);
+        }
+        p.render(out, None);
+    }
+    v
+}
+fn off(a: &[f64], b: &[f64]) -> f64 {
+    let (e, p) = a.iter().zip(b).fold((0.0, 0.0), |(e, p), (a, b)| (e + (a - b).powi(2), p + b * b));
+    (e / p).sqrt()
+}
+
+#[test]
+fn one_voice_is_the_plain_engine() {
+    let mut e = Engine::build(&board(), 48e3, 2).unwrap();
+    let want: Vec<f64> = (0..8192).map(|i| { e.set_host(0.0, i < 4096, 0.5); e.process() }).collect();
+    let mut p = Poly::build(&board(), 48e3, 2, 1, &Spread::default()).unwrap();
+    let got = play(&mut p, &[(0, 0, 0.0)], 8192, 64);
+    println!("off by {:.1e}", off(&got, &want));
+    assert!(off(&got, &want) < 1e-4);
+}
+
+/// Eight voices on two threads = the eight voices one at a time, whatever the block size.
+#[test]
+fn voices_add_up_and_do_not_hear_each_other() {
+    let notes: Vec<_> = (0..8).map(|v| (v, 1024 * (v % 3), v as f64 * 5.0 / 12.0)).collect();
+    let run = |notes: &[(usize, usize, f64)], block| {
+        let mut p = Poly::build(&board(), 48e3, 2, 8, &WIDE).unwrap();
+        let v = play(&mut p, notes, 8192, block);
+        assert_eq!(p.troubles(), 0);
+        (v, p.helped())
+    };
+    let ((all, helped), (short, _)) = (run(&notes, 512), run(&notes, 8));
+    println!("the helper took {helped} of 16 stretches; block size changes {:.1e}", off(&short, &all));
+    assert!(off(&short, &all) < 1e-9);
+    let idle = run(&[], 512).0;
+    let mut sum = idle.clone();
+    std::thread::scope(|s| {
+        let alone: Vec<_> = notes.iter().map(|n| s.spawn(|| run(&[*n], 512).0)).collect();
+        for a in alone {
+            sum.iter_mut().zip(a.join().unwrap()).zip(&idle).for_each(|((s, a), i)| *s += a - i);
+        }
+    });
+    println!("together against one by one: {:.1e}", off(&all, &sum));
+    assert!(off(&all, &sum) < 1e-3);
+}
+
+#[test]
+fn a_spread_makes_voices_differ_and_none_makes_them_equal() {
+    let run = |voice, spread: &Spread| play(&mut Poly::build(&board(), 48e3, 2, 4, spread).unwrap(), &[(voice, 0, 0.0)], 4096, 256);
+    assert!(off(&run(0, &Spread::default()), &run(3, &Spread::default())) < 1e-6);
+    let d = off(&run(0, &WIDE), &run(3, &WIDE));
+    println!("two voices with wide spread differ by {:.0} %", 100.0 * d);
+    assert!(d > 0.05);
+}
+
+#[test]
+fn editing_keeps_voices_sounding() {
+    let mut p = Poly::build(&board(), 48e3, 2, 4, &WIDE).unwrap();
+    let before = play(&mut p, &[(1, 0, 0.0), (2, 0, 0.3)], 2048, 256);
+    let steepest = |v: &[f64]| v.windows(2).fold(0.0f64, |m, w| m.max((w[1] - w[0]).abs()));
+    for change in 0..3 {
+        let (mut patch, mut spread) = (board(), WIDE);
+        match change {
+            0 => { patch.blocks[2].knobs.insert("cutoff".into(), 0.55); }
+            1 => { patch.blocks[2].bom.insert("C18".into(), "22n".into()); }
+            _ => spread.seed = 9,
+        }
+        let mut new = Poly::build(&patch, 48e3, 2, 4, &spread).unwrap();
+        assert!(new.adopt(&mut p));
+        let last = play(&mut p, &[(1, 0, 0.0)], 256, 256); // the old one has given its state away and may do anything
+        drop(last);
+        let mut after = vec![0.0; 256];
+        new.render(&mut after, None);
+        assert!(after.iter().fold(0.0f64, |m, v| m.max(v.abs())) > 0.01, "change {change}: silent");
+        assert!(steepest(&after) < 2.0 * steepest(&before), "change {change}: a click");
+        assert_eq!(new.troubles(), 0);
+        p = new;
+    }
+}
+
+/// Sequencers set to carry on are one sequencer for all voices: a key pressed later falls in with the running pattern, and after
+/// a pause any voice goes on where the last one stopped.
+#[test]
+fn sequencers_that_carry_on_stay_together() {
+    use circuit_engine::blocks::control::{Keys, Setup, Step};
+    let pattern = [true, true, false, true, false, true, false].map(|on| Step { on, ..Step::default() }).to_vec();
+    let setup = Setup { keys: Keys::Transpose, restart: false, patterns: vec![pattern], ..Setup::default() };
+    let mut patch = board();
+    patch.blocks[0] = Instance { id: "k".into(), kind: "control".into(), setup: Some(setup), ..Default::default() };
+    patch.blocks[3].knobs.insert("level".into(), 1.0);
+    patch.cables = vec![Cable { from: "k.gate".into(), to: "out.in".into(), amount: 1.0 }];
+    let mut p = Poly::build(&patch, 48e3, 4, 4, &Spread::default()).unwrap();
+    let mut run = |p: &mut Poly, n: usize| { let mut v = vec![0.0; n]; v.chunks_mut(64).for_each(|b| p.render(b, None)); v };
+    let on = |p: &mut Poly, v: usize| { let k = p.key(v); (k.gate, k.velocity) = (true, 0.5) };
+    p.set_tempo(120.0); // a step = 6000 samples
+    on(&mut p, 0);
+    let alone = run(&mut p, 6000 * 7 + 2000);
+    p.join(1, 0);
+    on(&mut p, 1);
+    run(&mut p, 5000);
+    let both = run(&mut p, 6000 * 14);
+    let top = alone.iter().fold(0.0f64, |m, v| m.max(*v));
+    let apart = both.iter().filter(|v| (**v - top).abs() < 0.3 * top).count();
+    println!("one voice {top:.2} V; samples with only one of two gates up: {apart} of {}", both.len());
+    assert!(both.iter().any(|v| *v > 1.8 * top) && apart < 200);
+    // all keys up in step 1 (a gate), then another voice: it goes on with step 2 (a rest)
+    p.reset();
+    on(&mut p, 0);
+    run(&mut p, 6000 + 1500);
+    p.key(0).gate = false;
+    run(&mut p, 9600);
+    p.join(2, 0);
+    on(&mut p, 2);
+    let rest = run(&mut p, 5500);
+    let then = run(&mut p, 6000);
+    let high = |v: &[f64]| v.iter().any(|v| *v > 0.5 * top);
+    assert!(!high(&rest) && high(&then), "went on at the wrong step");
+}
