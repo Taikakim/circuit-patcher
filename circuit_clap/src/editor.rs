@@ -151,6 +151,10 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
             .on_hover_text("Switch to High while the host renders to a file. Afterwards this shows the oversampling the last render really used; if it shows nothing, the host did not say it was rendering.");
         ui.label("Volume");
         ui.add(nih_plug_egui::widgets::ParamSlider::for_param(&p.volume, setter).with_width(90.0));
+        let load = 100.0 * f32::from_bits(shared.load.load(Relaxed));
+        let text = RichText::new(format!("CPU {load:.0} %"));
+        ui.label(if load > 90.0 { text.color(WARN) } else { text.weak() })
+            .on_hover_text("The slowest block lately: time spent over time it lasts. At 100 % the host starts dropping sound. Choose Draft, use fewer voices, or turn down a filter that whistles very high: that is the most expensive thing to solve.");
         let n = shared.troubles.load(Relaxed);
         if n > 0 {
             ui.label(RichText::new(format!("{n} unsettled")).color(WARN))

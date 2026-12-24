@@ -65,6 +65,8 @@ const LOUDEST: f32 = 4.0;
 pub struct Shared {
     pub sample_rate: AtomicU32, // f32 bits; 0 = not running yet
     pub troubles: AtomicU64,
+    /// Time spent on a block over the time the block lasts, as f32 bits: the highest lately. Above 1 the host drops sound.
+    pub load: AtomicU32,
     pub rendering: AtomicBool,
     pub rendered: AtomicU32, // oversampling of the last render to a file; 0 = none yet
     pub error: Mutex<String>,
@@ -81,7 +83,7 @@ pub struct Patcher {
 impl Default for Patcher {
     fn default() -> Self {
         let (player, tx) = Player::new();
-        let shared = Shared { sample_rate: AtomicU32::new(0), troubles: AtomicU64::new(0), rendering: AtomicBool::new(false), rendered: AtomicU32::new(0), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone() };
+        let shared = Shared { sample_rate: AtomicU32::new(0), troubles: AtomicU64::new(0), load: AtomicU32::new(0), rendering: AtomicBool::new(false), rendered: AtomicU32::new(0), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone() };
         Patcher { params: Arc::default(), player, shared: Arc::new(shared) }
     }
 }
@@ -133,6 +135,7 @@ impl Plugin for Patcher {
     }
 
     fn process(&mut self, buffer: &mut Buffer, _: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
+        let begun = std::time::Instant::now();
         if let Some(bpm) = context.transport().tempo {
             self.player.tempo(bpm);
         }
@@ -164,6 +167,11 @@ impl Plugin for Patcher {
             at = end;
         }
         self.shared.troubles.store(self.player.troubles(), Relaxed);
+        if n > 0 {
+            let lasts = n as f32 / f32::from_bits(self.shared.sample_rate.load(Relaxed));
+            let before = f32::from_bits(self.shared.load.load(Relaxed)) * (-lasts / 1.0).exp(); // forgotten in about a second
+            self.shared.load.store((begun.elapsed().as_secs_f32() / lasts).max(before).to_bits(), Relaxed);
+        }
         ProcessStatus::KeepAlive
     }
 }

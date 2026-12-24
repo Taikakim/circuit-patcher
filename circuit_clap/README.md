@@ -45,8 +45,10 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   `cargo run --release --example bench_poly` in `../circuit_engine`): 1: 32 %, 2: 46 %, 4: 63 %, 8: 75 % on two cores. The slowest single
   blocks took 73, 85, 118 and 132 % there, so 4 and 8 voices can crackle while other programs use the processor. Different tolerances
   cost nothing; different notes do (all voices wait for the slowest). Normal quality costs about twice as much.
-- CPU, ARP 2600 filter alone (`bench_voices arp4072`, same machine): Draft about 30 % of a core for one voice, 100 % for eight. Full cutoff
-  with full resonance and an envelope on top takes 3-4 times one core and will crackle.
+- CPU, whole ARP 2600 patch, one voice at 48 kHz, slowest 256-sample block over a decaying note (2026-12-24, 9900X, machine busy). Draft: 27-47 % up to
+  resonance 0.8 or cutoff 0.3, 81 % at cutoff 0.7 with full resonance, 137 % at 0.85, 213 % at 1. Normal: 52-91 % up to resonance 0.8, above 100 %
+  from cutoff 0.7 with resonance 0.9. Above 100 % the host drops sound; the status bar shows the load. The whistle there is 15-24 kHz, where it also
+  takes over the output amplifier, so the audible part really does get quiet (a run at 1.5 MHz does the same). The patch opens in Draft.
 - CPU, one voice, older solver: "TB-303, the whole sound board" at 48 kHz: Draft 45 %, Normal 86 %, High 138 % of one core (2026-12-24, very busy machine;
   Normal was 65 % on a quieter one). It opens in Draft. Played live, the accent switches on above
   velocity 0.78 (about 99 of 127): knob `accent_at` on the control board.

@@ -76,3 +76,26 @@ fn a_spread_moves_parts_within_its_limits_and_stays_the_same() {
     let other = Spread { seed: 8, ..WIDE };
     assert!(WIDE.draw(3, "b", "R1") != other.draw(3, "b", "R1") && WIDE.draw(3, "b", "R1") != WIDE.draw(4, "b", "R1"));
 }
+
+/// The ARP filter whistling far above hearing with its output amplifier hitting the stops used to cost 25 passes a sample, many of them
+/// in vain, and the host dropped the sound.
+#[test]
+fn a_loud_high_whistle_stays_solvable() {
+    let spec = blocks::spec("arp4072").unwrap();
+    for (cut, res, most) in [(0.7, 1.0, 7.0), (0.9, 0.95, 10.0), (1.0, 1.0, 16.0)] {
+        let mut c = Circuit::build(&spec, &Default::default()).unwrap();
+        c.prepare(96e3);
+        let mut b = bank(vec![c]);
+        let k: Vec<f64> = spec.knobs.iter().map(|k| match k.id.as_str() { "cutoff" => cut, "resonance" => res, "level" => 0.7, _ => k.default }).collect();
+        let (n, mut y) = (5000, [0.0]);
+        for i in 0..n {
+            let t = i as f64 / 96e3;
+            b.eval(&[10.0 * (t * 130.8).fract() - 5.0, 0.0, 0.5, 2.5 * (-t / 0.05).exp(), 0.0], &k, &mut y);
+            b.commit();
+        }
+        let passes = b.passes() as f64 / n as f64;
+        assert_eq!(b.failures(), 0);
+        assert!(passes < most, "cutoff {cut}, resonance {res}: {passes:.1} passes a sample");
+        assert!(b.handed_over() < n / 30, "cutoff {cut}, resonance {res}: {} samples had to be cut up", b.handed_over());
+    }
+}

@@ -93,13 +93,53 @@ struct BjtV<const W: usize> {
     b: usize,
     e: usize,
     sign: f64,
-    is: V<W>,
-    gain: V<W>, // 1 / forward current gain
     knee: V<W>,
-    m: Bjt, // what does not differ between voices
+    leak: f64, // 1 / (emission coefficient * VT) of the leakage
     j: [usize; 9],
     rows: [usize; 3],
     given: Vec<(usize, usize, usize)>, // (terminal, terminal, node): terminals on nodes whose voltage is given
+}
+/// The numbers of all transistors of all voices, one long list each, so that the compiler can work out several at once.
+struct Flat {
+    is: Vec<f64>,
+    gain: Vec<f64>,
+    sign: Vec<f64>,
+    vaf: Vec<f64>, // from here on: one over it
+    ikf: Vec<f64>,
+    br: Vec<f64>,
+    ise: Vec<f64>, // but not this
+    leak: Vec<f64>,
+    /// ic, ib (both less what the slopes explain), then the slopes gce, gcc, gbe, gbc
+    out: [Vec<f64>; 6],
+}
+impl Flat {
+    /// As `Bjt::currents`. `lim` = all b-e voltages, then all b-c; `exps` = their exponentials, then those of the leaks.
+    #[inline(always)]
+    fn work_out(&mut self, lim: &[f64], exps: &[f64]) {
+        let n = self.is.len();
+        let (vbe, vbc) = (&lim[..n], &lim[n..2 * n]);
+        let (ef, er, el) = (&exps[..n], &exps[n..2 * n], &exps[2 * n..3 * n]);
+        let (is, gain, sign, vaf, ikf, br, ise, leak) = (&self.is[..n], &self.gain[..n], &self.sign[..n], &self.vaf[..n], &self.ikf[..n], &self.br[..n], &self.ise[..n], &self.leak[..n]);
+        let [o0, o1, o2, o3, o4, o5] = &mut self.out;
+        let (o0, o1, o2, o3, o4, o5) = (&mut o0[..n], &mut o1[..n], &mut o2[..n], &mut o3[..n], &mut o4[..n], &mut o5[..n]);
+        for i in 0..n {
+            let (fi, fg) = (is[i] * (ef[i] - 1.0) + vbe[i] * GMIN, is[i] * ef[i] * (1.0 / VT) + GMIN);
+            let (ri, rg) = (is[i] * (er[i] - 1.0) + vbc[i] * GMIN, is[i] * er[i] * (1.0 / VT) + GMIN);
+            let (li, lg) = (ise[i] * (el[i] - 1.0), ise[i] * el[i] * leak[i]);
+            let q1 = 1.0 / (1.0 - vbc[i] * vaf[i]);
+            let under = 1.0 + 4.0 * fi * ikf[i];
+            let root = if under > 1e-12 { under } else { 1e-12 }.sqrt();
+            let qb = q1 * (1.0 + root) * 0.5;
+            let (qb_be, qb_bc) = (q1 * fg * ikf[i] / root, q1 * qb * vaf[i]);
+            let per = 1.0 / qb;
+            let it = (fi - ri) * per;
+            let (gce, gcc) = ((fg - it * qb_be) * per, (-rg - it * qb_bc) * per - rg * br[i]);
+            let (gbe, gbc) = (fg * gain[i] + lg, rg * br[i]);
+            o0[i] = (it - ri * br[i] - gce * vbe[i] - gcc * vbc[i]) * sign[i];
+            o1[i] = (fi * gain[i] + li + ri * br[i] - gbe * vbe[i] - gbc * vbc[i]) * sign[i];
+            (o2[i], o3[i], o4[i], o5[i]) = (gce, gcc, gbe, gbc);
+        }
+    }
 }
 struct DiodeV<const W: usize> {
     a: usize,
@@ -119,6 +159,12 @@ struct OpampV {
     j: [usize; 5],
     row: usize,
     given: [bool; 2],
+}
+struct NortonV {
+    n: [usize; 4],
+    j: [usize; NORTON.len()],
+    rows: [usize; 4],
+    given: [bool; 4],
 }
 enum Slopes {
     Volts { row: usize, j: Vec<usize> },
@@ -208,6 +254,8 @@ pub struct Bank<const W: usize> {
     core: Vec<(usize, usize, f64)>,   // (unknown, node, most volts per pass) of the unknowns that curved parts touch
     range: Vec<(f64, f64)>,           // where each of those can be at all
     bjts: Vec<BjtV<W>>,
+    flat: Flat,
+    nortons: Vec<NortonV>,
     diodes: Vec<DiodeV<W>>,
     opamps: Vec<OpampV>,
     sources: Vec<Source<W>>,
@@ -222,6 +270,7 @@ pub struct Bank<const W: usize> {
     room: List<W>,
     moved: List<W>,
     lim: List<W>,  // two per transistor, then one per diode
+    lim_amp: List<W>, // one per op-amp
     args: List<W>, // three per transistor, then one per diode
     exps: List<W>,
     scratch: Vec<LineV<W>>,
@@ -299,7 +348,8 @@ impl<const W: usize> Bank<W> {
         let held: Vec<usize> = first.devs.iter().filter_map(|d| if let Dev::Volts { node, .. } = d { Some(*node) } else { None }).collect();
         let to = |n: usize| if held.contains(&n) { none } else { first.row[n].min(none) };
         let given = |n: usize| first.row[n] == usize::MAX;
-        let (mut pots, mut caps, mut stray, mut bjts, mut diodes, mut opamps, mut sources) = (vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
+        let (mut pots, mut caps, mut stray, mut bjts, mut diodes, mut opamps, mut nortons, mut sources) = (vec![], vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
+        let mut flat = Flat { is: vec![], gain: vec![], sign: vec![], vaf: vec![], ikf: vec![], br: vec![], ise: vec![], leak: vec![], out: Default::default() };
         let empty = |line: &Option<Line>| line.map(|_| (V::ZERO, [V::ZERO; MAX_DEPS]));
         for (i, d) in first.devs.iter().enumerate() {
             match d {
@@ -320,7 +370,11 @@ impl<const W: usize> Bank<W> {
                         stray.push(Stray { a: *c, b: *e, c: m.cce, rows: [to(*c), to(*e)] });
                     }
                     let of = |get: &dyn Fn(&Bjt) -> f64| gather(i, &|d| if let Dev::Bjt { m, .. } = d { get(m) } else { unreachable!() });
-                    bjts.push(BjtV { c: *c, b: *b, e: *e, sign: *sign, is: of(&|m| m.is), gain: of(&|m| 1.0 / m.bf), knee: of(&|m| m.knee), m: *m, j: *j,
+                    for (list, get) in [(&mut flat.is, &(|m: &Bjt| m.is) as &dyn Fn(&Bjt) -> f64), (&mut flat.gain, &|m| 1.0 / m.bf), (&mut flat.sign, &|_| *sign), (&mut flat.vaf, &|m| 1.0 / m.vaf),
+                                        (&mut flat.ikf, &|m| 1.0 / m.ikf), (&mut flat.br, &|m| 1.0 / m.br), (&mut flat.ise, &|m| m.ise), (&mut flat.leak, &|m| 1.0 / (m.ne * VT))] {
+                        list.extend(of(get).0);
+                    }
+                    bjts.push(BjtV { c: *c, b: *b, e: *e, sign: *sign, knee: of(&|m| m.knee), leak: 1.0 / (m.ne * VT), j: *j,
                                      rows: [to(*c), to(*b), to(*e)], given: (0..9).map(|i| (i / 3, i % 3, [*c, *b, *e][i % 3])).filter(|g| given(g.2)).collect() });
                 }
                 Dev::Diode { a, b, nvt, j, .. } => {
@@ -329,6 +383,7 @@ impl<const W: usize> Bank<W> {
                     diodes.push(DiodeV { a: *a, b: *b, nvt: *nvt, j: *j, is: of(false), knee: of(true), rows: [to(*a), to(*b)], given: [given(*a), given(*b)] });
                 }
                 Dev::Opamp { p, m, x, k, j, .. } => opamps.push(OpampV { p: *p, m: *m, x: *x, k: *k, j: *j, row: to(*x), given: [given(*p), given(*m)] }),
+                Dev::Norton { n, j } => nortons.push(NortonV { n: *n, j: *j, rows: n.map(to), given: n.map(given) }),
                 Dev::Volts { node, f, line, j, .. } => sources.push(Source { f: f.clone(), line: empty(line), given: f.deps.iter().map(|n| given(*n)).collect(), to: Slopes::Volts { row: first.row[*node], j: j.clone() } }),
                 Dev::Amps { a, b, f, line, j } => sources.push(Source { f: f.clone(), line: empty(line), given: f.deps.iter().map(|n| given(*n)).collect(), to: Slopes::Amps { rows: [to(*a), to(*b)], j: j.clone() } }),
             }
@@ -343,10 +398,12 @@ impl<const W: usize> Bank<W> {
         let (n_lim, n_exp, n_cap) = (2 * bjts.len() + diodes.len(), 3 * bjts.len() + diodes.len(), caps.len());
         let (n_in, k_was) = (first.inputs.len(), first.defaults.clone());
         let z = List::<W>::new;
+        let n_amp = opamps.len();
+        flat.out = std::array::from_fn(|_| vec![0.0; flat.is.len()]);
         let mut b = Bank {
-            v: z(nn), old: z(nn), t: z(nn), ic: z(n_cap), ic_t: z(n_cap), links, pots, caps, stray, edge, edge_stray, core, range, bjts, diodes, opamps, sources, lu, inv: z(n),
+            v: z(nn), old: z(nn), t: z(nn), ic: z(n_cap), ic_t: z(n_cap), links, pots, caps, stray, edge, edge_stray, core, range, bjts, flat, nortons, diodes, opamps, sources, lu, inv: z(n),
             knobs: vec![f64::NAN; k_was.len()], base: z(used + 1), jac: z(used + 1), f0: z(n + 1), f: z(n + 1), x: z(n), room: z(n), moved: z(n),
-            lim: z(n_lim), args: z(n_exp), exps: z(n_exp), scratch: vec![(V::ZERO, [V::ZERO; MAX_DEPS]); expr::STACK],
+            lim: z(n_lim), lim_amp: z(n_amp), args: z(n_exp), exps: z(n_exp), scratch: vec![(V::ZERO, [V::ZERO; MAX_DEPS]); expr::STACK],
             x_was: vec![0.0; W * n_in], x_now: vec![0.0; W * n_in], k_was, by_hand: [false; W], level: Level::best(), handed_over: 0, passes: 0, lane,
         };
         // so that a circuit without knobs gets its conductances too
@@ -403,7 +460,7 @@ impl<const W: usize> Bank<W> {
                     stamp(&[j[2], none, none, none], V::all(k.cc / h + k.gm / k.a0));
                     stamp(&[j[4], j[3], none, none], V::all(1.0 / 50.0));
                 }
-                Dev::Volts { .. } | Dev::Amps { .. } => {}
+                Dev::Norton { .. } | Dev::Volts { .. } | Dev::Amps { .. } => {}
             }
         }
         for d in &self.lane[0].devs {
@@ -484,9 +541,12 @@ impl<const W: usize> Bank<W> {
 
         let nb = self.bjts.len();
         let least = |a: f64, b: f64| if a < b { a } else { b };
-        for (q, l) in self.bjts.iter().zip(self.lim.chunks_exact_mut(2)) {
-            l[0] = ((v[q.b] - v[q.e]) * q.sign).with(q.knee, least);
-            l[1] = ((v[q.b] - v[q.c]) * q.sign).with(q.knee, least);
+        for (o, last) in self.opamps.iter().zip(&mut self.lim_amp) {
+            *last = (v[o.p] - v[o.m]) * (o.k.gm / o.k.imax);
+        }
+        for (i, q) in self.bjts.iter().enumerate() {
+            self.lim[i] = ((v[q.b] - v[q.e]) * q.sign).with(q.knee, least);
+            self.lim[nb + i] = ((v[q.b] - v[q.c]) * q.sign).with(q.knee, least);
         }
         for (d, l) in self.diodes.iter().zip(&mut self.lim[2 * nb..]) {
             *l = (v[d.a] - v[d.b]).with(d.knee, least);
@@ -502,10 +562,14 @@ impl<const W: usize> Bank<W> {
             self.passes += 1;
             let v = &self.t;
             let mut held = [false; W];
-            for ((q, l), a) in self.bjts.iter().zip(self.lim.chunks_exact_mut(2)).zip(self.args.chunks_exact_mut(3)) {
-                limit_v(&mut l[0], (v[q.b] - v[q.e]) * q.sign, VT, &q.knee, &open, &mut held);
-                limit_v(&mut l[1], (v[q.b] - v[q.c]) * q.sign, VT, &q.knee, &open, &mut held);
-                (a[0], a[1], a[2]) = (l[0] * (1.0 / VT), l[1] * (1.0 / VT), l[0] * (1.0 / (q.m.ne * VT)));
+            {
+                let ((be, rest), (a, b)) = (self.lim.split_at_mut(nb), self.args.split_at_mut(nb));
+                let (b, c) = b.split_at_mut(nb);
+                for ((((q, be), bc), a), (b, c)) in self.bjts.iter().zip(be).zip(&mut rest[..nb]).zip(a).zip(b.iter_mut().zip(c)) {
+                    limit_v(be, (v[q.b] - v[q.e]) * q.sign, VT, &q.knee, &open, &mut held);
+                    limit_v(bc, (v[q.b] - v[q.c]) * q.sign, VT, &q.knee, &open, &mut held);
+                    (*a, *b, *c) = (*be * (1.0 / VT), *bc * (1.0 / VT), *be * q.leak);
+                }
             }
             for ((d, l), a) in self.diodes.iter().zip(&mut self.lim[2 * nb..]).zip(&mut self.args[3 * nb..]) {
                 limit_v(l, v[d.a] - v[d.b], d.nvt, &d.knee, &open, &mut held);
@@ -524,23 +588,12 @@ impl<const W: usize> Bank<W> {
             let (f, jac) = (&mut self.f, &mut self.jac);
             f.copy_from_slice(&self.f0);
             jac[tail..].copy_from_slice(&self.base[tail..]);
-            // Curved parts: their slopes, and the current their straight stand-in would carry at 0 V. As `Bjt::currents`.
-            for ((q, l), x) in self.bjts.iter().zip(self.lim.chunks_exact(2)).zip(self.exps.chunks_exact(3)) {
-                let (vbe, vbc, m) = (l[0], l[1], &q.m);
-                let (fi, fg) = (q.is * (x[0] - 1.0) + vbe * GMIN, q.is * x[0] * (1.0 / VT) + GMIN);
-                let (ri, rg) = (q.is * (x[1] - 1.0) + vbc * GMIN, q.is * x[1] * (1.0 / VT) + GMIN);
-                let (li, lg) = ((x[2] - 1.0) * m.ise, x[2] * (m.ise / (m.ne * VT)));
-                let q1 = (-(vbc * (1.0 / m.vaf)) + 1.0).map(|x| 1.0 / x);
-                let root = (fi * (4.0 / m.ikf) + 1.0).map(|x| if x > 1e-12 { x } else { 1e-12 }.sqrt());
-                let qb = q1 * (root + 1.0) * 0.5;
-                let (qb_be, qb_bc) = (q1 * fg / (root * m.ikf), q1 * qb * (1.0 / m.vaf));
-                let per = qb.map(|x| 1.0 / x);
-                let it = (fi - ri) * per;
-                let (gce, gcc) = ((fg - it * qb_be) * per, (-rg - it * qb_bc) * per - rg * (1.0 / m.br));
-                let (gbe, gbc) = (fg * q.gain, rg * (1.0 / m.br));
-                let gbe = gbe + lg;
-                let ic = (it - ri * (1.0 / m.br) - gce * vbe - gcc * vbc) * q.sign;
-                let ib = (fi * q.gain + li + ri * (1.0 / m.br) - gbe * vbe - gbc * vbc) * q.sign;
+            // Curved parts: their slopes, and the current their straight stand-in would carry at 0 V.
+            self.flat.work_out(flat(&mut self.lim), flat(&mut self.exps));
+            let [ic, ib, gce, gcc, gbe, gbc] = &self.flat.out;
+            for (n, q) in self.bjts.iter().enumerate() {
+                let at = |list: &[f64]| V::<W>(std::array::from_fn(|l| list[n * W + l]));
+                let (ic, ib, gce, gcc, gbe, gbc) = (at(ic), at(ib), at(gce), at(gcc), at(gbe), at(gbc));
                 f[q.rows[0]] -= ic;
                 f[q.rows[1]] -= ib;
                 f[q.rows[2]] += ic + ib;
@@ -571,11 +624,20 @@ impl<const W: usize> Bank<W> {
                 jac[d.j[2]] -= g;
                 jac[d.j[3]] += g;
             }
-            for o in &self.opamps {
-                let (k, x) = (&o.k, v[o.x]);
-                let t = tanh_v((v[o.p] - v[o.m]) * (k.gm / k.imax));
+            for (o, last) in self.opamps.iter().zip(&mut self.lim_amp) {
+                let k = &o.k;
+                let u = (v[o.p] - v[o.m]) * (k.gm / k.imax);
+                let (mut at, mut stop) = (*last, V::<W>::ZERO);
+                for l in 0..W {
+                    (at.0[l], stop.0[l]) = aim(k, h, k.cc / h * self.v[o.x].0[l], last.0[l], if open[l] { u.0[l] } else { last.0[l] });
+                }
+                *last = at;
+                for l in 0..W {
+                    held[l] |= at.0[l] != u.0[l];
+                }
+                let t = tanh_v(at);
                 let g = (-(t * t) + 1.0) * k.gm;
-                let mut i = t * k.imax;
+                let mut i = t * k.imax + g * ((v[o.p] - v[o.m]) - at * (k.imax / k.gm));
                 if !o.given[0] {
                     i -= g * v[o.p];
                 }
@@ -583,10 +645,23 @@ impl<const W: usize> Bank<W> {
                     i += g * v[o.m];
                 }
                 // the clamp: 100 ohm from +-`clip` on
-                f[o.row] += i + x.map(|x| if x > k.clip { 1e-2 * k.clip } else if x < -k.clip { -1e-2 * k.clip } else { 0.0 });
+                f[o.row] += i + stop * (1e-2 * k.clip);
                 jac[o.j[0]] -= g;
                 jac[o.j[1]] += g;
-                jac[o.j[2]] += x.map(|x| if x.abs() > k.clip { 1e-2 } else { 0.0 });
+                jac[o.j[2]] += stop.map(|s| 1e-2 * s.abs());
+            }
+            for q in &self.nortons {
+                for l in 0..W {
+                    let u = q.n.map(|n| v[n].0[l]);
+                    let (mut i, g) = norton(u);
+                    for ((r, c), g) in NORTON.iter().zip(g) {
+                        if !q.given[*c] {
+                            i[*r] -= g * u[*c];
+                        }
+                    }
+                    q.rows.iter().zip(i).for_each(|(r, i)| f[*r].0[l] -= i);
+                    q.j.iter().zip(g).for_each(|(j, g)| jac[*j].0[l] += g);
+                }
             }
             for s in &self.sources {
                 let g = match &s.line {
@@ -632,8 +707,9 @@ impl<const W: usize> Bank<W> {
                 big = big.with(a, |b, a| if a <= b { b } else { a }); // not a number: caught below
                 let before = *moved;
                 let half = before.map(|b| 0.5 * b.abs());
-                let turned = (d * before).with(a - half, |s, over| if (s < 0.0) & (over > 0.0) { 1.0 } else { 0.0 });
-                let wider = room.map(|r| if 2.0 * r < reach { 2.0 * r } else { reach });
+                let free = reach == f64::INFINITY;
+                let turned = (d * before).with(a - half, |s, over| if !free & (s < 0.0) & (over > 0.0) { 1.0 } else { 0.0 });
+                let wider = room.map(|r| if 4.0 * r < reach { 4.0 * r } else { reach });
                 let rm = V(std::array::from_fn(|l| if turned.0[l] > 0.0 { half.0[l] } else { wider.0[l] }));
                 let m = d.with(rm, |d, r| if d > r { r } else { d }).with(rm, |d, r| if d < -r { -r } else { d });
                 let to = (v[n] + m).map(|x| if x < low { low } else { x }).map(|x| if x > high { high } else { x });
@@ -710,7 +786,7 @@ impl<const W: usize> Voices for Bank<W> {
             self.hand(l);
             self.handed_over += 1;
             let c = &mut self.lane[l];
-            c.sample(&inputs[l * n_in..][..n_in], knobs);
+            c.sample_in_slices(&inputs[l * n_in..][..n_in], knobs); // in one go it would fail the same way again
             self.t.iter_mut().zip(&c.t.v).for_each(|(a, b)| a.0[l] = *b);
             self.ic_t.iter_mut().zip(&c.t.ic).for_each(|(a, b)| a.0[l] = *b);
         }

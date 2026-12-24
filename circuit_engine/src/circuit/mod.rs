@@ -140,7 +140,9 @@ enum Dev {
     Diode { a: usize, b: usize, is: f64, nvt: f64, knee: f64, lim: usize, j: [usize; 4] },
     /// x = the compensation node inside: tanh input stage into cc, clamp at +-`clip`, 50 ohm output. That node is far faster than a
     /// sample, so it always steps with backward Euler: the trapezoid rule would ring on the clamp.
-    Opamp { p: usize, m: usize, o: usize, x: usize, k: Opamp, j: [usize; 5] },
+    Opamp { p: usize, m: usize, o: usize, x: usize, k: Opamp, lim: usize, j: [usize; 5] },
+    /// The supply side of an LM3900, see `norton`. Nodes: inner node, output, supply, ground.
+    Norton { n: [usize; 4], j: [usize; NORTON.len()] },
     Volts { node: usize, f: Expr, line: Option<Line>, jn: usize, j: Vec<usize> },
     Amps { a: usize, b: usize, f: Expr, line: Option<Line>, j: Vec<(usize, usize)> },
 }
@@ -301,7 +303,8 @@ impl Circuit {
                     want(3)?;
                     names.push(format!("{}.x", p.id));
                     known.push(false);
-                    Dev::Opamp { p: n[0], m: n[1], o: n[2], x: names.len() - 1, k: models::opamp(&text).ok_or_else(unknown)?, j: [0; 5] }
+                    n_lim += 1;
+                    Dev::Opamp { p: n[0], m: n[1], o: n[2], x: names.len() - 1, k: models::opamp(&text).ok_or_else(unknown)?, lim: n_lim - 1, j: [0; 5] }
                 }
                 "norton" => {
                     want(5)?;
@@ -312,23 +315,19 @@ impl Circuit {
                     known.push(false);
                     let x = names.len() - 1;
                     let [plus, minus, out, top, ground] = n[..] else { unreachable!() };
-                    let source = |a: usize, b: usize, text: &str| {
-                        let f = Expr::parse(text, &|s| [("x", x), ("o", out), ("top", top), ("ground", ground)].iter().find(|w| w.0 == s).map(|w| Name::Node(w.1)))?;
-                        Ok::<_, String>(Dev::Amps { a, b, f, line: None, j: vec![] })
-                    };
                     let mut npn = |c, b, e, model: &str| {
                         n_lim += 3;
                         let m = models::bjt(model).unwrap();
                         Dev::Bjt { c, b, e, m: Bjt { knee: knee(VT, m.is), ..m }, sign: 1.0, lim: n_lim - 3, j: [0; 9] }
                     };
-                    // output follower: pulls up hard, pulls down with 1.3 mA; nothing without a supply. Then a current mirror from in+, which takes its current
-                    // away from in-, the gain transistor on in-, and its 4 uA load, which gives up 0.8 V below the supply.
-                    let inside = [source(top, out, "1.3m*(exp(min(x-o,0)/0.05)+max(x-o,0)/0.05)*tanh(max(top-o,0)/0.2)")?, source(out, ground, "1.3m*tanh((o-ground)/0.1)")?, npn(plus, plus, ground, "LM3900"), npn(minus, plus, ground, "LM3900"), npn(x, minus, ground, "LM3900 gain")];
+                    // output and load (the first one listed is the part's current in the window), then a current mirror from in+, which takes its
+                    // current away from in-, and the gain transistor on in-
+                    let inside = [Dev::Norton { n: [x, out, top, ground], j: [0; NORTON.len()] }, npn(plus, plus, ground, "LM3900"), npn(minus, plus, ground, "LM3900")];
                     for d in inside {
                         devs.push(d);
                         refs.push(p.id.clone());
                     }
-                    source(top, x, "4u*tanh((top-0.8-x)/0.2)")?
+                    npn(x, minus, ground, "LM3900 gain")
                 }
                 "volts" => Dev::Volts { node: n[0], f: formula(p, &names)?, line: None, jn: 0, j: vec![] },
                 "amps" | "switch" => { want(2)?; Dev::Amps { a: n[0], b: n[1], f: formula(p, &names)?, line: None, j: vec![] } }
@@ -381,14 +380,19 @@ impl Circuit {
             _ => false,
         });
         let defaults: Vec<f64> = spec.knobs.iter().map(|k| k.default).collect();
-        let reach = unknown.iter().map(|n| if held[*n] { f64::INFINITY } else if on_junction(*n) && !names[*n].ends_with(".x") { 2.0 } else { 24.0 }).collect();
+        // Nodes that touch only straight parts and op-amps go where the equations say: the op-amps' own guard (`aim`) is enough, and holding
+        // back an amplifier's input but not its output would send it round in circles.
+        let bent = |n: usize| devs.iter().any(|d| match d {
+            Dev::Bjt { c, b, e, .. } => [*c, *b, *e].contains(&n),
+            Dev::Diode { a, b, .. } => [*a, *b].contains(&n),
+            Dev::Norton { n: on, .. } => on.contains(&n),
+            Dev::Volts { node, f, .. } => *node == n || f.deps.contains(&n),
+            Dev::Amps { a, b, f, .. } => [*a, *b].contains(&n) || f.deps.contains(&n),
+            _ => false,
+        });
+        let reach = unknown.iter().map(|n| if held[*n] || !bent(*n) { f64::INFINITY } else if on_junction(*n) && !names[*n].ends_with(".x") { 2.0 } else { 24.0 }).collect();
         // What an amplifier's inner node can reach. A pass that aims past it would only have to come back.
         let mut range = vec![(f64::NEG_INFINITY, f64::INFINITY); n];
-        for d in &devs {
-            if let Dev::Opamp { x, k, .. } = d {
-                range[row[*x]] = (-k.clip - 1.0, k.clip + 1.0);
-            }
-        }
         for p in spec.parts.iter().filter(|p| p.kind == "norton") {
             let supply = |n: &str| fixed.iter().find(|f| names[f.0] == n).filter(|f| f.1.deps.is_empty()).map(|f| f.1.eval(&[], &defaults).0).or(if n == "0" { Some(0.0) } else { None });
             let x = names.iter().position(|n| *n == format!("{}.x", p.id)).unwrap();
@@ -432,6 +436,7 @@ impl Circuit {
                     (0..9).for_each(|i| j[i] = s(k[i / 3], k[i % 3]));
                 }
                 Dev::Opamp { p, m, o, x, j, .. } => *j = [s(*x, *p), s(*x, *m), s(*x, *x), s(*o, *x), s(*o, *o)],
+                Dev::Norton { n, j } => *j = NORTON.map(|(r, c)| s(n[r], n[c])),
                 Dev::Volts { node, f, jn, j, .. } => {
                     *jn = s(*node, *node);
                     *j = f.deps.iter().map(|d| s(*node, *d)).collect();
@@ -447,6 +452,7 @@ impl Circuit {
                     Dev::Pot { a, w, b, j, .. } => (0..8).for_each(|i| drop([*a, *a, *w, *w, *w, *w, *b, *b][i], &mut j[i])),
                     Dev::Bjt { c, b, e, j, .. } => (0..9).for_each(|i| drop([*c, *b, *e][i / 3], &mut j[i])),
                     Dev::Opamp { o, x, j, .. } => (0..5).for_each(|i| drop([*x, *x, *x, *o, *o][i], &mut j[i])),
+                    Dev::Norton { n, j } => j.iter_mut().zip(NORTON).for_each(|(j, (r, _))| drop(n[r], j)),
                     Dev::Amps { a, b, j, .. } => j.iter_mut().for_each(|j| {
                         drop(*a, &mut j.0);
                         drop(*b, &mut j.1);
@@ -499,6 +505,7 @@ impl Circuit {
                 Dev::Pot { j, .. } => mark(j, false),
                 Dev::Diode { j, .. } => mark(j, true),
                 Dev::Bjt { j, .. } => mark(j, true),
+                Dev::Norton { j, .. } => mark(j, true),
                 Dev::Opamp { j, .. } => {
                     mark(&j[..3], true);
                     mark(&j[3..], false);
@@ -549,6 +556,7 @@ impl Circuit {
                     self.lim[lim + 1] = (sign * (self.t.v[*b] - self.t.v[*c])).min(m.knee);
                 }
                 Dev::Diode { a, b, lim, knee, .. } => self.lim[*lim] = (self.t.v[*a] - self.t.v[*b]).min(*knee),
+                Dev::Opamp { p, m, k, lim, .. } => self.lim[*lim] = (self.t.v[*p] - self.t.v[*m]) * k.gm / k.imax,
                 _ => {}
             }
         }
@@ -571,10 +579,10 @@ impl Circuit {
             // forth over the bend of a curve gets half the room each time it turns round.
             for (i, n) in self.unknown.iter().enumerate() {
                 let (d, before, room) = (self.dx[i], self.moved[i], &mut self.room[i]);
-                if d * before < 0.0 && d.abs() > 0.5 * before.abs() {
+                if self.reach[i] < f64::INFINITY && d * before < 0.0 && d.abs() > 0.5 * before.abs() {
                     *room = 0.5 * before.abs();
                 } else {
-                    *room = (2.0 * *room).min(self.reach[i]);
+                    *room = (4.0 * *room).min(self.reach[i]);
                 }
                 let (v, (low, high)) = (&mut self.t.v[*n], self.range[i]);
                 self.moved[i] = (*v + d.clamp(-*room, *room)).max(low).min(high) - *v;
@@ -601,9 +609,11 @@ impl Circuit {
     /// does; those slices use backward Euler, which cannot ring.
     fn sample(&mut self, inputs: &[f64], knobs: &[f64]) {
         self.advance(inputs, knobs);
-        if self.ok {
-            return;
+        if !self.ok {
+            self.sample_in_slices(inputs, knobs);
         }
+    }
+    fn sample_in_slices(&mut self, inputs: &[f64], knobs: &[f64]) {
         let whole = self.h;
         self.hold.v.copy_from_slice(&self.s.v);
         self.hold.ic.copy_from_slice(&self.s.ic);
@@ -705,7 +715,7 @@ impl Circuit {
                     stamp(&[j[2], none, none, none], k.cc / h + k.gm / k.a0);
                     stamp(&[j[4], j[3], none, none], 1.0 / 50.0);
                 }
-                Dev::Volts { .. } | Dev::Amps { .. } => {}
+                Dev::Norton { .. } | Dev::Volts { .. } | Dev::Amps { .. } => {}
             }
         }
         for d in &self.devs {
@@ -808,15 +818,25 @@ impl Circuit {
                     jac[j[2]] -= g;
                     jac[j[3]] += g;
                 }
-                Dev::Opamp { p, m, o, x, k, j, .. } => {
-                    let t = (k.gm * (v[*p] - v[*m]) / k.imax).tanh();
+                Dev::Opamp { p, m, o, x, k, lim, j } => {
+                    let u = k.gm * (v[*p] - v[*m]) / k.imax;
+                    let (at, stop) = aim(k, h, k.cc / h * was[*x], self.lim[*lim], u);
+                    self.lim[*lim] = at;
+                    limited |= at != u;
+                    let t = curve(at);
                     let g = k.gm * (1.0 - t * t);
-                    let over = (v[*x] - k.clip).max(0.0) + (v[*x] + k.clip).min(0.0);
+                    let t = t + (1.0 - t * t) * (u - at);
+                    let over = if stop != 0.0 { v[*x] - stop * k.clip } else { 0.0 };
                     f[r(*x)] += (k.cc / h + k.gm / k.a0) * v[*x] - k.imax * t + 1e-2 * over;
                     jac[j[0]] -= g;
                     jac[j[1]] += g;
-                    jac[j[2]] += if over != 0.0 { 1e-2 } else { 0.0 };
+                    jac[j[2]] += if stop != 0.0 { 1e-2 } else { 0.0 };
                     f[r(*o)] += (v[*o] - v[*x]) / 50.0;
+                }
+                Dev::Norton { n, j } => {
+                    let (i, g) = norton(n.map(|n| v[n]));
+                    n.iter().zip(i).for_each(|(n, i)| f[r(*n)] += i);
+                    j.iter().zip(g).for_each(|(j, g)| jac[*j] += g);
                 }
                 Dev::Amps { a, b, f: e, line: Some(l), j } => {
                     flow(f, r(*a), r(*b), straight(e, l, v));
@@ -868,6 +888,7 @@ impl Circuit {
             }
             Dev::Diode { a, b, is, nvt, .. } => Some(is * (((v[*a] - v[*b]) / nvt).exp() - 1.0)),
             Dev::Opamp { o, x, .. } => Some((v[*x] - v[*o]) / 50.0),
+            Dev::Norton { n, .. } => Some(-norton(n.map(|n| v[n])).0[1]), // out of the output pin
             Dev::Amps { f, .. } => Some(f.eval(v, knobs).0),
             Dev::Cap { .. } | Dev::Volts { .. } => None,
         };
@@ -880,6 +901,32 @@ impl Circuit {
     pub fn size(&self) -> (usize, usize) {
         (self.unknown.len(), self.lu.as_ref().map_or(0, |l| l.cost()))
     }
+}
+
+/// Entries of `norton`'s slopes: (node whose balance, node whose voltage).
+const NORTON: [(usize, usize); 11] = [(0, 0), (0, 2), (1, 0), (1, 1), (1, 2), (1, 3), (2, 0), (2, 1), (2, 2), (3, 1), (3, 3)];
+/// Currents leaving the four nodes, and their slopes. A 4 uA load from the supply to the inner node, which gives up 0.8 V below the
+/// supply; an output that follows the inner node, pulls up hard and pulls down with 1.3 mA. Nothing flows without a supply.
+#[inline(always)]
+fn norton([x, o, top, ground]: [f64; 4]) -> ([f64; 4], [f64; NORTON.len()]) {
+    #[inline(always)]
+    fn tanh(x: f64) -> (f64, f64) {
+        let e = exp_one(2.0 * if x > 20.0 { 20.0 } else if x < -20.0 { -20.0 } else { x });
+        let t = (e - 1.0) / (e + 1.0);
+        (t, 1.0 - t * t)
+    }
+    let (load, dl) = tanh((top - 0.8 - x) / 0.2);
+    let (load, dl) = (4e-6 * load, 4e-6 / 0.2 * dl);
+    let u = (x - o) / 0.05;
+    let e = exp_one(if u < 0.0 { u } else { 0.0 });
+    let (y, dy) = (1.3e-3 * (e + if u > 0.0 { u } else { 0.0 }), 1.3e-3 / 0.05 * if u > 0.0 { 1.0 } else { e });
+    let left = if top > o { top - o } else { 0.0 };
+    let (s, ds) = tanh(left / 0.2);
+    let ds = if top > o { ds / 0.2 } else { 0.0 };
+    let (up, ux, uo, ut) = (y * s, dy * s, -dy * s - y * ds, y * ds);
+    let (down, dd) = tanh((o - ground) / 0.1);
+    let (down, dd) = (1.3e-3 * down, 1.3e-3 / 0.1 * dd);
+    ([-load, down - up, load + up, -down], [dl, -dl, -ux, dd - uo, -ut, -dd, ux - dl, uo, dl + ut, -dd, dd])
 }
 
 /// e^x for a whole list, written so that the compiler can do several at once. Relative error below 1e-14 for |x| < 700.
@@ -941,6 +988,42 @@ fn limit(last: &mut f64, new: f64, vt: f64, crit: f64) -> bool {
     }
     *last = v;
     (v - new).abs() > 1e-9
+}
+
+/// The same for an op-amp. Within one sample its inner node is a fixed curve of its input voltage: a steep ramp between two flat stops.
+/// Seen from one stop the solution seems to lie far beyond the other, and back again, for ever; so stop on the ramp on the way.
+/// Voltages in units of the input stage's linear range. `keep` = what the inner node still holds of the sample before.
+/// Returns where to put the straight stand-in, and which stop holds the inner node there: -1, 0 or 1.
+#[inline(always)]
+fn aim(k: &Opamp, h: f64, keep: f64, last: f64, new: f64) -> (f64, f64) {
+    let most = k.clip * (k.cc / h + k.gm / k.a0);
+    let stop = |u: f64| {
+        let i = k.imax * curve(u) + keep;
+        (i > most) as i32 as f64 - (i < -most) as i32 as f64
+    };
+    // the input voltage at which the inner node gets the current `i`, as far as the input stage can give it
+    let input = |i: f64| {
+        let t = (i / k.imax).clamp(-0.96, 0.96);
+        0.5 * ((1.0 + t) / (1.0 - t)).ln()
+    };
+    let new = if last.abs() < 2.0 && new.abs() > 2.0 { 2.0 * new.signum() } else { new };
+    let (from, to) = (stop(last), stop(new));
+    if from * to < 0.0 {
+        return (input(-keep), 0.0);
+    }
+    if from == 0.0 && to != 0.0 {
+        // look at the corner first: the ramp is not quite straight, and may have overshot it
+        let corner = input(to * most - keep);
+        if (last - corner).abs() > 1e-9 && (new - last) * (corner - last) > 0.0 {
+            return (corner, 0.0);
+        }
+    }
+    (new, to)
+}
+#[inline(always)]
+fn curve(u: f64) -> f64 {
+    let e = exp_one(2.0 * if u > 20.0 { 20.0 } else if u < -20.0 { -20.0 } else { u });
+    (e - 1.0) / (e + 1.0)
 }
 
 impl Bjt {
