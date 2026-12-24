@@ -493,7 +493,7 @@ impl<const W: usize> Bank<W> {
             (nb_, nr_) = (nb_ + nb as usize, nr_ + nr as usize);
         }
         let mut last = C(1.0);
-        for i in inv.iter().rev().take(crate::circuit::lu::LAST) {
+        for i in inv.iter().rev().take(lu.watch) {
             last = t.mul(&last, i);
         }
         t.put("per_last", 0, &last);

@@ -126,27 +126,65 @@ fn starting_over_gives_the_same_sound() {
 #[test]
 fn every_voice_is_tuned_like_a_real_unit() {
     use circuit_engine::circuit::Spread;
-    let s = blocks::spec("digisound80").unwrap();
-    let k: Vec<f64> = s.knobs.iter().map(|k| k.default).collect();
-    let spread = Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: 1 };
-    // with a part of one's own in it too: the voices have to agree with each other, also where that puts them out of tune
-    for bom in [vec![], vec![("C7".to_string(), "1n".to_string())]] {
-        let bom: std::collections::BTreeMap<_, _> = bom.into_iter().collect();
-        let begun = std::time::Instant::now();
-        let mut voices: Vec<Circuit> = (0..8).map(|v| Circuit::build_voice(&s, &bom, "osc", v, &spread).unwrap()).collect();
-        println!("8 voices built in {:.0} ms", begun.elapsed().as_secs_f64() * 1e3);
-        let mut plain = Circuit::build(&s, &bom).unwrap();
-        let sr = 96e3;
-        let pitch = |c: &mut Circuit, volts: f64| {
-            c.prepare(sr);
-            let y: Vec<[f64; 3]> = (0..(0.5 * sr) as usize).map(|_| { let mut o = [0.0; 3]; c.eval(&[volts, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], &k, &mut o); c.commit(); o }).skip((0.3 * sr) as usize).collect();
-            1200.0 * hz(&y, sr).log2()
-        };
-        for volts in [1.0, 4.0, 6.0] {
-            let want = pitch(&mut plain, volts);
-            let off: Vec<f64> = voices.iter_mut().map(|c| pitch(c, volts) - want).collect();
-            println!("{volts} V: {off:+.1?} cents");
-            assert!(off.iter().all(|o| o.abs() < 2.0), "{volts} V: {off:+.1?} cents");
+    for (kind, part, value) in [("digisound80", "C7", "1n"), ("vco555", "C4", "1n")] {
+        let s = blocks::spec(kind).unwrap();
+        let k: Vec<f64> = s.knobs.iter().map(|k| k.default).collect();
+        let spread = Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: 1 };
+        // with a part of one's own in it too: the voices have to agree with each other, also where that puts them out of tune
+        for bom in [vec![], vec![(part.to_string(), value.to_string())]] {
+            let bom: std::collections::BTreeMap<_, _> = bom.into_iter().collect();
+            let begun = std::time::Instant::now();
+            let mut voices: Vec<Circuit> = (0..8).map(|v| Circuit::build_voice(&s, &bom, "osc", v, &spread).unwrap()).collect();
+            println!("8 voices built in {:.0} ms", begun.elapsed().as_secs_f64() * 1e3);
+            let mut plain = Circuit::build(&s, &bom).unwrap();
+            let sr = 96e3;
+            let pitch = |c: &mut Circuit, volts: f64| {
+                c.prepare(sr);
+                let x = [volts, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+                let y: Vec<[f64; 3]> = (0..(0.5 * sr) as usize).map(|_| { let mut o = [0.0; 4]; c.eval(&x[..s.inputs.len()], &k, &mut o[..s.outputs.len()]); c.commit(); [o[0], o[1], o[2]] }).skip((0.3 * sr) as usize).collect();
+                1200.0 * hz(&y, sr).log2()
+            };
+            for volts in [1.0, 4.0, 6.0] {
+                let want = pitch(&mut plain, volts);
+                let off: Vec<f64> = voices.iter_mut().map(|c| pitch(c, volts) - want).collect();
+                println!("{kind} {volts} V: {off:+.1?} cents");
+                assert!(off.iter().all(|o| o.abs() < 2.0), "{volts} V: {off:+.1?} cents");
+            }
         }
     }
+}
+
+/// The VCO-555's timer has two states and falls from one into the other; a solver that misses the fall stands still for ever.
+#[test]
+fn the_555_never_stops() {
+    use circuit_engine::circuit::Spread;
+    let s = blocks::spec("vco555").unwrap();
+    let k0: Vec<f64> = s.knobs.iter().map(|k| k.default).collect();
+    std::thread::scope(|t| for j in 0..8u32 {
+        let (s, k0) = (&s, &k0);
+        t.spawn(move || {
+            let mut seed = j as u64 * 7919 + 13;
+            let mut rnd = |a: f64, b: f64| { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); a + (b - a) * (seed >> 33) as f64 / (1u64 << 31) as f64 };
+            for unit in 0..12 {
+                let mut c = Circuit::build_voice(s, &Default::default(), "b", unit, &Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: j }).unwrap();
+                let sr = [96e3, 192e3, 384e3][unit % 3];
+                c.prepare(sr);
+                let k: Vec<f64> = k0.iter().enumerate().map(|(i, k)| if i > 0 && rnd(0.0, 1.0) < 0.3 { rnd(0.0, 1.0) } else { *k }).collect();
+                let (volts, sync, lfo) = (rnd(-1.0, 7.0), [0.0, 5.0][(rnd(0.0, 1.0) < 0.4) as usize], [0.0, 3.0][(rnd(0.0, 1.0) < 0.4) as usize]);
+                let (fs, fl) = (rnd(50.0, 2000.0), rnd(0.5, 300.0));
+                let (mut o, mut turns, mut was, mut up) = ([0.0; 4], 0, 0.0, false);
+                for i in 0..(0.1 * sr) as usize {
+                    let t = i as f64 / sr;
+                    c.eval(&[volts, 0.0, lfo * (6.28 * fl * t).sin(), if (t * fs).fract() < 0.5 { sync } else { 0.0 }, 0.0], &k, &mut o);
+                    c.commit();
+                    // not where it crosses zero: fast sync keeps it near the bottom
+                    if (o[1] - was).abs() > 1e-6 && (o[1] > was) != up {
+                        (turns, up) = (turns + 1, !up);
+                    }
+                    was = o[1];
+                }
+                assert!(c.failures() == 0 && turns >= 3, "{turns} turns, {} unsolved: seed {j} unit {unit} at {sr}, {volts} V, sync {sync} {fs}, lin FM {lfo} {fl}, {k:?}", c.failures());
+            }
+        });
+    });
 }

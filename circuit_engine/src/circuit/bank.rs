@@ -783,7 +783,7 @@ impl<const W: usize> Bank<W> {
                 break;
             }
         }
-        self.per_last = self.inv[self.lu.n.saturating_sub(lu::LAST)..].iter().fold(V::all(1.0), |d, i| d * *i);
+        self.per_last = self.inv[self.lu.n.saturating_sub(self.lu.watch)..].iter().fold(V::all(1.0), |d, i| d * *i);
         // the other nodes follow from these
         let c = &self.lane[0];
         let v = &mut self.t;

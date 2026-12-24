@@ -1,0 +1,195 @@
+{
+ "type": "vco555",
+ "what": "VCO-555 oscillator, part by part: triangle core with a 555 timer, ramp, sine and pulse, sync and two kinds of FM. A design by Thomas Henry (c) 2011.",
+ "runs_alone": true,
+ "tips": "q",
+ "inputs": [
+  {
+   "id": "voct",
+   "signal": "cv"
+  },
+  {
+   "id": "fm",
+   "signal": "cv"
+  },
+  {
+   "id": "lin_fm",
+   "signal": "cv"
+  },
+  {
+   "id": "sync",
+   "signal": "audio"
+  },
+  {
+   "id": "pwm",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "ramp",
+   "signal": "audio"
+  },
+  {
+   "id": "tri",
+   "signal": "audio"
+  },
+  {
+   "id": "sine",
+   "signal": "audio"
+  },
+  {
+   "id": "pulse",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "coarse",
+   "min": 0,
+   "max": 1,
+   "default": 0.31277
+  },
+  {
+   "id": "fine",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "fm_amount",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  {
+   "id": "lin_amount",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  {
+   "id": "pulse_width",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "pwm_amount",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "scale",
+   "min": 0,
+   "max": 1,
+   "default": 0.512
+  },
+  {
+   "id": "high",
+   "min": 0,
+   "max": 1,
+   "default": 0.02
+  },
+  {
+   "id": "ramp_join",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "round",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "symmetry",
+   "min": 0,
+   "max": 1,
+   "default": 0.6
+  }
+ ],
+ "parts": [
+  {"ref": "R40", "kind": "pot", "value": "100k", "nodes": ["vp", "cw", "vn"], "role": "pitch, 24 octaves", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK", "knob": "coarse"},
+  {"ref": "R29", "kind": "res", "value": "100k", "nodes": ["cw", "es"], "role": "pitch", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R41", "kind": "pot", "value": "100k", "nodes": ["vp", "fw", "vn"], "role": "fine tuning", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK", "knob": "fine"},
+  {"ref": "R54", "kind": "res", "value": "3.3meg", "nodes": ["fw", "es"], "role": "fine tuning", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R39", "kind": "pot", "value": "100k", "nodes": ["fm", "xw", "0"], "role": "how much of the exponential FM", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK", "knob": "fm_amount"},
+  {"ref": "R28", "kind": "res", "value": "100k", "nodes": ["xw", "es"], "role": "exponential FM", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R30", "kind": "res", "value": "100k", "nodes": ["voct", "es"], "role": "1 V per octave", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "IC3a", "kind": "opamp", "value": "TL072", "nodes": ["0", "es", "eo"], "role": "adds up everything that moves the pitch", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R11", "kind": "res", "value": "2k", "nodes": ["es", "eo"], "role": "20 mV for every volt (a thermistor in the real one)", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R1", "kind": "pot", "value": "100", "nodes": ["eo", "bs", "r2"], "role": "1 V per octave", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK", "knob": "scale"},
+  {"ref": "R2", "kind": "res", "value": "390", "nodes": ["r2", "0"], "role": "1 V per octave", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK", "trim": "scale"},
+  {"ref": "C12", "kind": "cap", "value": "220n", "nodes": ["lin_fm", "l0"], "role": "linear FM", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R42", "kind": "pot", "value": "100k", "nodes": ["l0", "lw", "0"], "role": "how much of the linear FM", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK", "knob": "lin_amount"},
+  {"ref": "R48", "kind": "res", "value": "1meg", "nodes": ["lw", "ref"], "role": "linear FM", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R52", "kind": "res", "value": "1.5meg", "nodes": ["ref", "vn"], "role": "the reference current, 8 uA", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK", "trim": "pitch"},
+  {"ref": "Q2", "kind": "pnp", "value": "2N3906", "nodes": ["ref", "0", "ee"], "role": "keeps the reference current", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "Q3", "kind": "pnp", "value": "2N3906", "nodes": ["ctl", "bs", "ee"], "role": "turns volts into a current that doubles with every octave", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "IC3b", "kind": "opamp", "value": "TL072", "nodes": ["0", "ref", "ho"], "role": "holds Q2 at the reference current", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "C1", "kind": "cap", "value": "100p", "nodes": ["ref", "ho"], "role": "keeps the loop calm", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R23", "kind": "res", "value": "22k", "nodes": ["ho", "ee"], "role": "current for the pair", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "D1", "kind": "diode", "value": "1N4148", "nodes": ["ho", "hd"], "role": "high notes", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R36", "kind": "pot", "value": "100k", "nodes": ["hd", "hw", "0"], "role": "a little sharper at the top", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK", "knob": "high"},
+  {"ref": "R51", "kind": "res", "value": "1meg", "nodes": ["hw", "es"], "role": "high notes", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "IC2a", "kind": "ota", "value": "LM13700", "nodes": ["ip", "im", "v", "ctl", "vp", "vn"], "role": "charges C4 up or down with the pitch current", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK", "trim": "current"},
+  {"ref": "R14", "kind": "res", "value": "4.7k", "nodes": ["o", "ip"], "role": "up or down", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R7", "kind": "res", "value": "1.5k", "nodes": ["ip", "0"], "role": "up or down", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R16", "kind": "res", "value": "10k", "nodes": ["vp", "im"], "role": "the middle", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R6", "kind": "res", "value": "1.5k", "nodes": ["im", "0"], "role": "the middle", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "C4", "kind": "cap", "value": "2.2n", "nodes": ["v", "0"], "role": "its voltage is the triangle, 4 to 8 V", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK", "trim": "charge"},
+  {"ref": "IC3c", "kind": "opamp", "value": "TL072", "nodes": ["v", "tb", "tb"], "role": "reads C4 without loading it", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "IC1_q", "kind": "amps", "value": "1m*(q*(max(q,0-q)-2)-(0.5*vp-tb)/2-0.2*(12-vp)+10*min(max((0.8-rst)*5+0.5,0),1))", "nodes": ["q", "0"], "role": "timer: up or down", "source": "TLC555 data sheet behaviour as formulas", "status": "GENERIC"},
+  {"ref": "IC1_out", "kind": "amps", "value": "(o-vp*(0.5+0.5*tanh(8*q)))/50", "nodes": ["o", "0"], "role": "timer: output", "source": "TLC555 data sheet behaviour as formulas", "status": "GENERIC"},
+  {"ref": "IC1_dis", "kind": "amps", "value": "dis*(1n+(0.5-0.5*tanh(8*q))/10)", "nodes": ["dis", "0"], "role": "timer: discharge pin", "source": "TLC555 data sheet behaviour as formulas", "status": "GENERIC"},
+  {"ref": "C2", "kind": "cap", "value": "470p", "nodes": ["sync", "s1"], "role": "only the edge gets through", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R31", "kind": "res", "value": "100k", "nodes": ["s1", "sb"], "role": "sync", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "D2", "kind": "diode", "value": "1N4148", "nodes": ["0", "sb"], "role": "eats the falling edge", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "Q1", "kind": "npn", "value": "2N3904", "nodes": ["rst", "sb", "0"], "role": "sync: sends the triangle down", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R15", "kind": "res", "value": "4.7k", "nodes": ["vp", "rst"], "role": "sync", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R17", "kind": "res", "value": "10k", "nodes": ["vp", "tm"], "role": "moves the triangle to 0 V", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R21", "kind": "res", "value": "20k", "nodes": ["tm", "0"], "role": "moves the triangle to 0 V", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R22", "kind": "res", "value": "20k", "nodes": ["tm", "t8"], "role": "four times bigger", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "IC3d", "kind": "opamp", "value": "TL072", "nodes": ["tb", "tm", "t8"], "role": "triangle, 16 V", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R9", "kind": "res", "value": "2k", "nodes": ["t8", "tri"], "role": "triangle, half of it", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R10", "kind": "res", "value": "2k", "nodes": ["tri", "0"], "role": "triangle, half of it", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R32", "kind": "res", "value": "100k", "nodes": ["tb", "wm"], "role": "triangle, upside down", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R46", "kind": "res", "value": "150k", "nodes": ["vn", "wm"], "role": "moves it to 0 V", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R37", "kind": "pot", "value": "100k", "nodes": ["vp", "cn", "vn"], "role": "joins the two halves of the ramp", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK", "knob": "ramp_join"},
+  {"ref": "R49", "kind": "res", "value": "560k", "nodes": ["cn", "wm"], "role": "joins the two halves of the ramp", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R33", "kind": "res", "value": "137k", "nodes": ["wm", "w"], "role": "size of the ramp", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "IC4b", "kind": "opamp", "value": "TL072", "nodes": ["0", "wm", "w"], "role": "triangle, upside down", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R20", "kind": "res", "value": "10k", "nodes": ["dis", "w"], "role": "lets the timer pull this side to ground", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R19", "kind": "res", "value": "10k", "nodes": ["rm", "w"], "role": "ramp", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R18", "kind": "res", "value": "10k", "nodes": ["rm", "ro"], "role": "ramp", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "IC4a", "kind": "opamp", "value": "TL072", "nodes": ["dis", "rm", "ro"], "role": "ramp: passes one half, turns the other over", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R4", "kind": "res", "value": "1k", "nodes": ["ro", "ramp"], "role": "ramp output", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R34", "kind": "res", "value": "100k", "nodes": ["t8", "sm"], "role": "triangle, made very small", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R3", "kind": "res", "value": "390", "nodes": ["sm", "0"], "role": "triangle, made very small", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R38", "kind": "pot", "value": "100k", "nodes": ["vp", "sy", "vn"], "role": "both halves of the sine alike", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK", "knob": "symmetry"},
+  {"ref": "R50", "kind": "res", "value": "1meg", "nodes": ["sy", "sm"], "role": "symmetry", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "IC2b", "kind": "ota", "value": "LM13700", "nodes": ["0", "sm", "so", "sc", "vp", "vn"], "role": "bends the triangle into a sine", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R24", "kind": "pot", "value": "25k", "nodes": ["vp", "vp", "rr"], "role": "how round the sine is", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK", "knob": "round"},
+  {"ref": "R27", "kind": "res", "value": "22k", "nodes": ["rr", "sc"], "role": "how round the sine is", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R26", "kind": "res", "value": "39k", "nodes": ["t8", "so"], "role": "the triangle it takes away from", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R26b", "kind": "res", "value": "300k", "nodes": ["vp", "so"], "role": "makes up for the buffer's 1.3 V", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "IC2b_b1", "kind": "npn", "value": "LM13700", "nodes": ["vp", "so", "sd"], "role": "buffer inside the chip", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "IC2b_b2", "kind": "npn", "value": "LM13700", "nodes": ["vp", "sd", "sq"], "role": "buffer inside the chip", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R26c", "kind": "res", "value": "5.6k", "nodes": ["sq", "vn"], "role": "buffer", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "1k", "nodes": ["sq", "sine"], "role": "sine output", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R44", "kind": "pot", "value": "100k", "nodes": ["vp", "pw", "vn"], "role": "pulse width", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK", "knob": "pulse_width"},
+  {"ref": "R47", "kind": "res", "value": "190k", "nodes": ["pw", "pm"], "role": "pulse width", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R43", "kind": "pot", "value": "100k", "nodes": ["pwm", "pa", "0"], "role": "how much of the pulse width modulation", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK", "knob": "pwm_amount"},
+  {"ref": "R35", "kind": "res", "value": "100k", "nodes": ["pa", "pm"], "role": "pulse width modulation", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R45", "kind": "res", "value": "120k", "nodes": ["pm", "pc"], "role": "pulse width", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "IC4c", "kind": "opamp", "value": "TL072", "nodes": ["0", "pm", "pc"], "role": "where the triangle is cut", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R12", "kind": "res", "value": "2.2k", "nodes": ["t8", "pp"], "role": "pulse", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R53", "kind": "res", "value": "2.2meg", "nodes": ["pp", "po"], "role": "keeps the edges clean", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "IC4d", "kind": "opamp", "value": "TL072", "nodes": ["pp", "pc", "po"], "role": "compares the triangle with it", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R13", "kind": "res", "value": "2k", "nodes": ["po", "pulse"], "role": "pulse, made smaller", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "1.8k", "nodes": ["pulse", "0"], "role": "pulse, made smaller", "source": "VCO-555 by Thomas Henry (c) 2011, as shown by Eddy Bergman, build part 37, with the resistor changes for +-12 V", "status": "OK"}
+ ]
+}
