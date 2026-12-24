@@ -48,7 +48,7 @@ impl Window {
     }
     fn new() -> Window {
         let (player, tx) = Player::new();
-        let shared = Shared { sample_rate: 48e3f32.to_bits().into(), troubles: 0.into(), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone() };
+        let shared = Shared { sample_rate: 48e3f32.to_bits().into(), troubles: 0.into(), rendering: false.into(), rendered: 0.into(), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone() };
         let mut w = Window { ctx: egui::Context::default(), view: View::default(), p: PatcherParams::default(), shared, host: Host::default(), player,
                              time: 0.0, texture: (0, 0, vec![]), out: Default::default() };
         (0..3).for_each(|_| w.step(vec![]));
@@ -428,7 +428,7 @@ fn a_drawing_connects_exactly_what_the_parts_list_connects() {
 fn inside() -> Window {
     let mut w = Window::new();
     *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("TB-303")).unwrap();
-    let rig = Rig::build(&w.doc(), 48e3).unwrap();
+    let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
     w.player.install(Some(rig), 48e3);
     (0..3).for_each(|_| w.step(vec![]));
     w.click("open", 0);
@@ -516,7 +516,7 @@ fn part_values_can_be_changed_while_it_plays() {
 fn the_whole_board_opens_page_by_page() {
     let mut w = Window::new();
     *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.contains("whole")).unwrap();
-    let rig = Rig::build(&w.doc(), 48e3).unwrap();
+    let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
     w.player.install(Some(rig), 48e3);
     (0..3).for_each(|_| w.step(vec![]));
     w.click("open", 0);
@@ -535,4 +535,142 @@ fn the_whole_board_opens_page_by_page() {
     let c = circuit_engine::circuit::Circuit::build(&blocks::spec("tb303").unwrap(), &Default::default()).unwrap();
     let out = s.nodes[c.nodes().iter().position(|n| n == "out").unwrap()];
     assert!(out[1] - out[0] > 0.01, "{out:?}");
+}
+
+/// What one note does to the board: (envelope to 10 % s, attack s, release s, start and resting cutoff current, volume current,
+/// time for it to halve, kick length, output rms, share of the output above 800 Hz, resonance peak against the fundamental)
+struct Effect { decay: f64, attack: f64, release: f64, start: f64, rest: f64, volume: f64, half: f64, kick: f64, rms: f64, bass: f64, highs: f64, ring: f64, square: f64, wide: f64 }
+
+fn effect(change: &[(&str, f64)], accent: f64, long: bool, set: &[(&str, f64)]) -> Effect {
+    let mut spec = blocks::spec("tb303").unwrap();
+    let bom = change.iter().map(|(r, k)| (r.to_string(), format!("{:e}", k * circuit_engine::circuit::expr::value(&spec.parts.iter().find(|p| p.id == *r).unwrap().value).unwrap()))).collect();
+    for (k, v) in [("cutoff", 0.45), ("resonance", 0.6), ("env_mod", 0.5), ("decay", 0.4), ("accent", 0.7)].iter().chain(set) {
+        spec.knobs.iter_mut().find(|o| o.id == *k).unwrap().default = *v;
+    }
+    let mut c = circuit_engine::circuit::Circuit::build(&spec, &bom).unwrap();
+    use circuit_engine::block::Block;
+    let sr = 96e3;
+    c.prepare(sr);
+    c.reset();
+    let at = |n: &str| c.nodes().iter().position(|o| o == n).unwrap();
+    let [env, trig, e12, c11, abc, abc2, out, e19, sq] = ["env", "trig", "e12", "c11", "abc", "abc2", "out", "e19", "sq"].map(at);
+    let knobs: Vec<f64> = spec.knobs.iter().map(|k| k.default).collect();
+    let (on, off, end) = if long { (0.02, 9.0, 2.2) } else { (0.02, 0.5, 0.62) };
+    let mut rec: [Vec<f64>; 7] = Default::default(); // env, kick, cutoff current, volume current, out, filter out, square
+    let mut o = [0.0];
+    for n in 0..(end * sr) as usize {
+        let t = n as f64 / sr;
+        c.eval(&[10.0 * (t * 65.4).fract() - 5.0, if t > on && t < off { 5.0 } else { 0.0 }, accent], &knobs, &mut o);
+        c.commit();
+        let v = c.taps();
+        for (r, x) in rec.iter_mut().zip([v[env], v[trig], (v[e12] - v[c11]) / 2200.0, (v[abc] - v[abc2]) / 100.0, v[out], v[e19], v[sq]]) { r.push(x) }
+    }
+    let i = |t: f64| (t * sr) as usize;
+    let top = |v: &[f64]| v.iter().enumerate().fold((0, f64::MIN), |m, (n, x)| if *x > m.1 { (n, *x) } else { m });
+    let below = |v: &[f64], from: usize, x: f64| v[from..].iter().position(|y| *y < x).map_or(f64::NAN, |n| n as f64 / sr);
+    let part = |v: &[f64], f: f64| { // strength at one frequency over 20 whole periods
+        let s = &v[i(0.15)..i(0.15) + (20.0 * sr / 65.4) as usize];
+        let (a, b) = s.iter().enumerate().fold((0.0, 0.0), |m, (n, x)| { let p = std::f64::consts::TAU * f * n as f64 / sr; (m.0 + x * p.cos(), m.1 + x * p.sin()) });
+        (a * a + b * b).sqrt()
+    };
+    let [e, k, cut, vol, y, z, s] = &rec;
+    let (ei, ev) = top(e);
+    let (vi, vv) = top(&vol[..i(0.15)]);
+    let steady = &y[i(0.1)..i(0.4)];
+    let harmonics = |v: &[f64], from: usize, to: usize| (from..to).map(|h| part(v, 65.4 * h as f64).powi(2)).sum::<f64>().sqrt();
+    let (lo, hi) = s[i(0.3)..i(0.45)].iter().fold((f64::MAX, f64::MIN), |m, x| (m.0.min(*x), m.1.max(*x)));
+    Effect {
+        decay: below(e, ei, 0.1 * ev), attack: vol.iter().position(|x| *x > 0.9 * vv).unwrap() as f64 / sr - on, release: below(vol, i(off.min(end - 0.01)), 0.1 * vol[i(off.min(end - 0.01)) - 5]),
+        start: top(&cut[i(0.02)..i(0.05)]).1, rest: top(&cut[i(0.48)..i(0.49)]).1, volume: vv, half: below(vol, vi, 0.5 * vv), kick: k.iter().filter(|x| **x > 1.0).count() as f64 / sr,
+        rms: (steady.iter().map(|x| x * x).sum::<f64>() / steady.len() as f64).sqrt(), bass: part(y, 65.4), highs: harmonics(y, 13, 40) / harmonics(y, 1, 40),
+        ring: harmonics(z, 3, 12) / part(z, 65.4), square: hi - lo, wide: s[i(0.3)..i(0.45)].iter().filter(|x| **x > (lo + hi) / 2.0).count() as f64 / (0.15 * sr),
+    }
+}
+
+/// Every suggestion and every time on the drawing, measured on the circuit.
+#[test]
+fn what_the_hints_promise_is_true() {
+    type Look = fn(&Effect) -> f64;
+    // parts, factor, accent, long note, other knobs; then what must change by how much
+    type Claim = (&'static str, f64, f64, bool, &'static [(&'static str, f64)], &'static [(&'static str, Look, f64, f64)]);
+    let claims: [Claim; 20] = [
+        ("C11", 0.1, 0.0, false, &[], &[("wide", |e| e.wide, 1.2, 1.6), ("level", |e| e.square, 0.4, 0.8)]),
+        ("R45", 0.5, 0.0, false, &[], &[("wide", |e| e.wide, 1.15, 1.5), ("level", |e| e.square, 1.1, 1.5)]),
+        ("R62", 0.5, 0.0, false, &[], &[("rms", |e| e.rms, 1.6, 2.0)]),
+        ("C18 C19 C24 C26", 2.0, 0.0, false, &[], &[("highs", |e| e.highs, 0.0, 0.5)]),
+        ("C18", 2.0, 0.0, false, &[], &[("highs", |e| e.highs, 0.4, 0.85)]),
+        ("R110", 0.5, 0.0, false, &[("resonance", 1.0)], &[("rms", |e| e.rms, 0.5, 0.95), ("ring", |e| e.ring, 0.0, 0.85)]),
+        ("R97", 0.5, 0.0, false, &[("resonance", 1.0)], &[("ring", |e| e.ring, 1.15, 9.0)]),
+        ("R97", 2.0, 0.0, false, &[("resonance", 1.0)], &[("ring", |e| e.ring, 0.0, 0.85), ("rms", |e| e.rms, 1.1, 2.5)]),
+        ("TM3", 0.5, 0.0, false, &[], &[("start", |e| e.start, 1.65, 1.85), ("rest", |e| e.rest, 1.65, 1.85)]),
+        ("R71", 2.0, 0.0, false, &[], &[("start", |e| e.start, 1.3, 1.9), ("rest", |e| e.rest, 0.6, 0.95)]),
+        ("C72", 2.0, 0.0, false, &[], &[("attack", |e| e.attack, 1.7, 2.3), ("release", |e| e.release, 1.3, 2.2)]),
+        ("C54", 2.0, 0.0, false, &[], &[("kick", |e| e.kick, 1.8, 2.2)]),
+        ("C62", 2.0, 0.0, true, &[], &[("decay", |e| e.decay, 1.9, 2.1)]),
+        ("R138", 2.0, 1.0, false, &[], &[("accented decay", |e| e.decay, 1.7, 2.1)]),
+        ("R63", 0.5, 0.0, false, &[], &[("start", |e| e.start, 1.4, 1.7), ("rest", |e| e.rest, 0.6, 0.95)]),
+        ("C42", 2.0, 0.0, true, &[], &[("half", |e| e.half, 1.85, 2.15)]),
+        ("R131", 0.5, 0.0, false, &[], &[("rms", |e| e.rms, 1.8, 2.1)]),
+        ("R72", 0.5, 1.0, false, &[], &[("accent start", |e| e.start, 1.1, 1.5)]),
+        ("R119", 0.5, 1.0, false, &[], &[("accent volume", |e| e.volume, 1.15, 1.5)]),
+        ("C22", 4.7, 0.0, false, &[], &[("bass", |e| e.bass, 1.2, 2.0), ("rms", |e| e.rms, 1.15, 2.0)]),
+    ];
+    let more: [Claim; 1] = [("R121", 0.5, 0.0, false, &[], &[("rms", |e| e.rms, 1.15, 1.6), ("highs", |e| e.highs, 1.05, 1.5)])];
+    let zones = || schematic::drawings("tb303").iter().flat_map(|p| &p.zones);
+    let offered: Vec<(String, f64)> = zones().flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+    let checked: Vec<(String, f64)> = claims.iter().chain(&more).map(|c| (c.0.to_string(), c.1)).collect();
+    assert!(offered.iter().all(|o| checked.contains(o)) && offered.len() == checked.len(), "offered {offered:?}, checked {checked:?}");
+    let all: Vec<&Claim> = claims.iter().chain(&more).collect();
+    let wrong: Vec<String> = std::thread::scope(|s| all.chunks(4).map(|some| s.spawn(move || some.iter().flat_map(|(parts, k, acc, long, set, looks)| {
+        let change: Vec<(&str, f64)> = parts.split(' ').map(|p| (p, *k)).collect();
+        let (a, b) = (effect(&[], *acc, *long, set), effect(&change, *acc, *long, set));
+        looks.iter().filter_map(|(what, f, lo, hi)| {
+            let r = f(&b) / f(&a);
+            println!("{parts} x{k}: {what} x{r:.2}");
+            (!(lo..=hi).contains(&&r)).then(|| format!("{parts} x{k}: {what} x{r:.2}, expected {lo} to {hi}"))
+        }).collect::<Vec<_>>()
+    }).collect::<Vec<_>>())).collect::<Vec<_>>().into_iter().flat_map(|t| t.join().unwrap()).collect());
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    // the times
+    let spec = blocks::spec("tb303").unwrap();
+    let time = |label: &str, decay: f64| {
+        let knobs: Vec<f64> = spec.knobs.iter().map(|k| if k.id == "decay" { decay } else { k.default }).collect();
+        zones().flat_map(|z| &z.times).find(|t| t.label.starts_with(label)).unwrap().work_out(&spec, &Default::default(), &knobs).unwrap()
+    };
+    let near = |what: &str, said: f64, real: f64| { println!("{what}: says {said:.3} s, is {real:.3} s"); assert!((said / real - 1.0).abs() < 0.15, "{what}: says {said}, is {real}") };
+    let (plain, slow, hit) = (effect(&[], 0.0, true, &[]), effect(&[], 0.0, true, &[("decay", 0.8)]), effect(&[], 1.0, false, &[]));
+    near("decay at 0.4", time("to 10", 0.4), plain.decay);
+    near("decay at 0.8", time("to 10", 0.8), slow.decay);
+    near("accented decay", time("accented", 0.4), hit.decay);
+    near("held note", time("held", 0.4), plain.half);
+    assert_eq!(zones().map(|z| z.times.len()).sum::<usize>(), 3);
+    let (flat, deep) = (effect(&[], 0.0, false, &[("env_mod", 0.0)]), effect(&[], 0.0, false, &[("env_mod", 1.0)]));
+    assert!(deep.rest < 0.95 * flat.rest && deep.start > flat.start, "R61 lowers the resting cutoff: {} {}", deep.rest, flat.rest);
+}
+
+#[test]
+fn a_hint_is_read_and_tried_by_clicking() {
+    let mut w = Window::new();
+    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.contains("whole")).unwrap();
+    let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
+    w.player.install(Some(rig), 48e3);
+    (0..3).for_each(|_| w.step(vec![]));
+    w.click("open", 0);
+    w.player.note_on(33, 0.5);
+    for (n, page) in ["Waveform and filter", "Cutoff and resonance", "Accent and volume", "Envelopes"].iter().enumerate() {
+        w.click(page, 0);
+        let z = &schematic::drawings("tb303").iter().find(|p| p.name == *page).unwrap().zones.last().unwrap().name;
+        w.click(z, 0);
+        (0..4).for_each(|_| { w.play(1100); });
+        w.shot(&format!("9_hints_{n}"));
+    }
+    w.click("Filter envelope: decay", 0);
+    assert!(matches!(w.look().pick, schematic::Pick::Zone(2, _)));
+    let bom = |w: &Window| w.doc().patch.blocks.iter().find(|b| b.kind == "tb303").unwrap().bom.clone();
+    w.click("C62 x2:  decay twice as long", 0);
+    assert_eq!(bom(&w)["C62"], "2u");
+    w.click("C62 x2:  decay twice as long", 0);
+    assert!(bom(&w).is_empty());
+    w.click("Hints", 0);
+    assert!(w.find("Filter envelope: decay").len() < 2, "the areas are still drawn");
 }

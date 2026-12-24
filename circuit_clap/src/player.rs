@@ -1,5 +1,5 @@
 //! The audio side: plays the current engine, swaps in new ones, turns notes into pitch and gate. Never allocates or locks.
-use crate::doc::{Doc, Target, MACROS};
+use crate::doc::{Quality, Doc, Target, MACROS};
 use circuit_engine::{block::Knob, engine::MIN_RATE, Engine};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::atomic::{fence, AtomicU32, AtomicUsize, Ordering::*};
@@ -15,21 +15,27 @@ enum Slot {
 pub struct Rig {
     engine: Engine,
     macros: Vec<(usize, Slot, Knob)>, // (macro number, what it turns, range)
+    pub oversample: usize,
     shape: u64,                       // blocks, their parts and cables, without knob values
 }
 
-/// Internal oversampling: at least the engine's minimum rate, or twice that.
-pub fn oversample(sample_rate: f64, high: bool) -> usize {
+/// Internal oversampling: at least the engine's minimum rate, half of that, or twice that.
+pub fn oversample(sample_rate: f64, quality: Quality) -> usize {
     let mut n = 1;
     while (n as f64) * sample_rate < MIN_RATE * 0.999 {
         n *= 2;
     }
-    if high { 2 * n } else { n }
+    match quality {
+        Quality::Draft => (n / 2).max(1),
+        Quality::Normal => n,
+        Quality::High => 2 * n,
+    }
 }
 
 impl Rig {
-    pub fn build(doc: &Doc, sample_rate: f64) -> Result<Rig, String> {
-        let os = oversample(sample_rate, doc.high_quality);
+    /// `rendering` = the host is writing a file, not playing live.
+    pub fn build(doc: &Doc, sample_rate: f64, rendering: bool) -> Result<Rig, String> {
+        let os = oversample(sample_rate, doc.quality_when(rendering));
         let engine = Engine::build(&doc.patch, sample_rate, os)?;
         let mut macros = Vec::new();
         for (i, t) in doc.macros.iter().take(MACROS).enumerate() {
@@ -46,7 +52,7 @@ impl Rig {
         doc.patch.blocks.iter().for_each(|b| (&b.id, &b.kind, &b.bom).hash(&mut h));
         doc.patch.cables.iter().for_each(|c| (&c.from, &c.to).hash(&mut h));
         os.hash(&mut h);
-        Ok(Rig { engine, macros, shape: h.finish() })
+        Ok(Rig { engine, macros, shape: h.finish(), oversample: os })
     }
 }
 
@@ -295,6 +301,10 @@ impl Player {
         self.offset *= 1.0 - 1.0 / (DECLICK_S * self.sample_rate);
         self.last = v;
         v as f32
+    }
+
+    pub fn oversampling(&self) -> usize {
+        self.rig.as_ref().map_or(0, |r| r.oversample)
     }
 
     pub fn latency(&self) -> u32 {

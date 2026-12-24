@@ -5,7 +5,7 @@ mod canvas;
 #[path = "schematic.rs"]
 mod schematic;
 
-use crate::doc::{self, Doc, Target, MACROS};
+use crate::doc::{Quality, self, Doc, Target, MACROS};
 use crate::player::{Parcel, Rig};
 use crate::{PatcherParams, Shared};
 use circuit_engine::{block::Knob, blocks};
@@ -74,10 +74,10 @@ fn frame(ui: &mut Ui, view: &mut View, p: &PatcherParams, shared: &Shared, sette
 fn commit(mut d: Doc, before: &Doc, p: &PatcherParams, shared: &Shared) -> bool {
     d.prune();
     let running = f32::from_bits(shared.sample_rate.load(Relaxed)) as f64;
-    let silent = Doc { layout: before.layout.clone(), name: before.name.clone(), ..d.clone() } == *before;
+    let silent = Doc { layout: before.layout.clone(), name: before.name.clone(), render_high: before.render_high, ..d.clone() } == *before;
     let mut error = shared.error.lock().unwrap_or_else(|e| e.into_inner());
     if !silent {
-        match Rig::build(&d, if running > 0.0 { running } else { 48e3 }) {
+        match Rig::build(&d, if running > 0.0 { running } else { 48e3 }, shared.rendering.load(Relaxed)) {
             Ok(rig) if running > 0.0 => shared.tx.lock().unwrap_or_else(|e| e.into_inner()).write(Parcel(Some(Box::new(rig)))),
             Ok(_) => {}
             Err(e) => {
@@ -137,7 +137,14 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
         ui.menu_button("+ block", |ui| add_menu(ui, d, None));
         ui.selectable_value(&mut view.as_list, false, "Patch");
         ui.selectable_value(&mut view.as_list, true, "List");
-        ui.checkbox(&mut d.high_quality, "High quality").on_hover_text("Twice the internal sample rate, about twice the CPU");
+        egui::ComboBox::from_id_salt("quality").width(70.0).selected_text(format!("{:?}", d.quality)).show_ui(ui, |ui| {
+            for (q, about) in [(Quality::Draft, "half the internal sample rate, about half the CPU"), (Quality::Normal, "at least 176 kHz inside"), (Quality::High, "twice the internal sample rate, about twice the CPU")] {
+                ui.selectable_value(&mut d.quality, q, format!("{q:?}: {about}"));
+            }
+        });
+        let last = shared.rendered.load(Relaxed);
+        ui.checkbox(&mut d.render_high, if last > 0 { format!("Render high (last {last}x)") } else { "Render high".into() })
+            .on_hover_text("Switch to High while the host renders to a file. Afterwards this shows the oversampling the last render really used; if it shows nothing, the host did not say it was rendering.");
         ui.label("Volume");
         ui.add(nih_plug_egui::widgets::ParamSlider::for_param(&p.volume, setter).with_width(90.0));
         let n = shared.troubles.load(Relaxed);

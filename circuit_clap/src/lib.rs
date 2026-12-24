@@ -9,7 +9,7 @@ use doc::{Doc, MACROS};
 use nih_plug::prelude::*;
 use nih_plug_egui::EguiState;
 use player::{Player, Probe, Rig, Sender};
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 
 #[derive(Params)]
@@ -62,6 +62,8 @@ impl PatcherParams {
 pub struct Shared {
     pub sample_rate: AtomicU32, // f32 bits; 0 = not running yet
     pub troubles: AtomicU64,
+    pub rendering: AtomicBool,
+    pub rendered: AtomicU32, // oversampling of the last render to a file; 0 = none yet
     pub error: Mutex<String>,
     pub tx: Mutex<Sender>, // locked by the window only
     pub probe: Arc<Probe>,
@@ -76,7 +78,7 @@ pub struct Patcher {
 impl Default for Patcher {
     fn default() -> Self {
         let (player, tx) = Player::new();
-        let shared = Shared { sample_rate: AtomicU32::new(0), troubles: AtomicU64::new(0), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone() };
+        let shared = Shared { sample_rate: AtomicU32::new(0), troubles: AtomicU64::new(0), rendering: AtomicBool::new(false), rendered: AtomicU32::new(0), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone() };
         Patcher { params: Arc::default(), player, shared: Arc::new(shared) }
     }
 }
@@ -102,17 +104,23 @@ impl Plugin for Patcher {
         editor::create(self.params.clone(), self.shared.clone())
     }
 
-    /// Also called after the host loads a saved state.
+    /// Also called after the host loads a saved state, and when it switches between playing live and rendering to a file (as far as
+    /// it restarts the plugin for that: the framework tells us at no other moment).
     fn initialize(&mut self, _: &AudioIOLayout, config: &BufferConfig, context: &mut impl InitContext<Self>) -> bool {
         self.shared.sample_rate.store(config.sample_rate.to_bits(), Relaxed);
+        let rendering = config.process_mode == ProcessMode::Offline;
+        self.shared.rendering.store(rendering, Relaxed);
         let rig = {
             let mut doc = self.params.doc.lock().unwrap_or_else(|e| e.into_inner());
             doc.tidy();
-            Rig::build(&doc, config.sample_rate as f64)
+            Rig::build(&doc, config.sample_rate as f64, rendering)
         };
         // A patch we cannot build stays stored and visible, and plays silence.
         *self.shared.error.lock().unwrap_or_else(|e| e.into_inner()) = rig.as_ref().err().cloned().unwrap_or_default();
         self.player.install(rig.ok(), config.sample_rate as f64);
+        if rendering {
+            self.shared.rendered.store(self.player.oversampling() as u32, Relaxed);
+        }
         context.set_latency_samples(self.player.latency());
         true
     }

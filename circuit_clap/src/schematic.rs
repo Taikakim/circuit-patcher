@@ -4,7 +4,7 @@
 use super::*;
 use crate::player::Readings;
 use circuit_engine::block::{BlockSpec, Part};
-use circuit_engine::circuit::{models, Circuit};
+use circuit_engine::circuit::{expr, models, turn, Circuit};
 use egui::{pos2, vec2, Align2, FontId, Pos2, Rect, Sense, Stroke, Vec2};
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -21,6 +21,49 @@ pub struct Drawing {
     pub wires: Vec<Wire>,
     pub flags: Vec<Flag>,
     pub readings: Vec<Flag>,
+    #[serde(default)]
+    pub zones: Vec<Zone>,
+}
+/// A coloured area: what this part of the circuit does, and parts worth changing. The test `what_the_hints_promise_is_true`
+/// measures every suggestion and every time.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Zone {
+    pub name: String,
+    color: [u8; 3],
+    title: [f32; 2],
+    areas: Vec<[f32; 4]>,
+    hint: String,
+    #[serde(default)]
+    pub times: Vec<Time>,
+    #[serde(default)]
+    pub tries: Vec<Try>,
+}
+/// Seconds, from part values by their refs; `VR6_low` = the resistance of that pot from its wiper to its third pin.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Time {
+    pub label: String,
+    pub seconds: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Try {
+    pub parts: Vec<String>,
+    pub times: f64,
+    pub says: String,
+}
+
+impl Time {
+    pub fn work_out(&self, spec: &BlockSpec, bom: &BTreeMap<String, String>, knobs: &[f64]) -> Option<f64> {
+        let list: Vec<(String, f64)> = spec.parts.iter().filter_map(|p| {
+            let v = expr::value(value_of(p, bom))?;
+            let low = p.knob.as_ref().and_then(|k| spec.knobs.iter().position(|o| &o.id == k)).map(|k| v * turn(knobs[k], p.taper.as_deref() == Some("audio")));
+            Some([Some((p.id.clone(), v)), low.map(|l| (format!("{}_low", p.id), l))])
+        }).flatten().flatten().collect();
+        let f = expr::Expr::parse(&self.seconds, &|n| list.iter().position(|l| l.0 == n).map(expr::Name::Node)).ok()?;
+        Some(f.eval(&list.iter().map(|l| l.1).collect::<Vec<_>>(), &[]).0)
+    }
 }
 #[derive(Deserialize, Clone, Copy)]
 #[serde(deny_unknown_fields)]
@@ -116,11 +159,14 @@ impl Place {
 pub enum Pick {
     Part(String),
     Node(String),
+    Zone(usize, usize), // page, number
 }
 
 pub struct State {
     pub block: String,
     pub page: usize,
+    pub hints: bool,
+    knobs: Vec<f64>,
     pub pick: Pick,
     text: String, // value being typed, for the picked part
     typing: bool,
@@ -131,7 +177,7 @@ pub struct State {
 
 impl State {
     pub fn new(block: String) -> State {
-        State { block, page: 0, pick: Pick::Node("out".into()), text: String::new(), typing: false, built: None, seen: None, current: vec![] }
+        State { block, page: 0, hints: true, knobs: vec![], pick: Pick::Node("out".into()), text: String::new(), typing: false, built: None, seen: None, current: vec![] }
     }
 }
 
@@ -162,6 +208,8 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, p: &PatcherParams, shared:
             for (n, page) in pages.iter().enumerate() {
                 ui.selectable_value(&mut st.page, n, &page.name);
             }
+            ui.add_space(8.0);
+            ui.checkbox(&mut st.hints, "Hints").on_hover_text("Coloured areas: click one to read what it does and what to change");
         } else {
             ui.label(RichText::new(&spec.what).weak().size(11.0));
         }
@@ -174,7 +222,10 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, p: &PatcherParams, shared:
     egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
         let (area, all) = ui.allocate_exact_size(Vec2::from(dr.size).max(ui.available_size() - vec2(2.0, 2.0)), Sense::click());
         let o = area.min.to_vec2();
-        let under = all.hover_pos().and_then(|m| hit(dr, &spec, m - o));
+        let under = all.hover_pos().and_then(|m| hit(dr, &spec, m - o).or_else(|| {
+            let z = dr.zones.iter().position(|z| st.hints && z.areas.iter().any(|a| area_of(a).contains(m - o)))?;
+            Some(Pick::Zone(st.page, z))
+        }));
         if let (true, Some(new)) = (all.clicked(), &under) {
             st.pick = new.clone();
             st.typing = false;
@@ -191,6 +242,7 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, p: &PatcherParams, shared:
         ui.allocate_new_ui(id, |ui| match st.pick.clone() {
             Pick::Part(id) => part_ui(ui, d, st, at, &spec, &id),
             Pick::Node(n) => node_ui(ui, st, &n),
+            Pick::Zone(page, z) => zone_ui(ui, d, st, at, &spec, &pages[page].zones[z]),
         });
     });
     ui.ctx().request_repaint();
@@ -204,17 +256,21 @@ fn listen(_: &Ui, d: &Doc, st: &mut State, p: &PatcherParams, shared: &Shared, a
     if let Pick::Node(n) = &st.pick {
         shared.probe.node.store(c.nodes().iter().position(|o| o == n).unwrap_or(0), Relaxed);
     }
-    let Some(new) = shared.probe.read().filter(|r| st.seen.as_ref().is_none_or(|s| s.seq != r.seq)) else { return };
-    let knobs: Vec<f64> = spec.knobs.iter().map(|k| {
+    st.knobs = spec.knobs.iter().map(|k| {
         let t = Target::Knob { block: st.block.clone(), knob: k.id.clone() };
         let on = d.macros.iter().position(|m| m.as_ref() == Some(&t));
         on.map_or_else(|| d.lookup(&t).map_or(k.default, |l| l.1), |m| k.from_unit(p.macros[m].pos.value() as f64))
     }).collect();
+    let Some(new) = shared.probe.read().filter(|r| st.seen.as_ref().is_none_or(|s| s.seq != r.seq)) else { return };
     let v: Vec<f64> = (0..c.nodes().len()).map(|i| new.nodes.get(i).map_or(0.0, |n| n[3] as f64)).collect();
-    for (old, (_, i)) in st.current.iter_mut().zip(c.currents(&v, &knobs)) {
+    for (old, (_, i)) in st.current.iter_mut().zip(c.currents(&v, &st.knobs)) {
         *old += 0.1 * (i.filter(|i| i.is_finite()).unwrap_or(0.0) - *old);
     }
     st.seen = Some(new);
+}
+
+fn area_of(a: &[f32; 4]) -> Rect {
+    Rect::from_min_size(pos2(a[0], a[1]), vec2(a[2], a[3]))
 }
 
 fn hit(dr: &Drawing, spec: &BlockSpec, m: Pos2) -> Option<Pick> {
@@ -243,6 +299,15 @@ fn draw(ui: &Ui, dr: &Drawing, spec: &BlockSpec, bom: &BTreeMap<String, String>,
     let paint = ui.painter();
     let ink = |pick: &Pick, base: Color32| if *pick == st.pick { ACCENT } else if Some(pick) == under { Color32::WHITE } else { base };
     let small = FontId::proportional(9.5);
+    for (n, z) in dr.zones.iter().enumerate().filter(|_| st.hints) {
+        let me = Pick::Zone(st.page, n);
+        let [r, g, b] = z.color;
+        let glow = if me == st.pick { 0.26 } else if Some(&me) == under { 0.19 } else { 0.12 };
+        for a in &z.areas {
+            paint.rect_filled(area_of(a).translate(o), 0.0, Color32::from_rgb(r, g, b).gamma_multiply(glow));
+        }
+        paint.text(Pos2::from(z.title) + o, Align2::LEFT_TOP, &z.name, FontId::proportional(12.0), Color32::from_rgb(r, g, b));
+    }
     let mut ends: BTreeMap<(String, i32, i32), usize> = BTreeMap::new();
     for w in &dr.wires {
         let c = ink(&Pick::Node(w.node.clone()), WIRE);
@@ -509,6 +574,29 @@ fn part_ui(ui: &mut Ui, d: &mut Doc, st: &mut State, at: usize, spec: &BlockSpec
         _ => "",
     };
     ui.label(RichText::new(format!("{status}{}", part.source)).weak().size(10.0));
+}
+
+fn zone_ui(ui: &mut Ui, d: &mut Doc, st: &State, at: usize, spec: &BlockSpec, z: &Zone) {
+    let bom = &mut d.patch.blocks[at].bom;
+    ui.spacing_mut().item_spacing.y = 3.0;
+    let [r, g, b] = z.color;
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(&z.name).strong().color(Color32::from_rgb(r, g, b)));
+        let times: Vec<String> = z.times.iter().filter_map(|t| Some(format!("{} {}", t.label, eng(t.work_out(spec, bom, &st.knobs)?, "s")))).collect();
+        ui.label(RichText::new(times.join("    ")).color(LIVE).size(11.0));
+    });
+    ui.label(RichText::new(&z.hint).size(11.0).color(INK));
+    for t in &z.tries {
+        let new: Vec<(&String, String)> = t.parts.iter().filter_map(|id| Some((id, times(&spec.parts.iter().find(|p| &p.id == id)?.value, t.times)?))).collect();
+        let on = new.iter().all(|(id, v)| bom.get(*id) == Some(v));
+        let by = if t.times < 1.0 { format!("/{}", 1.0 / t.times) } else { format!("x{}", t.times) };
+        let r = ui.selectable_label(on, RichText::new(format!("{} {by}:  {}", t.parts.join(", "), t.says)).size(11.0));
+        if r.on_hover_text(if on { "Click to put the original back" } else { "Click to try it" }).clicked() {
+            for (id, v) in new {
+                if on { bom.remove(id); } else { bom.insert(id.clone(), v); }
+            }
+        }
+    }
 }
 
 fn node_ui(ui: &mut Ui, st: &State, node: &str) {

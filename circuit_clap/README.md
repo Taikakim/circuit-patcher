@@ -4,7 +4,7 @@ The older fixed-voice `../boomstar_clap` is separate and unchanged.
 
     cargo test                                   # audio side, and the window driven without a display
     PATCHER_SHOT=/some/dir cargo test --lib      # also paints the window to .ppm files
-    cargo xtask bundle circuit_clap --release && cp target/bundled/circuit_clap.clap ~/.clap/
+    cargo xtask bundle circuit_clap --release && cp target/bundled/circuit_clap.clap ~/.clap/.new && mv ~/.clap/.new ~/.clap/circuit_clap.clap   # mv: safe while a host has it open
 
 - `doc.rs`: what is stored (patch, macro targets, quality). User patches: `~/.local/share/circuit-patcher/patches/*.json`.
 - `player.rs`: the audio side. No locks, no allocation.
@@ -18,11 +18,16 @@ The older fixed-voice `../boomstar_clap` is separate and unchanged.
 - `editor.rs`: the window around it, the list view, undo. Every edit goes through `commit`: build a new engine, refuse it if it cannot play, hand it over
   through a triple buffer. Moving blocks around never touches the audio side.
 - The host sees 16 fixed macros and the volume. A macro turns any knob or cable amount.
-- Internal rate is at least 176.4 kHz (4x at 44.1/48 kHz); High quality doubles it.
+- Quality: Normal runs at 176.4 kHz or more inside (4x at 44.1/48 kHz), Draft at half of that, High at double. "Render high" switches to
+  High while the host renders to a file and then shows the oversampling really used. The plugin only learns of a render when the host
+  restarts it for that; not yet confirmed in Bitwig. Against High, on a held note: Draft 1-3 % off, Normal 0.3-1.2 %, except
+  "Polivoks feedback": it is chaotic, so every quality gives a different take.
+- Hints: coloured zones on a drawing say what an area does, show its times and offer part changes to try. Every offer and time is
+  measured on the circuit by the test `what_the_hints_promise_is_true`; a new one without a line there fails the test.
 
 ## Known limits
-- "TB-303, the whole sound board" takes about 65 % of one core at 48 kHz and 118 % with High quality (2026-12-23, busy machine), so
-  High quality is only for export with that patch. The accent switches on above velocity 0.78 (about 99 of 127).
+- CPU of "TB-303, the whole sound board" at 48 kHz: Draft 45 %, Normal 86 %, High 138 % of one core (2026-12-24, very busy machine;
+  Normal was 65 % on a quieter one). It opens in Draft. The accent switches on above velocity 0.78 (about 99 of 127).
 - Mono, last note wins, held notes play legato. No mod wheel yet. Schematics can be viewed and re-valued, not rewired; `polivoks_parts` has no drawing yet. The drawn view has no zoom, and blocks cannot be renamed.
 - Editing the patch does not mark the host project as changed; save the project yourself.
 - `clap-validator` 0.4.1, release build: 32 pass, 8 skipped, 4 fail, all inside nih-plug and the same in `boomstar_clap`:

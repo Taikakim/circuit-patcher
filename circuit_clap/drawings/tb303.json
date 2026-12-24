@@ -127,6 +127,11 @@
    {"node": "l1", "at": [615, 248], "side": "right"},
    {"node": "l0", "at": [615, 318], "side": "right"},
    {"node": "vb", "at": [640, 442], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Square shaper", "color": [230, 175, 90], "title": [195, 48], "areas": [[190, 45, 285, 266]], "hint": "Q8 turns the sawtooth into the 303's square, which is not quite square. You only hear this area when the square switch is on.", "times": [], "tries": [{"parts": ["C11"], "times": 0.1, "says": "a wider, quieter pulse"}, {"parts": ["R45"], "times": 0.5, "says": "a louder, wider pulse"}]},
+   {"name": "Into the filter", "color": [125, 200, 130], "title": [472, 497], "areas": [[450, 312, 126, 200]], "hint": "R62 and R70 shrink the 6.5 V wave to a few hundredths of a volt, about what the ladder can take without distorting much.", "times": [], "tries": [{"parts": ["R62"], "times": 0.5, "says": "almost twice the level into the filter: louder, more drive"}]},
+   {"name": "Ladder: the filter itself", "color": [110, 165, 235], "title": [640, 48], "areas": [[582, 30, 320, 388], [510, 30, 72, 115]], "hint": "Four rungs. Each capacitor lets the highs leak across to the other side, so less of them reaches the top. Small caps = brighter.", "times": [], "tries": [{"parts": ["C18", "C19", "C24", "C26"], "times": 2, "says": "the whole filter an octave lower"}, {"parts": ["C18"], "times": 2, "says": "only the bottom rung: a little darker"}]}
   ]
  },
  {
@@ -255,6 +260,11 @@
    {"node": "br", "at": [905, 296], "side": "left"},
    {"node": "bias", "at": [85, 540], "side": "right"},
    {"node": "e20", "at": [250, 272], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Ladder amplifier", "color": [110, 165, 235], "title": [82, 48], "areas": [[75, 30, 482, 270], [75, 300, 235, 40]], "hint": "Reads the difference between the two sides of the ladder and makes it about 100 times larger. The resonance lives on this gain.", "times": [], "tries": [{"parts": ["R110"], "times": 0.5, "says": "half the gain: quieter, and less resonance"}]},
+   {"name": "Resonance loop", "color": [230, 130, 165], "title": [664, 143], "areas": [[562, 140, 390, 215]], "hint": "Sends the filter output back to its input. VR4 sets how much, Q18 carries it, R97 is the last brake before the ladder.", "times": [], "tries": [{"parts": ["R97"], "times": 0.5, "says": "stronger resonance than a real 303 has"}, {"parts": ["R97"], "times": 2, "says": "tamer resonance, more level"}]},
+   {"name": "Cutoff current", "color": [230, 175, 90], "title": [200, 560], "areas": [[14, 345, 440, 230], [314, 302, 62, 43]], "hint": "The current through Q11 is the cutoff: twice the current, twice the frequency. The knob, envelope and accent all meet here.", "times": [], "tries": [{"parts": ["TM3"], "times": 0.5, "says": "cutoff about 1.75 times higher everywhere"}, {"parts": ["R71"], "times": 2, "says": "envelope and accent move the cutoff further"}]}
   ]
  },
  {
@@ -397,6 +407,13 @@
    {"node": "d27", "at": [640, 504], "side": "right"},
    {"node": "m42", "at": [338, 314], "side": "right"},
    {"node": "abc", "at": [455, 322], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Gate", "color": [175, 145, 235], "title": [34, 48], "areas": [[28, 45, 274, 200]], "hint": "Turns the note's 5 V gate into 12 V (gt) for the volume envelope. C72 rounds it off, so the volume does not jump.", "times": [], "tries": [{"parts": ["C72"], "times": 2, "says": "attack about twice as long, slower release"}]},
+   {"name": "Start trigger", "color": [230, 130, 165], "title": [310, 48], "areas": [[304, 45, 222, 188]], "hint": "A kick of about 1.4 ms at the start of a note that charges the filter envelope. Tied notes give no kick, so slides do not restart it.", "times": [], "tries": [{"parts": ["C54"], "times": 2, "says": "a kick twice as long"}]},
+   {"name": "Filter envelope: decay", "color": [230, 175, 90], "title": [540, 124], "areas": [[528, 121, 262, 122], [640, 243, 150, 50], [535, 293, 255, 230]], "hint": "C62 is filled by the kick and drains through R138 and the decay knob. An accent shorts the knob out: always the shortest decay.", "times": [{"label": "to 10 %:", "seconds": "2.3*C62*(R138+VR6_low)"}, {"label": "accented:", "seconds": "2.3*C62*R138"}], "tries": [{"parts": ["C62"], "times": 2, "says": "decay twice as long"}, {"parts": ["R138"], "times": 2, "says": "longer shortest decay, also for accents"}]},
+   {"name": "Envelope to cutoff", "color": [125, 200, 130], "title": [796, 143], "areas": [[792, 140, 164, 385]], "hint": "VR5 sets how much of the envelope reaches the cutoff (b10). R61 lowers the cutoff a little as you turn it up, so the sweep stays centred.", "times": [], "tries": [{"parts": ["R63"], "times": 0.5, "says": "a deeper sweep: starts about 1.5 times higher, ends lower"}]},
+   {"name": "Volume envelope", "color": [110, 165, 235], "title": [34, 250], "areas": [[28, 247, 612, 46], [28, 293, 507, 112]], "hint": "Each kick empties C42 and the volume opens; R123 slowly fills it again, so even a held note fades. The gate (gt) ends the note.", "times": [{"label": "held note falls to half in", "seconds": "0.625*R123*C42"}], "tries": [{"parts": ["C42"], "times": 2, "says": "held notes fade half as fast"}, {"parts": ["R131"], "times": 0.5, "says": "about twice as loud"}]}
   ]
  },
  {
@@ -496,6 +513,12 @@
    {"node": "vin", "at": [615, 178], "side": "left"},
    {"node": "vo", "at": [830, 150], "side": "left"},
    {"node": "out", "at": [925, 60], "side": "left"}
+  ],
+  "zones": [
+   {"name": "Accent to cutoff", "color": [230, 175, 90], "title": [190, 215], "areas": [[14, 45, 446, 197]], "hint": "On accents IC12b lets the envelope through. C13 smooths it into the 303's round sweep, and accents close together build up a little.", "times": [], "tries": [{"parts": ["R72"], "times": 0.5, "says": "accents open the filter further"}]},
+   {"name": "Accent to volume", "color": [230, 130, 165], "title": [290, 335], "areas": [[140, 248, 428, 110]], "hint": "The same accent signal also adds current to the volume control, so accented notes are louder.", "times": [], "tries": [{"parts": ["R119"], "times": 0.5, "says": "accents louder still"}]},
+   {"name": "Into the volume control", "color": [125, 200, 130], "title": [472, 160], "areas": [[468, 35, 180, 208], [585, 243, 118, 105]], "hint": "Mixes the filter output with a second copy taken after the resonance knob. That copy gives back some of the level resonance costs.", "times": [], "tries": [{"parts": ["C22"], "times": 4.7, "says": "fuller, more bass"}, {"parts": ["R121"], "times": 0.5, "says": "louder and a little brighter"}]},
+   {"name": "Volume control and output", "color": [110, 165, 235], "title": [710, 385], "areas": [[703, 45, 253, 360]], "hint": "The BA662A chip multiplies the sound by the volume current. The chip is a formula here, not its real insides.", "times": [], "tries": []}
   ]
  }
 ]

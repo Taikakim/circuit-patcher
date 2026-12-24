@@ -1,6 +1,6 @@
 //! The audio side without a host: factory patches, notes, macros, live edits, no allocation.
 use assert_no_alloc::assert_no_alloc;
-use circuit_clap::doc::{factory, Doc, Target, MACROS};
+use circuit_clap::doc::{Quality, factory, Doc, Target, MACROS};
 use circuit_clap::player::{oversample, Parcel, Player, Rig};
 use circuit_engine::{Cable, Instance};
 
@@ -9,7 +9,7 @@ fn positions(d: &Doc) -> [f32; MACROS] {
 }
 fn start(d: &Doc, sr: f64) -> (Player, circuit_clap::player::Sender) {
     let (mut p, tx) = Player::new();
-    p.install(Some(Rig::build(d, sr).unwrap()), sr);
+    p.install(Some(Rig::build(d, sr, false).unwrap()), sr);
     (p, tx)
 }
 fn play(p: &mut Player, m: &[f32; MACROS], n: usize) -> Vec<f32> {
@@ -49,7 +49,7 @@ fn factory_patches_play_and_fall_silent() {
 #[test]
 fn internal_rate_is_never_below_the_engine_minimum() {
     for (sr, want) in [(44.1e3, 4), (48e3, 4), (88.2e3, 2), (96e3, 2), (192e3, 1)] {
-        assert_eq!((oversample(sr, false), oversample(sr, true)), (want, 2 * want));
+        assert_eq!([Quality::Draft, Quality::Normal, Quality::High].map(|q| oversample(sr, q)), [(want / 2).max(1), want, 2 * want]);
     }
 }
 
@@ -180,11 +180,11 @@ fn editing_while_playing_is_smooth_and_allocates_nothing() {
     gone.prune();
     assert_eq!(gone.macros.iter().flatten().count(), d.macros.iter().flatten().count() - 4);
     let mut hq = d.clone();
-    hq.high_quality = true;
+    hq.quality = Quality::High;
     let mut v = vec![0.0f32; 4096];
     for (what, doc) in [("add an LFO", &e), ("remove the filter", &gone), ("undo", &d), ("quality", &hq)] {
         p.note_on(40, 1.0);
-        tx.write(Parcel(Some(Box::new(Rig::build(doc, 48e3).unwrap()))));
+        tx.write(Parcel(Some(Box::new(Rig::build(doc, 48e3, false).unwrap()))));
         // aborts the test run if anything in here allocates or frees
         assert_no_alloc(|| {
             for (i, v) in v.iter_mut().enumerate() {
@@ -216,7 +216,7 @@ fn stored_patches_round_trip_and_bad_ones_say_why() {
     assert!(Doc::parse("{}").is_err());
     let mut d = Doc::default();
     d.macros[15] = Some(Target::Knob { block: "nope".into(), knob: "x".into() });
-    assert!(Rig::build(&d, 48e3).err().unwrap().contains("macro 16"));
+    assert!(Rig::build(&d, 48e3, false).err().unwrap().contains("macro 16"));
 }
 
 #[test]
@@ -224,7 +224,7 @@ fn looking_inside_while_parts_change_allocates_nothing() {
     let mut doc = factory().into_iter().find(|d| d.name.starts_with("TB-303")).unwrap();
     let at = doc.patch.blocks.iter().position(|b| b.kind == "flt303").unwrap();
     let (mut p, mut tx) = Player::new();
-    p.install(Some(Rig::build(&doc, 48e3).unwrap()), 48e3);
+    p.install(Some(Rig::build(&doc, 48e3, false).unwrap()), 48e3);
     p.probe.block.store(at + 1, std::sync::atomic::Ordering::Relaxed);
     p.probe.node.store(5, std::sync::atomic::Ordering::Relaxed);
     let m = doc.macro_positions().map(|m| m.unwrap_or(0.5));
@@ -232,7 +232,7 @@ fn looking_inside_while_parts_change_allocates_nothing() {
     let (mut last, mut steepest, mut jump) = (0.0f32, 0.0f32, 0.0f32);
     for (n, c) in ["18n", "47n", "4.7n", "18n"].iter().enumerate() {
         doc.patch.blocks[at].bom.insert("C18".into(), c.to_string());
-        tx.write(Parcel(Some(Box::new(Rig::build(&doc, 48e3).unwrap()))));
+        tx.write(Parcel(Some(Box::new(Rig::build(&doc, 48e3, false).unwrap()))));
         assert_no_alloc(|| {
             for block in 0..100 {
                 p.begin_block(&m);
@@ -248,4 +248,35 @@ fn looking_inside_while_parts_change_allocates_nothing() {
     let r = p.probe.read().unwrap();
     assert!(r.nodes[1] == [12.0; 4] && r.nodes[6][1] > r.nodes[6][0]);
     assert_eq!(p.troubles(), 0);
+}
+
+/// Draft must stay solvable and close; it is what the 303 board plays in.
+#[test]
+fn draft_plays_every_factory_patch_and_rendering_switches_to_high() {
+    std::thread::scope(|s| for d in factory() {
+        s.spawn(move || {
+            let run = |q: Quality| {
+                let mut d = d.clone();
+                d.quality = q;
+                let ((mut p, _tx), m) = (start(&d, 48e3), positions(&d));
+                p.note_on(45, 0.9);
+                let v = play(&mut p, &m, 24_000);
+                (v, p.troubles(), p.oversampling())
+            };
+            let ((high, ..), (draft, bad, os), (normal, ..)) = (run(Quality::High), run(Quality::Draft), run(Quality::Normal));
+            let off = |v: &[f32]| (v.iter().zip(&high).map(|(a, b)| (a - b).powi(2)).sum::<f32>() / high.iter().map(|b| b * b).sum::<f32>()).sqrt();
+            println!("{}: draft {:.2} % and normal {:.2} % from high, unsettled {bad}", d.name, 100.0 * off(&draft), 100.0 * off(&normal));
+            assert!(os == 2 && bad == 0, "{}: {bad} unsettled", d.name);
+        });
+    });
+    let mut d = factory().pop().unwrap();
+    assert!(d.quality == Quality::Draft && d.render_high);
+    assert_eq!([false, true].map(|r| Rig::build(&d, 48e3, r).unwrap().oversample), [2, 8]);
+    d.render_high = false;
+    assert_eq!(Rig::build(&d, 48e3, true).unwrap().oversample, 2);
+    // files from before the choice existed
+    let mut old: serde_json::Value = serde_json::to_value(Doc::default()).unwrap();
+    let o = old.as_object_mut().unwrap();
+    (o.remove("quality"), o.remove("render_high"), o.insert("high_quality".into(), true.into()));
+    assert_eq!(Doc::parse(&old.to_string()).unwrap().quality, Quality::High);
 }

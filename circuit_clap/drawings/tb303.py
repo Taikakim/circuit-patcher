@@ -13,7 +13,7 @@ pages = []
 
 class Page:
     def __init__(self, name, inspector, **knobs):
-        self.d = dict(name=name, size=[960, 585], inspector=inspector, knobs=knobs, parts={}, wires=[], flags=[], readings=[])
+        self.d = dict(name=name, size=[960, 585], inspector=inspector, knobs=knobs, parts={}, wires=[], flags=[], readings=[], zones=[])
         pages.append(self.d)
 
     def put(self, ref, x, y, how=""):
@@ -51,6 +51,16 @@ class Page:
         self.d["readings"].append(dict(node=node, at=[x, y], side=side))
 
 
+    def zone(self, name, color, title, areas, hint, times=(), tries=()):
+        """times: (label, seconds formula); tries: (parts, factor, what it does) - each needs a line in the Rust test
+        `what_the_hints_promise_is_true`"""
+        self.d["zones"].append(dict(name=name, color=COLORS[color], title=title, areas=areas, hint=hint,
+                                    times=[dict(label=a, seconds=b) for a, b in times],
+                                    tries=[dict(parts=a.split(), times=b, says=c) for a, b, c in tries]))
+
+
+COLORS = dict(blue=[110, 165, 235], green=[125, 200, 130], amber=[230, 175, 90], pink=[230, 130, 165], violet=[175, 145, 235])
+
 p = Page("Waveform and filter", [15, 455, 440, 122], square=[530, 245])
 p.put("Q28", 90, 75); p.wire("saw", (90, 30), (90, 55)); p.name("saw", (90, 30))
 p.put("C10", 235, 150, "t"); p.put("R34", 295, 150, "t"); p.put("R35", 265, 195, "t"); p.put("Q8", 360, 150, "u")
@@ -84,6 +94,15 @@ for i, (a, b, c, lvl) in enumerate((("Q16", "Q23", "C26", 3), ("Q14", "Q17", "C2
         p.wire(f"{side}{lvl}", f"{up}.2", f"{q}.0"); p.wire(f"{side}{lvl}", (x, y), f"{c}.{pin}")
     above = (a, b)
 p.name("l3", (580, 150), "left"); p.name("r3", (840, 125), "right")
+p.zone("Square shaper", "amber", [195, 48], [[190, 45, 285, 266]],
+       "Q8 turns the sawtooth into the 303's square, which is not quite square. You only hear this area when the square switch is on.",
+       tries=[("C11", .1, "a wider, quieter pulse"), ("R45", .5, "a louder, wider pulse")])
+p.zone("Into the filter", "green", [472, 497], [[450, 312, 126, 200]],
+       "R62 and R70 shrink the 6.5 V wave to a few hundredths of a volt, about what the ladder can take without distorting much.",
+       tries=[("R62", .5, "almost twice the level into the filter: louder, more drive")])
+p.zone("Ladder: the filter itself", "blue", [640, 48], [[582, 30, 320, 388], [510, 30, 72, 115]],
+       "Four rungs. Each capacitor lets the highs leak across to the other side, so less of them reaches the top. Small caps = brighter.",
+       tries=[("C18 C19 C24 C26", 2, "the whole filter an octave lower"), ("C18", 2, "only the bottom rung: a little darker")])
 for n, x, y, s in (("vs", 205, 66, "right"), ("sq", 384, 262, "right"), ("e8", 440, 104, "right"), ("bl", 622, 384, "right"), ("l3", 615, 108, "right"), ("l2", 615, 178, "right"), ("l1", 615, 248, "right"), ("l0", 615, 318, "right"), ("vb", 640, 442, "right")):
     p.read(n, x, y, s)
 
@@ -114,6 +133,15 @@ p.put("Q10", 270, 440, "u"); p.wire("b11", (280, 390), "Q10.2"); p.put("R71", 20
 p.wire("bias", "R47.1", (80, 550), (330, 550), "Q11.2"); p.wire("bias", "R71.1", (200, 550)); p.wire("bias", "Q10.0", (280, 550)); p.name("bias", (140, 550), "down")
 p.put("Q9", 400, 480, "u"); p.wire("bias", (330, 418), (410, 418), "Q9.2"); p.ground("Q9.0")
 p.put("R65", 360, 455); p.name("ref", "R65.0", "left"); p.put("R64", 360, 505); p.wire("b9", "R65.1", "R64.0"); p.wire("b9", (360, 480), "Q9.1"); p.ground("R64.1")
+p.zone("Ladder amplifier", "blue", [82, 48], [[75, 30, 482, 270], [75, 300, 235, 40]],
+       "Reads the difference between the two sides of the ladder and makes it about 100 times larger. The resonance lives on this gain.",
+       tries=[("R110", .5, "half the gain: quieter, and less resonance")])
+p.zone("Resonance loop", "pink", [664, 143], [[562, 140, 390, 215]],
+       "Sends the filter output back to its input. VR4 sets how much, Q18 carries it, R97 is the last brake before the ladder.",
+       tries=[("R97", .5, "stronger resonance than a real 303 has"), ("R97", 2, "tamer resonance, more level")])
+p.zone("Cutoff current", "amber", [200, 560], [[14, 345, 440, 230], [314, 302, 62, 43]],
+       "The current through Q11 is the cutoff: twice the current, twice the frequency. The knob, envelope and accent all meet here.",
+       tries=[("TM3", .5, "cutoff about 1.75 times higher everywhere"), ("R71", 2, "envelope and accent move the cutoff further")])
 for n, x, y, s in (("c21b", 295, 121, "right"), ("e19", 505, 232, "right"), ("e18", 838, 204, "right"), ("br", 905, 296, "left"), ("bias", 85, 540, "right"), ("e20", 250, 272, "right")):
     p.read(n, x, y, s)
 
@@ -141,6 +169,23 @@ p.put("C41", 170, 375); p.wire("b32", (170, 330), "C41.0"); p.ground("C41.1"); p
 p.put("R132", 270, 300, "t"); p.wire("c32", "Q32.0", (220, 300), "R132.0"); p.put("Q31", 440, 300, "u"); p.wire("m42", "R132.1", "Q31.1"); p.put("C42", 330, 340); p.wire("m42", (330, 300), "C42.0"); p.ground("C42.1")
 p.put("R123", 370, 265); p.wire("m42", "R123.1", (370, 300)); p.name("vp", "R123.0"); p.wire("abc", "Q31.0", (450, 335)); p.name("abc", (450, 335), "down")
 p.put("R131", 490, 265, "tf"); p.wire("e31", "Q31.2", (450, 265), "R131.1"); p.put("R133", 545, 265, "tf"); p.wire("n133", "R131.0", "R133.1"); p.put("D35", 600, 265, "tf"); p.wire("n35", "R133.0", "D35.1"); p.name("gt", "D35.0")
+p.zone("Gate", "violet", [34, 48], [[28, 45, 274, 200]],
+       "Turns the note's 5 V gate into 12 V (gt) for the volume envelope. C72 rounds it off, so the volume does not jump.",
+       tries=[("C72", 2, "attack about twice as long, slower release")])
+p.zone("Start trigger", "pink", [310, 48], [[304, 45, 222, 188]],
+       "A kick of about 1.4 ms at the start of a note that charges the filter envelope. Tied notes give no kick, so slides do not restart it.",
+       tries=[("C54", 2, "a kick twice as long")])
+p.zone("Filter envelope: decay", "amber", [540, 124], [[528, 121, 262, 122], [640, 243, 150, 50], [535, 293, 255, 230]],
+       "C62 is filled by the kick and drains through R138 and the decay knob. An accent shorts the knob out: always the shortest decay.",
+       times=[("to 10 %:", "2.3*C62*(R138+VR6_low)"), ("accented:", "2.3*C62*R138")],
+       tries=[("C62", 2, "decay twice as long"), ("R138", 2, "longer shortest decay, also for accents")])
+p.zone("Envelope to cutoff", "green", [796, 143], [[792, 140, 164, 385]],
+       "VR5 sets how much of the envelope reaches the cutoff (b10). R61 lowers the cutoff a little as you turn it up, so the sweep stays centred.",
+       tries=[("R63", .5, "a deeper sweep: starts about 1.5 times higher, ends lower")])
+p.zone("Volume envelope", "blue", [34, 250], [[28, 247, 612, 46], [28, 293, 507, 112]],
+       "Each kick empties C42 and the volume opens; R123 slowly fills it again, so even a held note fades. The gate (gt) ends the note.",
+       times=[("held note falls to half in", "0.625*R123*C42")],
+       tries=[("C42", 2, "held notes fade half as fast"), ("R131", .5, "about twice as loud")])
 for n, x, y, s in (("gt", 285, 175, "right"), ("trig", 490, 196, "right"), ("m62", 655, 152, "right"), ("env", 866, 262, "right"), ("dec", 730, 290, "right"), ("d27", 640, 504, "right"), ("m42", 338, 314, "right"), ("abc", 455, 322, "right")):
     p.read(n, x, y, s)
 
@@ -158,6 +203,17 @@ p.put("C37", 620, 290); p.wire("n126", "R124.1", "C37.0"); p.ground("C37.1"); p.
 p.put("R127", 870, 240); p.wire("vo", (830, 200), (870, 200), "R127.0"); p.put("R129", 870, 285); p.wire("n127", "R127.1", "R129.0"); p.put("R128", 920, 262); p.wire("vo", (870, 200), (920, 200), "R128.0")
 p.put("C40", 870, 350); p.wire("n40", "R129.1", "C40.0"); p.wire("n40", "R128.1", (920, 315), (870, 315)); p.ground("C40.1"); p.put("R162", 820, 315, "t"); p.wire("n40", "R162.1", (870, 315)); p.name("ref", "R162.0", "left")
 p.put("IC15c", 780, 90); p.wire("vo", (840, 200), (840, 110)); p.put("C38", 885, 90, "t"); p.wire("vob", (850, 90), "C38.0"); p.put("VR8", 915, 130); p.wire("out", "C38.1", (915, 90), "VR8.0"); p.name("out", (915, 90)); p.ground("VR8.1")
+p.zone("Accent to cutoff", "amber", [190, 215], [[14, 45, 446, 197]],
+       "On accents IC12b lets the envelope through. C13 smooths it into the 303's round sweep, and accents close together build up a little.",
+       tries=[("R72", .5, "accents open the filter further")])
+p.zone("Accent to volume", "pink", [290, 335], [[140, 248, 428, 110]],
+       "The same accent signal also adds current to the volume control, so accented notes are louder.",
+       tries=[("R119", .5, "accents louder still")])
+p.zone("Into the volume control", "green", [472, 160], [[468, 35, 180, 208], [585, 243, 118, 105]],
+       "Mixes the filter output with a second copy taken after the resonance knob. That copy gives back some of the level resonance costs.",
+       tries=[("C22", 4.7, "fuller, more bass"), ("R121", .5, "louder and a little brighter")])
+p.zone("Volume control and output", "blue", [710, 385], [[703, 45, 253, 360]],
+       "The BA662A chip multiplies the sound by the volume current. The chip is a formula here, not its real insides.")
 for n, x, y, s in (("wa", 165, 162, "right"), ("c13", 325, 182, "left"), ("abc", 440, 250, "left"), ("vin", 615, 178, "left"), ("vo", 830, 150, "left"), ("out", 925, 60, "left")):
     p.read(n, x, y, s)
 

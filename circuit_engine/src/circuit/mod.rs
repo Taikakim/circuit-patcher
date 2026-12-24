@@ -799,7 +799,7 @@ fn flow(f: &mut [f64], a: usize, b: usize, i: f64) {
 }
 
 /// How far along its track a pot's wiper sits. Audio taper: 10 % at half way.
-fn turn(knob: f64, audio: bool) -> f64 {
+pub fn turn(knob: f64, audio: bool) -> f64 {
     let x = knob.clamp(0.0, 1.0);
     if audio { (81f64.powf(x) - 1.0) / 80.0 } else { x }
 }

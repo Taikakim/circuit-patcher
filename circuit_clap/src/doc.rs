@@ -15,12 +15,31 @@ pub struct Doc {
     pub patch: Patch,
     #[serde(default)]
     pub macros: Vec<Option<Target>>,
-    /// Twice the internal sample rate, about twice the CPU.
     #[serde(default)]
-    pub high_quality: bool,
+    pub quality: Quality,
+    /// Use High while the host renders to a file, whatever `quality` says.
+    #[serde(default = "yes")]
+    pub render_high: bool,
+    /// How files from before 2026-12-24 said Quality::High; `tidy` translates it.
+    #[serde(default, skip_serializing)]
+    pub(crate) high_quality: bool,
     /// Where each block sits in the drawn view.
     #[serde(default)]
     pub layout: BTreeMap<String, [f32; 2]>,
+}
+
+/// The internal sample rate, and with it the CPU load: half, normal, or twice.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Quality {
+    Draft,
+    #[default]
+    Normal,
+    High,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// Something a macro knob can turn.
@@ -74,6 +93,10 @@ impl Doc {
         let mut d: Doc = serde_json::from_str(s).map_err(|e| e.to_string())?;
         d.tidy();
         Ok(d)
+    }
+
+    pub fn quality_when(&self, rendering: bool) -> Quality {
+        if rendering && self.render_high { Quality::High } else { self.quality }
     }
 
     /// Range and current value of a target, or None if it no longer exists.
@@ -164,6 +187,9 @@ impl Doc {
 
     /// Fill in what an older or hand-written file leaves out.
     pub fn tidy(&mut self) {
+        if std::mem::take(&mut self.high_quality) {
+            self.quality = Quality::High;
+        }
         self.macros.resize(MACROS, None);
         self.place();
     }
