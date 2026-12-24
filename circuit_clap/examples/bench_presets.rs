@@ -1,0 +1,42 @@
+//! cargo run --release --example bench_presets    what each factory preset costs at 48 kHz in 256-sample blocks, as shares of the time available
+//! Knobs as saved. Mono: short notes over two octaves. 8 voices: chords of eight, two threads. The best of three runs, since the machine is shared.
+use circuit_clap::{doc::{factory, Quality, MACROS}, player::{Player, Rig}};
+use std::time::Instant;
+
+fn main() {
+    let real = 256.0 / 48e3;
+    println!("average / 99 % of blocks below / slowest block");
+    for d in factory() {
+        println!("{} (opens in {:?}, {} voice)", d.name, d.quality, d.play.voices);
+        for (quality, voices) in [(Quality::Draft, 1), (Quality::Normal, 1), (Quality::High, 1), (Quality::Draft, 8)] {
+            let mut d = d.clone();
+            (d.quality, d.play.voices) = (quality, voices);
+            let m: [f32; MACROS] = d.macro_positions().map(|p| p.unwrap_or(0.5));
+            let mut best = [f64::MAX; 3];
+            for _ in 0..3 {
+                let (mut p, _tx) = Player::new();
+                p.install(Some(Rig::build(&d, 48e3, false).unwrap()), 48e3);
+                let mut out = [0.0; 256];
+                let mut took = Vec::new();
+                for i in 0..280usize {
+                    let keys = |i: usize| (0..voices).map(move |v| (33 + (i / 40 * 7) % 25 + v * 4) as u8);
+                    match i % 40 {
+                        0 => keys(i).for_each(|k| p.note_on(k, 0.8)),
+                        25 => keys(i).for_each(|k| p.note_off(k)),
+                        _ => {}
+                    }
+                    let t = Instant::now();
+                    p.begin_block(&m);
+                    p.render(&mut out);
+                    took.push(t.elapsed().as_secs_f64() / real * 100.0);
+                }
+                let mean = took.iter().sum::<f64>() / took.len() as f64;
+                took.sort_by(f64::total_cmp);
+                for (b, x) in best.iter_mut().zip([mean, took[took.len() * 99 / 100 - 1], took[took.len() - 1]]) {
+                    *b = b.min(x);
+                }
+            }
+            println!("  {quality:?}, {voices}: {:4.0} / {:4.0} / {:4.0} %", best[0], best[1], best[2]);
+        }
+    }
+}

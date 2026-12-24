@@ -41,6 +41,20 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   measured on the circuit by the tests `what_the_hints_promise_is_true` and `what_the_arp_hints_promise_is_true`; a new one without a line there fails the test.
 
 ## Known limits
+- CPU, factory presets with their saved knobs at 48 kHz, 256-sample blocks, average share of the time available (2026-12-24, 9900X, machine
+  busy, `cargo run --release --example bench_presets`; that also prints the slowest blocks, often 1.3 to 2 times the average):
+
+  | preset | Draft | Normal | High | Draft, 8 voices, two cores |
+  |---|---|---|---|---|
+  | Polivoks acid | 5 % | 9 % | 17 % | 20 % |
+  | Cross modulation | 5 % | 10 % | 19 % | 22 % |
+  | Polivoks feedback | 14 % | 24 % | 44 % | 60 % |
+  | TB-303 filter, part by part | 12 % | 22 % | 43 % | 28 % |
+  | Digisound oscillator, part by part | 12 % | 22 % | 43 % | 35 % |
+  | Polivoks filter, part by part | 17 % | 32 % | 58 % | 40 % |
+  | ARP 2600 filter, part by part | 19 % | 36 % | 69 % | 59 % |
+  | TB-303 with sequencer | 24 % | 46 % | 82 % | 54 % |
+  | TB-303, the whole sound board | 27 % | 49 % | 86 % | 69 % |
 - CPU by voices, whole TB-303 board in Draft at 48 kHz, 256-sample blocks, share of the time available, busy machine (2026-12-24,
   `cargo run --release --example bench_poly` in `../circuit_engine`): 1: 32 %, 2: 46 %, 4: 63 %, 8: 75 % on two cores. The slowest single
   blocks took 73, 85, 118 and 132 % there, so 4 and 8 voices can crackle while other programs use the processor. Different tolerances
