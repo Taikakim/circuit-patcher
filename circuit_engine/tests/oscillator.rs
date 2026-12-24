@@ -166,7 +166,7 @@ fn the_555_never_stops() {
             let mut seed = j as u64 * 7919 + 13;
             let mut rnd = |a: f64, b: f64| { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); a + (b - a) * (seed >> 33) as f64 / (1u64 << 31) as f64 };
             for unit in 0..12 {
-                let mut c = Circuit::build_voice(s, &Default::default(), "b", unit, &Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: j }).unwrap();
+                let mut c = Circuit::build_voice(s, &Default::default(), "b", unit, &Spread { resistors: 1.0 + (j % 2) as f64 * 4.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: j }).unwrap();
                 let sr = [96e3, 192e3, 384e3][unit % 3];
                 c.prepare(sr);
                 let k: Vec<f64> = k0.iter().enumerate().map(|(i, k)| if i > 0 && rnd(0.0, 1.0) < 0.3 { rnd(0.0, 1.0) } else { *k }).collect();
@@ -187,4 +187,35 @@ fn the_555_never_stops() {
             }
         });
     });
+}
+
+/// Sync resets the timer, which then has to fall all the way to 4 V before it rises again. The end of the reset looks like the end of a state.
+#[test]
+fn the_555_rises_only_from_the_bottom() {
+    let s = blocks::spec("vco555").unwrap();
+    let k: Vec<f64> = s.knobs.iter().map(|k| k.default).collect();
+    let rises: usize = std::thread::scope(|t| (0..18usize).map(|j| { let (s, k) = (&s, &k); t.spawn(move || {
+        let sr = [96e3, 192e3, 384e3][j % 3];
+        let mut c = Circuit::build(s, &Default::default()).unwrap();
+        c.prepare(sr);
+        let mut rises = 0;
+        for run in 0..12 {
+            c.reset();
+            let (volts, sync) = (0.4 * (j / 3) as f64 + 0.1 * run as f64 + 0.03, 71.3 * 1.37f64.powi(run));
+            let (mut o, mut was, mut step) = ([0.0; 4], 0.0, 0.0);
+            for i in 0..(0.05 * sr) as usize {
+                c.eval(&[volts, 0.0, 0.0, if (i as f64 / sr * sync).fract() < 0.5 { 5.0 } else { 0.0 }, 0.0], k, &mut o);
+                c.commit();
+                let d = o[1] - was;
+                if i > 200 && step < -1e-4 && d > 1e-4 {
+                    rises += 1; // the bottom is at -4 V, and at most a sample's way off
+                    assert!(was < -3.85 || o[1] - d.max(-step) < -3.9, "{volts:.2} V, sync {sync:.0} Hz at {sr}: rises from {was:.3} V");
+                }
+                (was, step) = (o[1], d);
+            }
+        }
+        assert_eq!(c.failures(), 0);
+        rises
+    }) }).collect::<Vec<_>>().into_iter().map(|h| h.join().unwrap()).sum());
+    assert!(rises > 3000, "{rises}");
 }

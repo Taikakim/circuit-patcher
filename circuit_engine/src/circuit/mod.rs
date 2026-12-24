@@ -276,6 +276,7 @@ fn at(node: &str) -> bool {
 #[derive(Clone, Default)]
 struct Turn {
     tip: Option<usize>, // the node that tips over, if the file names it
+    ask: bool,          // a turn is due: look first whether the state really ends
     sign: f64,       // of a sound answer; 0 = leave all this alone: a circuit that comes to rest, or one still being built
     now: f64,        // one over the last pivots: of the trial, the committed sample and the two before. NaN = not comparable
     was: [f64; 3],
@@ -288,10 +289,11 @@ struct Turn {
 }
 const SOON: f64 = 8.0; // samples: a circuit that cannot be solved has turned if a turn was this close
 const BEND: f64 = 1e-4;
-/// Most a named tipping node moves per pass. Its file scales it so that its states end at +-1 and a held reset sits near -4.3: enough to fall from one
-/// state into the other, too little to jump there when the reset lets go.
-const FALL: f64 = 3.0;
-const TIP: f64 = 4.0; // well outside either state
+/// A named tipping node has two states, below -1 and above 1 (its file scales it so). Newton's method would jump from one into the other whenever a
+/// step is large; the real thing leaves a state only when that has ceased to exist. So it is held on its side of `EDGE`, and only if it gets stuck
+/// is it looked at right on the edge: does it still want to go over?
+const EDGE: f64 = 1.001;
+const TIP: f64 = 4.0; // well inside either state
 const LEAP_PASSES: usize = 15; // the guess is good or useless
 
 impl Turn {
@@ -658,7 +660,7 @@ impl Circuit {
             None => None,
         };
         let tip = tips.map(|t: usize| unknown[t]);
-        let reach = unknown.iter().enumerate().map(|(i, n)| if tips == Some(i) { FALL } else if held[*n] || !bent(*n) || on_junction(*n) && !names[*n].ends_with(".x") { f64::INFINITY } else { 24.0 }).collect();
+        let reach = unknown.iter().map(|n| if held[*n] || !bent(*n) || on_junction(*n) && !names[*n].ends_with(".x") { f64::INFINITY } else { 24.0 }).collect();
         // What an amplifier's inner node can reach. A pass that aims past it would only have to come back.
         let mut range = vec![(f64::NEG_INFINITY, f64::INFINITY); n];
         for p in spec.parts.iter().filter(|p| p.kind == "norton") {
@@ -895,8 +897,13 @@ impl Circuit {
         self.moved.fill(0.0);
         self.room.copy_from_slice(&self.reach);
         self.turn.now = f64::NAN;
-        // Only while the power comes up and in slices: just before a turn, solving is slow too, and a push would make it turn early.
         let last_resort = self.euler && self.turn.try_fall.is_none();
+        // which state the tipping node is held in; 0 = free, as long as the power comes up and when it is known to turn
+        let mut side = match self.tips {
+            Some(i) if self.power == 1.0 && self.turn.try_fall.is_none() => self.s.v[self.unknown[i]].signum(),
+            _ => 0.0,
+        };
+        let mut on_edge = false;
         // coming to rest: patience while the power comes up; after that an oscillator's long steps are bound to fail
         let settling = if self.tips.is_some() && self.power == 1.0 && self.h > 1e-7 { 48 } else { 4 * MOST_PASSES };
         for pass in 0..if self.lu.is_none() { settling } else if self.turn.try_fall.is_some() { LEAP_PASSES } else if last_resort && self.tips.is_some() { 4 * MOST_PASSES } else { MOST_PASSES } {
@@ -926,11 +933,31 @@ impl Circuit {
                 self.moved[i] = (*v + d.clamp(-*room, *room)).max(low).min(high) - *v;
                 *v += self.moved[i];
             }
-            if let (Some(i), true) = (self.tips, last_resort && pass % 24 == 23 && self.tips.is_some_and(|i| self.dx[i].abs() > self.tol)) {
-                // Right where its state ceases to exist, the slope is zero and Newton's method does not know where to go. The current left
-                // over does: that is the way it falls. From outside a state the way back in is smooth. Not once it has arrived and others still move.
-                self.t.v[self.unknown[i]] = TIP * fall.signum();
-                continue;
+            if let Some(i) = self.tips {
+                let q = &mut self.t.v[self.unknown[i]];
+                if side == 0.0 {
+                    if last_resort && pass % 24 == 23 && self.dx[i].abs() > self.tol {
+                        // Right where a state ceases to exist, the slope is zero and Newton's method does not know where to go. The current left over does.
+                        *q = TIP * fall.signum();
+                        continue;
+                    }
+                } else if on_edge && fall * side < 0.0 {
+                    if !last_resort {
+                        break; // it turns within this sample: when, is for others to find out
+                    }
+                    (side, on_edge) = (-side, false);
+                    *q = TIP * side;
+                    continue;
+                } else {
+                    on_edge = pass % 12 == if self.turn.ask { 1 } else { 10 } && self.dx[i].abs() > self.tol;
+                    if on_edge {
+                        *q = EDGE * side;
+                        continue;
+                    }
+                    if *q * side < EDGE {
+                        *q = EDGE * side;
+                    }
+                }
             }
             if big < self.tol && !limited {
                 if let (Some(lu), false) = (&self.lu, self.by_dense) {
@@ -1004,6 +1031,15 @@ impl Circuit {
         let at = self.turn.due();
         if at > soon || jumped(&self.x_was, inputs) || !self.turn.falls.iter().any(|f| self.turn.bends(f)) {
             return false;
+        }
+        if self.turn.tip.is_some() && soon == 1.0 {
+            // Not every state that weakens ends: a reset that lets go looks the same.
+            self.turn.ask = true;
+            self.advance(inputs, knobs);
+            self.turn.ask = false;
+            if self.ok {
+                return true;
+            }
         }
         self.ok = false;
         let (at, whole) = (if at < 1.5 { at.min(1.0) } else { 0.5 }, self.h); // no telling: the middle is the best guess

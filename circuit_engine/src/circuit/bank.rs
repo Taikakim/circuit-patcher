@@ -893,6 +893,9 @@ impl<const W: usize> Voices for Bank<W> {
             let turn = &mut self.lane[l].turn;
             turn.now = self.per_last.0[l];
             *good &= !(turn.now * turn.sign < 0.0);
+            if let Some(q) = turn.tip {
+                *good &= self.t[q].0[l] * self.v[q].0[l] > 0.0; // only its own circuit lets it turn
+            }
         }
         let n_in = inputs.len() / W;
         for l in (0..W).filter(|l| !good[*l]) {
