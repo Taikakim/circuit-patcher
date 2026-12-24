@@ -1,0 +1,14 @@
+# Circuit Patcher
+A CLAP synth made of circuits. A patch is a set of blocks joined by cables, and a block can be a real circuit solved part by part while
+you play: open it, watch the voltages, swap a capacitor. First whole product: the TB-303 sound board (146 parts) with a step sequencer.
+
+- `circuit_engine/`: the sound, no plugin code. Patches, circuit solver, blocks, parts lists (`circuits/*.json`), control board.
+- `circuit_clap/`: the plugin and its window. Build, install, tests and known limits: `circuit_clap/README.md`.
+
+      cd circuit_engine && cargo test --release
+      cd circuit_clap && cargo test --release && cargo xtask bundle circuit_clap --release
+
+The circuits are checked against ngspice from the same parts lists. That tool and the notes on sources live in the lab repo
+`audio-tools-avp`, `scripts/synth_inversion/boomstar_diff/spice/` (`circuit_check.py`, `circuits/*.md`); the design document is
+`docs/superpowers/specs/2026-12-23-modular-circuit-builder-design.md` in `avp-audio-craft`. This repo was split out of
+`audio-tools-avp` on 2026-12-24 with its history.
