@@ -1,0 +1,50 @@
+{
+ "type": "opdist",
+ "what": "One op-amp and two germanium diodes, part by part: soft, bright distortion. The circuit is that of the MXR Distortion+. The gain knob does most of its work in the last quarter, as on the real one. Feed it some tenths of a volt.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "distortion",
+   "min": 0,
+   "max": 1,
+   "default": 0.93
+  },
+  {
+   "id": "volume",
+   "min": 0,
+   "max": 1,
+   "default": 0.85
+  }
+ ],
+ "parts": [
+  {"ref": "B1", "kind": "volts", "value": "9", "nodes": ["v9"], "role": "battery", "source": "MXR Distortion+, drawing at rdehaggart1.github.io, values as in PedalPCB's list", "status": "OK"},
+  {"ref": "R2", "kind": "res", "value": "1meg", "nodes": ["v9", "vb"], "role": "half the battery's voltage", "source": "MXR Distortion+, drawing at rdehaggart1.github.io, values as in PedalPCB's list", "status": "OK"},
+  {"ref": "R3", "kind": "res", "value": "1meg", "nodes": ["vb", "0"], "role": "half the battery's voltage", "source": "MXR Distortion+, drawing at rdehaggart1.github.io, values as in PedalPCB's list", "status": "OK"},
+  {"ref": "C1", "kind": "cap", "value": "1u", "nodes": ["vb", "0"], "role": "keeps that still", "source": "MXR Distortion+, drawing at rdehaggart1.github.io, values as in PedalPCB's list", "status": "OK"},
+  {"ref": "C2", "kind": "cap", "value": "10n", "nodes": ["in", "x1"], "role": "input", "source": "MXR Distortion+, drawing at rdehaggart1.github.io, values as in PedalPCB's list", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "10k", "nodes": ["x1", "p"], "role": "input", "source": "MXR Distortion+, drawing at rdehaggart1.github.io, values as in PedalPCB's list", "status": "OK"},
+  {"ref": "R4", "kind": "res", "value": "1meg", "nodes": ["vb", "p"], "role": "rest of the input", "source": "MXR Distortion+, drawing at rdehaggart1.github.io, values as in PedalPCB's list", "status": "OK"},
+  {"ref": "IC1", "kind": "opamp", "value": "UA741 9 V", "nodes": ["p", "m", "o"], "role": "amplifier", "source": "MXR Distortion+, drawing at rdehaggart1.github.io, values as in PedalPCB's list", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "1meg", "nodes": ["o", "m"], "role": "gain", "source": "MXR Distortion+, drawing at rdehaggart1.github.io, values as in PedalPCB's list", "status": "OK"},
+  {"ref": "C4", "kind": "cap", "value": "47n", "nodes": ["m", "g1"], "role": "less gain for lows", "source": "MXR Distortion+, drawing at rdehaggart1.github.io, values as in PedalPCB's list", "status": "OK"},
+  {"ref": "R6", "kind": "res", "value": "4.7k", "nodes": ["g1", "g2"], "role": "the most gain there is", "source": "MXR Distortion+, drawing at rdehaggart1.github.io, values as in PedalPCB's list", "status": "OK"},
+  {"ref": "R7", "kind": "pot", "value": "1meg", "nodes": ["g2", "0", "0"], "role": "distortion", "source": "MXR Distortion+, drawing at rdehaggart1.github.io, values as in PedalPCB's list", "status": "OK", "knob": "distortion"},
+  {"ref": "C6", "kind": "cap", "value": "1u", "nodes": ["o", "c6"], "role": "to the diodes", "source": "MXR Distortion+, drawing at rdehaggart1.github.io, values as in PedalPCB's list", "status": "OK"},
+  {"ref": "R9", "kind": "res", "value": "10k", "nodes": ["c6", "d"], "role": "how hard the diodes are driven", "source": "MXR Distortion+, drawing at rdehaggart1.github.io, values as in PedalPCB's list", "status": "OK"},
+  {"ref": "D1", "kind": "diode", "value": "1N270", "nodes": ["d", "0"], "role": "clips above", "source": "MXR Distortion+, drawing at rdehaggart1.github.io, values as in PedalPCB's list", "status": "OK"},
+  {"ref": "D2", "kind": "diode", "value": "1N270", "nodes": ["0", "d"], "role": "clips below", "source": "MXR Distortion+, drawing at rdehaggart1.github.io, values as in PedalPCB's list", "status": "OK"},
+  {"ref": "C7", "kind": "cap", "value": "1n", "nodes": ["d", "0"], "role": "rounds the corners", "source": "MXR Distortion+, drawing at rdehaggart1.github.io, values as in PedalPCB's list", "status": "OK"},
+  {"ref": "R10", "kind": "pot", "value": "10k", "nodes": ["d", "out", "0"], "role": "volume", "source": "MXR Distortion+, drawing at rdehaggart1.github.io, values as in PedalPCB's list", "status": "OK", "knob": "volume", "taper": "audio"}
+ ]
+}

@@ -5,7 +5,7 @@ use circuit_clap::doc::*;
 fn a_saved_module_can_be_loaded_by_a_master_preset() {
     let dir = std::env::temp_dir().join(format!("circuit_clap_test_{}", std::process::id()));
     unsafe { std::env::set_var("XDG_DATA_HOME", &dir) };
-    let d = factory().pop().unwrap();
+    let d = factory().into_iter().rfind(|d| !d.is_effect()).unwrap();
     let keys = d.patch.blocks.iter().find(|b| b.kind == "control").unwrap();
     let file = module_file("control", "My: bass / 1").unwrap();
     assert!(file.starts_with(&dir), "would write to {file:?}");

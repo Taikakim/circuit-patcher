@@ -1,0 +1,11 @@
+{
+ "type": "input",
+ "what": "The sound coming into the plugin (the effect version; silent in the instrument). volts = what full scale stands for: a guitar gives some tenths of a volt, a synth module 5.",
+ "inputs": [],
+ "outputs": [
+  {"id": "out", "signal": "audio"}
+ ],
+ "knobs": [
+  {"id": "volts", "min": 0.05, "max": 10, "default": 1, "log": true}
+ ]
+}

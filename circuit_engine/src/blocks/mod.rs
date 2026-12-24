@@ -18,6 +18,7 @@ use Make::*;
 const TABLE: &[(&str, &str, Make)] = &[
     ("host", include_str!("../../blocks/host.json"), Fast(|| Box::<basic::Host>::default())),
     ("control", include_str!("../../blocks/control.json"), Fast(|| Box::<control::Control>::default())),
+    ("input", include_str!("../../blocks/input.json"), Fast(|| Box::<basic::Input>::default())),
     ("out", include_str!("../../blocks/out.json"), Fast(|| Box::new(basic::Out))),
     ("vco", include_str!("../../blocks/vco.json"), Fast(|| Box::<basic::Vco>::default())),
     ("env", include_str!("../../blocks/env.json"), Fast(|| Box::<basic::Env>::default())),
@@ -35,6 +36,9 @@ const TABLE: &[(&str, &str, Make)] = &[
     ("wavefolder", include_str!("../../circuits/wavefolder.json"), Parts),
     ("monotropa", include_str!("../../circuits/monotropa.json"), Parts),
     ("ms20", include_str!("../../circuits/ms20.json"), Parts),
+    ("fuzz4", include_str!("../../circuits/fuzz4.json"), Parts),
+    ("opdist", include_str!("../../circuits/opdist.json"), Parts),
+    ("filtdist", include_str!("../../circuits/filtdist.json"), Parts),
     ("polivoks_parts", include_str!("../../circuits/polivoks_parts.json"), Parts),
 ];
 

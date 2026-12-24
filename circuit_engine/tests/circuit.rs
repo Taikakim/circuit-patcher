@@ -32,7 +32,7 @@ fn matches_ngspice() {
         let mut e = Circuit::build(&s, &Default::default()).unwrap();
         e.prepare(c["sr"].as_f64().unwrap());
         let (mut o, mut err, mut all) = ([0.0], 0.0, 0.0);
-        let (rows, limit) = (x.len() / want.len(), match s.kind.as_str() { "tb303" => 0.004, "arp4072" => 0.005, _ => 0.001f64 });
+        let (rows, limit) = (x.len() / want.len(), match s.kind.as_str() { "tb303" => 0.004, "arp4072" => 0.005, "fuzz4" | "opdist" | "filtdist" => 0.006, _ => 0.001f64 });
         for (x, w) in x.chunks(rows).zip(&want) {
             let x: Vec<f64> = (0..s.inputs.len()).map(|i| x.get(i).copied().unwrap_or(0.0)).collect();
             e.eval(&x, &knobs, &mut o);
@@ -114,11 +114,17 @@ fn an_lm13700_keeps_to_its_data_sheet() {
 fn op_amps_keep_to_their_data_sheets() {
     let follower = |name: &str| build("", &format!(r#"{{"ref":"U1","kind":"opamp","value":"{name}","nodes":["in","o","o"]}},{{"ref":"R1","kind":"res","value":"10k","nodes":["o","0"]}}"#)).unwrap();
     // steepest slope after a jump of 8 V, in V/us
-    for (name, want) in [("TL072", 13.0), ("NE5532", 9.0), ("UA741", 0.5)] {
+    for (name, want) in [("TL072", 13.0), ("NE5532", 9.0), ("UA741", 0.5), ("LM308 9 V", 0.3), ("UA741 9 V", 0.5)] {
         let sr = 20e6;
         let y = run(&mut follower(name), sr, &[], 1000, |t| if t > 1e-6 { 8.0 } else { 0.0 });
         let got = y.windows(2).map(|w| w[1] - w[0]).fold(0.0, f64::max) * sr / 1e6;
         assert!((got / want - 1.0).abs() < 0.05, "{name}: {got} V/us");
+    }
+    // on one 9 V battery: 1 V from either end, also with the inputs volts apart, where the chip amplifies nothing
+    for name in ["LM308 9 V", "UA741 9 V"] {
+        let y = run(&mut follower(name), 192e3, &[], 3840, |t| 4.5 + 9.0 * (2.0 * PI * 200.0 * t).sin());
+        let (top, low) = y[1920..].iter().fold((0.0f64, 9.0f64), |(a, b), v| (a.max(*v), b.min(*v)));
+        assert!((top - 8.0).abs() < 0.1 && (low - 1.0).abs() < 0.1, "{name}: {low} to {top} V");
     }
     // TL072 on +-12 V: 1 V less than the upper supply, 2 V less than the lower. in+ is grounded, so nothing flips
     let parts = r#"{"ref":"R1","kind":"res","value":"10k","nodes":["in","m"]},{"ref":"R2","kind":"res","value":"100k","nodes":["m","o"]},{"ref":"U1","kind":"opamp","value":"TL072","nodes":["0","m","o"]}"#;
@@ -237,7 +243,7 @@ fn a_hit_during_a_turn_keeps_its_height() {
 #[test]
 fn circuits_survive_full_scale_jumps_on_every_control() {
     let mut bad = 0;
-    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp"] {
+    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist"] {
         let s = blocks::spec(kind).unwrap();
         for sr in [176.4e3, 384e3] {
             let mut c = Circuit::build(&s, &Default::default()).unwrap();
@@ -260,7 +266,7 @@ fn circuits_survive_full_scale_jumps_on_every_control() {
                 assert!(o[0].is_finite());
             }
             println!("{kind} at {sr}: {} of 10000 unsolved, {} cut up, {:.1} passes, peak {worst:.2} V", c.failures(), c.cut, c.passes as f64 / 1e4);
-            bad += c.failures() + (worst > if ["arp4072", "moogladder", "steiner", "wavefolder", "ms20", "basspp"].contains(&kind) { 14.2 } else { 11.2 }) as u64;
+            bad += c.failures() + (worst > if ["arp4072", "moogladder", "steiner", "wavefolder", "ms20", "basspp", "fuzz4", "opdist", "filtdist"].contains(&kind) { 14.2 } else { 11.2 }) as u64;
         }
     }
     assert_eq!(bad, 0);
@@ -305,7 +311,7 @@ fn bad_circuits_are_refused_with_a_reason() {
 
 #[test]
 fn every_knob_corner_and_swapped_part_has_a_resting_point() {
-    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp"] {
+    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist"] {
         let s = blocks::spec(kind).unwrap();
         // an oscillator takes a tenth of a second to start, hence side by side
         std::thread::scope(|threads| for t in 0..8 {

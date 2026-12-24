@@ -71,7 +71,7 @@ pub enum Target {
     Cable { from: String, to: String },
 }
 
-const FACTORY: [&str; 17] = [
+const FACTORY: [&str; 23] = [
     include_str!("../patches/polivoks_feedback.json"),
     include_str!("../patches/polivoks_acid.json"),
     include_str!("../patches/cross_modulation.json"),
@@ -89,6 +89,12 @@ const FACTORY: [&str; 17] = [
     include_str!("../patches/tb303_filter.json"),
     include_str!("../patches/tb303_board.json"),
     include_str!("../patches/tb303_sequencer.json"),
+    include_str!("../patches/acid_fuzz4.json"),
+    include_str!("../patches/acid_opdist.json"),
+    include_str!("../patches/acid_filtdist.json"),
+    include_str!("../patches/effect_fuzz4.json"),
+    include_str!("../patches/effect_opdist.json"),
+    include_str!("../patches/effect_filtdist.json"),
 ];
 
 /// A preset for one block. A patch file can name one for a block ("load"); whatever the file sets itself wins.
@@ -154,8 +160,20 @@ fn load_modules(v: &mut serde_json::Value) -> Result<(), String> {
     Ok(())
 }
 
+/// What the effect version opens with.
+pub fn first_effect() -> Doc {
+    factory().into_iter().find(Doc::is_effect).expect("factory effect")
+}
+
 pub fn factory() -> Vec<Doc> {
     FACTORY.iter().map(|s| Doc::parse(s).expect("factory patch")).collect()
+}
+
+impl Doc {
+    /// Made for the effect version: it treats what comes in.
+    pub fn is_effect(&self) -> bool {
+        self.patch.blocks.iter().any(|b| b.kind == "input")
+    }
 }
 
 impl Default for Doc {

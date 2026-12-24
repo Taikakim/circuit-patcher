@@ -5,7 +5,10 @@ mod arp4072;
 mod basspp;
 mod digisound80;
 mod flt303;
+mod filtdist;
+mod fuzz4;
 mod monotropa;
+mod opdist;
 mod ms20;
 mod moogladder;
 mod polivoks_parts;
@@ -39,7 +42,7 @@ macro_rules! table {
         }
     };
 }
-table!(arp4072 basspp digisound80 flt303 monotropa moogladder ms20 polivoks_parts steiner tb303 vactrol_vcf wavefolder yamaha_cs);
+table!(arp4072 basspp digisound80 filtdist flt303 fuzz4 monotropa moogladder ms20 opdist polivoks_parts steiner tb303 vactrol_vcf wavefolder yamaha_cs);
 
 /// A list of `L`s inside a bank.
 #[derive(Clone, Copy)]
@@ -243,8 +246,9 @@ unsafe fn amplifiers<const W: usize>(b: &mut Bank<W>, n: usize, h: f64, open: &[
         }
         at.store(last_at.add(i));
         let t = at.tanh();
-        let g = c(1.0).less(t, t) * gm;
-        ((t * imax).more(g, d).less(c(1.0).less(t, t) * imax, at) + c(1e-2) * (stop * mean + stop.abs() * more)).store(out.add(i));
+        let s = c(1.0).less(t, t).most(c(LEAST_SLOPE));
+        let g = s * gm;
+        ((t * imax).more(g, d).less(s * imax, at) + c(1e-2) * (stop * mean + stop.abs() * more)).store(out.add(i));
         g.store(slope.add(i));
         (stop.abs() * c(1e-2)).store(clamp.add(i));
     }

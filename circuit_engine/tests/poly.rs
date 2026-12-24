@@ -134,3 +134,27 @@ fn sequencers_that_carry_on_stay_together() {
     let high = |v: &[f64]| v.iter().any(|v| *v > 0.5 * top);
     assert!(!high(&rest) && high(&then), "went on at the wrong step");
 }
+
+/// The audio input: a wave goes in and comes out of the same patch as it was, only later by the latency; eight voices hear it all.
+#[test]
+fn what_comes_in_is_heard_by_every_voice() {
+    let patch: circuit_engine::patch::Patch = serde_json::from_str(r#"{"blocks":[{"id":"in","type":"input","knobs":{"volts":2.0}},{"id":"out","type":"out","knobs":{"level":1.0}}],"cables":[{"from":"in.out","to":"out.in"}]}"#).unwrap();
+    for (os, voices) in [(2, 1), (4, 1), (8, 1), (4, 8)] {
+        let mut p = Poly::build(&patch, 48e3, os, voices, &Spread::default()).unwrap();
+        let wave = |i: usize| (0.05 * i as f32).sin() + 0.3 * (1.3 * i as f32).sin(); // 382 Hz and 9.9 kHz
+        let (mut y, late) = (vec![], p.latency() as usize);
+        for b in 0..40 {
+            let x: Vec<f32> = (0..100).map(|i| wave(100 * b + i)).collect();
+            let mut o = vec![0.0; 100];
+            p.hear(&x);
+            p.render(&mut o, None);
+            y.extend(o);
+        }
+        let worst = (500..4000).map(|i| (y[i] - 2.0 * voices as f64 * wave(i - late) as f64).abs()).fold(0.0, f64::max) / voices as f64;
+        println!("x{os}, {voices} voices: {late} samples late, off by {worst:.1e} V");
+        assert!(worst < 0.02, "{worst} V");
+        let mut o = [1.0; 1000];
+        p.render(&mut o, None); // nobody said what comes in: silence
+        assert!(o[200..].iter().all(|v| v.abs() < 1e-9));
+    }
+}

@@ -63,6 +63,8 @@ const GMIN: f64 = 1e-12;
 // Junction capacitances, of diodes and transistors, are taken as constant, and always step with backward Euler. They hardly
 // change the sound, except an LED's across a big resistor, but without them a node between switched-off transistors has nothing that
 // says where it is.
+/// An op-amp whose inputs are volts apart amplifies nothing, but an exact 0 may be what the solver divides by. The answer is the same.
+const LEAST_SLOPE: f64 = 1e-6;
 const MOST_PASSES: usize = 50;
 const MOST_SLICES: usize = 60; // attempts at a sample that has to be cut up
 
@@ -86,7 +88,7 @@ struct Opamp {
     imax: f64,
     cc: f64,
     a0: f64,
-    top: f64, // volts the output reaches, up and down
+    top: f64, // volts the output reaches, up and down; low is negative where the lowest is above 0 V
     low: f64,
     flip: f64, // with in+ below this voltage the output jumps up instead of following
 }
@@ -99,6 +101,8 @@ pub mod models {
     pub(super) fn bjt(name: &str) -> Option<Bjt> {
         Some(match name {
             "2N3904" => Bjt { is: 6.734e-15, bf: 416.4, br: 0.7371, vaf: 74.03, ise: 6.734e-15, ne: 1.259, ikf: 66.78e-3, cje: 4.493e-12, cjc: 3.638e-12, cce: 0.0, knee: 0.0 },
+            // onsemi's card in the MMBT5089 data sheet
+            "2N5088" => Bjt { is: 5.911e-15, bf: 1122.0, br: 1.271, vaf: 62.37, ise: 5.911e-15, ne: 1.394, ikf: 14.92e-3, cje: 4.973e-12, cjc: 4.017e-12, cce: 0.0, knee: 0.0 },
             // inside an LM3900: 30 nA into in- at 4 uA, gain 2800, 2.5 MHz, rising 0.4 V/us (datasheet typicals: 30 nA, 2800, 2.5 MHz, 0.5 V/us)
             "LM3900" => Bjt { is: 1e-15, bf: 133.0, br: 1.0, vaf: 72.0, ise: 0.0, ne: 1.5, ikf: 10e-3, cje: 0.5e-12, cjc: 0.5e-12, cce: 0.0, knee: 0.0 },
             "LM3900 gain" => Bjt { cce: 10e-12, ..bjt("LM3900")? },
@@ -116,10 +120,10 @@ pub mod models {
     }
     pub fn names(kind: &str) -> &'static [&'static str] {
         match kind {
-            "npn" => &["2N3904", "BC547C", "CA3046", "LM13700"],
+            "npn" => &["2N3904", "2N5088", "BC547C", "CA3046", "LM13700"],
             "pnp" => &["2N3906", "BC557C"],
-            "diode" => &["1N4148", "red LED", "yellow LED", "green LED"],
-            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V"],
+            "diode" => &["1N4148", "1N270", "red LED", "yellow LED", "green LED"],
+            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "UA741 9 V", "LM308 9 V"],
             "norton" => &["LM3900"],
             "ota" => &["LM13700"],
             "vco" => &["AS3340"],
@@ -130,6 +134,8 @@ pub mod models {
     pub(super) fn diode(name: &str) -> Option<(f64, f64, f64)> {
         Some(match name {
             "1N4148" => (2.52e-9, 1.752, 4e-12),
+            // germanium: 0.2 V at 0.1 mA, 0.3 V at 1 mA. Typical figures, no curve of a real one; 0.8 pF from the data sheet
+            "1N270" => (1.1e-6, 1.7, 0.8e-12),
             // 1.70, 1.92 and 2.06 V at 1 mA; red as in the common QTLP690C card, the others moved to typical voltages
             "red LED" => (1e-22, 1.5, 50e-12),
             "yellow LED" => (3e-25, 1.5, 50e-12),
@@ -166,6 +172,10 @@ pub mod models {
             "NE5532" => Opamp { gm: 1e-3, imax: 0.144e-3, cc: 16e-12, a0: 1e5, top: 10.5, low: 10.5, flip: NEVER },
             "LM358" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 1e5, top: 10.5, low: 10.5, flip: NEVER },
             "UA741" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 2e5, top: 10.5, low: 10.5, flip: NEVER },
+            // On one 9 V battery, 1 V short of either end, as both do on +-15 V (data sheets). LM308: 0.3 V/us and 1 MHz with the usual
+            // 30 pF (National's graphs); left out: the diodes between its inputs, and that it gives no more than 6 mA
+            "UA741 9 V" => Opamp { top: 8.0, low: -1.0, ..opamp("UA741")? },
+            "LM308 9 V" => Opamp { gm: 0.19e-3, imax: 9e-6, cc: 30e-12, a0: 3e5, top: 8.0, low: -1.0, flip: NEVER },
             _ => return None,
         })
     }
@@ -1197,8 +1207,9 @@ impl Circuit {
                     self.lim[*lim] = at;
                     limited |= at != u;
                     let t = curve(at);
-                    let g = k.gm * (1.0 - t * t);
-                    let t = t + (1.0 - t * t) * (u - at);
+                    let slope = (1.0 - t * t).max(LEAST_SLOPE);
+                    let g = k.gm * slope;
+                    let t = t + slope * (u - at);
                     let over = if stop != 0.0 { v[*x] - k.stop(stop) } else { 0.0 };
                     f[r(*x)] += (k.cc / h + k.gm / k.a0) * v[*x] - k.imax * t + 1e-2 * over;
                     jac[j[0]] -= g;
@@ -1414,7 +1425,8 @@ fn aim(k: &Opamp, h: f64, keep: f64, last: f64, new: f64) -> (f64, f64) {
     let new = if last.abs() < 2.0 && new.abs() > 2.0 { 2.0 * new.signum() } else { new };
     let (from, to) = (stop(last), stop(new));
     if from * to < 0.0 {
-        return (input(-keep), 0.0);
+        let middle = if low < 0.0 { 0.5 * (top - low) } else { 0.0 };
+        return (input(middle - keep), 0.0);
     }
     if from == 0.0 && to != 0.0 {
         // look at the corner first: the ramp is not quite straight, and may have overshot it

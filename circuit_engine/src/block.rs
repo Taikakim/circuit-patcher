@@ -12,6 +12,8 @@ pub trait Block: Send {
     fn notes(&mut self, _pitch: f64, _bend: f64, _gate: bool, _velocity: f64) {}
     /// The note just set starts the envelopes anew although the key before is still down: the gate dips, the glide goes on.
     fn strike(&mut self) {}
+    /// Only for the block that brings in the plugin's audio input: the next inner sample, 1.0 = full scale.
+    fn hear(&mut self, _: f64) {}
     /// The host's tempo.
     fn tempo(&mut self, _beats_per_second: f64) {}
     /// Patterns and modes, for the control board only.

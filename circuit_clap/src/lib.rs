@@ -31,9 +31,8 @@ pub struct Macro {
     pub pos: FloatParam,
 }
 
-impl Default for PatcherParams {
-    fn default() -> Self {
-        let doc = Doc::default();
+impl PatcherParams {
+    pub fn starting_with(doc: Doc) -> Self {
         let pos = doc.macro_positions();
         PatcherParams {
             editor: EguiState::from_size(1000, 660),
@@ -50,11 +49,14 @@ impl Default for PatcherParams {
             doc: Arc::new(Mutex::new(doc)),
         }
     }
-}
-
-impl PatcherParams {
     pub fn positions(&self) -> [f32; MACROS] {
         std::array::from_fn(|i| self.macros[i].pos.value())
+    }
+}
+
+impl Default for PatcherParams {
+    fn default() -> Self {
+        Self::starting_with(Doc::default())
     }
 }
 
@@ -74,28 +76,35 @@ pub struct Shared {
     pub probe: Arc<Probe>,
 }
 
-pub struct Patcher {
+/// `FX` = the effect version: the same thing with an audio input, for patches with an "input" block.
+pub struct Machine<const FX: bool> {
     params: Arc<PatcherParams>,
     player: Player,
     shared: Arc<Shared>,
 }
 
-impl Default for Patcher {
+pub type Patcher = Machine<false>;
+pub type PatcherFx = Machine<true>;
+
+impl<const FX: bool> Default for Machine<FX> {
     fn default() -> Self {
         let (player, tx) = Player::new();
         let shared = Shared { sample_rate: AtomicU32::new(0), troubles: AtomicU64::new(0), load: AtomicU32::new(0), rendering: AtomicBool::new(false), rendered: AtomicU32::new(0), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone() };
-        Patcher { params: Arc::default(), player, shared: Arc::new(shared) }
+        let params = Arc::new(if FX { PatcherParams::starting_with(doc::first_effect()) } else { PatcherParams::default() });
+        Machine { params, player, shared: Arc::new(shared) }
     }
 }
 
-impl Plugin for Patcher {
-    const NAME: &'static str = "Circuit Patcher";
+const STEREO_OUT: AudioIOLayout = AudioIOLayout { main_input_channels: None, main_output_channels: NonZeroU32::new(2), ..AudioIOLayout::const_default() };
+
+impl<const FX: bool> Plugin for Machine<FX> {
+    const NAME: &'static str = if FX { "Circuit Patcher FX" } else { "Circuit Patcher" };
     const VENDOR: &'static str = "Aavepyora Audio";
     const URL: &'static str = "https://aavepyora.online";
     const EMAIL: &'static str = "";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
     const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] =
-        &[AudioIOLayout { main_input_channels: None, main_output_channels: NonZeroU32::new(2), ..AudioIOLayout::const_default() }];
+        if FX { &[AudioIOLayout { main_input_channels: NonZeroU32::new(2), ..STEREO_OUT }] } else { &[STEREO_OUT] };
     const MIDI_INPUT: MidiConfig = MidiConfig::MidiCCs;
     const SAMPLE_ACCURATE_AUTOMATION: bool = true;
     type SysExMessage = ();
@@ -159,7 +168,14 @@ impl Plugin for Patcher {
             let end = next.map_or(n, |e| n.min(e.timing() as usize));
             let (first, others) = out.split_at_mut(1);
             let first = &mut first[0][at..end];
-            self.player.render(first);
+            if FX {
+                // the circuits are mono
+                let share = 1.0 / (1 + others.len()) as f32;
+                first.iter_mut().enumerate().for_each(|(i, v)| *v = (*v + others.iter().map(|c| c[at + i]).sum::<f32>()) * share);
+                self.player.treat(first);
+            } else {
+                self.player.render(first);
+            }
             for v in first.iter_mut() {
                 *v = (*v * util::db_to_gain_fast(self.params.volume.smoothed.next())).clamp(-LOUDEST, LOUDEST);
             }
@@ -176,12 +192,16 @@ impl Plugin for Patcher {
     }
 }
 
-impl ClapPlugin for Patcher {
-    const CLAP_ID: &'static str = "online.aavepyora.circuit-patcher";
-    const CLAP_DESCRIPTION: Option<&'static str> = Some("Freely patchable circuit-model synthesizer");
+impl<const FX: bool> ClapPlugin for Machine<FX> {
+    const CLAP_ID: &'static str = if FX { "online.aavepyora.circuit-patcher-fx" } else { "online.aavepyora.circuit-patcher" };
+    const CLAP_DESCRIPTION: Option<&'static str> = Some(if FX { "Freely patchable circuit-model effect" } else { "Freely patchable circuit-model synthesizer" });
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::Instrument, ClapFeature::Synthesizer, ClapFeature::Mono];
+    const CLAP_FEATURES: &'static [ClapFeature] = if FX {
+        &[ClapFeature::AudioEffect, ClapFeature::Distortion, ClapFeature::Mono]
+    } else {
+        &[ClapFeature::Instrument, ClapFeature::Synthesizer, ClapFeature::Mono]
+    };
 }
 
-nih_export_clap!(Patcher);
+nih_export_clap!(Patcher, PatcherFx);

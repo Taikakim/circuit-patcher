@@ -717,7 +717,7 @@ impl<const W: usize> Bank<W> {
                     held[l] |= at.0[l] != u.0[l];
                 }
                 let t = tanh_v(at);
-                let g = (-(t * t) + 1.0) * k.gm;
+                let g = (-(t * t) + 1.0).map(|s| s.max(LEAST_SLOPE)) * k.gm;
                 let mut i = t * k.imax + g * ((v[o.p] - v[o.m]) - at * (k.imax / k.gm));
                 if !o.given[0] {
                     i -= g * v[o.p];

@@ -1,0 +1,132 @@
+[
+ {
+  "name": "Amplifier",
+  "size": [960, 585],
+  "inspector": [560, 455, 390, 120],
+  "knobs": {"distortion": [790, 340]},
+  "parts": {
+   "B1": {"at": [100, 60], "boxed": true},
+   "R5": {"at": [300, 90]},
+   "R6": {"at": [300, 170]},
+   "C6": {"at": [240, 170]},
+   "R2": {"at": [360, 190]},
+   "C3": {"at": [200, 240], "turn": true},
+   "R1": {"at": [410, 240], "turn": true},
+   "U1": {"at": [610, 250]},
+   "C2": {"at": [455, 290]},
+   "U1_d1": {"at": [500, 290]},
+   "U1_d2": {"at": [540, 290], "up": true},
+   "R9": {"at": [640, 340], "turn": true},
+   "C9": {"at": [640, 400], "turn": true, "flip": true},
+   "C10": {"at": [820, 250], "turn": true},
+   "R7": {"at": [400, 400]},
+   "C7": {"at": [400, 460]},
+   "R8": {"at": [480, 400]},
+   "C8": {"at": [480, 460]}
+  },
+  "wires": [
+   {"node": "v9", "path": [[170, 60], [200, 60]]},
+   {"node": "vb", "path": [[300, 110], [300, 150]]},
+   {"node": "vb", "path": [[300, 130], [240, 130], [240, 150]]},
+   {"node": "vb", "path": [[300, 130], [360, 130], [360, 170]]},
+   {"node": "x1", "path": [[360, 210], [360, 240]]},
+   {"node": "in", "path": [[60, 240], [180, 240]]},
+   {"node": "x1", "path": [[220, 240], [390, 240]]},
+   {"node": "p", "path": [[430, 240], [580, 240]]},
+   {"node": "p", "path": [[455, 240], [455, 270]]},
+   {"node": "p", "path": [[500, 240], [500, 270]]},
+   {"node": "m", "path": [[500, 310], [500, 340]]},
+   {"node": "p", "path": [[540, 240], [540, 270]]},
+   {"node": "m", "path": [[540, 310], [540, 340]]},
+   {"node": "m", "path": [[580, 260], [570, 260], [570, 340]]},
+   {"node": "m", "path": [[400, 340], [620, 340]]},
+   {"node": "m", "path": [[640, 320], [600, 320], [600, 340]]},
+   {"node": "o", "path": [[660, 340], [720, 340], [720, 250]]},
+   {"node": "m", "path": [[570, 340], [570, 400], [620, 400]]},
+   {"node": "o", "path": [[660, 400], [720, 400], [720, 340]]},
+   {"node": "o", "path": [[640, 250], [800, 250]]},
+   {"node": "c10", "path": [[840, 250], [870, 250]]},
+   {"node": "m", "path": [[400, 340], [400, 380]]},
+   {"node": "f1", "path": [[400, 420], [400, 440]]},
+   {"node": "m", "path": [[480, 340], [480, 380]]},
+   {"node": "f2", "path": [[480, 420], [480, 440]]}
+  ],
+  "flags": [
+   {"node": "v9", "at": [200, 60], "side": "right"},
+   {"node": "v9", "at": [300, 70], "side": "up"},
+   {"node": "0", "at": [300, 190], "side": "down"},
+   {"node": "0", "at": [240, 190], "side": "down"},
+   {"node": "in", "at": [60, 240], "side": "left"},
+   {"node": "0", "at": [455, 310], "side": "down"},
+   {"node": "c10", "at": [870, 250], "side": "right"},
+   {"node": "0", "at": [400, 480], "side": "down"},
+   {"node": "0", "at": [480, 480], "side": "down"}
+  ],
+  "readings": [
+   {"node": "o", "at": [740, 285], "side": "right"},
+   {"node": "vb", "at": [330, 118], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Half the battery", "color": [110, 165, 235], "title": [215, 45], "areas": [[215, 62, 170, 152]], "hint": "A battery only has plus and minus. The wave rests on 4.5 V, the middle, so that it has room both ways.", "times": [], "tries": []},
+   {"name": "A slow amplifier", "color": [230, 175, 90], "title": [590, 205], "areas": [[575, 220, 160, 205]], "hint": "Asked for up to two thousand times, this old chip cannot keep up: its output climbs no faster than 0.3 V in a millionth of a second. High tones come out as smaller, rounder ramps.", "times": [], "tries": []},
+   {"name": "Highs before lows", "color": [125, 200, 130], "title": [330, 520], "areas": [[375, 372, 130, 118]], "hint": "Two ways to ground set the gain: one opens at 60 Hz, the other at 1.5 kHz. So highs are distorted most and the bass stays clear.", "times": [], "tries": [{"parts": ["R7"], "times": 12, "says": "less bite"}, {"parts": ["C7", "C8"], "times": 0.2, "says": "less bass in the distortion"}]}
+  ]
+ },
+ {
+  "name": "Clipping and filter",
+  "size": [960, 585],
+  "inspector": [480, 440, 460, 130],
+  "knobs": {"filter": [380, 285], "volume": [870, 385]},
+  "parts": {
+   "R10": {"at": [120, 200], "turn": true},
+   "D2": {"at": [200, 250], "up": true},
+   "D3": {"at": [250, 250]},
+   "R17": {"at": [380, 200], "turn": true},
+   "R15": {"at": [460, 200], "turn": true},
+   "C12": {"at": [600, 200], "turn": true},
+   "C11": {"at": [520, 250]},
+   "J1": {"at": [740, 200], "boxed": true},
+   "R12": {"at": [645, 250]},
+   "R13": {"at": [740, 290]},
+   "C13": {"at": [810, 250], "turn": true},
+   "R14": {"at": [870, 300]}
+  },
+  "wires": [
+   {"node": "c10", "path": [[60, 200], [100, 200]]},
+   {"node": "d", "path": [[140, 200], [360, 200]]},
+   {"node": "d", "path": [[200, 200], [200, 230]]},
+   {"node": "d", "path": [[250, 200], [250, 230]]},
+   {"node": "d", "path": [[380, 180], [340, 180], [340, 200]]},
+   {"node": "t1", "path": [[400, 200], [440, 200]]},
+   {"node": "t", "path": [[480, 200], [580, 200]]},
+   {"node": "t", "path": [[520, 200], [520, 230]]},
+   {"node": "g", "path": [[620, 200], [670, 200]]},
+   {"node": "g", "path": [[645, 200], [645, 230]]},
+   {"node": "v9", "path": [[740, 150], [740, 180]]},
+   {"node": "s", "path": [[740, 220], [740, 270]]},
+   {"node": "s", "path": [[740, 250], [790, 250]]},
+   {"node": "vt", "path": [[830, 250], [870, 250], [870, 280]]},
+   {"node": "out", "path": [[890, 300], [920, 300]]}
+  ],
+  "flags": [
+   {"node": "c10", "at": [60, 200], "side": "left"},
+   {"node": "0", "at": [200, 270], "side": "down"},
+   {"node": "0", "at": [250, 270], "side": "down"},
+   {"node": "0", "at": [520, 270], "side": "down"},
+   {"node": "0", "at": [645, 270], "side": "down"},
+   {"node": "v9", "at": [740, 150], "side": "up"},
+   {"node": "0", "at": [740, 310], "side": "down"},
+   {"node": "0", "at": [870, 320], "side": "down"},
+   {"node": "out", "at": [920, 300], "side": "right"}
+  ],
+  "readings": [
+   {"node": "d", "at": [285, 225], "side": "right"},
+   {"node": "s", "at": [690, 262], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Clipping", "color": [230, 130, 165], "title": [175, 150], "areas": [[180, 180, 95, 105]], "hint": "Two silicon diodes cut everything off at about 0.6 V, up and down alike. Harder than germanium, and louder.", "times": [], "tries": []},
+   {"name": "Filter", "color": [110, 165, 235], "title": [400, 145], "areas": [[325, 165, 225, 120]], "hint": "One knob, turned up for darker. It only takes highs away, after the distortion has made them.", "times": [], "tries": [{"parts": ["C11"], "times": 2, "says": "an octave darker"}]},
+   {"name": "Output transistor", "color": [125, 200, 130], "title": [650, 115], "areas": [[630, 135, 195, 190]], "hint": "Adds nothing: it only keeps what is plugged in from pulling the filter down.", "times": [], "tries": []}
+  ]
+ }
+]

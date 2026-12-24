@@ -7,7 +7,7 @@ use crate::circuit::{
     bank::{bank, Voices},
     Spread,
 };
-use crate::engine::{Down, Engine};
+use crate::engine::{Down, Engine, Up};
 use crate::patch::Patch;
 use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, Ordering::*};
 use std::sync::Arc;
@@ -47,6 +47,8 @@ struct Team {
     shared: Vec<Shared>,
     down: Down,
     os: usize,
+    ear: Option<Up>, // if the patch uses the audio input
+    heard: Vec<f64>,
     out: Vec<f64>,
     n: usize,
 }
@@ -86,7 +88,14 @@ impl Team {
                 let gap = std::mem::take(&mut k.gap);
                 v.set_host(k.pitch, k.gate && !gap, k.velocity);
             }
-            for _ in 0..self.os {
+            if let Some(up) = &mut self.ear {
+                up.push(std::mem::take(&mut self.heard[i]));
+            }
+            for o in 0..self.os {
+                if let Some(up) = &self.ear {
+                    let x = up.out(o);
+                    self.voices.iter_mut().for_each(|v| v.hear(x));
+                }
                 let v = self.step();
                 self.down.push(v);
             }
@@ -112,6 +121,7 @@ impl Team {
         self.voices.iter_mut().for_each(Engine::reset);
         self.shared.iter_mut().for_each(|s| s.bank.reset());
         self.down.hist.fill(0.0);
+        self.ear.iter_mut().for_each(Up::reset);
     }
 
     fn adopt(&mut self, old: &mut Team, same_parts: bool) {
@@ -130,6 +140,9 @@ impl Team {
         self.keys.copy_from_slice(&old.keys);
         self.bend = old.bend;
         self.down.follow(&old.down);
+        if let (Some(new), Some(old)) = (&mut self.ear, &old.ear) {
+            new.follow(old);
+        }
     }
 }
 
@@ -164,7 +177,8 @@ impl Poly {
             }
             let banks = voices[0].groups.iter().map(|g| shared.iter().position(|s| g.nodes == [s.node])).collect();
             let tune = (0..size).map(|v| spread.tuning / 1200.0 * spread.draw(t * size + v, "", "tuning")).collect();
-            teams.push(Team { voices, keys: vec![Key::default(); size], tune, bend: 0.0, banks, shared, down: Down::new(oversample.max(1)), os: oversample.max(1), out: vec![0.0; LONGEST], n: 0 });
+            let ear = voices[0].listens().then(|| Up::new(oversample.max(1)));
+            teams.push(Team { ear, heard: vec![0.0; LONGEST], voices, keys: vec![Key::default(); size], tune, bend: 0.0, banks, shared, down: Down::new(oversample.max(1)), os: oversample.max(1), out: vec![0.0; LONGEST], n: 0 });
         }
         let helper = (teams.len() > 1).then(Helper::new);
         Ok(Poly { teams, size, rate: (sample_rate, oversample), spread: *spread, helper })
@@ -183,7 +197,7 @@ impl Poly {
         self.engines().for_each(|e| e.set_tempo(bpm));
     }
     pub fn latency(&self) -> u32 {
-        self.teams[0].down.latency()
+        self.teams[0].ear.as_ref().map_or(self.teams[0].down.latency(), Up::latency)
     }
     pub fn knob_index(&self, block: &str, knob: &str) -> Option<(usize, usize)> {
         self.teams[0].voices[0].knob_index(block, knob)
@@ -228,6 +242,13 @@ impl Poly {
             t.adopt(o, same);
         }
         true
+    }
+
+    /// What comes in during the next `render`, 1.0 = full scale; as long as that will be. Without it a patch hears silence.
+    pub fn hear(&mut self, x: &[f32]) {
+        for t in self.teams.iter_mut().filter(|t| t.ear.is_some()) {
+            t.heard.iter_mut().zip(x).for_each(|(a, b)| *a = if b.is_finite() { *b as f64 } else { 0.0 });
+        }
     }
 
     /// Up to `LONGEST` samples in volts, all voices added up. `look` = (voice, block, what to do with the voltages inside it).

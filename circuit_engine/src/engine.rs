@@ -58,6 +58,7 @@ pub struct Engine {
     rate: f64,
     spread: Spread,
     pub(crate) host: Option<usize>, // the "host" block
+    ear: Option<usize>, // the "input" block
     bend: f64,
     pub(crate) out: usize,
     smooth: f64,
@@ -151,6 +152,10 @@ impl Engine {
         if hosts.len() > 1 {
             return Err("a patch can have only one block that plays the host's notes".into());
         }
+        let ears: Vec<usize> = nodes.iter().enumerate().filter(|(_, n)| n.kind == "input").map(|(i, _)| i).collect();
+        if ears.len() > 1 {
+            return Err("a patch can have only one 'input' block".into());
+        }
         let groups = order(nodes.len(), &edges);
         let looped = |n: usize| groups.iter().any(|g| !g.cuts.is_empty() && g.nodes.contains(&n));
         let (inside, apart): (Vec<_>, Vec<_>) = circuits.into_iter().partition(|c| looped(c.0));
@@ -161,7 +166,7 @@ impl Engine {
         let cable: Vec<f64> = patch.cables.iter().map(|c| c.amount).collect();
         Ok((Engine {
             out: nodes[out].out_at, nodes, groups, slots: vec![0.0; n_slots], cable_target: cable.clone(), cable,
-            host: hosts.first().copied(), bend: 0.0, smooth: 1.0 - (-1.0 / (SMOOTH_S * sr)).exp(), os, down: Down::new(os), spread: *spread,
+            host: hosts.first().copied(), ear: ears.first().copied(), bend: 0.0, smooth: 1.0 - (-1.0 / (SMOOTH_S * sr)).exp(), os, down: Down::new(os), spread: *spread,
             cable_ends: patch.cables.iter().map(|c| (c.from.clone(), c.to.clone())).collect(), rate: sr,
             unsettled: 0, worst_residual: 0.0,
         }, apart))
@@ -180,6 +185,17 @@ impl Engine {
     pub fn set_host(&mut self, pitch_v: f64, gate: bool, velocity: f64) {
         if let Some(h) = self.host {
             self.nodes[h].block.notes(pitch_v, self.bend, gate, velocity);
+        }
+    }
+
+    /// Does the patch use the audio input?
+    pub fn listens(&self) -> bool {
+        self.ear.is_some()
+    }
+    /// See `Block::hear`. `Poly` does the way up from the host's rate.
+    pub fn hear(&mut self, x: f64) {
+        if let Some(e) = self.ear {
+            self.nodes[e].block.hear(x);
         }
     }
 
@@ -313,6 +329,42 @@ impl Node {
         for (v, src) in self.in_buf.iter_mut().zip(&self.inputs) {
             *v = src.iter().map(|&(s, c)| slots[s] * cable[c]).sum();
         }
+    }
+}
+
+/// From the host's rate up to the internal one, with the filter of `Down`.
+pub(crate) struct Up {
+    fir: Vec<f64>, // the taps of the first inner sample, then of the second...
+    hist: Vec<f64>, // twice over, so that the last `n` lie in one piece
+    pos: usize,
+    n: usize,
+}
+impl Up {
+    pub fn new(os: usize) -> Up {
+        let taps = Down::new(os).fir;
+        let n = taps.len() / os;
+        Up { fir: (0..os).flat_map(|p| { let t = &taps; (0..n).rev().map(move |k| t[p + k * os] * os as f64) }).collect(), hist: vec![0.0; 2 * n], pos: 0, n }
+    }
+    pub fn follow(&mut self, old: &Up) {
+        if self.n == old.n {
+            self.hist.copy_from_slice(&old.hist);
+            self.pos = old.pos;
+        }
+    }
+    pub fn reset(&mut self) {
+        self.hist.fill(0.0);
+    }
+    /// Up and down again, in host samples: together a whole number.
+    pub fn latency(&self) -> u32 {
+        self.n as u32 - 1
+    }
+    pub fn push(&mut self, x: f64) {
+        (self.hist[self.pos], self.hist[self.pos + self.n]) = (x, x);
+        self.pos = (self.pos + 1) % self.n;
+    }
+    /// Inner sample `i` after the last `push`
+    pub fn out(&self, i: usize) -> f64 {
+        self.hist[self.pos..][..self.n].iter().zip(&self.fir[i * self.n..]).map(|(a, b)| a * b).sum()
     }
 }
 

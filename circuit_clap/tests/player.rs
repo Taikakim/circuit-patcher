@@ -31,7 +31,7 @@ fn steepest(v: &[f32]) -> f32 {
 
 #[test]
 fn factory_patches_play_and_fall_silent() {
-    for d in factory() {
+    for d in factory().into_iter().filter(|d| !d.is_effect()) {
         for sr in [44.1e3, 96e3] {
             let ((mut p, _tx), m) = (start(&d, sr), positions(&d));
             assert!(peak(&play(&mut p, &m, 4800)) < 0.02, "{}: sounds without a note", d.name);
@@ -269,7 +269,7 @@ fn draft_plays_every_factory_patch_and_rendering_switches_to_high() {
             assert!(os == 2 && bad == 0, "{}: {bad} unsettled", d.name);
         });
     });
-    let mut d = factory().pop().unwrap();
+    let mut d = factory().into_iter().rfind(|d| !d.is_effect()).unwrap();
     assert!(d.quality == Quality::Draft && d.render_high);
     assert_eq!([false, true].map(|r| Rig::build(&d, 48e3, r).unwrap().oversample), [2, 8]);
     d.render_high = false;
@@ -359,7 +359,7 @@ fn blocks(p: &mut Player, m: &[f32; MACROS], n: usize) -> Vec<f32> {
 #[test]
 fn chords_play_every_factory_patch_and_fall_silent() {
     std::thread::scope(|s| {
-        for name in factory().into_iter().map(|d| d.name) {
+        for name in factory().into_iter().filter(|d| !d.is_effect()).map(|d| d.name) {
             s.spawn(move || {
                 let peaks: Vec<f32> = [1, 4, 8].into_iter().map(|n| {
                     let d = poly(&name, n);
@@ -374,7 +374,7 @@ fn chords_play_every_factory_patch_and_fall_silent() {
                 }).collect();
                 println!("{name}: peak with 1, 4 and 8 keys {peaks:.2?}");
                 // with patterns on keys, only the lowest keys here have one
-                assert!(peaks[2] < 8.5 * peaks[0] && (peaks[1] > 1.5 * peaks[0] || name.contains("sequencer")));
+                assert!(peaks[2] < 8.5 * peaks[0] && (peaks[1] > 1.5 * peaks[0] || name.contains("sequencer") || name.starts_with("Acid line")));
             });
         }
     });
@@ -435,4 +435,27 @@ fn the_number_of_voices_changes_under_held_keys() {
     p.note_off(43);
     blocks(&mut p, &m, 280);
     assert!(peak(&blocks(&mut p, &m, 10)) < 0.01);
+}
+
+/// What the effect version does with the sound that comes in: silence stays silence, a wave comes out distorted, and the same patch in the
+/// instrument, which has no input, is silent.
+#[test]
+fn effects_treat_what_comes_in() {
+    for d in factory().into_iter().filter(|d| d.is_effect()) {
+        for sr in [44.1e3, 96e3] {
+            let ((mut p, _tx), m) = (start(&d, sr), positions(&d));
+            let mut run = |volume: f32, listen: bool| {
+                let mut v: Vec<f32> = (0..sr as usize).map(|i| volume * (2.0 * std::f32::consts::PI * 110.0 * i as f32 / sr as f32).sin()).collect();
+                for b in v.chunks_mut(256) {
+                    p.begin_block(&m);
+                    if listen { p.treat(b) } else { p.render(b) }
+                }
+                peak(&v[v.len() / 2..])
+            };
+            let (quiet, soft, loud, deaf) = (run(0.0, true), run(0.01, true), run(0.5, true), run(0.5, false));
+            println!("{} at {sr}: {quiet:.1e}, {soft:.3}, {loud:.3}, not listening {deaf:.1e}, {} late, {} unsettled", d.name, p.latency(), p.troubles());
+            assert!(quiet < 1e-6 && deaf < 1e-3 * loud && soft > 0.01 && loud > soft && loud < 1.0 && loud < 25.0 * soft && p.troubles() == 0);
+            assert_eq!(p.latency(), 47);
+        }
+    }
 }

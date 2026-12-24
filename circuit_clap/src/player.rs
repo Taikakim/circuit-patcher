@@ -355,6 +355,13 @@ impl Player {
 
     /// The next samples, 1.0 = 10 V. Long stretches are cheaper than single samples: eight voices then share two processor cores.
     pub fn render(&mut self, out: &mut [f32]) {
+        self.run(out, false);
+    }
+    /// The same for the effect version: in goes what came in, out comes what goes out.
+    pub fn treat(&mut self, sound: &mut [f32]) {
+        self.run(sound, true);
+    }
+    fn run(&mut self, out: &mut [f32], listen: bool) {
         for out in out.chunks_mut(LONGEST) {
             let Some(r) = &mut self.rig else {
                 out.fill(0.0);
@@ -362,6 +369,9 @@ impl Player {
             };
             let volts = &mut self.volts[..out.len()];
             r.engine.set_bend(self.bend);
+            if listen {
+                r.engine.hear(out);
+            }
             let (meter, probe) = (&mut self.meter, &self.probe);
             match probe.block.load(Relaxed) {
                 0 => r.engine.render(volts, None),

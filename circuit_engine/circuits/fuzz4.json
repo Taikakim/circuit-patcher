@@ -1,0 +1,85 @@
+{
+ "type": "fuzz4",
+ "what": "Four-transistor fuzz with two clippers in a row and a tone knob that blends lows and highs, part by part. The circuit is that of the early Big Muff Pi ('Triangle'). Made for a guitar: feed it some tenths of a volt.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "sustain",
+   "min": 0,
+   "max": 1,
+   "default": 0.6
+  },
+  {
+   "id": "tone",
+   "min": 0,
+   "max": 1,
+   "default": 0.65
+  },
+  {
+   "id": "volume",
+   "min": 0,
+   "max": 1,
+   "default": 0.7
+  }
+ ],
+ "parts": [
+  {"ref": "B1", "kind": "volts", "value": "9", "nodes": ["v9"], "role": "battery", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R1", "kind": "res", "value": "33k", "nodes": ["in", "i1"], "role": "input", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "C1", "kind": "cap", "value": "100n", "nodes": ["i1", "b1"], "role": "input", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R2", "kind": "res", "value": "82k", "nodes": ["b1", "0"], "role": "sets where the first stage rests", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R3", "kind": "res", "value": "390k", "nodes": ["c1", "b1"], "role": "feedback, first stage", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "C2", "kind": "cap", "value": "560p", "nodes": ["c1", "b1"], "role": "takes the edge off, first stage", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "Q1", "kind": "npn", "value": "2N5088", "nodes": ["c1", "b1", "e1"], "role": "first stage", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "22k", "nodes": ["v9", "c1"], "role": "load, first stage", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R4", "kind": "res", "value": "82", "nodes": ["e1", "0"], "role": "gain, first stage", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "C3", "kind": "cap", "value": "100n", "nodes": ["c1", "st"], "role": "to the sustain knob", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R6", "kind": "pot", "value": "100k", "nodes": ["st", "sw", "sb"], "role": "sustain", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK", "knob": "sustain", "taper": "audio"},
+  {"ref": "R7", "kind": "res", "value": "820", "nodes": ["sb", "0"], "role": "sustain never reaches zero", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "C4", "kind": "cap", "value": "100n", "nodes": ["sw", "i2"], "role": "from the sustain knob", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "8.2k", "nodes": ["i2", "b2"], "role": "input, first clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R9", "kind": "res", "value": "82k", "nodes": ["b2", "0"], "role": "rest, first clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R10", "kind": "res", "value": "390k", "nodes": ["c2", "b2"], "role": "feedback, first clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "C5", "kind": "cap", "value": "560p", "nodes": ["c2", "b2"], "role": "takes the edge off, first clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "D1", "kind": "diode", "value": "1N4148", "nodes": ["b2", "d2"], "role": "clips one way, first clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "D2", "kind": "diode", "value": "1N4148", "nodes": ["d2", "b2"], "role": "clips the other way, first clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "C6", "kind": "cap", "value": "47n", "nodes": ["d2", "c2"], "role": "lets only the wave reach the diodes, first clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "Q2", "kind": "npn", "value": "2N5088", "nodes": ["c2", "b2", "e2"], "role": "first clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R11", "kind": "res", "value": "12k", "nodes": ["v9", "c2"], "role": "load, first clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R12", "kind": "res", "value": "150", "nodes": ["e2", "0"], "role": "gain, first clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "C7", "kind": "cap", "value": "100n", "nodes": ["c2", "i3"], "role": "between the clippers", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R13", "kind": "res", "value": "8.2k", "nodes": ["i3", "b3"], "role": "input, second clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R14", "kind": "res", "value": "82k", "nodes": ["b3", "0"], "role": "rest, second clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R15", "kind": "res", "value": "390k", "nodes": ["c3", "b3"], "role": "feedback, second clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "C8", "kind": "cap", "value": "560p", "nodes": ["c3", "b3"], "role": "takes the edge off, second clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "D3", "kind": "diode", "value": "1N4148", "nodes": ["b3", "d3"], "role": "clips one way, second clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "D4", "kind": "diode", "value": "1N4148", "nodes": ["d3", "b3"], "role": "clips the other way, second clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "C9", "kind": "cap", "value": "47n", "nodes": ["d3", "c3"], "role": "lets only the wave reach the diodes, second clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "Q3", "kind": "npn", "value": "2N5088", "nodes": ["c3", "b3", "e3"], "role": "second clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R17", "kind": "res", "value": "22k", "nodes": ["v9", "c3"], "role": "load, second clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R16", "kind": "res", "value": "82", "nodes": ["e3", "0"], "role": "gain, second clipper", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "C10", "kind": "cap", "value": "3.9n", "nodes": ["c3", "th"], "role": "highs to the tone knob", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R18", "kind": "res", "value": "39k", "nodes": ["th", "0"], "role": "highs", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R19", "kind": "res", "value": "39k", "nodes": ["c3", "tl"], "role": "lows to the tone knob", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "C11", "kind": "cap", "value": "10n", "nodes": ["tl", "0"], "role": "lows", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R20", "kind": "pot", "value": "100k", "nodes": ["th", "tw", "tl"], "role": "tone: from lows to highs", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK", "knob": "tone"},
+  {"ref": "C12", "kind": "cap", "value": "100n", "nodes": ["tw", "b4"], "role": "to the last stage", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R22", "kind": "res", "value": "390k", "nodes": ["v9", "b4"], "role": "rest, last stage", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R21", "kind": "res", "value": "100k", "nodes": ["b4", "0"], "role": "rest, last stage", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "Q4", "kind": "npn", "value": "2N5088", "nodes": ["c4", "b4", "e4"], "role": "last stage", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R24", "kind": "res", "value": "12k", "nodes": ["v9", "c4"], "role": "load, last stage", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R23", "kind": "res", "value": "2.7k", "nodes": ["e4", "0"], "role": "gain, last stage", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "C13", "kind": "cap", "value": "100n", "nodes": ["c4", "vt"], "role": "output", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK"},
+  {"ref": "R25", "kind": "pot", "value": "100k", "nodes": ["vt", "out", "0"], "role": "volume", "source": "Big Muff Pi, 'Triangle' version, as drawn by General Guitar Gadgets (2014)", "status": "OK", "knob": "volume", "taper": "audio"}
+ ]
+}

@@ -1,0 +1,88 @@
+{
+ "name": "Effect: four-transistor fuzz",
+ "patch": {
+  "blocks": [
+   {
+    "id": "in",
+    "type": "input",
+    "knobs": {
+     "volts": 1.0
+    }
+   },
+   {
+    "id": "pedal",
+    "type": "fuzz4",
+    "knobs": {
+     "sustain": 0.45,
+     "tone": 0.65,
+     "volume": 0.7
+    }
+   },
+   {
+    "id": "out",
+    "type": "out",
+    "knobs": {
+     "level": 1.0
+    }
+   }
+  ],
+  "cables": [
+   {
+    "from": "in.out",
+    "to": "pedal.in"
+   },
+   {
+    "from": "pedal.out",
+    "to": "out.in",
+    "amount": 4.0
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "pedal",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "pedal",
+    "knob": "tone"
+   }
+  },
+  {
+   "knob": {
+    "block": "pedal",
+    "knob": "volume"
+   }
+  },
+  {
+   "knob": {
+    "block": "in",
+    "knob": "volts"
+   }
+  },
+  {
+   "knob": {
+    "block": "out",
+    "knob": "level"
+   }
+  }
+ ],
+ "layout": {
+  "in": [
+   60,
+   40
+  ],
+  "pedal": [
+   320,
+   40
+  ],
+  "out": [
+   660,
+   40
+  ]
+ },
+ "quality": "normal"
+}

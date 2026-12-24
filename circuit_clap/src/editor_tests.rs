@@ -344,7 +344,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -438,7 +438,10 @@ fn inside() -> Window {
 impl Window {
     fn play(&mut self, samples: usize) -> f32 {
         self.player.begin_block(&self.p.positions());
-        let sum: f32 = (0..samples).map(|_| self.player.sample().powi(2)).sum();
+        // effects hear a 110 Hz saw
+        let mut x: Vec<f32> = (0..samples).map(|i| (i as f32 * 110.0 / 48e3).fract() - 0.5).collect();
+        self.player.treat(&mut x);
+        let sum: f32 = x.iter().map(|v| v.powi(2)).sum();
         (0..3).for_each(|_| self.step(vec![]));
         (sum / samples as f32).sqrt()
     }
@@ -843,6 +846,36 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("R18", 2.0, ring(("R18", 2.0)) / ring(none), 0.45, 0.56),
         ("R25", 0.5, peak(("R25", 0.5), &[("shell", 0.0)]) / peak(none, &[("shell", 0.0)]), 1.6, 1.72),
     ]);
+    // the pedals: how loud a sine is at a node, against the same with the printed parts
+    let at = |kind: &str, p: (&str, f64), k: &[(&str, f64)], hz: f64, volts: f64, node: &str| {
+        // one period's share of the tone itself, over the last 50 ms
+        let y = run(kind, p, k, &sine(hz, volts), node, 0.25);
+        let y = &y[y.len() - (0.05 * SR) as usize..];
+        let (s, c) = y.iter().enumerate().fold((0.0, 0.0), |(s, c), (i, v)| { let a = 2.0 * std::f64::consts::PI * hz * i as f64 / SR; (s + v * a.sin(), c + v * a.cos()) });
+        2.0 * (s * s + c * c).sqrt() / y.len() as f64
+    };
+    let part = |kind: &str, p: (&str, f64), k: &[(&str, f64)], hz: f64, volts: f64, node: &str| at(kind, p, k, hz, volts, node) / at(kind, none, k, hz, volts, node);
+    let middle = [("tone", 0.5)];
+    let blend: Vec<f64> = [100.0, 300.0, 500.0, 640.0, 800.0, 1000.0, 1200.0, 3000.0].iter().map(|hz| at("fuzz4", none, &middle, *hz, 1e-4, "tw") / at("fuzz4", none, &middle, *hz, 1e-4, "c3")).collect();
+    let (all, down) = ([("distortion", 1.0)], [("filter", 1.0)]);
+    println!("pedals: tone in the middle {blend:.3?}; gain of the germanium one {} at 2 kHz, {} at 100 Hz; of the other {} at 1 kHz", at("opdist", none, &all, 2e3, 1e-4, "o") / 1e-4, at("opdist", none, &all, 100.0, 1e-4, "o") / 1e-4,
+        at("filtdist", none, &all, 1e3, 1e-4, "o") / 1e-4);
+    assert!(blend[4] < 0.7 * blend[0] && blend[4] < 0.7 * blend[7] && blend[4] < blend[2] && blend[4] < blend[6]);
+    test("fuzz4", &[
+        ("R1", 2.0, part("fuzz4", ("R1", 2.0), &[], 500.0, 1e-3, "c1"), 0.5, 0.62),
+        ("C11", 0.39, part("fuzz4", ("C11", 0.39), &middle, 800.0, 1e-4, "tw"), 1.2, 2.5),
+        ("R23", 2.0, part("fuzz4", ("R23", 2.0), &[], 500.0, 0.1, "out"), 0.45, 0.55),
+    ]);
+    test("opdist", &[
+        ("R6", 2.0, part("opdist", ("R6", 2.0), &all, 2e3, 1e-4, "o"), 0.45, 0.6),
+        ("C4", 2.0, part("opdist", ("C4", 2.0), &all, 100.0, 1e-4, "o"), 1.8, 2.05),
+        ("C7", 10.0, part("opdist", ("C7", 10.0), &[("distortion", 0.0)], 5e3, 0.05, "out"), 0.2, 0.8),
+    ]);
+    test("filtdist", &[
+        ("R7", 12.0, part("filtdist", ("R7", 12.0), &[("distortion", 0.5)], 5e3, 1e-4, "o"), 0.1, 0.5),
+        ("C7 C8", 0.2, part("filtdist", ("C7 C8", 0.2), &[], 100.0, 1e-4, "o"), 0.2, 0.6),
+        ("C11", 2.0, part("filtdist", ("C11", 2.0), &down, 2e3, 0.01, "t"), 0.48, 0.52),
+    ]);
     // it rings but never whistles by itself
     let left = |from: f64| { let y = run("yamaha_cs", none, &[r1, ("cutoff", 0.7)], &push, "lp", 0.4); y[(from * SR) as usize..][..4000].iter().fold(0.0f64, |m, v| m.max(v.abs())) };
     assert!(left(0.3) < 0.01 * left(0.0), "{} {}", left(0.0), left(0.3));
@@ -997,6 +1030,9 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Monotropa", "18_monotropa", [("Loop", "IC1d"), ("Bands", "IC2d"), ("Loop", "RL")]),
         ("MS-20", "19_ms20", [("Filter", "O2"), ("Resonance", "D1"), ("Cutoff control", "R17")]),
         ("Bass++", "20_basspp", [("Trigger", "Q1"), ("Shell", "C2"), ("Loudness", "R22")]),
+        ("Effect: four", "22_fuzz4", [("First clipper", "Q2"), ("Second clipper and tone", "R20"), ("First clipper", "C6")]),
+        ("Effect: op-amp distortion, g", "23_opdist", [("Distortion", "D1"), ("Distortion", "IC1"), ("Distortion", "R10")]),
+        ("Effect: op-amp distortion w", "24_filtdist", [("Amplifier", "U1_d1"), ("Clipping and filter", "J1"), ("Amplifier", "C8")]),
         ("Bass++", "21_basspp", [("Impact and mixer", "R14"), ("Shell", "D5"), ("Trigger", "D6")]),
     ] {
         let mut w = Window::new();
@@ -1009,7 +1045,9 @@ fn the_three_newer_filters_open_page_by_page() {
         w.shot(&format!("{shot}_patch"));
         w.click("open", 0);
         for (n, (page, sign)) in pages.into_iter().enumerate() {
-            w.click(page, 0);
+            if page != "Distortion" { // the only page has no button
+                w.click(page, 0);
+            }
             if n == 0 || name == "Bass++" {
                 w.player.note_on(33 + n as u8, 0.5); // the drum dies away: strike it on every page, with the keys before still down
             }

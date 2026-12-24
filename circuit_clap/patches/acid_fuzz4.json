@@ -1,0 +1,144 @@
+{
+ "name": "Acid line into the four-transistor fuzz",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "control",
+    "load": "TB-303 sequencer"
+   },
+   {
+    "id": "vco",
+    "type": "vco"
+   },
+   {
+    "id": "board",
+    "type": "tb303",
+    "load": "TB-303 acid"
+   },
+   {
+    "id": "pedal",
+    "type": "fuzz4",
+    "knobs": {
+     "sustain": 0.45,
+     "tone": 0.65,
+     "volume": 0.7
+    }
+   },
+   {
+    "id": "out",
+    "type": "out",
+    "knobs": {
+     "level": 1.0
+    }
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.pitch"
+   },
+   {
+    "from": "vco.saw",
+    "to": "board.saw"
+   },
+   {
+    "from": "keys.gate",
+    "to": "board.gate"
+   },
+   {
+    "from": "keys.accent",
+    "to": "board.acc"
+   },
+   {
+    "from": "board.out",
+    "to": "pedal.in",
+    "amount": 1.0
+   },
+   {
+    "from": "pedal.out",
+    "to": "out.in",
+    "amount": 4.0
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "board",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "env_mod"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "accent"
+   }
+  },
+  {
+   "knob": {
+    "block": "pedal",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "pedal",
+    "knob": "tone"
+   }
+  },
+  {
+   "knob": {
+    "block": "pedal",
+    "knob": "volume"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "semi"
+   }
+  }
+ ],
+ "quality": "draft",
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "vco": [
+   20,
+   330
+  ],
+  "board": [
+   330,
+   20
+  ],
+  "pedal": [
+   420,
+   330
+  ],
+  "out": [
+   700,
+   330
+  ]
+ }
+}

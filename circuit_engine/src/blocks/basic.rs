@@ -85,6 +85,23 @@ impl Block for Host {
     }
 }
 
+/// The plugin's audio input.
+#[derive(Default)]
+pub struct Input(f64);
+impl Block for Input {
+    fn prepare(&mut self, _: f64) {}
+    fn reset(&mut self) {
+        self.0 = 0.0;
+    }
+    fn eval(&mut self, _: &[f64], k: &[f64], o: &mut [f64]) {
+        o[0] = self.0 * k[0];
+    }
+    fn commit(&mut self) {}
+    fn hear(&mut self, x: f64) {
+        self.0 = x;
+    }
+}
+
 pub struct Out;
 impl Block for Out {
     fn prepare(&mut self, _: f64) {}

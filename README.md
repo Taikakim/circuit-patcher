@@ -1,5 +1,5 @@
 # Circuit Patcher
-A CLAP synth made of circuits. A patch is a set of blocks joined by cables, and a block can be a real circuit solved part by part while
+A CLAP synth made of circuits, and the same as an effect with an audio input (Circuit Patcher FX). A patch is a set of blocks joined by cables, and a block can be a real circuit solved part by part while
 you play: open it, watch the voltages, swap a capacitor. First whole product: the TB-303 sound board (146 parts) with a step sequencer.
 Second circuit: the low-pass filter of the ARP 2600 (4072), after the YuSynth clone as documented by Eddy Bergman
 (https://www.eddybergman.com/2020/03/synthesizer-build-part-21-arp2600.html). Third: the Digisound-80 oscillator with its AS3340 chip
@@ -11,6 +11,8 @@ its chip is partly guessed; https://www.eddybergman.com/2025/02/Yamaha%20CS%20VC
 (https://www.eddybergman.com/2020/04/synthesizer-build-part-28-wavefolder.html), the Monotropa feedback equalizer of
 reverselandfill.org (https://www.eddybergman.com/2023/03/Feedbackequalizer.html) and the late MS-20 filter after René Schmitz (https://www.schmitzbits.de/ms20.html,
 https://www.eddybergman.com/2019/12/synthesizer-build-part-12-korg-ms20.html; one resistor of the cutoff control is ours).
+Three distortion pedals after well-known circuits, on their 9 V battery: a four-transistor fuzz (values from https://generalguitargadgets.com/effects-projects/distortion/big-muff-pi),
+a 741 with germanium diodes (https://rdehaggart1.github.io/mxrDistortionPlus.html) and an LM308 with a filter (https://github.com/Cushychicken/ltspice-guitar-pedals).
 The Bass++ drum is a design by Thomas Henry and carries his copyright; built by Eddy Bergman (part 59, https://www.eddybergman.com/). Mono, or up to eight voices whose parts differ like those of real units.
 
 - `circuit_engine/`: the sound, no plugin code. Patches, circuit solver, blocks, parts lists (`circuits/*.json`), control board.
