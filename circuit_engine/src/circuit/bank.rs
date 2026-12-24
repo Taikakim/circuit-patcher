@@ -206,6 +206,7 @@ pub struct Bank<const W: usize> {
     edge: Vec<(usize, usize, usize)>, // (link, row, node): links from an unknown node to one with a given voltage
     edge_stray: Vec<(f64, usize, usize)>,
     core: Vec<(usize, usize, f64)>,   // (unknown, node, most volts per pass) of the unknowns that curved parts touch
+    range: Vec<(f64, f64)>,           // where each of those can be at all
     bjts: Vec<BjtV<W>>,
     diodes: Vec<DiodeV<W>>,
     opamps: Vec<OpampV>,
@@ -315,6 +316,9 @@ impl<const W: usize> Bank<W> {
                 Dev::Bjt { c, b, e, m, sign, j, .. } => {
                     stray.push(Stray { a: *b, b: *e, c: m.cje, rows: [to(*b), to(*e)] });
                     stray.push(Stray { a: *b, b: *c, c: m.cjc, rows: [to(*b), to(*c)] });
+                    if m.cce > 0.0 {
+                        stray.push(Stray { a: *c, b: *e, c: m.cce, rows: [to(*c), to(*e)] });
+                    }
                     let of = |get: &dyn Fn(&Bjt) -> f64| gather(i, &|d| if let Dev::Bjt { m, .. } = d { get(m) } else { unreachable!() });
                     bjts.push(BjtV { c: *c, b: *b, e: *e, sign: *sign, is: of(&|m| m.is), gain: of(&|m| 1.0 / m.bf), knee: of(&|m| m.knee), m: *m, j: *j,
                                      rows: [to(*c), to(*b), to(*e)], given: (0..9).map(|i| (i / 3, i % 3, [*c, *b, *e][i % 3])).filter(|g| given(g.2)).collect() });
@@ -333,13 +337,14 @@ impl<const W: usize> Bank<W> {
         let mut edge: Vec<(usize, usize, usize)> = links.iter().enumerate().flat_map(|(i, k)| both(k.a, k.b).map(move |(r, n)| (i, r, n))).collect();
         edge.sort_by_key(|e| e.1);
         let edge_stray = stray.iter().flat_map(|s: &Stray| both(s.a, s.b).map(|(r, n)| (s.c, r, n))).collect();
-        let core = lu.heads[lu.ahead..].iter().map(|h| h[1] as usize).map(|i| (i, first.unknown[i], first.reach[i])).collect();
+        let core: Vec<_> = lu.heads[lu.ahead..].iter().map(|h| h[1] as usize).map(|i| (i, first.unknown[i], first.reach[i])).collect();
+        let range = core.iter().map(|c| first.range[c.0]).collect();
         let (n, nn, used) = (first.unknown.len(), first.names.len(), lu.used);
         let (n_lim, n_exp, n_cap) = (2 * bjts.len() + diodes.len(), 3 * bjts.len() + diodes.len(), caps.len());
         let (n_in, k_was) = (first.inputs.len(), first.defaults.clone());
         let z = List::<W>::new;
         let mut b = Bank {
-            v: z(nn), old: z(nn), t: z(nn), ic: z(n_cap), ic_t: z(n_cap), links, pots, caps, stray, edge, edge_stray, core, bjts, diodes, opamps, sources, lu, inv: z(n),
+            v: z(nn), old: z(nn), t: z(nn), ic: z(n_cap), ic_t: z(n_cap), links, pots, caps, stray, edge, edge_stray, core, range, bjts, diodes, opamps, sources, lu, inv: z(n),
             knobs: vec![f64::NAN; k_was.len()], base: z(used + 1), jac: z(used + 1), f0: z(n + 1), f: z(n + 1), x: z(n), room: z(n), moved: z(n),
             lim: z(n_lim), args: z(n_exp), exps: z(n_exp), scratch: vec![(V::ZERO, [V::ZERO; MAX_DEPS]); expr::STACK],
             x_was: vec![0.0; W * n_in], x_now: vec![0.0; W * n_in], k_was, by_hand: [false; W], level: Level::best(), handed_over: 0, passes: 0, lane,
@@ -391,6 +396,7 @@ impl<const W: usize> Bank<W> {
                 Dev::Bjt { m, j, .. } => {
                     stamp(&[j[4], j[5], j[7], j[8]], V::all(m.cje / h));
                     stamp(&[j[4], j[3], j[1], j[0]], V::all(m.cjc / h));
+                    stamp(&[j[0], j[2], j[6], j[8]], V::all(m.cce / h));
                 }
                 Dev::Diode { j, .. } => stamp(j, V::all(C_DIODE / h)),
                 Dev::Opamp { k, j, .. } => {
@@ -576,11 +582,11 @@ impl<const W: usize> Bank<W> {
                 if !o.given[1] {
                     i += g * v[o.m];
                 }
-                // the clamp: 100 ohm from +-10.5 V on
-                f[o.row] += i + x.map(|x| if x > 10.5 { 0.105 } else if x < -10.5 { -0.105 } else { 0.0 });
+                // the clamp: 100 ohm from +-`clip` on
+                f[o.row] += i + x.map(|x| if x > k.clip { 1e-2 * k.clip } else if x < -k.clip { -1e-2 * k.clip } else { 0.0 });
                 jac[o.j[0]] -= g;
                 jac[o.j[1]] += g;
-                jac[o.j[2]] += x.map(|x| if x.abs() > 10.5 { 1e-2 } else { 0.0 });
+                jac[o.j[2]] += x.map(|x| if x.abs() > k.clip { 1e-2 } else { 0.0 });
             }
             for s in &self.sources {
                 let g = match &s.line {
@@ -620,7 +626,7 @@ impl<const W: usize> Bank<W> {
             let may = V::<W>(std::array::from_fn(|l| open[l] as u8 as f64));
             let mut big = V::<W>::ZERO;
             let v = &mut self.t;
-            for ((&(i, n, reach), moved), room) in self.core.iter().zip(&mut self.moved).zip(&mut self.room) {
+            for (((&(i, n, reach), &(low, high)), moved), room) in self.core.iter().zip(&self.range).zip(&mut self.moved).zip(&mut self.room) {
                 let d = self.x[i] - v[n];
                 let a = d.map(f64::abs);
                 big = big.with(a, |b, a| if a <= b { b } else { a }); // not a number: caught below
@@ -630,7 +636,8 @@ impl<const W: usize> Bank<W> {
                 let wider = room.map(|r| if 2.0 * r < reach { 2.0 * r } else { reach });
                 let rm = V(std::array::from_fn(|l| if turned.0[l] > 0.0 { half.0[l] } else { wider.0[l] }));
                 let m = d.with(rm, |d, r| if d > r { r } else { d }).with(rm, |d, r| if d < -r { -r } else { d });
-                let m = m.with(may, |m, o| if o > 0.0 { m } else { 0.0 });
+                let to = (v[n] + m).map(|x| if x < low { low } else { x }).map(|x| if x > high { high } else { x });
+                let m = (to - v[n]).with(may, |m, o| if o > 0.0 { m } else { 0.0 });
                 (*room, *moved) = (rm, m);
                 v[n] += m;
             }

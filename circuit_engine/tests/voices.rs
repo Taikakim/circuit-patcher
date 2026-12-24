@@ -28,7 +28,7 @@ fn signal(port: &str, voice: usize, i: usize) -> f64 {
 #[test]
 fn a_bank_equals_its_voices_one_by_one() {
     std::thread::scope(|s| {
-        for (kind, n, level) in [("tb303", 8, Level::Avx512), ("tb303", 4, Level::Avx2), ("tb303", 2, Level::Plain), ("tb303", 1, Level::Avx512), ("flt303", 8, Level::Avx512), ("polivoks_parts", 8, Level::Avx512), ("polivoks_parts", 4, Level::Plain)] {
+        for (kind, n, level) in [("tb303", 8, Level::Avx512), ("tb303", 4, Level::Avx2), ("tb303", 2, Level::Plain), ("tb303", 1, Level::Avx512), ("flt303", 8, Level::Avx512), ("polivoks_parts", 8, Level::Avx512), ("polivoks_parts", 4, Level::Plain), ("arp4072", 8, Level::Avx512), ("arp4072", 4, Level::Avx2), ("arp4072", 1, Level::Plain)] {
             s.spawn(move || {
                 let spec = blocks::spec(kind).unwrap();
                 let (ni, no) = (spec.inputs.len(), spec.outputs.len());

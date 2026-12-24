@@ -11,9 +11,10 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
 - `canvas.rs`: the drawn patch. Drag titles, drag cables from jack to jack, pull a plug out of an input to move or drop it;
   each cable has a small amount knob. Knobs: drag up/down, Shift = fine, double-click = default, right-click = macro.
 - `schematic.rs`: "open" on a block shows its schematic with live voltages, currents and a waveform, and lets you change parts
-  (stored in the patch as `bom`, undoable). Drawn so far: `flt303` (TB-303 filter) and `tb303` (the whole TB-303 sound board, four
-  pages). A drawing is a data file (`drawings/<kind>.json`, a list of pages; the same name on two pages is a connection); a test checks
-  that it connects exactly what the parts list connects. `drawings/tb303.py` writes `tb303.json`: edit the script, not the file.
+  (stored in the patch as `bom`, undoable). Drawn so far: `flt303` (TB-303 filter), `tb303` (the whole TB-303 sound board, four
+  pages) and `arp4072` (ARP 2600 low-pass filter, three pages). A drawing is a data file (`drawings/<kind>.json`, a list of pages; the same name on two pages is a connection); a test checks
+  that it connects exactly what the parts list connects. `drawings/tb303.py` and `arp4072.py` write the `.json` files
+  (shared code in `page.py`): edit the script, not the file.
 - `sequencer.rs`: "open" on a control board. Block `control` (`../circuit_engine/src/blocks/control.rs`) is universal: it turns keys into
   pitch, gate, accent, velocity and a free `lane` value per step. Keys play live, pick a pattern (first key C1 = MIDI 36), or transpose
   the pattern chosen by the knob `pattern`; a new key restarts, or carries on from the current step. Tempo is the host's; the start is
@@ -37,13 +38,15 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   restarts it for that; not yet confirmed in Bitwig. Against High, on a held note: Draft 1-3 % off, Normal 0.3-1.2 %, except
   "Polivoks feedback": it is chaotic, so every quality gives a different take.
 - Hints: coloured zones on a drawing say what an area does, show its times and offer part changes to try. Every offer and time is
-  measured on the circuit by the test `what_the_hints_promise_is_true`; a new one without a line there fails the test.
+  measured on the circuit by the tests `what_the_hints_promise_is_true` and `what_the_arp_hints_promise_is_true`; a new one without a line there fails the test.
 
 ## Known limits
 - CPU by voices, whole TB-303 board in Draft at 48 kHz, 256-sample blocks, share of the time available, busy machine (2026-12-24,
   `cargo run --release --example bench_poly` in `../circuit_engine`): 1: 32 %, 2: 46 %, 4: 63 %, 8: 75 % on two cores. The slowest single
   blocks took 73, 85, 118 and 132 % there, so 4 and 8 voices can crackle while other programs use the processor. Different tolerances
   cost nothing; different notes do (all voices wait for the slowest). Normal quality costs about twice as much.
+- CPU, ARP 2600 filter alone (`bench_voices arp4072`, same machine): Draft about 30 % of a core for one voice, 100 % for eight. Full cutoff
+  with full resonance and an envelope on top takes 3-4 times one core and will crackle.
 - CPU, one voice, older solver: "TB-303, the whole sound board" at 48 kHz: Draft 45 %, Normal 86 %, High 138 % of one core (2026-12-24, very busy machine;
   Normal was 65 % on a quieter one). It opens in Draft. Played live, the accent switches on above
   velocity 0.78 (about 99 of 127): knob `accent_at` on the control board.

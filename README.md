@@ -1,7 +1,8 @@
 # Circuit Patcher
 A CLAP synth made of circuits. A patch is a set of blocks joined by cables, and a block can be a real circuit solved part by part while
 you play: open it, watch the voltages, swap a capacitor. First whole product: the TB-303 sound board (146 parts) with a step sequencer.
-Mono, or up to eight voices whose parts differ like those of real units.
+Second circuit: the low-pass filter of the ARP 2600 (4072), after the YuSynth clone as documented by Eddy Bergman
+(https://www.eddybergman.com/2020/03/synthesizer-build-part-21-arp2600.html). Mono, or up to eight voices whose parts differ like those of real units.
 
 - `circuit_engine/`: the sound, no plugin code. Patches, circuit solver, blocks, parts lists (`circuits/*.json`), control board.
 - `circuit_clap/`: the plugin and its window. Build, install, tests and known limits: `circuit_clap/README.md`.

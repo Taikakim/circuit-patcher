@@ -344,7 +344,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303"] {
+    for kind in ["flt303", "tb303", "arp4072"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -646,6 +646,65 @@ fn what_the_hints_promise_is_true() {
     assert_eq!(zones().map(|z| z.times.len()).sum::<usize>(), 3);
     let (flat, deep) = (effect(&[], 0.0, false, &[("env_mod", 0.0)]), effect(&[], 0.0, false, &[("env_mod", 1.0)]));
     assert!(deep.rest < 0.95 * flat.rest && deep.start > flat.start, "R61 lowers the resting cutoff: {} {}", deep.rest, flat.rest);
+}
+
+/// The same for the ARP filter's drawing: (pitch, volts) of its whistle, and its gain.
+#[test]
+fn what_the_arp_hints_promise_is_true() {
+    use circuit_engine::{block::Block, circuit::expr};
+    let spec = blocks::spec("arp4072").unwrap();
+    let run = |parts: &str, k: f64, knobs: &[(&str, f64)], cv: f64, seconds: f64, input: &dyn Fn(f64) -> f64| {
+        let bom = parts.split_whitespace().map(|r| (r.to_string(), format!("{:e}", expr::value(&spec.parts.iter().find(|p| p.id == r).unwrap().value).unwrap() * k))).collect();
+        let mut c = circuit_engine::circuit::Circuit::build(&spec, &bom).unwrap();
+        c.prepare(SR);
+        let k: Vec<f64> = spec.knobs.iter().map(|q| knobs.iter().find(|k| k.0 == q.id).map_or(q.default, |k| k.1)).collect();
+        let mut o = [0.0];
+        (0..(seconds * SR) as usize).map(|i| { c.eval(&[input(i as f64 / SR), 0.0, 0.0, cv, 0.0], &k, &mut o); c.commit(); o[0] }).collect::<Vec<f64>>()
+    };
+    const SR: f64 = 192e3;
+    let whistle = |parts: &str, k: f64, cv: f64| {
+        let y = run(parts, k, &[("resonance", 1.0)], cv, 0.12, &|t| if t < 1e-3 { 1.0 } else { 0.0 });
+        let y = &y[y.len() / 2..];
+        let ups: Vec<usize> = (1..y.len()).filter(|i| y[i - 1] < 0.0 && y[*i] >= 0.0).collect();
+        let hz = if ups.len() > 2 { SR * (ups.len() - 1) as f64 / (ups[ups.len() - 1] - ups[0]) as f64 } else { 0.0 };
+        (hz, y.iter().fold(0.0f64, |m, v| m.max(v.abs())))
+    };
+    let bass = |parts: &str, k: f64, resonance: f64| {
+        let y = run(parts, k, &[("resonance", resonance)], 0.0, 0.1, &|t| 0.5 * (2.0 * std::f64::consts::PI * 100.0 * t).sin());
+        y[y.len() / 2..].iter().fold(0.0f64, |m, v| m.max(v.abs())) / 0.5
+    };
+    let (plain, up) = (whistle("", 1.0, 0.0), whistle("", 1.0, 1.0));
+    let measured = [
+        ("C3 C4 C5 C6", 2.0, whistle("C3 C4 C5 C6", 2.0, 0.0).0 / plain.0, 0.49, 0.53),
+        ("C3", 2.0, whistle("C3", 2.0, 0.0).1, 0.0, 0.05),
+        ("R44", 2.0, whistle("R44", 2.0, 0.0).1, 0.0, 0.05),
+        ("R41", 0.56, bass("R41", 0.56, 0.4) / bass("", 1.0, 0.4), 0.54, 0.58),
+        ("R43", 4.7, (bass("R43", 4.7, 0.8) / bass("R43", 4.7, 0.0)) / (bass("", 1.0, 0.8) / bass("", 1.0, 0.0)), 0.2, 0.7),
+        ("R31", 2.0, (whistle("R31", 2.0, 1.0).0 / whistle("R31", 2.0, 0.0).0).log2() / (up.0 / plain.0).log2(), 0.45, 0.55),
+    ];
+    let offered: Vec<(String, f64)> = schematic::drawings("arp4072").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+    println!("whistle {plain:?}, with 1 V into CV 1 {up:?}; {measured:?}");
+    assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
+    assert!((0.8..1.2).contains(&(up.0 / plain.0).log2()), "one volt is about an octave");
+    assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
+}
+
+#[test]
+fn the_arp_filter_opens_page_by_page() {
+    let mut w = Window::new();
+    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("ARP")).unwrap();
+    let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
+    w.player.install(Some(rig), 48e3);
+    (0..3).for_each(|_| w.step(vec![]));
+    w.shot("10_arp_patch");
+    w.click("open", 0);
+    w.player.note_on(33, 0.5);
+    for (n, page, sign) in [(0, "Input and output", "R44"), (1, "Four stages", "U1c"), (2, "Cutoff control", "Q4")] {
+        w.click(page, 0);
+        let sound = (0..8).map(|_| w.play(1100)).fold(0.0, f32::max);
+        assert!(sound > 0.01 && !w.find(sign).is_empty(), "{page}: {sound}");
+        w.shot(&format!("10_arp_{n}"));
+    }
 }
 
 #[test]

@@ -4,6 +4,7 @@
 //! Kinds of part (`nodes` in this order; "0" is ground, "vp"/"vn" the +12/-12 V rails, input ports are nodes of the same name):
 //!   res [a, b] ohms        cap [a, b] farads        pot [top, wiper, bottom] ohms + knob, optional taper "audio" and end ohms
 //!   npn, pnp [c, b, e]     diode [anode, cathode]   opamp [in+, in-, out]        value = model name, see `models`
+//!   norton [in+, in-, out, supply, ground]  an op-amp for currents (LM3900): out rises while more current flows into in+ than into in-
 //!   switch [a, b] formula: 0 = open (1 Gohm), 1 = closed (300 ohm, a CMOS switch), gradual in between
 //!   volts [a] formula: node a is held at this voltage     amps [a, b] formula: this current flows from a to b
 //! Left out compared with ngspice's cards: series resistances inside transistors and diodes, and how their capacitance varies.
@@ -74,6 +75,7 @@ struct Bjt {
     ikf: f64,
     cje: f64,
     cjc: f64,
+    cce: f64, // collector to emitter, inside chips
     knee: f64, // see `knee`
 }
 #[derive(Debug, Clone, Copy)]
@@ -82,14 +84,18 @@ struct Opamp {
     imax: f64,
     cc: f64,
     a0: f64,
+    clip: f64, // volts the output reaches, either way
 }
 
 pub mod models {
     use super::{Bjt, Opamp};
     pub(super) fn bjt(name: &str) -> Option<Bjt> {
         Some(match name {
-            "2N3904" => Bjt { is: 6.734e-15, bf: 416.4, br: 0.7371, vaf: 74.03, ise: 6.734e-15, ne: 1.259, ikf: 66.78e-3, cje: 4.493e-12, cjc: 3.638e-12, knee: 0.0 },
-            "2N3906" => Bjt { is: 1.41e-15, bf: 180.7, br: 4.977, vaf: 18.7, ise: 0.0, ne: 1.5, ikf: 80e-3, cje: 8.063e-12, cjc: 9.728e-12, knee: 0.0 },
+            "2N3904" => Bjt { is: 6.734e-15, bf: 416.4, br: 0.7371, vaf: 74.03, ise: 6.734e-15, ne: 1.259, ikf: 66.78e-3, cje: 4.493e-12, cjc: 3.638e-12, cce: 0.0, knee: 0.0 },
+            // inside an LM3900: 30 nA into in- at 4 uA, gain 2800, 2.5 MHz, rising 0.4 V/us (datasheet typicals: 30 nA, 2800, 2.5 MHz, 0.5 V/us)
+            "LM3900" => Bjt { is: 1e-15, bf: 133.0, br: 1.0, vaf: 72.0, ise: 0.0, ne: 1.5, ikf: 10e-3, cje: 0.5e-12, cjc: 0.5e-12, cce: 0.0, knee: 0.0 },
+            "LM3900 gain" => Bjt { cce: 10e-12, ..bjt("LM3900")? },
+            "2N3906" => Bjt { is: 1.41e-15, bf: 180.7, br: 4.977, vaf: 18.7, ise: 0.0, ne: 1.5, ikf: 80e-3, cje: 8.063e-12, cjc: 9.728e-12, cce: 0.0, knee: 0.0 },
             _ => return None,
         })
     }
@@ -98,7 +104,8 @@ pub mod models {
             "npn" => &["2N3904"],
             "pnp" => &["2N3906"],
             "diode" => &["1N4148"],
-            "opamp" => &["TL072", "NE5532", "LM358", "UA741"],
+            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V"],
+            "norton" => &["LM3900"],
             _ => &[],
         }
     }
@@ -111,10 +118,11 @@ pub mod models {
     }
     pub(super) fn opamp(name: &str) -> Option<Opamp> {
         Some(match name {
-            "TL072" => Opamp { gm: 1e-3, imax: 0.69e-3, cc: 53e-12, a0: 2e5 },
-            "NE5532" => Opamp { gm: 1e-3, imax: 0.48e-3, cc: 16e-12, a0: 1e5 },
-            "LM358" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 1e5 },
-            "UA741" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 2e5 },
+            "TL072" => Opamp { gm: 1e-3, imax: 0.69e-3, cc: 53e-12, a0: 2e5, clip: 10.5 },
+            "TL074 +-15V" => Opamp { gm: 1e-3, imax: 0.69e-3, cc: 53e-12, a0: 2e5, clip: 13.5 },
+            "NE5532" => Opamp { gm: 1e-3, imax: 0.48e-3, cc: 16e-12, a0: 1e5, clip: 10.5 },
+            "LM358" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 1e5, clip: 10.5 },
+            "UA741" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 2e5, clip: 10.5 },
             _ => return None,
         })
     }
@@ -130,7 +138,7 @@ enum Dev {
     Cap { a: usize, b: usize, c: f64, g: f64, i: usize, j: [usize; 4] },
     Bjt { c: usize, b: usize, e: usize, m: Bjt, sign: f64, lim: usize, j: [usize; 9] },
     Diode { a: usize, b: usize, is: f64, nvt: f64, knee: f64, lim: usize, j: [usize; 4] },
-    /// x = the compensation node inside: tanh input stage into cc, clamp at 10.5 V, 50 ohm output. That node is far faster than a
+    /// x = the compensation node inside: tanh input stage into cc, clamp at +-`clip`, 50 ohm output. That node is far faster than a
     /// sample, so it always steps with backward Euler: the trapezoid rule would ring on the clamp.
     Opamp { p: usize, m: usize, o: usize, x: usize, k: Opamp, j: [usize; 5] },
     Volts { node: usize, f: Expr, line: Option<Line>, jn: usize, j: Vec<usize> },
@@ -170,6 +178,7 @@ pub struct Circuit {
     lim: Vec<f64>, // junction voltages as held back: b-e, b-c and one spare per transistor, one per diode
     args: Vec<f64>,
     exps: Vec<f64>,
+    range: Vec<(f64, f64)>, // where each unknown can be at all
     reach: Vec<f64>, // most volts each unknown may move per pass
     room: Vec<f64>,  // the same, while a node keeps turning round
     moved: Vec<f64>,
@@ -268,7 +277,7 @@ impl Circuit {
             let number = || value(&text).filter(|v| *v > 0.0 && v.is_finite()).ok_or_else(|| format!("{}: '{text}' is not a value", p.id));
             let unknown = || format!("{}: no {} model called '{text}'", p.id, p.kind);
             refs.push(p.id.clone());
-            devs.push(match p.kind.as_str() {
+            let made = match p.kind.as_str() {
                 "res" => { want(2)?; Dev::Res { a: n[0], b: n[1], g: 1.0 / number()?, j: [0; 4] } }
                 "pot" => {
                     want(3)?;
@@ -294,13 +303,43 @@ impl Circuit {
                     known.push(false);
                     Dev::Opamp { p: n[0], m: n[1], o: n[2], x: names.len() - 1, k: models::opamp(&text).ok_or_else(unknown)?, j: [0; 5] }
                 }
+                "norton" => {
+                    want(5)?;
+                    if !models::names("norton").contains(&text.as_str()) {
+                        return Err(unknown());
+                    }
+                    names.push(format!("{}.x", p.id));
+                    known.push(false);
+                    let x = names.len() - 1;
+                    let [plus, minus, out, top, ground] = n[..] else { unreachable!() };
+                    let source = |a: usize, b: usize, text: &str| {
+                        let f = Expr::parse(text, &|s| [("x", x), ("o", out), ("top", top), ("ground", ground)].iter().find(|w| w.0 == s).map(|w| Name::Node(w.1)))?;
+                        Ok::<_, String>(Dev::Amps { a, b, f, line: None, j: vec![] })
+                    };
+                    let mut npn = |c, b, e, model: &str| {
+                        n_lim += 3;
+                        let m = models::bjt(model).unwrap();
+                        Dev::Bjt { c, b, e, m: Bjt { knee: knee(VT, m.is), ..m }, sign: 1.0, lim: n_lim - 3, j: [0; 9] }
+                    };
+                    // output follower: pulls up hard, pulls down with 1.3 mA; nothing without a supply. Then a current mirror from in+, which takes its current
+                    // away from in-, the gain transistor on in-, and its 4 uA load, which gives up 0.8 V below the supply.
+                    let inside = [source(top, out, "1.3m*(exp(min(x-o,0)/0.05)+max(x-o,0)/0.05)*tanh(max(top-o,0)/0.2)")?, source(out, ground, "1.3m*tanh((o-ground)/0.1)")?, npn(plus, plus, ground, "LM3900"), npn(minus, plus, ground, "LM3900"), npn(x, minus, ground, "LM3900 gain")];
+                    for d in inside {
+                        devs.push(d);
+                        refs.push(p.id.clone());
+                    }
+                    source(top, x, "4u*tanh((top-0.8-x)/0.2)")?
+                }
                 "volts" => Dev::Volts { node: n[0], f: formula(p, &names)?, line: None, jn: 0, j: vec![] },
                 "amps" | "switch" => { want(2)?; Dev::Amps { a: n[0], b: n[1], f: formula(p, &names)?, line: None, j: vec![] } }
                 k => return Err(format!("{}: unknown kind of part '{k}'", p.id)),
-            });
+            };
+            devs.push(made);
         }
         let off = |percent: f64, part: &str, what: &str| 1.0 + percent / 100.0 * spread.draw(voice, id, &format!("{part}{what}"));
-        for (d, r) in devs.iter_mut().zip(&refs) {
+        // transistors on one chip are alike
+        let chips: Vec<&String> = spec.parts.iter().filter(|p| p.kind == "norton").map(|p| &p.id).collect();
+        for (d, r) in devs.iter_mut().zip(&refs).filter(|(_, r)| !chips.contains(r)) {
             match d {
                 Dev::Res { g, .. } => *g /= off(spread.resistors, r, ""),
                 Dev::Pot { r: track, .. } => *track *= off(spread.resistors, r, ""),
@@ -341,13 +380,28 @@ impl Circuit {
             Dev::Diode { a, b, .. } => [*a, *b].contains(&n),
             _ => false,
         });
-        let reach = unknown.iter().map(|n| if held[*n] { f64::INFINITY } else if on_junction(*n) { 2.0 } else { 24.0 }).collect();
+        let defaults: Vec<f64> = spec.knobs.iter().map(|k| k.default).collect();
+        let reach = unknown.iter().map(|n| if held[*n] { f64::INFINITY } else if on_junction(*n) && !names[*n].ends_with(".x") { 2.0 } else { 24.0 }).collect();
+        // What an amplifier's inner node can reach. A pass that aims past it would only have to come back.
+        let mut range = vec![(f64::NEG_INFINITY, f64::INFINITY); n];
+        for d in &devs {
+            if let Dev::Opamp { x, k, .. } = d {
+                range[row[*x]] = (-k.clip - 1.0, k.clip + 1.0);
+            }
+        }
+        for p in spec.parts.iter().filter(|p| p.kind == "norton") {
+            let supply = |n: &str| fixed.iter().find(|f| names[f.0] == n).filter(|f| f.1.deps.is_empty()).map(|f| f.1.eval(&[], &defaults).0).or(if n == "0" { Some(0.0) } else { None });
+            let x = names.iter().position(|n| *n == format!("{}.x", p.id)).unwrap();
+            if let (Some(top), Some(ground)) = (supply(&p.nodes[3]), supply(&p.nodes[4])) {
+                range[row[x]] = (ground - 1.0, top + 1.0);
+            }
+        }
         let zero = State { v: vec![0.0; nn], ic: vec![0.0; n_cap] };
         let (xs, ks): (Vec<f64>, Vec<f64>) = (vec![0.0; spec.inputs.len()], spec.knobs.iter().map(|k| k.default).collect());
         let mut c = Circuit {
             names, refs, devs, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
             h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
-            lim: vec![0.0; n_lim], args: vec![0.0; n_lim], exps: vec![0.0; n_lim], reach, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, tol: TOL, ok: true, failed: 0, passes: 0,
+            lim: vec![0.0; n_lim], args: vec![0.0; n_lim], exps: vec![0.0; n_lim], reach, range, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, tol: TOL, ok: true, failed: 0, passes: 0,
         };
         c.slots();
         c.settle()?;
@@ -522,8 +576,9 @@ impl Circuit {
                 } else {
                     *room = (2.0 * *room).min(self.reach[i]);
                 }
-                self.moved[i] = d.clamp(-*room, *room);
-                self.t.v[*n] += self.moved[i];
+                let (v, (low, high)) = (&mut self.t.v[*n], self.range[i]);
+                self.moved[i] = (*v + d.clamp(-*room, *room)).max(low).min(high) - *v;
+                *v += self.moved[i];
             }
             if big < self.tol && !limited {
                 self.ok = true;
@@ -643,6 +698,7 @@ impl Circuit {
                 Dev::Bjt { m, j, .. } => {
                     stamp(&[j[4], j[5], j[7], j[8]], m.cje / h);
                     stamp(&[j[4], j[3], j[1], j[0]], m.cjc / h);
+                    stamp(&[j[0], j[2], j[6], j[8]], m.cce / h);
                 }
                 Dev::Diode { j, .. } => stamp(j, C_DIODE / h),
                 Dev::Opamp { k, j, .. } => {
@@ -734,6 +790,7 @@ impl Circuit {
                     f[r(*e)] -= sign * (ic + ib);
                     flow(f, r(*b), r(*e), m.cje / h * change(*b, *e));
                     flow(f, r(*b), r(*c), m.cjc / h * change(*b, *c));
+                    flow(f, r(*c), r(*e), m.cce / h * change(*c, *e));
                     let (dc, db) = ([-gcc, gce + gcc, -gce], [-gbc, gbe + gbc, -gbe]);
                     for i in 0..3 {
                         jac[j[i]] += dc[i];
@@ -754,7 +811,7 @@ impl Circuit {
                 Dev::Opamp { p, m, o, x, k, j, .. } => {
                     let t = (k.gm * (v[*p] - v[*m]) / k.imax).tanh();
                     let g = k.gm * (1.0 - t * t);
-                    let over = (v[*x] - 10.5).max(0.0) + (v[*x] + 10.5).min(0.0);
+                    let over = (v[*x] - k.clip).max(0.0) + (v[*x] + k.clip).min(0.0);
                     f[r(*x)] += (k.cc / h + k.gm / k.a0) * v[*x] - k.imax * t + 1e-2 * over;
                     jac[j[0]] -= g;
                     jac[j[1]] += g;

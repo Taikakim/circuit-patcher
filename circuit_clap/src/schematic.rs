@@ -94,7 +94,7 @@ pub struct Flag {
     side: String,
 }
 
-const DRAWINGS: [(&str, &str); 2] = [("flt303", include_str!("../drawings/flt303.json")), ("tb303", include_str!("../drawings/tb303.json"))];
+const DRAWINGS: [(&str, &str); 3] = [("arp4072", include_str!("../drawings/arp4072.json")), ("flt303", include_str!("../drawings/flt303.json")), ("tb303", include_str!("../drawings/tb303.json"))];
 const BOX: Vec2 = vec2(140.0, 40.0);
 
 /// The pages of a circuit; empty if it has no drawing.
@@ -113,6 +113,7 @@ pub fn pins(part: &Part, at: &Place) -> &'static [[f32; 2]] {
     match part.kind.as_str() {
         "npn" | "pnp" => &[[10.0, -20.0], [-20.0, 0.0], [10.0, 20.0]],
         "opamp" => &[[-30.0, -10.0], [-30.0, 10.0], [30.0, 0.0]],
+        "norton" => &[[-30.0, 10.0], [-30.0, -10.0], [30.0, 0.0], [0.0, -20.0], [0.0, 20.0]],
         "pot" => &[[0.0, -20.0], [20.0, 0.0], [0.0, 20.0]],
         "volts" => &[],
         _ => &[[0.0, -20.0], [0.0, 20.0]],
@@ -130,7 +131,7 @@ impl Place {
         match part.kind.as_str() {
             "volts" => {}
             _ if self.boxed => {}
-            "opamp" => r.min.y -= 13.0,
+            "opamp" | "norton" => r.min.y -= 13.0,
             "npn" | "pnp" if self.flip => r.min.x -= 28.0,
             "npn" | "pnp" => r.max.x += 28.0,
             "amps" => r.max.x += 130.0,
@@ -145,7 +146,7 @@ impl Place {
         let half = match part.kind.as_str() {
             "volts" => BOX / 2.0,
             _ if self.boxed => BOX / 2.0,
-            "opamp" => vec2(20.0, 20.0),
+            "opamp" | "norton" => vec2(20.0, 20.0),
             "amps" => vec2(14.0, 14.0),
             "npn" | "pnp" => vec2(16.0, 16.0),
             _ if self.turn => vec2(14.0, 11.0),
@@ -341,16 +342,18 @@ fn draw(ui: &Ui, dr: &Drawing, spec: &BlockSpec, bom: &BTreeMap<String, String>,
             }
             continue;
         }
-        if f.node == "vp" || f.node == "vn" {
+        let supply = match f.node.as_str() {
+            "vp" => Some("+12 V"),
+            "vn" => Some("-12 V"),
+            "vp15" => Some("+15 V"),
+            "vn15" => Some("-15 V"),
+            _ => None,
+        };
+        if supply.is_some() {
             paint.line_segment([p - vec2(8.0, 0.0), p + vec2(8.0, 0.0)], Stroke::new(2.0_f32, c));
         }
         let (by, align) = beside(&f.side);
-        let text = match f.node.as_str() {
-            "vp" => "+12 V",
-            "vn" => "-12 V",
-            n => n,
-        };
-        paint.text(p + by, align, text, FontId::proportional(11.0), if c == WIRE { INK } else { c });
+        paint.text(p + by, align, supply.unwrap_or(&f.node), FontId::proportional(11.0), if c == WIRE { INK } else { c });
     }
     for f in &dr.readings {
         let Some([lo, hi, mean, _]) = reading(st, &f.node) else { continue };
@@ -381,7 +384,7 @@ fn draw(ui: &Ui, dr: &Drawing, spec: &BlockSpec, bom: &BTreeMap<String, String>,
                     text(vec2(16.0 * out.0, 6.0), out.1, value, shown);
                 }
             }
-            "opamp" => {
+            "opamp" | "norton" => {
                 text(vec2(-2.0, -27.0), Align2::RIGHT_CENTER, &part.id, c);
                 text(vec2(2.0, -27.0), Align2::LEFT_CENTER, value, shown);
             }
@@ -460,6 +463,20 @@ fn symbol(paint: &egui::Painter, part: &Part, at: &Place, o: Vec2, c: Color32) {
             line(&[[-14.0, -13.0], [-14.0, -7.0]]);
             line(&[[-17.0, 10.0], [-11.0, 10.0]]);
         }
+        "norton" => {
+            line(&[[-20.0, -20.0], [-20.0, 20.0], [20.0, 0.0], [-20.0, -20.0]]);
+            line(&[[-30.0, -10.0], [-20.0, -10.0]]);
+            line(&[[-30.0, 10.0], [-20.0, 10.0]]);
+            line(&[[20.0, 0.0], [30.0, 0.0]]);
+            line(&[[0.0, -20.0], [0.0, -10.0]]);
+            line(&[[0.0, 10.0], [0.0, 20.0]]);
+            // the mark of an amplifier for currents: a current source between the inputs
+            paint.circle_stroke(at.point([-20.0, 0.0]) + o, 5.0, Stroke::new(1.0_f32, c));
+            arrow([-20.0, 4.0], [0.0, 1.0]);
+            line(&[[-17.0, -10.0], [-11.0, -10.0]]);
+            line(&[[-17.0, 10.0], [-11.0, 10.0]]);
+            line(&[[-14.0, 7.0], [-14.0, 13.0]]);
+        }
         "amps" => {
             paint.circle_stroke(mid, 14.0, Stroke::new(1.5_f32, c));
             line(&[[0.0, -20.0], [0.0, -14.0]]);
@@ -506,6 +523,7 @@ fn part_ui(ui: &mut Ui, d: &mut Doc, st: &mut State, at: usize, spec: &BlockSpec
             "npn" => "NPN transistor",
             "pnp" => "PNP transistor",
             "opamp" => "op-amp",
+            "norton" => "op-amp for currents",
             "pot" => "potentiometer",
             "volts" => "ideal voltage",
             "amps" => "ideal current",

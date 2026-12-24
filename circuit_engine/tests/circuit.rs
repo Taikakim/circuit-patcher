@@ -32,7 +32,7 @@ fn matches_ngspice() {
         let mut e = Circuit::build(&s, &Default::default()).unwrap();
         e.prepare(c["sr"].as_f64().unwrap());
         let (mut o, mut err, mut all) = ([0.0], 0.0, 0.0);
-        let (rows, limit) = (x.len() / want.len(), if s.kind == "tb303" { 0.004 } else { 0.001f64 });
+        let (rows, limit) = (x.len() / want.len(), match s.kind.as_str() { "tb303" => 0.004, "arp4072" => 0.005, _ => 0.001f64 });
         for (x, w) in x.chunks(rows).zip(&want) {
             let x: Vec<f64> = (0..s.inputs.len()).map(|i| x.get(i).copied().unwrap_or(0.0)).collect();
             e.eval(&x, &knobs, &mut o);
@@ -73,9 +73,25 @@ fn a_pnp_mirrors_an_npn() {
 }
 
 #[test]
+fn an_lm3900_weighs_currents() {
+    // out settles where the feedback resistor brings in- as much current as in+ gets: twice the resistor, half the current.
+    // The mirror inside loses two base currents of 133
+    let mut c = build("", r#"{"ref":"VN","kind":"volts","value":"0-15","nodes":["low"]},{"ref":"R1","kind":"res","value":"200k","nodes":["in","p"]},{"ref":"R2","kind":"res","value":"100k","nodes":["o","m"]},
+        {"ref":"U","kind":"norton","value":"LM3900","nodes":["p","m","o","0","low"]},{"ref":"C","kind":"cap","value":"10p","nodes":["o","m"]}"#).unwrap();
+    for drive in [-10.0, -5.0, 0.0] {
+        let y = run(&mut c, 192e3, &[], 4000, |_| drive);
+        let (diode, want) = (0.57, |d: f64| -15.0 + 0.57 + 0.5 * (drive + 15.0 - d) / (1.0 + 2.0 / 133.0));
+        assert!((y[3999] - want(diode)).abs() < 0.08, "in {drive}: {} V, expected {}", y[3999], want(diode));
+    }
+    // more than the supply allows: it stops just short of it
+    let y = run(&mut c, 192e3, &[], 4000, |_| 40.0);
+    assert!((-1.5..0.0).contains(&y[3999]), "{}", y[3999]);
+}
+
+#[test]
 fn circuits_survive_full_scale_jumps_on_every_control() {
     let mut bad = 0;
-    for kind in ["flt303", "polivoks_parts", "tb303"] {
+    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072"] {
         let s = blocks::spec(kind).unwrap();
         for sr in [176.4e3, 384e3] {
             let mut c = Circuit::build(&s, &Default::default()).unwrap();
@@ -98,7 +114,7 @@ fn circuits_survive_full_scale_jumps_on_every_control() {
                 assert!(o[0].is_finite());
             }
             println!("{kind} at {sr}: {} of 10000 unsolved, {} cut up, {:.1} passes, peak {worst:.2} V", c.failures(), c.cut, c.passes as f64 / 1e4);
-            bad += c.failures() + (worst > 13.0) as u64;
+            bad += c.failures() + (worst > if kind == "arp4072" { 14.0 } else { 13.0 }) as u64;
         }
     }
     assert_eq!(bad, 0);
@@ -143,7 +159,7 @@ fn bad_circuits_are_refused_with_a_reason() {
 
 #[test]
 fn every_knob_corner_and_swapped_part_has_a_resting_point() {
-    for kind in ["flt303", "polivoks_parts", "tb303"] {
+    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072"] {
         let s = blocks::spec(kind).unwrap();
         for corner in 0..1 << s.knobs.len().min(6) {
             let mut s = s.clone();

@@ -108,7 +108,7 @@ fn sequencers_that_carry_on_stay_together() {
     patch.blocks[3].knobs.insert("level".into(), 1.0);
     patch.cables = vec![Cable { from: "k.gate".into(), to: "out.in".into(), amount: 1.0 }];
     let mut p = Poly::build(&patch, 48e3, 4, 4, &Spread::default()).unwrap();
-    let mut run = |p: &mut Poly, n: usize| { let mut v = vec![0.0; n]; v.chunks_mut(64).for_each(|b| p.render(b, None)); v };
+    let run = |p: &mut Poly, n: usize| { let mut v = vec![0.0; n]; v.chunks_mut(64).for_each(|b| p.render(b, None)); v };
     let on = |p: &mut Poly, v: usize| { let k = p.key(v); (k.gate, k.velocity) = (true, 0.5) };
     p.set_tempo(120.0); // a step = 6000 samples
     on(&mut p, 0);
