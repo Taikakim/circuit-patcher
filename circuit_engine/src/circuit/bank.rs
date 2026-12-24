@@ -4,6 +4,7 @@
 //! Only the ordinary case lives here. A lane that does not settle is handed to its own `Circuit`, which cuts the sample into slices;
 //! that is also what defines the right answer (`tests/voices.rs` compares the two).
 use super::*;
+use super::vco3340::STATE;
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 
 #[derive(Clone, Copy, Debug)]
@@ -258,6 +259,8 @@ pub struct Bank<const W: usize> {
     nortons: Vec<NortonV>,
     diodes: Vec<DiodeV<W>>,
     opamps: Vec<OpampV>,
+    vcos: Vec<([usize; 16], [usize; 16])>, // oscillator chips: nodes and rows of their pins
+    vco_src: List<W>,                      // currents out of those pins
     sources: Vec<Source<W>>,
     lu: Sparse,
     inv: List<W>,
@@ -395,13 +398,16 @@ impl<const W: usize> Bank<W> {
         let core: Vec<_> = lu.heads[lu.ahead..].iter().map(|h| h[1] as usize).map(|i| (i, first.unknown[i], first.reach[i])).collect();
         let range = core.iter().map(|c| first.range[c.0]).collect();
         let (n, nn, used) = (first.unknown.len(), first.names.len(), lu.used);
-        let (n_lim, n_exp, n_cap) = (2 * bjts.len() + diodes.len(), 3 * bjts.len() + diodes.len(), caps.len());
+        let (n_lim, n_exp) = (2 * bjts.len() + diodes.len(), 3 * bjts.len() + diodes.len());
+        let vcos: Vec<_> = first.vcos.iter().map(|o| (o.n, o.n.map(|n| first.row[n].min(none)))).collect();
+        let n_vco = vcos.len();
+        let n_ic = first.s.ic.len();
         let (n_in, k_was) = (first.inputs.len(), first.defaults.clone());
         let z = List::<W>::new;
         let n_amp = opamps.len();
         flat.out = std::array::from_fn(|_| vec![0.0; flat.is.len()]);
         let mut b = Bank {
-            v: z(nn), old: z(nn), t: z(nn), ic: z(n_cap), ic_t: z(n_cap), links, pots, caps, stray, edge, edge_stray, core, range, bjts, flat, nortons, diodes, opamps, sources, lu, inv: z(n),
+            v: z(nn), old: z(nn), t: z(nn), ic: z(n_ic), ic_t: z(n_ic), vcos, vco_src: z(16 * n_vco), links, pots, caps, stray, edge, edge_stray, core, range, bjts, flat, nortons, diodes, opamps, sources, lu, inv: z(n),
             knobs: vec![f64::NAN; k_was.len()], base: z(used + 1), jac: z(used + 1), f0: z(n + 1), f: z(n + 1), x: z(n), room: z(n), moved: z(n),
             lim: z(n_lim), lim_amp: z(n_amp), args: z(n_exp), exps: z(n_exp), scratch: vec![(V::ZERO, [V::ZERO; MAX_DEPS]); expr::STACK],
             x_was: vec![0.0; W * n_in], x_now: vec![0.0; W * n_in], k_was, by_hand: [false; W], level: Level::best(), handed_over: 0, passes: 0, lane,
@@ -505,6 +511,9 @@ impl<const W: usize> Bank<W> {
             let i = k.g * (was[k.a] - was[k.b]) + *ic;
             f0[rows[0]] += i;
             f0[rows[1]] -= i;
+        }
+        for ((_, rows), src) in self.vcos.iter().zip(self.vco_src.chunks_exact(16)) {
+            rows.iter().zip(src).for_each(|(r, i)| f0[*r] += *i);
         }
         for s in &self.stray {
             let i = (was[s.a] - was[s.b]) * (s.c / h);
@@ -773,6 +782,14 @@ impl<const W: usize> Bank<W> {
 impl<const W: usize> Voices for Bank<W> {
     fn eval(&mut self, inputs: &[f64], knobs: &[f64], outputs: &mut [f64]) {
         self.x_now.copy_from_slice(inputs);
+        let n_cap = self.caps.len();
+        for (k, (nodes, _)) in self.vcos.iter().enumerate() {
+            for (l, c) in self.lane.iter_mut().enumerate() {
+                let (h, o) = (c.h, &mut c.vcos[k]);
+                o.run(nodes.map(|n| self.v[n].0[l]), std::array::from_fn(|i| self.ic[n_cap + k * STATE + i].0[l]), h, 1.0);
+                o.src.iter().enumerate().for_each(|(i, x)| self.vco_src[16 * k + i].0[l] = *x);
+            }
+        }
         let good = match self.level {
             // SAFETY: `Level::best` checked that the processor has these, and `set_level` only goes down from there
             #[cfg(target_arch = "x86_64")]
@@ -789,6 +806,11 @@ impl<const W: usize> Voices for Bank<W> {
             c.sample_in_slices(&inputs[l * n_in..][..n_in], knobs); // in one go it would fail the same way again
             self.t.iter_mut().zip(&c.t.v).for_each(|(a, b)| a.0[l] = *b);
             self.ic_t.iter_mut().zip(&c.t.ic).for_each(|(a, b)| a.0[l] = *b);
+        }
+        for (l, c) in self.lane.iter().enumerate() {
+            for (k, o) in c.vcos.iter().enumerate() {
+                o.next.iter().enumerate().for_each(|(i, x)| self.ic_t[n_cap + k * STATE + i].0[l] = *x);
+            }
         }
         self.by_hand = good.map(|g| !g);
         let n_out = outputs.len() / W;

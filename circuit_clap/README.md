@@ -12,8 +12,8 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   each cable has a small amount knob. Knobs: drag up/down, Shift = fine, double-click = default, right-click = macro.
 - `schematic.rs`: "open" on a block shows its schematic with live voltages, currents and a waveform, and lets you change parts
   (stored in the patch as `bom`, undoable). Drawn so far: `flt303` (TB-303 filter), `tb303` (the whole TB-303 sound board, four
-  pages) `arp4072` (ARP 2600 low-pass filter, three pages) and `polivoks_parts` (three pages, the insides of its two op-amps among them; factory patch "Polivoks filter, part by part"). A drawing is a data file (`drawings/<kind>.json`, a list of pages; the same name on two pages is a connection); a test checks
-  that it connects exactly what the parts list connects. `drawings/tb303.py` and `arp4072.py` write the `.json` files
+  pages), `digisound80` (Digisound-80 oscillator with its AS3340 chip, three pages; factory patch "Digisound oscillator, part by part"), `arp4072` (ARP 2600 low-pass filter, three pages) and `polivoks_parts` (three pages, the insides of its two op-amps among them; factory patch "Polivoks filter, part by part"). A drawing is a data file (`drawings/<kind>.json`, a list of pages; the same name on two pages is a connection); a test checks
+  that it connects exactly what the parts list connects. `drawings/tb303.py`, `arp4072.py`, `polivoks_parts.py` and `digisound80.py` write the `.json` files
   (shared code in `page.py`): edit the script, not the file.
 - `sequencer.rs`: "open" on a control board. Block `control` (`../circuit_engine/src/blocks/control.rs`) is universal: it turns keys into
   pitch, gate, accent, velocity and a free `lane` value per step. Keys play live, pick a pattern (first key C1 = MIDI 36), or transpose

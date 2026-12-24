@@ -84,6 +84,9 @@ pub struct Part {
     pub taper: Option<String>,
     #[serde(default)]
     pub end: Option<f64>,
+    /// "pitch" or "scale": the resistor whose value stands for this voice's own trimmer when an oscillator's parts have tolerances.
+    #[serde(default)]
+    pub trim: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

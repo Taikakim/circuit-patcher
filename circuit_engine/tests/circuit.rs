@@ -91,7 +91,7 @@ fn an_lm3900_weighs_currents() {
 #[test]
 fn circuits_survive_full_scale_jumps_on_every_control() {
     let mut bad = 0;
-    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072"] {
+    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80"] {
         let s = blocks::spec(kind).unwrap();
         for sr in [176.4e3, 384e3] {
             let mut c = Circuit::build(&s, &Default::default()).unwrap();
@@ -102,7 +102,7 @@ fn circuits_survive_full_scale_jumps_on_every_control() {
                 a + (b - a) * (seed >> 33) as f64 / (1u64 << 31) as f64
             };
             let mut worst = 0.0f64;
-            let (mut o, mut k): (_, Vec<f64>) = ([0.0], s.knobs.iter().map(|k| k.default).collect());
+            let (mut o, mut k): (_, Vec<f64>) = (vec![0.0; s.outputs.len()], s.knobs.iter().map(|k| k.default).collect());
             for n in 0..10_000 {
                 if n % 100 == 0 {
                     k.iter_mut().zip(&s.knobs).for_each(|(v, k)| *v = k.from_unit(rnd(0.0, 1.0)));
@@ -159,7 +159,7 @@ fn bad_circuits_are_refused_with_a_reason() {
 
 #[test]
 fn every_knob_corner_and_swapped_part_has_a_resting_point() {
-    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072"] {
+    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80"] {
         let s = blocks::spec(kind).unwrap();
         for corner in 0..1 << s.knobs.len().min(6) {
             let mut s = s.clone();

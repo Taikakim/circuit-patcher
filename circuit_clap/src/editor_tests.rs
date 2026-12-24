@@ -344,7 +344,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -736,6 +736,77 @@ fn what_the_polivoks_hints_promise_is_true() {
     };
     println!("whistle at full resonance, limiter off and on: {} V {} V", whistle(0.0), whistle(1.0));
     assert!(whistle(1.0) < 0.7 * whistle(0.0));
+}
+
+#[test]
+fn what_the_digisound_hints_promise_is_true() {
+    use circuit_engine::{block::Block, circuit::expr};
+    const SR: f64 = 192e3;
+    const JACKS: usize = 8;
+    let spec = blocks::spec("digisound80").unwrap();
+    // `x`: volts in [voct, .., fm, pwm_in]; the first 0.25 s, in which the waves find their middle, are left out
+    let run = |parts: &str, k: f64, x: &dyn Fn(f64) -> [f64; JACKS]| {
+        let bom = parts.split_whitespace().map(|r| (r.to_string(), format!("{:e}", expr::value(&spec.parts.iter().find(|p| p.id == r).unwrap().value).unwrap() * k))).collect();
+        let mut c = circuit_engine::circuit::Circuit::build(&spec, &bom).unwrap();
+        c.prepare(SR);
+        let k: Vec<f64> = spec.knobs.iter().map(|q| q.default).collect();
+        (0..(0.5 * SR) as usize).map(|i| { let mut o = [0.0; 3]; c.eval(&x(i as f64 / SR), &k, &mut o); c.commit(); o }).skip((0.25 * SR) as usize).collect::<Vec<_>>()
+    };
+    let jack = |n: usize, v: f64| move |_: f64| { let mut x = [0.0; JACKS]; x[0] = 2.0; x[n] = v; x };
+    let periods = |y: &[[f64; 3]]| {
+        let ups: Vec<f64> = y.windows(2).enumerate().filter(|(_, w)| w[0][1] < 0.0 && w[1][1] >= 0.0).map(|(i, w)| i as f64 - w[0][1] / (w[1][1] - w[0][1])).collect();
+        ups.windows(2).map(|u| SR / (u[1] - u[0])).collect::<Vec<f64>>()
+    };
+    let pitch = |parts: &str, k: f64, volts: f64| { let p = periods(&run(parts, k, &jack(0, volts))); (p.iter().sum::<f64>() / p.len() as f64).log2() };
+    let size = |parts: &str, k: f64, wave: usize| { let y = run(parts, k, &jack(0, 2.0)); y.iter().fold(f64::MIN, |m, y| m.max(y[wave])) - y.iter().fold(f64::MAX, |m, y| m.min(y[wave])) };
+    let width = |parts: &str, k: f64, v: f64| { let y = run(parts, k, &jack(3, v)); y.iter().filter(|y| y[2] < 0.0).count() as f64 / y.len() as f64 };
+    let fm = |parts: &str, k: f64| {
+        let p = periods(&run(parts, k, &|t| [2.0, 0.0, 5.0 * (2.0 * std::f64::consts::PI * 8.0 * t).sin(), 0.0, 0.0, 0.0, 0.0, 0.0]));
+        p.iter().fold(f64::MIN, |m, v| m.max(*v)) - p.iter().fold(f64::MAX, |m, v| m.min(*v))
+    };
+    // strength of the lowest harmonic of the sawtooth at 55 Hz
+    let bottom = |parts: &str, k: f64| {
+        let y = run(parts, k, &jack(0, 0.0));
+        let n = (SR / 55.0 * 13.0) as usize;
+        let (s, c) = y[..n].iter().enumerate().fold((0.0, 0.0), |a, (i, y)| { let (s, c) = (2.0 * std::f64::consts::PI * 55.0 * i as f64 / SR).sin_cos(); (a.0 + s * y[0], a.1 + c * y[0]) });
+        f64::hypot(s, c)
+    };
+    let octave = |parts: &str, k: f64| pitch(parts, k, 3.0) - pitch(parts, k, 2.0);
+    let measured = [
+        ("R5", 2.0, octave("R5", 2.0), 0.48, 0.52),
+        ("R11", 2.0, pitch("", 1.0, 2.0) - pitch("R11", 2.0, 2.0), 0.95, 1.05),
+        ("R12", 2.0, fm("R12", 2.0) / fm("", 1.0), 0.45, 0.55),
+        ("R2", 1.1, octave("R2", 1.1), 0.88, 0.93),
+        ("C7", 2.0, pitch("", 1.0, 2.0) - pitch("C7", 2.0, 2.0), 0.95, 1.05),
+        ("C14", 0.01, bottom("C14", 0.01) / bottom("", 1.0), 0.05, 0.3),
+        ("R14", 2.0, size("R14", 2.0, 1) / size("", 1.0, 1), 0.73, 0.77),
+        ("R32", 0.5, size("R32", 0.5, 2) / size("", 1.0, 2), 0.48, 0.52),
+        ("R27", 2.0, (width("R27", 2.0, 2.0) - width("", 1.0, 0.0)) / (width("", 1.0, 2.0) - width("", 1.0, 0.0)), 0.47, 0.53),
+    ];
+    let offered: Vec<(String, f64)> = schematic::drawings("digisound80").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+    println!("{measured:?}");
+    assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
+    assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
+}
+
+#[test]
+fn the_digisound_opens_page_by_page() {
+    let mut w = Window::new();
+    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("Digisound")).unwrap();
+    let set = |w: &Window, id: &str, knob: &str| w.doc().patch.blocks.iter().find(|b| b.id == id).unwrap().knobs.get(knob).copied();
+    assert_eq!(set(&w, "osc", "fine").unwrap_or(0.5), 0.5);
+    let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
+    w.player.install(Some(rig), 48e3);
+    (0..3).for_each(|_| w.step(vec![]));
+    w.shot("12_digisound_patch");
+    w.click("open", 0);
+    w.player.note_on(33, 0.5);
+    for (n, page, sign) in [(0, "Pitch", "AS3340"), (1, "Waves", "U2D"), (2, "Sync and pulse width", "R27")] {
+        w.click(page, 0);
+        let sound = (0..8).map(|_| w.play(1100)).fold(0.0, f32::max);
+        assert!(sound > 0.01 && !w.find(sign).is_empty(), "{page}: {sound}");
+        w.shot(&format!("12_digisound_{n}"));
+    }
 }
 
 #[test]

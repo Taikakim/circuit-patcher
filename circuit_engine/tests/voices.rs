@@ -20,6 +20,8 @@ fn signal(port: &str, voice: usize, i: usize) -> f64 {
     match port {
         "saw" | "in" => 10.0 * (t * f).fract() - 5.0,
         "gate" => if (i / 9000 + voice) % 3 != 0 && i > 500 { 5.0 } else { 0.0 },
+        "voct" => voice as f64 * 0.7 + if i / 9000 % 2 == 1 { 1.0 } else { 0.0 },
+        "hard_sync" | "pos_sync" | "neg_sync" | "soft_sync" => if (t * f * 0.37).fract() < 0.5 && i / 12_000 % 3 == port.len() % 3 { 5.0 } else { 0.0 },
         "acc" => ((i / 27000 + voice) % 2) as f64,
         _ => 0.3 * (t * 3.0 * (voice + 1) as f64).sin(),
     }
@@ -28,7 +30,7 @@ fn signal(port: &str, voice: usize, i: usize) -> f64 {
 #[test]
 fn a_bank_equals_its_voices_one_by_one() {
     std::thread::scope(|s| {
-        for (kind, n, level) in [("tb303", 8, Level::Avx512), ("tb303", 4, Level::Avx2), ("tb303", 2, Level::Plain), ("tb303", 1, Level::Avx512), ("flt303", 8, Level::Avx512), ("polivoks_parts", 8, Level::Avx512), ("polivoks_parts", 4, Level::Plain), ("arp4072", 8, Level::Avx512), ("arp4072", 4, Level::Avx2), ("arp4072", 1, Level::Plain)] {
+        for (kind, n, level) in [("tb303", 8, Level::Avx512), ("tb303", 4, Level::Avx2), ("tb303", 2, Level::Plain), ("tb303", 1, Level::Avx512), ("flt303", 8, Level::Avx512), ("polivoks_parts", 8, Level::Avx512), ("polivoks_parts", 4, Level::Plain), ("arp4072", 8, Level::Avx512), ("arp4072", 4, Level::Avx2), ("arp4072", 1, Level::Plain), ("digisound80", 8, Level::Avx512), ("digisound80", 4, Level::Avx2), ("digisound80", 1, Level::Plain)] {
             s.spawn(move || {
                 let spec = blocks::spec(kind).unwrap();
                 let (ni, no) = (spec.inputs.len(), spec.outputs.len());

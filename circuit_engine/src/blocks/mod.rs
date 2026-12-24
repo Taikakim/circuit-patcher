@@ -26,6 +26,7 @@ const TABLE: &[(&str, &str, Make)] = &[
     ("flt303", include_str!("../../circuits/flt303.json"), Parts),
     ("tb303", include_str!("../../circuits/tb303.json"), Parts),
     ("arp4072", include_str!("../../circuits/arp4072.json"), Parts),
+    ("digisound80", include_str!("../../circuits/digisound80.json"), Parts),
     ("polivoks_parts", include_str!("../../circuits/polivoks_parts.json"), Parts),
 ];
 

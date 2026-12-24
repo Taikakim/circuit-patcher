@@ -94,8 +94,11 @@ pub struct Flag {
     side: String,
 }
 
-const DRAWINGS: [(&str, &str); 4] = [("arp4072", include_str!("../drawings/arp4072.json")), ("flt303", include_str!("../drawings/flt303.json")), ("polivoks_parts", include_str!("../drawings/polivoks_parts.json")), ("tb303", include_str!("../drawings/tb303.json"))];
+const DRAWINGS: [(&str, &str); 5] = [("arp4072", include_str!("../drawings/arp4072.json")), ("digisound80", include_str!("../drawings/digisound80.json")), ("flt303", include_str!("../drawings/flt303.json")), ("polivoks_parts", include_str!("../drawings/polivoks_parts.json")), ("tb303", include_str!("../drawings/tb303.json"))];
 const BOX: Vec2 = vec2(140.0, 40.0);
+/// The oscillator chip: its pins 1 to 16, sorted by what they do and not by where they are on the package, and their names.
+const VCO_PINS: [[f32; 2]; 16] = [[-70.0, 30.0], [-70.0, 60.0], [30.0, 90.0], [70.0, 0.0], [70.0, 30.0], [-30.0, -90.0], [70.0, 60.0], [70.0, -30.0], [30.0, -90.0], [70.0, -60.0], [-30.0, 90.0], [0.0, 90.0], [-70.0, -60.0], [-70.0, 0.0], [-70.0, -30.0], [0.0, -90.0]];
+const VCO_NAMES: [&str; 16] = ["scale", "scale", "V-", "pulse", "width", "sync", "high", "saw", "soft", "tri", "cap", "gnd", "linear", "gain", "pitch", "V+"];
 
 /// The pages of a circuit; empty if it has no drawing.
 pub fn drawings(kind: &str) -> &'static [Drawing] {
@@ -114,6 +117,7 @@ pub fn pins(part: &Part, at: &Place) -> &'static [[f32; 2]] {
         "npn" | "pnp" => &[[10.0, -20.0], [-20.0, 0.0], [10.0, 20.0]],
         "opamp" => &[[-30.0, -10.0], [-30.0, 10.0], [30.0, 0.0]],
         "norton" => &[[-30.0, 10.0], [-30.0, -10.0], [30.0, 0.0], [0.0, -20.0], [0.0, 20.0]],
+        "vco" => &VCO_PINS,
         "pot" => &[[0.0, -20.0], [20.0, 0.0], [0.0, 20.0]],
         "volts" => &[],
         _ => &[[0.0, -20.0], [0.0, 20.0]],
@@ -147,6 +151,7 @@ impl Place {
             "volts" => BOX / 2.0,
             _ if self.boxed => BOX / 2.0,
             "opamp" | "norton" => vec2(20.0, 20.0),
+            "vco" => vec2(60.0, 80.0),
             "amps" => vec2(14.0, 14.0),
             "npn" | "pnp" => vec2(16.0, 16.0),
             _ if self.turn => vec2(14.0, 11.0),
@@ -384,6 +389,18 @@ fn draw(ui: &Ui, dr: &Drawing, spec: &BlockSpec, bom: &BTreeMap<String, String>,
                     text(vec2(16.0 * out.0, 6.0), out.1, value, shown);
                 }
             }
+            "vco" => {
+                text(vec2(0.0, -9.0), Align2::CENTER_CENTER, &part.id, c);
+                text(vec2(0.0, 5.0), Align2::CENTER_CENTER, value, shown);
+                for (i, ([x, y], name)) in VCO_PINS.iter().zip(VCO_NAMES).enumerate() {
+                    let side = |s: &str| if *x < 0.0 { format!("{} {s}", i + 1) } else { format!("{s} {}", i + 1) };
+                    if y.abs() > 80.0 {
+                        text(vec2(*x, y.signum() * 73.0), Align2::CENTER_CENTER, name, c.gamma_multiply(0.6));
+                    } else {
+                        text(vec2(x.signum() * 57.0, *y), if *x < 0.0 { Align2::LEFT_CENTER } else { Align2::RIGHT_CENTER }, &side(name), c.gamma_multiply(0.6));
+                    }
+                }
+            }
             "opamp" | "norton" => {
                 text(vec2(-2.0, -27.0), Align2::RIGHT_CENTER, &part.id, c);
                 text(vec2(2.0, -27.0), Align2::LEFT_CENTER, value, shown);
@@ -463,6 +480,12 @@ fn symbol(paint: &egui::Painter, part: &Part, at: &Place, o: Vec2, c: Color32) {
             line(&[[-14.0, -13.0], [-14.0, -7.0]]);
             line(&[[-17.0, 10.0], [-11.0, 10.0]]);
         }
+        "vco" => {
+            paint.rect(Rect::from_center_size(mid, vec2(120.0, 160.0)), 3.0, Color32::from_rgb(40, 42, 50), Stroke::new(1.5_f32, c), egui::StrokeKind::Inside);
+            for [x, y] in VCO_PINS {
+                line(&[[x, y], if y.abs() > 80.0 { [x, y.signum() * 80.0] } else { [x.signum() * 60.0, y] }]);
+            }
+        }
         "norton" => {
             line(&[[-20.0, -20.0], [-20.0, 20.0], [20.0, 0.0], [-20.0, -20.0]]);
             line(&[[-30.0, -10.0], [-20.0, -10.0]]);
@@ -524,6 +547,7 @@ fn part_ui(ui: &mut Ui, d: &mut Doc, st: &mut State, at: usize, spec: &BlockSpec
             "pnp" => "PNP transistor",
             "opamp" => "op-amp",
             "norton" => "op-amp for currents",
+            "vco" => "oscillator chip",
             "pot" => "potentiometer",
             "volts" => "ideal voltage",
             "amps" => "ideal current",

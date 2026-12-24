@@ -1,0 +1,218 @@
+{
+ "name": "Digisound oscillator, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.05,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "leader",
+    "type": "vco"
+   },
+   {
+    "id": "osc",
+    "type": "digisound80"
+   },
+   {
+    "id": "flt",
+    "type": "polivoks",
+    "knobs": {
+     "cutoff": 2.5,
+     "resonance": 0.3,
+     "drive": 0.2
+    }
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.003,
+     "decay": 0.6,
+     "sustain": 0.4,
+     "release": 0.25
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "leader.pitch"
+   },
+   {
+    "from": "keys.pitch",
+    "to": "osc.voct"
+   },
+   {
+    "from": "leader.square",
+    "to": "osc.hard_sync",
+    "amount": 0.0
+   },
+   {
+    "from": "env.out",
+    "to": "osc.cv1",
+    "amount": 0.0
+   },
+   {
+    "from": "env.out",
+    "to": "osc.pwm_in",
+    "amount": 0.4
+   },
+   {
+    "from": "osc.saw",
+    "to": "flt.in",
+    "amount": 0.6
+   },
+   {
+    "from": "osc.square",
+    "to": "flt.in",
+    "amount": 0.4
+   },
+   {
+    "from": "env.out",
+    "to": "flt.cv",
+    "amount": 0.3
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "flt.lp",
+    "to": "vca.in",
+    "amount": 1.0
+   },
+   {
+    "from": "env.out",
+    "to": "vca.cv"
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "osc",
+    "knob": "octave"
+   }
+  },
+  {
+   "knob": {
+    "block": "osc",
+    "knob": "fine"
+   }
+  },
+  {
+   "knob": {
+    "block": "osc",
+    "knob": "pulse_width"
+   }
+  },
+  {
+   "cable": {
+    "from": "env.out",
+    "to": "osc.pwm_in"
+   }
+  },
+  {
+   "cable": {
+    "from": "leader.square",
+    "to": "osc.hard_sync"
+   }
+  },
+  {
+   "cable": {
+    "from": "env.out",
+    "to": "osc.cv1"
+   }
+  },
+  {
+   "cable": {
+    "from": "osc.saw",
+    "to": "flt.in"
+   }
+  },
+  {
+   "cable": {
+    "from": "osc.square",
+    "to": "flt.in"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "leader": [
+   20,
+   210
+  ],
+  "osc": [
+   215,
+   20
+  ],
+  "env": [
+   480,
+   250
+  ],
+  "flt": [
+   480,
+   20
+  ],
+  "vca": [
+   700,
+   20
+  ],
+  "out": [
+   850,
+   20
+  ]
+ },
+ "quality": "draft"
+}

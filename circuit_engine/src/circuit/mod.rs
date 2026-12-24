@@ -87,6 +87,9 @@ struct Opamp {
     clip: f64, // volts the output reaches, either way
 }
 
+mod vco3340;
+use vco3340::Vco;
+
 pub mod models {
     use super::{Bjt, Opamp};
     pub(super) fn bjt(name: &str) -> Option<Bjt> {
@@ -106,6 +109,7 @@ pub mod models {
             "diode" => &["1N4148"],
             "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V"],
             "norton" => &["LM3900"],
+            "vco" => &["AS3340"],
             _ => &[],
         }
     }
@@ -150,13 +154,15 @@ enum Dev {
 #[derive(Clone)]
 struct State {
     v: Vec<f64>,  // every node
-    ic: Vec<f64>, // capacitor currents
+    ic: Vec<f64>, // capacitor currents, then what each oscillator chip remembers
 }
 
 pub struct Circuit {
     names: Vec<String>,
     refs: Vec<String>, // part of each device
     devs: Vec<Dev>,
+    vcos: Vec<Vco>,
+    n_cap: usize,
     fixed: Vec<(usize, Expr)>, // nodes that follow inputs and knobs only
     inputs: Vec<usize>,
     outputs: Vec<usize>,
@@ -212,8 +218,56 @@ impl Circuit {
         Self::build_voice(spec, bom, "", 0, &Spread::default())
     }
 
-    /// `build` with the part values of one voice of the block called `id`.
+    /// `build` with the part values of one voice of the block called `id`. An oscillator is then tuned the way its builder would: its two
+    /// trimmers are turned until it plays what the printed values play.
     pub fn build_voice(spec: &BlockSpec, bom: &BTreeMap<String, String>, id: &str, voice: usize, spread: &Spread) -> Result<Circuit, String> {
+        let mut c = Self::unplanned(spec, bom, id, voice, spread)?;
+        let still = vec![0.0; spec.inputs.len()];
+        let part = |what: &str| spec.parts.iter().find(|p| p.trim.as_deref() == Some(what));
+        let (Some(pitch), Some(scale), Some(jack)) = (part("pitch"), part("scale"), spec.inputs.iter().position(|p| p.id == "voct")) else { c.settle(&still)?; c.plan()?; return Ok(c) };
+        if spread.resistors != 0.0 || spread.capacitors != 0.0 || spread.transistors != 0.0 {
+            let want = Self::unplanned(spec, bom, "", 0, &Spread::default())?.notes(jack)?;
+            let at = [pitch, scale].map(|p| c.refs.iter().position(|r| *r == p.id).unwrap());
+            c.trim(at, want, jack);
+        }
+        c.settle(&still)?;
+        c.plan()?;
+        Ok(c)
+    }
+
+    /// Pitches in octaves (from anywhere) at 1 V and 5 V, from the current that charges the oscillator's capacitor.
+    fn notes(&mut self, jack: usize) -> Result<[f64; 2], String> {
+        let mut out = [0.0; 2];
+        for (out, volts) in out.iter_mut().zip([1.0, 5.0]) {
+            let mut x = vec![0.0; self.inputs.len()];
+            x[jack] = volts;
+            self.settle(&x)?;
+            let o = &self.vcos[0];
+            *out = (vco3340::current(&o.n.map(|n| self.s.v[n])) / o.c).log2();
+        }
+        Ok(out)
+    }
+
+    /// Newton's method on the two resistors. Parts that cannot be tuned (a changed part that stops the oscillator) stay as they are.
+    fn trim(&mut self, at: [usize; 2], want: [f64; 2], jack: usize) {
+        let put = |c: &mut Self, g: [f64; 2]| at.iter().zip(g).for_each(|(at, new)| if let Dev::Res { g, .. } = &mut c.devs[*at] { *g = new });
+        let first = at.map(|i| if let Dev::Res { g, .. } = self.devs[i] { g } else { 0.0 });
+        let mut g = first;
+        for _ in 0..4 {
+            let mut off = |g: [f64; 2]| { put(self, g); self.notes(jack).map(|n| [n[0] - want[0], n[1] - want[1]]) };
+            let (Ok(e), Ok(a), Ok(b)) = (off(g), off([g[0] * 1.001, g[1]]), off([g[0], g[1] * 1.001])) else { return put(self, first) };
+            let (a, b) = ([a[0] - e[0], a[1] - e[1]], [b[0] - e[0], b[1] - e[1]]);
+            let det = a[0] * b[1] - a[1] * b[0];
+            let step = [(b[0] * e[1] - b[1] * e[0]) / det, (a[1] * e[0] - a[0] * e[1]) / det].map(|s| 1.0 + 0.001 * s);
+            g = [g[0] * step[0], g[1] * step[1]];
+            if !g.iter().zip(first).all(|(g, f)| (0.5..2.0).contains(&(g / f))) {
+                return put(self, first);
+            }
+        }
+        put(self, g);
+    }
+
+    fn unplanned(spec: &BlockSpec, bom: &BTreeMap<String, String>, id: &str, voice: usize, spread: &Spread) -> Result<Circuit, String> {
         let mut names: Vec<String> = ["0", "vp", "vn"].map(String::from).into();
         names.extend(spec.inputs.iter().map(|p| p.id.clone()));
         let given = names.len();
@@ -271,7 +325,7 @@ impl Circuit {
             }
         }
 
-        let (mut devs, mut refs, mut n_cap, mut n_lim) = (Vec::new(), Vec::new(), 0, 0);
+        let (mut devs, mut refs, mut n_cap, mut n_lim, mut vcos) = (Vec::new(), Vec::new(), 0, 0, Vec::<Vco>::new());
         for (_, p) in spec.parts.iter().enumerate().filter(|(i, _)| !is_fixed[*i]) {
             let n: Vec<usize> = p.nodes.iter().map(|n| node(n, &names)).collect();
             let text = val(p);
@@ -329,6 +383,19 @@ impl Circuit {
                     }
                     npn(x, minus, ground, "LM3900 gain")
                 }
+                "vco" => {
+                    want(16)?;
+                    if !models::names("vco").contains(&text.as_str()) {
+                        return Err(unknown());
+                    }
+                    vcos.push(Vco { n: std::array::from_fn(|i| n[i]), dev: devs.len(), c: 0.0, src: [0.0; 16], next: [0.0; vco3340::STATE] });
+                    for (a, b, ohms) in vco3340::INSIDE {
+                        devs.push(Dev::Res { a: n[a], b: n[b], g: 1.0 / ohms, j: [0; 4] });
+                        refs.push(p.id.clone());
+                    }
+                    let (a, b, ohms) = vco3340::CAP;
+                    Dev::Res { a: n[a], b: n[b], g: 1.0 / ohms, j: [0; 4] }
+                }
                 "volts" => Dev::Volts { node: n[0], f: formula(p, &names)?, line: None, jn: 0, j: vec![] },
                 "amps" | "switch" => { want(2)?; Dev::Amps { a: n[0], b: n[1], f: formula(p, &names)?, line: None, j: vec![] } }
                 k => return Err(format!("{}: unknown kind of part '{k}'", p.id)),
@@ -337,7 +404,7 @@ impl Circuit {
         }
         let off = |percent: f64, part: &str, what: &str| 1.0 + percent / 100.0 * spread.draw(voice, id, &format!("{part}{what}"));
         // transistors on one chip are alike
-        let chips: Vec<&String> = spec.parts.iter().filter(|p| p.kind == "norton").map(|p| &p.id).collect();
+        let chips: Vec<&String> = spec.parts.iter().filter(|p| p.kind == "norton" || p.kind == "vco").map(|p| &p.id).collect();
         for (d, r) in devs.iter_mut().zip(&refs).filter(|(_, r)| !chips.contains(r)) {
             match d {
                 Dev::Res { g, .. } => *g /= off(spread.resistors, r, ""),
@@ -353,6 +420,13 @@ impl Circuit {
                     *k = knee(*nvt, *is);
                 }
                 _ => {}
+            }
+        }
+        for (o, r) in vcos.iter_mut().map(|o| { let r = refs[o.dev].clone(); (o, r) }) {
+            // the chip works out this capacitor's voltage by itself, so it has to know what is there
+            o.c = devs.iter().filter_map(|d| if let Dev::Cap { a, b, c, .. } = d { (*a == o.n[10] || *b == o.n[10]).then_some(*c) } else { None }).sum();
+            if o.c <= 0.0 {
+                return Err(format!("{r}: no capacitor at pin 11"));
             }
         }
         let unknown: Vec<usize> = (0..names.len()).filter(|n| !known[*n]).collect();
@@ -400,15 +474,14 @@ impl Circuit {
                 range[row[x]] = (ground - 1.0, top + 1.0);
             }
         }
-        let zero = State { v: vec![0.0; nn], ic: vec![0.0; n_cap] };
+        let zero = State { v: vec![0.0; nn], ic: vec![0.0; n_cap + vco3340::STATE * vcos.len()] };
         let (xs, ks): (Vec<f64>, Vec<f64>) = (vec![0.0; spec.inputs.len()], spec.knobs.iter().map(|k| k.default).collect());
         let mut c = Circuit {
-            names, refs, devs, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
+            names, refs, devs, vcos, n_cap, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
             h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
             lim: vec![0.0; n_lim], args: vec![0.0; n_lim], exps: vec![0.0; n_lim], reach, range, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, tol: TOL, ok: true, failed: 0, passes: 0,
         };
         c.slots();
-        c.settle()?;
         Ok(c)
     }
 
@@ -463,17 +536,24 @@ impl Circuit {
         }
     }
 
-    /// The resting point: turn the supply and all fixed voltages up from zero, then let time run with ever longer steps, inputs at
-    /// zero and knobs at their defaults. A step that fails is retried smaller. Then plan the solver.
-    fn settle(&mut self) -> Result<(), String> {
-        let (inputs, knobs) = (vec![0.0; self.inputs.len()], self.defaults.clone());
+    /// The resting point: turn the supply and all fixed voltages up from zero, then let time run with ever longer steps, knobs
+    /// at their defaults. A step that fails is retried smaller.
+    fn settle(&mut self, inputs: &[f64]) -> Result<(), String> {
+        let knobs = self.defaults.clone();
+        self.key = (0.0, true); // a trimmer may have moved
+        for s in [&mut self.s, &mut self.t] {
+            s.v.fill(0.0);
+            s.ic.fill(0.0);
+        }
+        self.old_v.fill(0.0);
         self.euler = true;
         self.h = 1e-6;
         let (mut power, mut step) = (0.0, 0.02);
         let mut tries = 0;
         while power < 1.0 || self.h < 1e4 {
             self.power = f64::min(power + step, 1.0);
-            self.advance(&inputs, &knobs);
+            self.chips(0.0);
+            self.advance(inputs, &knobs);
             tries += 1;
             if self.ok {
                 self.commit();
@@ -488,7 +568,13 @@ impl Circuit {
             }
         }
         self.start = self.s.clone();
-        self.start.ic.fill(0.0);
+        self.start.ic[..self.n_cap].fill(0.0);
+        Ok(())
+    }
+
+    /// From the resting point: which entries of the matrix are ever used, and in which order to solve it.
+    fn plan(&mut self) -> Result<(), String> {
+        let (inputs, knobs) = (vec![0.0; self.inputs.len()], self.defaults.clone());
         self.euler = false;
         self.h = 1.0 / 192e3;
         self.reset();
@@ -602,6 +688,26 @@ impl Circuit {
                 _ => continue,
             };
             self.t.ic[i] = if self.euler { c / self.h * (now - was) } else { 2.0 * c / self.h * (now - was) - self.s.ic[i] };
+        }
+    }
+
+    /// What the oscillator chips do in the next `h` seconds, from the last sample's voltages. 0 = the resting point.
+    fn chips(&mut self, h: f64) {
+        for (k, o) in self.vcos.iter_mut().enumerate() {
+            let at = self.n_cap + k * vco3340::STATE;
+            let state = std::array::from_fn(|i| self.s.ic[at + i]);
+            o.run(o.n.map(|n| self.s.v[n]), state, h, self.power);
+            if h == 0.0 {
+                self.s.ic[at..at + vco3340::STATE].copy_from_slice(&o.next);
+            }
+        }
+        if h == 0.0 {
+            self.remember();
+        }
+    }
+    fn remember(&mut self) {
+        for (k, o) in self.vcos.iter().enumerate() {
+            self.t.ic[self.n_cap + k * vco3340::STATE..][..vco3340::STATE].copy_from_slice(&o.next);
         }
     }
 
@@ -735,6 +841,9 @@ impl Circuit {
         self.f0.fill(0.0);
         let last = self.f0.len() - 1;
         let r = |n: usize| row[n].min(last);
+        for o in &self.vcos {
+            o.n.iter().zip(o.src).for_each(|(n, i)| self.f0[r(*n)] -= i);
+        }
         let v = &self.t.v;
         let work_out = |f: &Expr| {
             let (y, g) = f.eval(v, knobs);
@@ -892,7 +1001,11 @@ impl Circuit {
             Dev::Amps { f, .. } => Some(f.eval(v, knobs).0),
             Dev::Cap { .. } | Dev::Volts { .. } => None,
         };
-        self.refs.iter().map(String::as_str).zip(self.devs.iter().map(i)).collect()
+        let mut all: Vec<_> = self.refs.iter().map(String::as_str).zip(self.devs.iter().map(i)).collect();
+        for o in &self.vcos {
+            all[o.dev].1 = Some(vco3340::current(&o.n.map(|n| v[n]))); // what charges its capacitor
+        }
+        all
     }
     /// The part behind each entry of `currents`. Sources with a known voltage are not in it.
     pub fn part_refs(&self) -> &[String] {
@@ -1068,7 +1181,9 @@ impl Block for Circuit {
     fn eval(&mut self, inputs: &[f64], knobs: &[f64], outputs: &mut [f64]) {
         self.x_now.copy_from_slice(inputs);
         self.k_now.copy_from_slice(knobs);
+        self.chips(self.h);
         self.sample(inputs, knobs);
+        self.remember();
         for (o, n) in outputs.iter_mut().zip(&self.outputs) {
             *o = self.t.v[*n];
         }
