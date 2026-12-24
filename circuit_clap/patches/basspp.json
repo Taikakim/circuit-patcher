@@ -1,0 +1,110 @@
+{
+ "name": "Bass++ drum, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host"
+   },
+   {
+    "id": "drum",
+    "type": "basspp",
+    "knobs": {
+     "range": 0.5
+    }
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.gate",
+    "to": "drum.trig"
+   },
+   {
+    "from": "keys.pitch",
+    "to": "drum.cv"
+   },
+   {
+    "from": "drum.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "drum",
+    "knob": "pitch"
+   }
+  },
+  {
+   "knob": {
+    "block": "drum",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "drum",
+    "knob": "sweep"
+   }
+  },
+  {
+   "knob": {
+    "block": "drum",
+    "knob": "shell"
+   }
+  },
+  {
+   "knob": {
+    "block": "drum",
+    "knob": "impact"
+   }
+  },
+  {
+   "knob": {
+    "block": "drum",
+    "knob": "impact_tone"
+   }
+  },
+  {
+   "knob": {
+    "block": "drum",
+    "knob": "sensitivity"
+   }
+  },
+  {
+   "knob": {
+    "block": "drum",
+    "knob": "range"
+   }
+  },
+  {
+   "knob": {
+    "block": "drum",
+    "knob": "level"
+   }
+  }
+ ],
+ "play": {
+  "restart": true
+ },
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "drum": [
+   300,
+   20
+  ],
+  "out": [
+   620,
+   20
+  ]
+ },
+ "quality": "draft"
+}

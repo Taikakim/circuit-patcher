@@ -101,6 +101,8 @@ pub mod models {
             "LM3900 gain" => Bjt { cce: 10e-12, ..bjt("LM3900")? },
             // the matched pairs on that chip
             "CA3046" => Bjt { is: 10e-15, bf: 145.7, br: 0.1, vaf: 100.0, ise: 114.286e-15, ne: 1.48, ikf: 46.7e-3, cje: 1.02e-12, cjc: 0.992e-12, cce: 0.0, knee: 0.0 },
+            // the two transistors of an LM13700's output buffer (data sheet, figure 16)
+            "LM13700" => Bjt { is: 4.67e-16, bf: 100.0, br: 1.0, vaf: 100.0, ise: 0.0, ne: 1.5, ikf: 50e-3, cje: 1e-12, cjc: 0.5e-12, cce: 0.0, knee: 0.0 },
             // Philips' cards. Theirs have emission coefficients of 1.010 and 1.009, ours are 1: IS is set for the same voltage at 30 and 10 uA,
             // and for the BC557C also for the reverse Early effect at 0.5 V, which is left out here
             "BC547C" => Bjt { is: 3.82e-14, bf: 458.7, br: 11.57, vaf: 52.64, ise: 2.642e-15, ne: 1.581, ikf: 0.1371, cje: 12.29e-12, cjc: 4.42e-12, cce: 0.0, knee: 0.0 },
@@ -111,7 +113,7 @@ pub mod models {
     }
     pub fn names(kind: &str) -> &'static [&'static str] {
         match kind {
-            "npn" => &["2N3904", "BC547C", "CA3046"],
+            "npn" => &["2N3904", "BC547C", "CA3046", "LM13700"],
             "pnp" => &["2N3906", "BC557C"],
             "diode" => &["1N4148", "red LED", "yellow LED", "green LED"],
             "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V"],
@@ -593,7 +595,8 @@ impl Circuit {
     }
 
     /// The resting point: turn the supply and all fixed voltages up from zero, then let time run with ever longer steps, knobs
-    /// at their defaults. A step that fails is retried smaller.
+    /// at their defaults. A step that fails is retried smaller. A circuit that oscillates by itself never rests: long steps keep
+    /// failing while short ones go on well. After 1.5 seconds or 600 tries of that it starts from there.
     fn settle(&mut self, inputs: &[f64]) -> Result<(), String> {
         let knobs = self.defaults.clone();
         self.key = (0.0, true); // a trimmer may have moved
@@ -605,7 +608,7 @@ impl Circuit {
         self.euler = true;
         self.h = 1e-6;
         let (mut power, mut step) = (0.0, 0.02);
-        let mut tries = 0;
+        let (mut tries, mut turned_back, mut ran) = (0, 0, 0.0);
         while power < 1.0 || self.h < 1e4 {
             self.power = f64::min(power + step, 1.0);
             self.chips(0.0);
@@ -613,10 +616,23 @@ impl Circuit {
             tries += 1;
             if self.ok {
                 self.commit();
-                if power == 1.0 { self.h *= 2.0 } else { step *= 1.5 }
+                if power == 1.0 {
+                    ran += self.h;
+                    self.h *= 2.0;
+                } else {
+                    step *= 1.5;
+                }
                 power = self.power;
             } else {
-                if power == 1.0 { self.h *= 0.2 } else { step *= 0.2 }
+                if power == 1.0 {
+                    turned_back += 1;
+                    if turned_back > 20 && (ran > 1.5 || tries > 600) {
+                        break;
+                    }
+                    self.h *= 0.2;
+                } else {
+                    step *= 0.2;
+                }
                 if tries > 1500 || self.h < 1e-14 || step < 1e-9 {
                     let worst = (0..self.dx.len()).max_by(|a, b| self.dx[*a].abs().total_cmp(&self.dx[*b].abs()));
                     return Err(format!("the circuit finds no resting point (stuck at node '{}')", worst.map_or("?", |i| &self.names[self.unknown[i]])));

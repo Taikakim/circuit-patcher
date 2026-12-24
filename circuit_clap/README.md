@@ -12,8 +12,8 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   each cable has a small amount knob. Knobs: drag up/down, Shift = fine, double-click = default, right-click = macro.
 - `schematic.rs`: "open" on a block shows its schematic with live voltages, currents and a waveform, and lets you change parts
   (stored in the patch as `bom`, undoable). Drawn so far: `flt303` (TB-303 filter), `tb303` (the whole TB-303 sound board, four
-  pages), `digisound80` (Digisound-80 oscillator with its AS3340 chip, three pages; factory patch "Digisound oscillator, part by part"), `moogladder` (Moog ladder), `yamaha_cs` (Yamaha CS filter; the inside of its chip is partly guessed), `vactrol_vcf` (light-controlled filter; three pages each), `steiner` (Steiner-Parker filter, three pages), `ms20` (late MS-20 filter with an LM13700, three pages), `wavefolder` and `monotropa` (feedback equalizer; two pages each), `arp4072` (ARP 2600 low-pass filter, three pages) and `polivoks_parts` (three pages, the insides of its two op-amps among them; factory patch "Polivoks filter, part by part"). A drawing is a data file (`drawings/<kind>.json`, a list of pages; the same name on two pages is a connection); a test checks
-  that it connects exactly what the parts list connects. `drawings/tb303.py`, `arp4072.py`, `polivoks_parts.py`, `digisound80.py`, `moogladder.py`, `yamaha_cs.py`, `vactrol_vcf.py`, `steiner.py`, `wavefolder.py`, `monotropa.py` and `ms20.py` write the `.json` files
+  pages), `digisound80` (Digisound-80 oscillator with its AS3340 chip, three pages; factory patch "Digisound oscillator, part by part"), `moogladder` (Moog ladder), `yamaha_cs` (Yamaha CS filter; the inside of its chip is partly guessed), `vactrol_vcf` (light-controlled filter; three pages each), `steiner` (Steiner-Parker filter, three pages), `ms20` (late MS-20 filter with an LM13700, three pages), `basspp` (Bass++ drum voice, four pages), `wavefolder` and `monotropa` (feedback equalizer; two pages each), `arp4072` (ARP 2600 low-pass filter, three pages) and `polivoks_parts` (three pages, the insides of its two op-amps among them; factory patch "Polivoks filter, part by part"). A drawing is a data file (`drawings/<kind>.json`, a list of pages; the same name on two pages is a connection); a test checks
+  that it connects exactly what the parts list connects. `drawings/tb303.py`, `arp4072.py`, `polivoks_parts.py`, `digisound80.py`, `moogladder.py`, `yamaha_cs.py`, `vactrol_vcf.py`, `steiner.py`, `wavefolder.py`, `monotropa.py`, `ms20.py` and `basspp.py` write the `.json` files
   (shared code in `page.py`): edit the script, not the file.
 - `sequencer.rs`: "open" on a control board. Block `control` (`../circuit_engine/src/blocks/control.rs`) is universal: it turns keys into
   pitch, gate, accent, velocity and a free `lane` value per step. Keys play live, pick a pattern (first key C1 = MIDI 36), or transpose
@@ -61,6 +61,7 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   | Wavefolder, part by part | 11 % | 21 % | 38 % | 35 % |
   | Monotropa, part by part | 7 % | 12 % | 22 % | 27 % |
   | MS-20 filter, part by part | 9 % | 16 % | 29 % | 23 % |
+  | Bass++ drum, part by part | 33 % | 42 % | 56 % | 161 % |
   | TB-303 with sequencer | 15 % (24) | 27 % (46) | 49 % (82) | 30 % (54) |
   | TB-303, the whole sound board | 17 % (27) | 30 % (49) | 52 % (86) | 44 % (69) |
 
@@ -71,6 +72,8 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
 - Steiner-Parker with its original R18 (3.9k, offered as a hint): the last part of the resonance knob whistles at 12-28 kHz and costs several whole cores,
   so the host drops the sound. That is why R18 is 27k here.
 - MS-20 filter near its original R17 (offered as a hint): wide open it whistles above 25 kHz and costs up to three cores. R17 is 15k here.
+- Bass++ drum: the higher its oscillator is tuned, the more it costs. In Draft it needs about 80 % of a core at pitch 0.1 and more than a whole core from 0.2, where the host drops sound.
+  One voice only. The keys move its pitch in even steps of Hz, so it does not play in tune, like the original.
 - The TB-303 board opens in Draft. Played live, the accent switches on above velocity 0.78 (about 99 of 127): knob `accent_at` on the
   control board.
 - A key without a pattern is silent. With swing, a pattern with an odd number of steps does not keep the beat.

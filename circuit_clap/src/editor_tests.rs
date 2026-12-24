@@ -344,7 +344,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -829,6 +829,20 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("R15", 0.5, (wire(("R15", 0.5), 0.7, 1.0) - wire(("R15", 0.5), 0.3, 0.0)) / (wire(none, 0.7, 1.0) - wire(none, 0.3, 0.0)), 0.48, 0.54),
         ("R17", 1.0 / 3.0, korg(("R17", 1.0 / 3.0), 1.0).0, 25e3, 60e3),
     ]);
+    // the Bass++ drum: one hit; pitch between hits, how fast the envelope falls, and the loudest moment of shell or stick
+    let hit = |p: (&str, f64), knobs: &[(&str, f64)], node: &str| run("basspp", p, knobs, &|id, t| if id == "trig" && t > 0.02 { 5.0 } else { 0.0 }, node, 0.25);
+    let hum = |p: (&str, f64)| tone(&run("basspp", p, &[("pitch", 0.1), ("sweep", 0.0)], &|_, _| 0.0, "vco", 0.12)).0;
+    let fade = |p: (&str, f64)| { let y = hit(p, &[("decay", 0.05)], "env"); let at = |t: f64| y[(t * SR) as usize]; 0.1 / (at(0.05) / at(0.15)).ln() };
+    let peak = |p: (&str, f64), knobs: &[(&str, f64)]| hit(p, knobs, "mo").iter().fold(0.0f64, |m, v| m.max(v.abs()));
+    let ring = |p: (&str, f64)| { let y = hit(p, &[("impact", 0.0), ("pitch", 0.3)], "x2"); let y = &y[(0.03 * SR) as usize..(0.1 * SR) as usize]; let m = y.iter().sum::<f64>() / y.len() as f64; (y.iter().map(|v| (v - m).powi(2)).sum::<f64>() / y.len() as f64).sqrt() };
+    println!("Bass++: hums at {}, fades in {} s, stick {} V, shell {} V", hum(none), fade(none), peak(none, &[("shell", 0.0)]), ring(none));
+    test("basspp", &[
+        ("C11", 2.0, fade(("C11", 2.0)) / fade(none), 1.9, 2.1),
+        ("C2", 2.0, hum(("C2", 2.0)) / hum(none), 0.48, 0.52),
+        ("R6", 2.0, hum(("R6", 2.0)) / hum(none), 1.9, 2.1),
+        ("R18", 2.0, ring(("R18", 2.0)) / ring(none), 0.45, 0.56),
+        ("R25", 0.5, peak(("R25", 0.5), &[("shell", 0.0)]) / peak(none, &[("shell", 0.0)]), 1.6, 1.72),
+    ]);
     // it rings but never whistles by itself
     let left = |from: f64| { let y = run("yamaha_cs", none, &[r1, ("cutoff", 0.7)], &push, "lp", 0.4); y[(from * SR) as usize..][..4000].iter().fold(0.0f64, |m, v| m.max(v.abs())) };
     assert!(left(0.3) < 0.01 * left(0.0), "{} {}", left(0.0), left(0.3));
@@ -982,6 +996,8 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Wavefolder", "17_folder", [("Folds", "D18"), ("How far it folds", "Q3"), ("Folds", "R27")]),
         ("Monotropa", "18_monotropa", [("Loop", "IC1d"), ("Bands", "IC2d"), ("Loop", "RL")]),
         ("MS-20", "19_ms20", [("Filter", "O2"), ("Resonance", "D1"), ("Cutoff control", "R17")]),
+        ("Bass++", "20_basspp", [("Trigger", "Q1"), ("Shell", "C2"), ("Loudness", "R22")]),
+        ("Bass++", "21_basspp", [("Impact and mixer", "R14"), ("Shell", "D5"), ("Trigger", "D6")]),
     ] {
         let mut w = Window::new();
         let mut d = doc::factory().into_iter().find(|d| d.name.starts_with(name)).unwrap();
@@ -992,9 +1008,11 @@ fn the_three_newer_filters_open_page_by_page() {
         (0..3).for_each(|_| w.step(vec![]));
         w.shot(&format!("{shot}_patch"));
         w.click("open", 0);
-        w.player.note_on(33, 0.5);
         for (n, (page, sign)) in pages.into_iter().enumerate() {
             w.click(page, 0);
+            if n == 0 || name == "Bass++" {
+                w.player.note_on(33 + n as u8, 0.5); // the drum dies away: strike it on every page, with the keys before still down
+            }
             let sound = (0..8).map(|_| w.play(1100)).fold(0.0, f32::max);
             w.shot(&format!("{shot}_{n}"));
             assert!(sound > 0.01 && !w.find(sign).is_empty(), "{name}, {page}: {sound}");

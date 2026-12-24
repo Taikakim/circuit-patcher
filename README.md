@@ -10,7 +10,8 @@ its chip is partly guessed; https://www.eddybergman.com/2025/02/Yamaha%20CS%20VC
 (https://www.eddybergman.com/2020/04/synthesizer-build-part-26-steiner-vcf.html; one resistor of the resonance control is ours), the wavefolder after YuSynth
 (https://www.eddybergman.com/2020/04/synthesizer-build-part-28-wavefolder.html), the Monotropa feedback equalizer of
 reverselandfill.org (https://www.eddybergman.com/2023/03/Feedbackequalizer.html) and the late MS-20 filter after René Schmitz (https://www.schmitzbits.de/ms20.html,
-https://www.eddybergman.com/2019/12/synthesizer-build-part-12-korg-ms20.html; one resistor of the cutoff control is ours). Mono, or up to eight voices whose parts differ like those of real units.
+https://www.eddybergman.com/2019/12/synthesizer-build-part-12-korg-ms20.html; one resistor of the cutoff control is ours).
+The Bass++ drum is a design by Thomas Henry and carries his copyright; built by Eddy Bergman (part 59, https://www.eddybergman.com/). Mono, or up to eight voices whose parts differ like those of real units.
 
 - `circuit_engine/`: the sound, no plugin code. Patches, circuit solver, blocks, parts lists (`circuits/*.json`), control board.
 - `circuit_clap/`: the plugin and its window. Build, install, tests and known limits: `circuit_clap/README.md`.

@@ -2,6 +2,7 @@
 use super::*;
 
 mod arp4072;
+mod basspp;
 mod digisound80;
 mod flt303;
 mod monotropa;
@@ -38,7 +39,7 @@ macro_rules! table {
         }
     };
 }
-table!(arp4072 digisound80 flt303 monotropa moogladder ms20 polivoks_parts steiner tb303 vactrol_vcf wavefolder yamaha_cs);
+table!(arp4072 basspp digisound80 flt303 monotropa moogladder ms20 polivoks_parts steiner tb303 vactrol_vcf wavefolder yamaha_cs);
 
 /// A list of `L`s inside a bank.
 #[derive(Clone, Copy)]

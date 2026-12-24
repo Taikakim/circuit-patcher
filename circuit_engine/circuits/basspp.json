@@ -1,0 +1,143 @@
+{
+ "type": "basspp",
+ "what": "Bass++ drum by Thomas Henry, part by part: bass drum, toms, woodblock",
+ "inputs": [
+  {
+   "id": "trig",
+   "signal": "gate"
+  },
+  {
+   "id": "cv",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "pitch",
+   "min": 0,
+   "max": 1,
+   "default": 0.05
+  },
+  {
+   "id": "decay",
+   "min": 0,
+   "max": 1,
+   "default": 0.15
+  },
+  {
+   "id": "sweep",
+   "min": 0,
+   "max": 1,
+   "default": 0.15
+  },
+  {
+   "id": "sensitivity",
+   "min": 0,
+   "max": 1,
+   "default": 0.6
+  },
+  {
+   "id": "range",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  {
+   "id": "shell",
+   "min": 0,
+   "max": 1,
+   "default": 0.8
+  },
+  {
+   "id": "impact",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "impact_tone",
+   "min": 0,
+   "max": 1,
+   "default": 0.3
+  },
+  {
+   "id": "level",
+   "min": 0,
+   "max": 1,
+   "default": 0.8
+  }
+ ],
+ "parts": [
+  {"ref": "VP", "kind": "volts", "value": "15", "nodes": ["vp15"], "role": "+15 V supply", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "IDEAL"},
+  {"ref": "VN", "kind": "volts", "value": "0-15", "nodes": ["vn15"], "role": "-15 V supply", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "IDEAL"},
+  {"ref": "C1", "kind": "cap", "value": "1n", "nodes": ["trig", "tp"], "role": "lets only the edge of the trigger through", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R34", "kind": "res", "value": "1meg", "nodes": ["tp", "0"], "role": "trigger", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R1", "kind": "res", "value": "100", "nodes": ["s1", "0"], "role": "lowest threshold", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R17", "kind": "res", "value": "20k", "nodes": ["vp15", "s2"], "role": "highest threshold: 5 V", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R13", "kind": "pot", "value": "10k", "nodes": ["s1", "sw", "s2"], "role": "sensitivity", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK", "knob": "sensitivity"},
+  {"ref": "IC2a", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["tp", "sw", "go"], "role": "turns the edge into one full pulse", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "D1", "kind": "diode", "value": "1N4148", "nodes": ["go", "env"], "role": "charges C11, does not let it back", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "C11", "kind": "cap", "value": "2.2u", "nodes": ["env", "0"], "role": "envelope", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R4", "kind": "res", "value": "1k", "nodes": ["env", "dk"], "role": "shortest decay", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R33", "kind": "pot", "value": "500k", "nodes": ["dk", "dk", "0"], "role": "decay", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK", "knob": "decay"},
+  {"ref": "R10", "kind": "res", "value": "10k", "nodes": ["env", "b1"], "role": "to Q1", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "Q1", "kind": "npn", "value": "2N3904", "nodes": ["vp15", "b1", "ev"], "role": "envelope follower", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R15", "kind": "pot", "value": "10k", "nodes": ["ev", "swp", "0"], "role": "sweep", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK", "knob": "sweep"},
+  {"ref": "D2", "kind": "diode", "value": "1N4148", "nodes": ["go", "led"], "role": "lamp", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "C8", "kind": "cap", "value": "10n", "nodes": ["led", "0"], "role": "keeps the lamp on a little longer", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R32", "kind": "res", "value": "220k", "nodes": ["led", "b2"], "role": "lamp", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "Q2", "kind": "npn", "value": "2N3904", "nodes": ["c2", "b2", "0"], "role": "lamp", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "1.5k", "nodes": ["lk", "c2"], "role": "lamp current", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "D6", "kind": "diode", "value": "yellow LED", "nodes": ["vp15", "lk"], "role": "lamp: shows the trigger", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R28", "kind": "pot", "value": "100k", "nodes": ["cv", "rng", "0"], "role": "range: how much CV", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK", "knob": "range"},
+  {"ref": "R21", "kind": "res", "value": "56k", "nodes": ["rng", "sum"], "role": "CV", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R23", "kind": "res", "value": "100k", "nodes": ["swp", "sum"], "role": "envelope to pitch", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R20", "kind": "res", "value": "27k", "nodes": ["pw", "sum"], "role": "pitch", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R29", "kind": "pot", "value": "100k", "nodes": ["vp15", "pw", "pe"], "role": "pitch", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK", "knob": "pitch"},
+  {"ref": "R8", "kind": "res", "value": "3.3k", "nodes": ["pe", "0"], "role": "lowest pitch", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "Q4", "kind": "pnp", "value": "2N3906", "nodes": ["ctl1", "0", "sum"], "role": "passes the current on to the oscillator", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R6", "kind": "res", "value": "2k", "nodes": ["m1", "0"], "role": "oscillator: a tenth of the output comes back", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R19", "kind": "res", "value": "20k", "nodes": ["vco", "m1"], "role": "oscillator", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "IC1a", "kind": "ota", "value": "LM13700", "nodes": ["p1", "m1", "x1", "ctl1", "vp15", "vn15"], "role": "oscillator: charges C2 with the control current", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "D4", "kind": "diode", "value": "1N4148", "nodes": ["p1", "0"], "role": "holds the input near 0 V", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "D5", "kind": "diode", "value": "1N4148", "nodes": ["0", "p1"], "role": "holds the input near 0 V", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "C2", "kind": "cap", "value": "4.7n", "nodes": ["p1", "x1"], "role": "oscillator: sets its range", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "IC1a_b1", "kind": "npn", "value": "LM13700", "nodes": ["vp15", "x1", "y1"], "role": "buffer inside the chip", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "IC1a_b2", "kind": "npn", "value": "LM13700", "nodes": ["vp15", "y1", "vco"], "role": "buffer inside the chip", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R9", "kind": "res", "value": "5.1k", "nodes": ["vco", "vn15"], "role": "buffer", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R18", "kind": "res", "value": "20k", "nodes": ["ev", "e3"], "role": "envelope to loudness", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "Q3", "kind": "pnp", "value": "2N3906", "nodes": ["ctl2", "0", "e3"], "role": "passes the current on to the amplifier", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "C14", "kind": "cap", "value": "2.2u", "nodes": ["vco", "cp"], "role": "keeps steady voltage out", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R24", "kind": "res", "value": "100k", "nodes": ["cp", "p2"], "role": "makes the wave small enough", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R2", "kind": "res", "value": "220", "nodes": ["p2", "0"], "role": "makes the wave small enough", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R3", "kind": "res", "value": "220", "nodes": ["m2", "0"], "role": "as R2, for the other input", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "IC1b", "kind": "ota", "value": "LM13700", "nodes": ["p2", "m2", "x2", "ctl2", "vp15", "vn15"], "role": "amplifier: as loud as the envelope", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R22", "kind": "res", "value": "56k", "nodes": ["x2", "0"], "role": "turns its current into volts", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "C7", "kind": "cap", "value": "10n", "nodes": ["x2", "0"], "role": "takes off some treble", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "IC1b_b1", "kind": "npn", "value": "LM13700", "nodes": ["vp15", "x2", "y2"], "role": "buffer inside the chip", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "IC1b_b2", "kind": "npn", "value": "LM13700", "nodes": ["vp15", "y2", "sh"], "role": "buffer inside the chip", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R12", "kind": "res", "value": "10k", "nodes": ["sh", "vn15"], "role": "buffer", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "C15", "kind": "cap", "value": "2.2u", "nodes": ["sh", "sv"], "role": "keeps steady voltage out", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R30", "kind": "pot", "value": "100k", "nodes": ["sv", "svw", "0"], "role": "shell volume", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK", "knob": "shell"},
+  {"ref": "D3", "kind": "diode", "value": "1N4148", "nodes": ["go", "hit"], "role": "impact", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "C9", "kind": "cap", "value": "100n", "nodes": ["hit", "bright"], "role": "impact: the click", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R7", "kind": "res", "value": "2k", "nodes": ["bright", "0"], "role": "impact: the click", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R11", "kind": "res", "value": "10k", "nodes": ["hit", "dull"], "role": "impact: the thud", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "C10", "kind": "cap", "value": "100n", "nodes": ["dull", "0"], "role": "impact: the thud", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R14", "kind": "pot", "value": "10k", "nodes": ["bright", "tone", "dull"], "role": "impact tone", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK", "knob": "impact_tone"},
+  {"ref": "C12", "kind": "cap", "value": "2.2u", "nodes": ["tone", "iv"], "role": "keeps steady voltage out", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R31", "kind": "pot", "value": "100k", "nodes": ["iv", "ivw", "0"], "role": "impact volume", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK", "knob": "impact"},
+  {"ref": "R25", "kind": "res", "value": "100k", "nodes": ["ivw", "mix"], "role": "mixer", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R26", "kind": "res", "value": "100k", "nodes": ["svw", "mix"], "role": "mixer", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R27", "kind": "res", "value": "100k", "nodes": ["mix", "mo"], "role": "mixer", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "IC2b", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["0", "mix", "mo"], "role": "mixer", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "C13", "kind": "cap", "value": "2.2u", "nodes": ["mo", "mv"], "role": "keeps steady voltage out", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK"},
+  {"ref": "R16", "kind": "pot", "value": "10k", "nodes": ["mv", "out", "0"], "role": "master volume", "source": "Bass++ by Thomas Henry (c) 2008, schematic of May 23, 2008, as shown by Eddy Bergman, build part 59", "status": "OK", "knob": "level"}
+ ]
+}

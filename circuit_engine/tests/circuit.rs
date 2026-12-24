@@ -111,9 +111,24 @@ fn an_lm13700_keeps_to_its_data_sheet() {
 }
 
 #[test]
+fn an_oscillator_starts_although_it_never_rests() {
+    // the Bass++ drum's shell runs freely; at pitch 0 it stands still until a hit
+    for (pitch, low, high) in [(0.0, 0.0, 0.0), (0.05, 70.0, 80.0), (1.0, 5.2e3, 5.7e3)] {
+        let mut s = blocks::spec("basspp").unwrap();
+        s.knobs.iter_mut().find(|k| k.id == "pitch").unwrap().default = pitch;
+        let mut c = Circuit::build(&s, &Default::default()).unwrap();
+        c.prepare(192e3);
+        let (at, k, mut o) = (c.nodes().iter().position(|n| n == "vco").unwrap(), s.knobs.iter().map(|k| k.default).collect::<Vec<_>>(), [0.0]);
+        let v: Vec<f64> = (0..57_600).map(|_| { c.eval(&[0.0, 0.0], &k, &mut o); c.commit(); c.taps()[at] }).collect();
+        let hz = v.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count() as f64 / 0.3;
+        assert!((low..=high).contains(&hz) && c.failures() == 0, "pitch {pitch}: {hz} Hz");
+    }
+}
+
+#[test]
 fn circuits_survive_full_scale_jumps_on_every_control() {
     let mut bad = 0;
-    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20"] {
+    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp"] {
         let s = blocks::spec(kind).unwrap();
         for sr in [176.4e3, 384e3] {
             let mut c = Circuit::build(&s, &Default::default()).unwrap();
@@ -136,7 +151,7 @@ fn circuits_survive_full_scale_jumps_on_every_control() {
                 assert!(o[0].is_finite());
             }
             println!("{kind} at {sr}: {} of 10000 unsolved, {} cut up, {:.1} passes, peak {worst:.2} V", c.failures(), c.cut, c.passes as f64 / 1e4);
-            bad += c.failures() + (worst > if ["arp4072", "moogladder", "steiner", "wavefolder", "ms20"].contains(&kind) { 14.0 } else { 13.0 }) as u64;
+            bad += c.failures() + (worst > if ["arp4072", "moogladder", "steiner", "wavefolder", "ms20", "basspp"].contains(&kind) { 14.0 } else { 13.0 }) as u64;
         }
     }
     assert_eq!(bad, 0);
@@ -181,18 +196,24 @@ fn bad_circuits_are_refused_with_a_reason() {
 
 #[test]
 fn every_knob_corner_and_swapped_part_has_a_resting_point() {
-    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20"] {
+    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp"] {
         let s = blocks::spec(kind).unwrap();
-        for corner in 0..1 << s.knobs.len().min(6) {
-            let mut s = s.clone();
-            s.knobs.iter_mut().enumerate().for_each(|(i, k)| k.default = if corner >> i & 1 == 1 { k.max } else { k.min });
-            if let Err(e) = Circuit::build(&s, &Default::default()) { panic!("{kind} corner {corner:b}: {e}") }
-        }
-        for p in s.parts.iter().filter(|p| p.kind == "res" || p.kind == "cap") {
-            for k in [0.1, 10.0] {
-                let v = circuit_engine::circuit::expr::value(&p.value).unwrap() * k;
-                if let Err(e) = Circuit::build(&s, &[(p.id.clone(), format!("{v:e}"))].into()) { panic!("{kind} {} = {v:e}: {e}", p.id) }
-            }
-        }
+        // an oscillator takes a tenth of a second to start, hence side by side
+        std::thread::scope(|threads| for t in 0..8 {
+            let s = &s;
+            threads.spawn(move || {
+                for corner in (t..1 << s.knobs.len().min(6)).step_by(8) {
+                    let mut s = s.clone();
+                    s.knobs.iter_mut().enumerate().for_each(|(i, k)| k.default = if corner >> i & 1 == 1 { k.max } else { k.min });
+                    if let Err(e) = Circuit::build(&s, &Default::default()) { panic!("{kind} corner {corner:b}: {e}") }
+                }
+                for p in s.parts.iter().filter(|p| p.kind == "res" || p.kind == "cap").skip(t).step_by(8) {
+                    for k in [0.1, 10.0] {
+                        let v = circuit_engine::circuit::expr::value(&p.value).unwrap() * k;
+                        if let Err(e) = Circuit::build(s, &[(p.id.clone(), format!("{v:e}"))].into()) { panic!("{kind} {} = {v:e}: {e}", p.id) }
+                    }
+                }
+            });
+        });
     }
 }

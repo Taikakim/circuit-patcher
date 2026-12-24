@@ -1,5 +1,5 @@
 //! cargo run --release --example sweep -- <circuit> [settings]    what a circuit costs all over its knobs: run this first on a new parts list
-//! Tries knob settings, many of them corners, with a saw at every audio input and slow waves at the others. 1 to 4 passes a sample is normal;
+//! Tries knob settings, many of them corners, with a saw at every audio input, 50 gates a second and slow waves at the others. 1 to 4 passes a sample is normal;
 //! above about 10, or with samples in slices, the sound drops out in a host.
 use circuit_engine::{block::Block, blocks, circuit::{bank::bank, Circuit}};
 
@@ -22,7 +22,7 @@ fn main() {
             let (mut y, m, mut top) = (vec![0.0; spec.outputs.len()], 4000, 0.0f64);
             for i in 0..m {
                 let t = i as f64 / sr;
-                let x: Vec<f64> = spec.inputs.iter().enumerate().map(|(p, port)| if port.signal == "audio" { hot * (10.0 * (t * 130.8 * (1.0 + 0.5 * p as f64)).fract() - 5.0) } else { 2.5 * (t * 40.0 * (1.0 + p as f64)).sin() }).collect();
+                let x: Vec<f64> = spec.inputs.iter().enumerate().map(|(p, port)| if port.signal == "audio" { hot * (10.0 * (t * 130.8 * (1.0 + 0.5 * p as f64)).fract() - 5.0) } else if port.signal == "gate" { if (t * 50.0).fract() < 0.5 { 5.0 } else { 0.0 } } else { 2.5 * (t * 40.0 * (1.0 + p as f64)).sin() }).collect();
                 b.eval(&x, &k, &mut y);
                 b.commit();
                 top = y.iter().fold(top, |t, y| if y.is_finite() { t.max(y.abs()) } else { f64::INFINITY });
