@@ -344,7 +344,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -689,6 +689,100 @@ fn what_the_arp_hints_promise_is_true() {
     assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
 }
 
+/// The Moog, Yamaha and vactrol filters.
+#[test]
+fn what_the_newer_filters_hints_promise_is_true() {
+    use circuit_engine::{block::{Block, Port}, circuit::expr};
+    const SR: f64 = 192e3;
+    // volts at `node`; `jacks`: steady volts, `play`: added to the first input
+    let run = |kind: &str, (parts, k): (&str, f64), knobs: &[(&str, f64)], jacks: &dyn Fn(&str, f64) -> f64, node: &str, seconds: f64| {
+        let mut spec = blocks::spec(kind).unwrap();
+        let bom = parts.split_whitespace().map(|r| (r.to_string(), format!("{:e}", expr::value(&spec.parts.iter().find(|p| p.id == r).unwrap().value).unwrap() * k))).collect();
+        spec.outputs = vec![Port { id: node.into(), signal: "audio".into() }];
+        let mut c = circuit_engine::circuit::Circuit::build(&spec, &bom).unwrap();
+        c.prepare(SR);
+        let k: Vec<f64> = spec.knobs.iter().map(|q| knobs.iter().find(|k| k.0 == q.id).map_or(q.default, |k| k.1)).collect();
+        let mut o = [0.0];
+        (0..(seconds * SR) as usize).map(|i| {
+            let x: Vec<f64> = spec.inputs.iter().map(|p| jacks(&p.id, i as f64 / SR)).collect();
+            c.eval(&x, &k, &mut o);
+            c.commit();
+            o[0]
+        }).collect::<Vec<f64>>()
+    };
+    let push = |id: &str, t: f64| if id == "in" && t < 1e-3 { 1.0 } else { 0.0 };
+    let tone = |y: &[f64]| {
+        let y = &y[y.len() * 2 / 3..];
+        let mean = y.iter().sum::<f64>() / y.len() as f64;
+        let ups: Vec<usize> = (1..y.len()).filter(|i| y[i - 1] < mean && y[*i] >= mean).collect();
+        (if ups.len() > 2 { SR * (ups.len() - 1) as f64 / (ups[ups.len() - 1] - ups[0]) as f64 } else { 0.0 }, y.iter().fold(0.0f64, |m, v| m.max((v - mean).abs())))
+    };
+    let (none, r1) = (("", 1.0), ("resonance", 1.0));
+    let sine = |hz: f64, volts: f64| move |id: &str, t: f64| if id == "in" { volts * (2.0 * std::f64::consts::PI * hz * t).sin() } else { 0.0 };
+
+    let moog = |p: (&str, f64), volt: f64| tone(&run("moogladder", p, &[r1], &|id, t| if id == "voct" { volt } else { push(id, t) }, "out", 0.3));
+    let bass = |p: (&str, f64), volts: f64| tone(&run("moogladder", p, &[("resonance", 0.0), ("cutoff", 0.7)], &sine(100.0, volts), "out", 0.15)).1;
+    let bus = |p: (&str, f64)| { let at = |v: f64| *run("moogladder", p, &[], &|id, _| if id == "voct" { v } else { 0.0 }, "bus", 0.002).last().unwrap(); at(1.0) - at(0.0) };
+    // frequency and height of the resonance: what a click leaves ringing, and the most any steady tone gets
+    let yamaha = |p: (&str, f64), cutoff: f64| {
+        let k = [r1, ("cutoff", cutoff), ("level", 0.02)];
+        let ring = run("yamaha_cs", p, &k, &|id, t| if t < 0.2 { 0.0 } else { 20.0 * push(id, t - 0.2) }, "lp", 0.215);
+        let y = &ring[(0.2015 * SR) as usize..];
+        let ups: Vec<f64> = (1..y.len()).filter(|i| y[i - 1] < 0.0 && y[*i] >= 0.0).map(|i| i as f64 - y[i] / (y[i] - y[i - 1])).collect();
+        let hz = SR * (ups.len() - 1) as f64 / (ups[ups.len() - 1] - ups[0]);
+        (hz, tone(&run("yamaha_cs", p, &k, &sine(hz, 1.0), "lp", 0.15)).1)
+    };
+    let pin = |p: (&str, f64)| { let at = |v: f64| *run("yamaha_cs", p, &[("cutoff", v)], &|_, _| 0.0, "vf", 0.002).last().unwrap(); at(0.8) - at(0.2) };
+    let quiet = |p: (&str, f64)| tone(&run("yamaha_cs", p, &[("resonance", 0.3)], &sine(100.0, 1.0), "out", 0.3)).1;
+    // the kick comes when the LEDs have been on for a while: in the dark nothing gets in
+    let light_at = |cutoff: f64, p: (&str, f64)| tone(&run("vactrol_vcf", p, &[r1, ("cutoff", cutoff)], &|id, t| if t < 0.3 { 0.0 } else { push(id, t - 0.3) }, "out", 0.9));
+    let light = |p: (&str, f64)| light_at(0.05, p);
+    let led = |p: (&str, f64)| { let at = |v: f64| *run("vactrol_vcf", p, &[], &|id, _| if id == "cv" { v } else { 0.0 }, "led", 0.002).last().unwrap(); at(1.0) - at(0.0) };
+    let fade = |p: (&str, f64)| {
+        let y = run("vactrol_vcf", p, &[], &|id, t| if id == "cv" && t < 0.3 { 3.0 } else { 0.0 }, "l1", 0.6);
+        let (top, end) = (y[(0.3 * SR) as usize - 1], y[y.len() - 1]);
+        y[(0.3 * SR) as usize..].iter().position(|v| *v < end + (top - end) / std::f64::consts::E).unwrap() as f64 / SR
+    };
+    let (m0, y0, high) = (moog(none, 0.0), yamaha(none, 0.5), yamaha(none, 0.9));
+    // the checks that a part stops the whistle mean nothing unless there is one
+    assert!(m0.1 > 0.5 && light(none).1 > 0.5, "{m0:?} {:?}", light(none));
+    // it stops at about 3 kHz, unless the gain is set by smaller resistors
+    let (low, stopped, up) = (light(none), light_at(0.1, none), light_at(0.2, ("R2 R7", 0.2)));
+    assert!((2000.0..3000.0).contains(&low.0) && stopped.1 < 0.01 && up.1 > 0.5, "{low:?} {stopped:?} {up:?}");
+    let test = |kind: &str, measured: &[(&str, f64, f64, f64, f64)]| {
+        let offered: Vec<(String, f64)> = schematic::drawings(kind).iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+        println!("{kind}: {measured:?}");
+        assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
+        assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
+    };
+    println!("whistles: Moog {m0:?}, vactrol {:?}; Yamaha rings {y0:?}, {high:?}; light fades in {} s", light(none), fade(none));
+    test("moogladder", &[
+        ("C4 C5 C6 C7", 2.0, moog(("C4 C5 C6 C7", 2.0), 0.0).0 / m0.0, 0.47, 0.53),
+        ("R18", 0.5, moog(("R18", 0.5), 0.0).1, 0.0, 0.05),
+        ("R5", 2.0, bass(("R5", 2.0), 5.0) / bass(none, 5.0) / 2.0, 0.4, 0.9),
+        ("R32", 0.5, bass(("R32", 0.5), 1.0) / bass(none, 1.0), 0.48, 0.52),
+        ("R8", 2.0, (moog(("R8", 2.0), 1.0).0 / moog(("R8", 2.0), 0.0).0).log2() / (moog(none, 1.0).0 / m0.0).log2(), 0.45, 0.55),
+        ("R11", 0.5, bus(("R11", 0.5)) / bus(none), 0.45, 0.62),
+    ]);
+    test("yamaha_cs", &[
+        ("C3 C4", 2.0, yamaha(("C3 C4", 2.0), 0.5).0 / y0.0, 0.48, 0.52),
+        ("R3", 2.0, yamaha(("R3", 2.0), 0.5).1 / y0.1, 1.6, 2.0),
+        ("C2", 0.1, yamaha(("C2", 0.1), 0.9).1 / high.1, 1.5, 4.0),
+        ("R12", 0.5, pin(("R12", 0.5)) / pin(none), 0.48, 0.6),
+        ("R22", 2.0, quiet(("R22", 2.0)) / quiet(none), 0.74, 0.76),
+    ]);
+    test("vactrol_vcf", &[
+        ("C5 C6", 2.0, light(("C5 C6", 2.0)).0 / light(none).0, 0.48, 0.55),
+        ("R7", 1.5, light(("R7", 1.5)).1, 0.0, 0.05),
+        ("R2 R7", 0.2, up.0, 10e3, 12e3),
+        ("R16", 2.0, led(("R16", 2.0)) / led(none), 0.48, 0.52),
+        ("U3_mem U4_mem", 0.1, fade(("U3_mem U4_mem", 0.1)) / fade(none), 0.08, 0.12),
+    ]);
+    // it rings but never whistles by itself
+    let left = |from: f64| { let y = run("yamaha_cs", none, &[r1, ("cutoff", 0.7)], &push, "lp", 0.4); y[(from * SR) as usize..][..4000].iter().fold(0.0f64, |m, v| m.max(v.abs())) };
+    assert!(left(0.3) < 0.01 * left(0.0), "{} {}", left(0.0), left(0.3));
+}
+
 #[test]
 fn what_the_polivoks_hints_promise_is_true() {
     use circuit_engine::{block::Block, circuit::expr};
@@ -824,6 +918,30 @@ fn the_polivoks_opens_page_by_page() {
         let sound = (0..8).map(|_| w.play(1100)).fold(0.0, f32::max);
         assert!(sound > 0.01 && !w.find(sign).is_empty(), "{page}: {sound}");
         w.shot(&format!("11_polivoks_{n}"));
+    }
+}
+
+#[test]
+fn the_three_newer_filters_open_page_by_page() {
+    for (name, shot, pages) in [
+        ("Moog", "13_moog", [("Ladder", "Q4"), ("Input and output", "R29"), ("Cutoff control", "U1c")]),
+        ("Yamaha", "14_yamaha", [("Filter", "R3"), ("Cutoff and resonance", "R12"), ("Input and output", "R24")]),
+        ("Vactrol", "15_vactrol", [("Filter", "RV_res"), ("Control", "RV2"), ("Inside the vactrols", "U4_mem")]),
+    ] {
+        let mut w = Window::new();
+        *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with(name)).unwrap();
+        let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
+        w.player.install(Some(rig), 48e3);
+        (0..3).for_each(|_| w.step(vec![]));
+        w.shot(&format!("{shot}_patch"));
+        w.click("open", 0);
+        w.player.note_on(33, 0.5);
+        for (n, (page, sign)) in pages.into_iter().enumerate() {
+            w.click(page, 0);
+            let sound = (0..8).map(|_| w.play(1100)).fold(0.0, f32::max);
+            w.shot(&format!("{shot}_{n}"));
+            assert!(sound > 0.01 && !w.find(sign).is_empty(), "{name}, {page}: {sound}");
+        }
     }
 }
 

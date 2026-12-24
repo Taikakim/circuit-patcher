@@ -412,8 +412,8 @@ impl<const W: usize> Bank<W> {
                     bjts.push(BjtV { c: *c, b: *b, e: *e, sign: *sign, knee: of(&|m| m.knee), leak: 1.0 / (m.ne * VT), j: *j,
                                      rows: [to(*c), to(*b), to(*e)], given: (0..9).map(|i| (i / 3, i % 3, [*c, *b, *e][i % 3])).filter(|g| given(g.2)).collect() });
                 }
-                Dev::Diode { a, b, nvt, j, .. } => {
-                    stray.push(Stray { a: *a, b: *b, c: C_DIODE, rows: [to(*a), to(*b)] });
+                Dev::Diode { a, b, nvt, c, j, .. } => {
+                    stray.push(Stray { a: *a, b: *b, c: *c, rows: [to(*a), to(*b)] });
                     let of = |k: bool| gather(i, &|d| if let Dev::Diode { is, knee, .. } = d { if k { *knee } else { *is } } else { unreachable!() });
                     diodes.push(DiodeV { a: *a, b: *b, nvt: *nvt, j: *j, is: of(false), knee: of(true), rows: [to(*a), to(*b)], given: [given(*a), given(*b)] });
                 }
@@ -472,8 +472,8 @@ impl<const W: usize> Bank<W> {
         self.knobs.copy_from_slice(knobs);
         let h = self.lane[0].h;
         for &(dev, link) in &self.pots {
-            let Dev::Pot { audio, knob, .. } = &self.lane[0].devs[dev] else { unreachable!() };
-            let x = turn(knobs[*knob], *audio); // one knob turns the pots of all voices
+            let Dev::Pot { taper, knob, .. } = &self.lane[0].devs[dev] else { unreachable!() };
+            let x = turn(knobs[*knob], *taper); // one knob turns the pots of all voices
             for l in 0..W {
                 let Dev::Pot { r, end, .. } = &self.lane[l].devs[dev] else { unreachable!() };
                 self.links[link].g.0[l] = 1.0 / (end + r * (1.0 - x));
@@ -509,7 +509,7 @@ impl<const W: usize> Bank<W> {
                     stamp(&[j[4], j[3], j[1], j[0]], V::all(m.cjc / h));
                     stamp(&[j[0], j[2], j[6], j[8]], V::all(m.cce / h));
                 }
-                Dev::Diode { j, .. } => stamp(j, V::all(C_DIODE / h)),
+                Dev::Diode { c, j, .. } => stamp(j, V::all(*c / h)),
                 Dev::Opamp { k, j, .. } => {
                     stamp(&[j[2], none, none, none], V::all(k.cc / h + k.gm / k.a0));
                     stamp(&[j[4], j[3], none, none], V::all(1.0 / 50.0));

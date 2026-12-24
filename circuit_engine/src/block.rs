@@ -77,7 +77,7 @@ pub struct Part {
     /// "OK", "GENERIC" (a stand-in model), "IDEAL" (a formula instead of the real parts), "OPEN"
     #[serde(default)]
     pub status: String,
-    /// Pots: the knob that turns it (two pots on one knob = a dual pot), "audio" or linear taper, resistance left at the ends.
+    /// Pots: the knob that turns it (two pots on one knob = a dual pot), "audio", "reverse audio" or linear taper, resistance left at the ends.
     #[serde(default)]
     pub knob: Option<String>,
     #[serde(default)]

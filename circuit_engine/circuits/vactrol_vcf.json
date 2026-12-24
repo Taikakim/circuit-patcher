@@ -1,0 +1,92 @@
+{
+ "type": "vactrol_vcf",
+ "what": "Vactrol low-pass filter VCF-1 by Skull & Circuits, part by part: two resistors controlled by light. The light is slow, so fast envelopes come out rounded.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  },
+  {
+   "id": "cv",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "cutoff",
+   "min": 0,
+   "max": 1,
+   "default": 0.3
+  },
+  {
+   "id": "resonance",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "cv_amount",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "range",
+   "min": 0,
+   "max": 1,
+   "default": 0.3
+  },
+  {
+   "id": "offset",
+   "min": 0,
+   "max": 1,
+   "default": 0.18
+  }
+ ],
+ "parts": [
+  {"ref": "R4", "kind": "res", "value": "1k", "nodes": ["in", "ia"], "role": "input", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "R1", "kind": "res", "value": "56", "nodes": ["ia", "0"], "role": "input: about 19 times smaller, so the resistors stay out of the way", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "U3_ldr", "kind": "amps", "value": "(ia-fa)*(5n+pwr(max(l1,0),1.1)/(500*pwr(max(l1,0),1.1)+705))", "nodes": ["ia", "fa"], "role": "light-dependent resistor", "source": "red LED + LDR curve, low-pass-gate.readthedocs.io", "status": "ASSUMED"},
+  {"ref": "U3_led", "kind": "diode", "value": "green LED", "nodes": ["led", "d1"], "role": "the LED in the vactrol", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "ASSUMED"},
+  {"ref": "U3_rs", "kind": "res", "value": "10", "nodes": ["d1", "k1"], "role": "the LED's own resistance", "source": "typical", "status": "ASSUMED"},
+  {"ref": "U3_lag", "kind": "amps", "value": "1m*(max((d1-k1)/10m-l1,0)/20+min((d1-k1)/10m-l1,0)/30)", "nodes": ["0", "l1"], "role": "how fast it sees light", "source": "GL5528-type LDR, typical times", "status": "ASSUMED"},
+  {"ref": "U3_mem", "kind": "cap", "value": "1u", "nodes": ["l1", "0"], "role": "the resistor's memory of the light", "source": "GL5528-type LDR, typical times", "status": "ASSUMED"},
+  {"ref": "R3", "kind": "res", "value": "1k", "nodes": ["k1", "0"], "role": "LED current", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "U4_ldr", "kind": "amps", "value": "(fa-fb)*(5n+pwr(max(l2,0),1.1)/(500*pwr(max(l2,0),1.1)+705))", "nodes": ["fa", "fb"], "role": "light-dependent resistor", "source": "red LED + LDR curve, low-pass-gate.readthedocs.io", "status": "ASSUMED"},
+  {"ref": "U4_led", "kind": "diode", "value": "green LED", "nodes": ["led", "d2"], "role": "the LED in the vactrol", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "ASSUMED"},
+  {"ref": "U4_rs", "kind": "res", "value": "10", "nodes": ["d2", "k2"], "role": "the LED's own resistance", "source": "typical", "status": "ASSUMED"},
+  {"ref": "U4_lag", "kind": "amps", "value": "1m*(max((d2-k2)/10m-l2,0)/20+min((d2-k2)/10m-l2,0)/30)", "nodes": ["0", "l2"], "role": "how fast it sees light", "source": "GL5528-type LDR, typical times", "status": "ASSUMED"},
+  {"ref": "U4_mem", "kind": "cap", "value": "1u", "nodes": ["l2", "0"], "role": "the resistor's memory of the light", "source": "GL5528-type LDR, typical times", "status": "ASSUMED"},
+  {"ref": "R5", "kind": "res", "value": "1k", "nodes": ["k2", "0"], "role": "LED current", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "C5", "kind": "cap", "value": "4.7n", "nodes": ["fa", "rw"], "role": "filter capacitor, tied to the resonance", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "C6", "kind": "cap", "value": "4.7n", "nodes": ["fb", "0"], "role": "filter capacitor", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "U1b", "kind": "opamp", "value": "TL072", "nodes": ["fb", "fm", "fo"], "role": "filter amplifier", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "R2", "kind": "res", "value": "100k", "nodes": ["fo", "fm"], "role": "filter gain", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "R7", "kind": "res", "value": "47k", "nodes": ["fm", "0"], "role": "filter gain; above 3 times it whistles at full resonance", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "D2", "kind": "diode", "value": "yellow LED", "nodes": ["fo", "fm"], "role": "limits the ringing", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "D3", "kind": "diode", "value": "yellow LED", "nodes": ["fm", "fo"], "role": "limits the ringing", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "RV_res", "kind": "pot", "value": "100k", "nodes": ["fo", "rw", "0"], "role": "resonance", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK", "knob": "resonance", "end": 10},
+  {"ref": "U1a", "kind": "opamp", "value": "TL072", "nodes": ["fo", "om", "oo"], "role": "output amplifier", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "10k", "nodes": ["oo", "om"], "role": "output gain", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "R6", "kind": "res", "value": "1.4k", "nodes": ["om", "0"], "role": "output gain (the parts list says 1.5k)", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "R12", "kind": "res", "value": "1k", "nodes": ["oo", "out"], "role": "output protection", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "RV_cut", "kind": "pot", "value": "100k", "nodes": ["vp", "cw", "0"], "role": "cutoff", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK", "knob": "cutoff", "end": 10},
+  {"ref": "R14", "kind": "res", "value": "100k", "nodes": ["cw", "cm"], "role": "cutoff", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "RV_cv", "kind": "pot", "value": "100k", "nodes": ["cv", "vw", "0"], "role": "CV amount", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK", "knob": "cv_amount", "end": 10},
+  {"ref": "R16", "kind": "res", "value": "100k", "nodes": ["vw", "cm"], "role": "CV", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "R13", "kind": "res", "value": "100k", "nodes": ["cm", "co"], "role": "control mixer", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "U2b", "kind": "opamp", "value": "TL072", "nodes": ["0", "cm", "co"], "role": "control mixer", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "RV2", "kind": "pot", "value": "100k", "nodes": ["co", "rgw", "0"], "role": "range trimmer", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK", "knob": "range", "end": 10},
+  {"ref": "R11", "kind": "res", "value": "100k", "nodes": ["rgw", "lm"], "role": "range", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "RV1", "kind": "pot", "value": "100k", "nodes": ["vn", "ofw", "0"], "role": "offset trimmer", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK", "knob": "offset", "end": 10},
+  {"ref": "R10", "kind": "res", "value": "100k", "nodes": ["ofw", "lm"], "role": "offset", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "R9", "kind": "res", "value": "100k", "nodes": ["lm", "led"], "role": "LED driver", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"},
+  {"ref": "U2a", "kind": "opamp", "value": "TL072", "nodes": ["0", "lm", "led"], "role": "LED driver", "source": "Skull & Circuits VCF-1 (rev 2, 2019), as built by Eddy Bergman, part 43", "status": "OK"}
+ ]
+}

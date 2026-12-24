@@ -4,7 +4,7 @@
 use super::*;
 use crate::player::Readings;
 use circuit_engine::block::{BlockSpec, Part};
-use circuit_engine::circuit::{expr, models, turn, Circuit};
+use circuit_engine::circuit::{expr, models, turn, Circuit, Taper};
 use egui::{pos2, vec2, Align2, FontId, Pos2, Rect, Sense, Stroke, Vec2};
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -58,7 +58,7 @@ impl Time {
     pub fn work_out(&self, spec: &BlockSpec, bom: &BTreeMap<String, String>, knobs: &[f64]) -> Option<f64> {
         let list: Vec<(String, f64)> = spec.parts.iter().filter_map(|p| {
             let v = expr::value(value_of(p, bom))?;
-            let low = p.knob.as_ref().and_then(|k| spec.knobs.iter().position(|o| &o.id == k)).map(|k| v * turn(knobs[k], p.taper.as_deref() == Some("audio")));
+            let low = p.knob.as_ref().and_then(|k| spec.knobs.iter().position(|o| &o.id == k)).map(|k| v * turn(knobs[k], Taper::of(p.taper.as_deref()).unwrap_or(Taper::Linear)));
             Some([Some((p.id.clone(), v)), low.map(|l| (format!("{}_low", p.id), l))])
         }).flatten().flatten().collect();
         let f = expr::Expr::parse(&self.seconds, &|n| list.iter().position(|l| l.0 == n).map(expr::Name::Node)).ok()?;
@@ -94,7 +94,7 @@ pub struct Flag {
     side: String,
 }
 
-const DRAWINGS: [(&str, &str); 5] = [("arp4072", include_str!("../drawings/arp4072.json")), ("digisound80", include_str!("../drawings/digisound80.json")), ("flt303", include_str!("../drawings/flt303.json")), ("polivoks_parts", include_str!("../drawings/polivoks_parts.json")), ("tb303", include_str!("../drawings/tb303.json"))];
+const DRAWINGS: [(&str, &str); 8] = [("arp4072", include_str!("../drawings/arp4072.json")), ("digisound80", include_str!("../drawings/digisound80.json")), ("flt303", include_str!("../drawings/flt303.json")), ("moogladder", include_str!("../drawings/moogladder.json")), ("polivoks_parts", include_str!("../drawings/polivoks_parts.json")), ("tb303", include_str!("../drawings/tb303.json")), ("vactrol_vcf", include_str!("../drawings/vactrol_vcf.json")), ("yamaha_cs", include_str!("../drawings/yamaha_cs.json"))];
 const BOX: Vec2 = vec2(140.0, 40.0);
 /// The oscillator chip: its pins 1 to 16, sorted by what they do and not by where they are on the package, and their names.
 const VCO_PINS: [[f32; 2]; 16] = [[-70.0, 30.0], [-70.0, 60.0], [30.0, 90.0], [70.0, 0.0], [70.0, 30.0], [-30.0, -90.0], [70.0, 60.0], [70.0, -30.0], [30.0, -90.0], [70.0, -60.0], [-30.0, 90.0], [0.0, 90.0], [-70.0, -60.0], [-70.0, 0.0], [-70.0, -30.0], [0.0, -90.0]];

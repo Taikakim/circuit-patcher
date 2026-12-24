@@ -91,7 +91,7 @@ fn an_lm3900_weighs_currents() {
 #[test]
 fn circuits_survive_full_scale_jumps_on_every_control() {
     let mut bad = 0;
-    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80"] {
+    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf"] {
         let s = blocks::spec(kind).unwrap();
         for sr in [176.4e3, 384e3] {
             let mut c = Circuit::build(&s, &Default::default()).unwrap();
@@ -114,7 +114,7 @@ fn circuits_survive_full_scale_jumps_on_every_control() {
                 assert!(o[0].is_finite());
             }
             println!("{kind} at {sr}: {} of 10000 unsolved, {} cut up, {:.1} passes, peak {worst:.2} V", c.failures(), c.cut, c.passes as f64 / 1e4);
-            bad += c.failures() + (worst > if kind == "arp4072" { 14.0 } else { 13.0 }) as u64;
+            bad += c.failures() + (worst > if kind == "arp4072" || kind == "moogladder" { 14.0 } else { 13.0 }) as u64;
         }
     }
     assert_eq!(bad, 0);
@@ -159,7 +159,7 @@ fn bad_circuits_are_refused_with_a_reason() {
 
 #[test]
 fn every_knob_corner_and_swapped_part_has_a_resting_point() {
-    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80"] {
+    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf"] {
         let s = blocks::spec(kind).unwrap();
         for corner in 0..1 << s.knobs.len().min(6) {
             let mut s = s.clone();

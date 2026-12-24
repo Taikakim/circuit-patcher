@@ -1,0 +1,155 @@
+{
+ "type": "moogladder",
+ "what": "Moog transistor ladder low-pass filter, part by part, from the YuSynth clone of the Minimoog's. Inputs are the module's jacks.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  },
+  {
+   "id": "in2",
+   "signal": "audio"
+  },
+  {
+   "id": "voct",
+   "signal": "cv"
+  },
+  {
+   "id": "cv1",
+   "signal": "cv"
+  },
+  {
+   "id": "cv2",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "cutoff",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "resonance",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "level",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "level2",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "cv1_amount",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "low_freq",
+   "min": 0,
+   "max": 1,
+   "default": 0.1
+  },
+  {
+   "id": "voct_trim",
+   "min": 0,
+   "max": 1,
+   "default": 0.6
+  },
+  {
+   "id": "res_trim",
+   "min": 0,
+   "max": 1,
+   "default": 0.33
+  }
+ ],
+ "parts": [
+  {"ref": "VP", "kind": "volts", "value": "15", "nodes": ["vp15"], "role": "+15 V supply", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "IDEAL"},
+  {"ref": "VN", "kind": "volts", "value": "0-15", "nodes": ["vn15"], "role": "-15 V supply", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "IDEAL"},
+  {"ref": "P1", "kind": "pot", "value": "50k", "nodes": ["in", "p1w", "0"], "role": "input 1 level", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK", "knob": "level", "taper": "audio", "end": 10},
+  {"ref": "R3", "kind": "res", "value": "120k", "nodes": ["p1w", "u3m"], "role": "input mixer", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "P2", "kind": "pot", "value": "50k", "nodes": ["in2", "p2w", "0"], "role": "input 2 level", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK", "knob": "level2", "taper": "audio", "end": 10},
+  {"ref": "R4", "kind": "res", "value": "120k", "nodes": ["p2w", "u3m"], "role": "input mixer", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "56k", "nodes": ["u3m", "u3o"], "role": "input mixer; the schematic lets you adapt it to your levels", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "U3b", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["0", "u3m", "u3o"], "role": "input mixer (TL072)", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R6", "kind": "res", "value": "10k", "nodes": ["u3o", "c3"], "role": "signal into the ladder, with R15 a divider by 22", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "C3", "kind": "cap", "value": "10u", "nodes": ["c3", "bl"], "role": "keeps the ladder's own voltage away from the mixer", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R15", "kind": "res", "value": "470", "nodes": ["bl", "vb"], "role": "signal into the ladder", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "U1b_l", "kind": "npn", "value": "CA3046", "nodes": ["c4l", "bl", "em"], "role": "bottom pair: turns the wave into two currents", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "U1b_r", "kind": "npn", "value": "CA3046", "nodes": ["c4r", "br", "em"], "role": "bottom pair, resonance side", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R16", "kind": "res", "value": "1k", "nodes": ["em", "cs"], "role": "from the current source", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "U1c", "kind": "npn", "value": "CA3046", "nodes": ["cs", "b12", "0"], "role": "current source: sets the cutoff", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "Q2", "kind": "npn", "value": "BC547C", "nodes": ["c5l", "b1", "c4l"], "role": "ladder rung 1, matched pairs", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "Q3", "kind": "npn", "value": "BC547C", "nodes": ["c5r", "b1", "c4r"], "role": "ladder rung 1, matched pairs", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "C4", "kind": "cap", "value": "47n", "nodes": ["c4l", "c4r"], "role": "ladder capacitor 1", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "Q4", "kind": "npn", "value": "BC547C", "nodes": ["c6l", "b2", "c5l"], "role": "ladder rung 2, matched pairs", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "Q5", "kind": "npn", "value": "BC547C", "nodes": ["c6r", "b2", "c5r"], "role": "ladder rung 2, matched pairs", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "C5", "kind": "cap", "value": "47n", "nodes": ["c5l", "c5r"], "role": "ladder capacitor 2", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "Q6", "kind": "npn", "value": "BC547C", "nodes": ["c7l", "b3", "c6l"], "role": "ladder rung 3, matched pairs", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "Q7", "kind": "npn", "value": "BC547C", "nodes": ["c7r", "b3", "c6r"], "role": "ladder rung 3, matched pairs", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "C6", "kind": "cap", "value": "47n", "nodes": ["c6l", "c6r"], "role": "ladder capacitor 3", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "C7", "kind": "cap", "value": "47n", "nodes": ["c7l", "c7r"], "role": "ladder capacitor 4", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "U1a_l", "kind": "npn", "value": "CA3046", "nodes": ["vp15", "b4", "c7l"], "role": "top of the ladder", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "U1a_r", "kind": "npn", "value": "CA3046", "nodes": ["vp15", "b4", "c7r"], "role": "top of the ladder", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R22", "kind": "res", "value": "330", "nodes": ["vp15", "b4"], "role": "voltages for the rungs", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R21", "kind": "res", "value": "150", "nodes": ["b4", "b3"], "role": "voltages for the rungs", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R20", "kind": "res", "value": "150", "nodes": ["b3", "b2"], "role": "voltages for the rungs", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R19", "kind": "res", "value": "150", "nodes": ["b2", "b1"], "role": "voltages for the rungs", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R17", "kind": "res", "value": "150", "nodes": ["b1", "vb"], "role": "voltages for the rungs", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R14", "kind": "res", "value": "220", "nodes": ["vb", "0"], "role": "voltages for the rungs", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "C8", "kind": "cap", "value": "220u", "nodes": ["vb", "0"], "role": "keeps the lowest of them still", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R18", "kind": "res", "value": "330", "nodes": ["rt", "vb"], "role": "resonance divider", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "T3", "kind": "pot", "value": "1k", "nodes": ["rf", "br", "rt"], "role": "resonance trimmer", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK", "knob": "res_trim"},
+  {"ref": "P5", "kind": "pot", "value": "50k", "nodes": ["rf", "rw", "rw"], "role": "emphasis, reverse log; at the end of its travel nothing is left in the way", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK", "knob": "resonance", "taper": "reverse audio", "end": 10},
+  {"ref": "C11", "kind": "cap", "value": "10u", "nodes": ["ra", "rw"], "role": "resonance path", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "C9", "kind": "cap", "value": "220n", "nodes": ["c7r", "b6"], "role": "out of the ladder, right side", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "C10", "kind": "cap", "value": "220n", "nodes": ["c7l", "b9"], "role": "out of the ladder, left side", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R23", "kind": "res", "value": "47k", "nodes": ["b6", "0"], "role": "output amplifier input", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R30", "kind": "res", "value": "47k", "nodes": ["b9", "0"], "role": "output amplifier input", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "U2_a", "kind": "npn", "value": "CA3046", "nodes": ["oa", "b6", "e7"], "role": "output amplifier, follower", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "U2_b", "kind": "npn", "value": "CA3046", "nodes": ["ob", "b9", "e10"], "role": "output amplifier, follower", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "U2_c", "kind": "npn", "value": "CA3046", "nodes": ["oa", "e7", "e3"], "role": "output amplifier pair", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "U2_d", "kind": "npn", "value": "CA3046", "nodes": ["ob", "e10", "e3"], "role": "output amplifier pair", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R24", "kind": "res", "value": "270k", "nodes": ["e7", "vn15"], "role": "output amplifier", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R27", "kind": "res", "value": "270k", "nodes": ["e10", "vn15"], "role": "output amplifier", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R26", "kind": "res", "value": "1.2k", "nodes": ["e3", "vn15"], "role": "output amplifier current", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R25", "kind": "res", "value": "22", "nodes": ["vp15", "oa"], "role": "output amplifier", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R28", "kind": "res", "value": "1k", "nodes": ["ra", "ob"], "role": "output amplifier load", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R29", "kind": "res", "value": "180", "nodes": ["vp15", "ra"], "role": "output amplifier load; the resonance is taken from here", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "C12", "kind": "cap", "value": "10u", "nodes": ["ob", "c12"], "role": "output", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R31", "kind": "res", "value": "56k", "nodes": ["c12", "u3n"], "role": "output level", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R32", "kind": "res", "value": "120k", "nodes": ["u3n", "u3p"], "role": "output level; the schematic lets you adapt it", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "U3a", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["0", "u3n", "u3p"], "role": "output amplifier (TL072)", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R33", "kind": "res", "value": "1k", "nodes": ["u3p", "out"], "role": "output protection", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R34", "kind": "res", "value": "680", "nodes": ["vp15", "p4t"], "role": "cutoff knob supply", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "P4", "kind": "pot", "value": "10k", "nodes": ["p4t", "p4w", "0"], "role": "cutoff", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK", "knob": "cutoff"},
+  {"ref": "R10", "kind": "res", "value": "150k", "nodes": ["p4w", "bus"], "role": "cutoff", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "100k", "nodes": ["voct", "bus"], "role": "1 V per octave (CV 2)", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "P3", "kind": "pot", "value": "50k", "nodes": ["cv1", "p3w", "0"], "role": "CV 1 amount", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK", "knob": "cv1_amount", "end": 10},
+  {"ref": "R7", "kind": "res", "value": "100k", "nodes": ["p3w", "bus"], "role": "CV 1", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R9", "kind": "res", "value": "100k", "nodes": ["cv2", "bus"], "role": "CV 3", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R11", "kind": "res", "value": "1.8k", "nodes": ["bus", "t1"], "role": "volts per octave", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "T1", "kind": "pot", "value": "500", "nodes": ["t1", "t1", "0"], "role": "volts per octave trimmer", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK", "knob": "voct_trim"},
+  {"ref": "C14", "kind": "cap", "value": "100p", "nodes": ["bus", "0"], "role": "keeps radio out", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "Q1", "kind": "pnp", "value": "BC557C", "nodes": ["q1c", "bus", "b12"], "role": "makes up for the current source's own voltage", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R12", "kind": "res", "value": "470", "nodes": ["q1c", "vn15"], "role": "protection", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "R13", "kind": "res", "value": "100k", "nodes": ["b12", "t2w"], "role": "current for Q1", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK"},
+  {"ref": "T2", "kind": "pot", "value": "10k", "nodes": ["vp15", "t2w", "0"], "role": "lowest cutoff trimmer", "source": "YuSynth Minimoog VCF clone, as shown by Eddy Bergman, build part 7", "status": "OK", "knob": "low_freq"}
+ ]
+}

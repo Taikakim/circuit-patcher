@@ -12,8 +12,8 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   each cable has a small amount knob. Knobs: drag up/down, Shift = fine, double-click = default, right-click = macro.
 - `schematic.rs`: "open" on a block shows its schematic with live voltages, currents and a waveform, and lets you change parts
   (stored in the patch as `bom`, undoable). Drawn so far: `flt303` (TB-303 filter), `tb303` (the whole TB-303 sound board, four
-  pages), `digisound80` (Digisound-80 oscillator with its AS3340 chip, three pages; factory patch "Digisound oscillator, part by part"), `arp4072` (ARP 2600 low-pass filter, three pages) and `polivoks_parts` (three pages, the insides of its two op-amps among them; factory patch "Polivoks filter, part by part"). A drawing is a data file (`drawings/<kind>.json`, a list of pages; the same name on two pages is a connection); a test checks
-  that it connects exactly what the parts list connects. `drawings/tb303.py`, `arp4072.py`, `polivoks_parts.py` and `digisound80.py` write the `.json` files
+  pages), `digisound80` (Digisound-80 oscillator with its AS3340 chip, three pages; factory patch "Digisound oscillator, part by part"), `moogladder` (Moog ladder), `yamaha_cs` (Yamaha CS filter; the inside of its chip is partly guessed), `vactrol_vcf` (light-controlled filter; three pages each), `arp4072` (ARP 2600 low-pass filter, three pages) and `polivoks_parts` (three pages, the insides of its two op-amps among them; factory patch "Polivoks filter, part by part"). A drawing is a data file (`drawings/<kind>.json`, a list of pages; the same name on two pages is a connection); a test checks
+  that it connects exactly what the parts list connects. `drawings/tb303.py`, `arp4072.py`, `polivoks_parts.py`, `digisound80.py`, `moogladder.py`, `yamaha_cs.py` and `vactrol_vcf.py` write the `.json` files
   (shared code in `page.py`): edit the script, not the file.
 - `sequencer.rs`: "open" on a control board. Block `control` (`../circuit_engine/src/blocks/control.rs`) is universal: it turns keys into
   pitch, gate, accent, velocity and a free `lane` value per step. Keys play live, pick a pattern (first key C1 = MIDI 36), or transpose
@@ -38,7 +38,7 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   restarts it for that; not yet confirmed in Bitwig. Against High, on a held note: Draft 1-3 % off, Normal 0.3-1.2 %, except
   "Polivoks feedback": it is chaotic, so every quality gives a different take.
 - Hints: coloured zones on a drawing say what an area does, show its times and offer part changes to try. Every offer and time is
-  measured on the circuit by the tests `what_the_hints_promise_is_true` and `what_the_arp_hints_promise_is_true`; a new one without a line there fails the test.
+  measured on the circuit by the tests named `what_..._hints_promise_is_true`; a new one without a line there fails the test.
 
 ## Known limits
 - CPU, factory presets with their saved knobs at 48 kHz, 256-sample blocks, average share of the time available (2026-12-24, 9900X, machine
@@ -54,6 +54,9 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   | Polivoks filter, part by part | 6 % (17) | 11 % (32) | 20 % (58) | 13 % (40) |
   | Digisound oscillator, part by part | 9 % (12) | 17 % (22) | 34 % (43) | 35 % (35) |
   | ARP 2600 filter, part by part | 13 % (19) | 25 % (36) | 48 % (69) | 44 % (59) |
+  | Moog ladder filter, part by part | 9 % | 18 % | 33 % | 28 % |
+  | Yamaha CS filter, part by part | 6 % | 12 % | 22 % | 21 % |
+  | Vactrol filter, part by part | 4 % | 9 % | 17 % | 18 % |
   | TB-303 with sequencer | 15 % (24) | 27 % (46) | 49 % (82) | 30 % (54) |
   | TB-303, the whole sound board | 17 % (27) | 30 % (49) | 52 % (86) | 44 % (69) |
 

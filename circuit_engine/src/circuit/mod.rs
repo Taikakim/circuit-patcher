@@ -2,7 +2,7 @@
 //! node add up to zero. Capacitors use the trapezoid rule, transistors and diodes Newton's method with SPICE's junction limiting.
 //!
 //! Kinds of part (`nodes` in this order; "0" is ground, "vp"/"vn" the +12/-12 V rails, input ports are nodes of the same name):
-//!   res [a, b] ohms        cap [a, b] farads        pot [top, wiper, bottom] ohms + knob, optional taper "audio" and end ohms
+//!   res [a, b] ohms        cap [a, b] farads        pot [top, wiper, bottom] ohms + knob, optional taper "audio" or "reverse audio" and end ohms
 //!   npn, pnp [c, b, e]     diode [anode, cathode]   opamp [in+, in-, out]        value = model name, see `models`
 //!   norton [in+, in-, out, supply, ground]  an op-amp for currents (LM3900): out rises while more current flows into in+ than into in-
 //!   switch [a, b] formula: 0 = open (1 Gohm), 1 = closed (300 ohm, a CMOS switch), gradual in between
@@ -58,9 +58,9 @@ const TOL: f64 = 1e-5; // volts moved by the last Newton pass; the error left is
 const TOL_LOOP: f64 = 1e-7;
 const RAIL: f64 = 12.0;
 const GMIN: f64 = 1e-12;
-/// Junction capacitance of a diode. This and the transistors' are taken as constant, and always step with backward Euler. They hardly
-/// change the sound, but without them a node between switched-off transistors has nothing that says where it is.
-const C_DIODE: f64 = 4e-12;
+// Junction capacitances, of diodes and transistors, are taken as constant, and always step with backward Euler. They hardly
+// change the sound, except an LED's across a big resistor, but without them a node between switched-off transistors has nothing that
+// says where it is.
 const MOST_PASSES: usize = 50;
 const MOST_SLICES: usize = 60; // attempts at a sample that has to be cut up
 
@@ -98,25 +98,35 @@ pub mod models {
             // inside an LM3900: 30 nA into in- at 4 uA, gain 2800, 2.5 MHz, rising 0.4 V/us (datasheet typicals: 30 nA, 2800, 2.5 MHz, 0.5 V/us)
             "LM3900" => Bjt { is: 1e-15, bf: 133.0, br: 1.0, vaf: 72.0, ise: 0.0, ne: 1.5, ikf: 10e-3, cje: 0.5e-12, cjc: 0.5e-12, cce: 0.0, knee: 0.0 },
             "LM3900 gain" => Bjt { cce: 10e-12, ..bjt("LM3900")? },
+            // the matched pairs on that chip
+            "CA3046" => Bjt { is: 10e-15, bf: 145.7, br: 0.1, vaf: 100.0, ise: 114.286e-15, ne: 1.48, ikf: 46.7e-3, cje: 1.02e-12, cjc: 0.992e-12, cce: 0.0, knee: 0.0 },
+            // Philips' cards. Theirs have emission coefficients of 1.010 and 1.009, ours are 1: IS is set for the same voltage at 30 and 10 uA,
+            // and for the BC557C also for the reverse Early effect at 0.5 V, which is left out here
+            "BC547C" => Bjt { is: 3.82e-14, bf: 458.7, br: 11.57, vaf: 52.64, ise: 2.642e-15, ne: 1.581, ikf: 0.1371, cje: 12.29e-12, cjc: 4.42e-12, cce: 0.0, knee: 0.0 },
+            "BC557C" => Bjt { is: 4.73e-14, bf: 516.7, br: 12.45, vaf: 26.03, ise: 3.88e-15, ne: 1.408, ikf: 0.08039, cje: 12.6e-12, cjc: 7.8e-12, cce: 0.0, knee: 0.0 },
             "2N3906" => Bjt { is: 1.41e-15, bf: 180.7, br: 4.977, vaf: 18.7, ise: 0.0, ne: 1.5, ikf: 80e-3, cje: 8.063e-12, cjc: 9.728e-12, cce: 0.0, knee: 0.0 },
             _ => return None,
         })
     }
     pub fn names(kind: &str) -> &'static [&'static str] {
         match kind {
-            "npn" => &["2N3904"],
-            "pnp" => &["2N3906"],
-            "diode" => &["1N4148"],
+            "npn" => &["2N3904", "BC547C", "CA3046"],
+            "pnp" => &["2N3906", "BC557C"],
+            "diode" => &["1N4148", "red LED", "yellow LED", "green LED"],
             "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V"],
             "norton" => &["LM3900"],
             "vco" => &["AS3340"],
             _ => &[],
         }
     }
-    /// (IS, N)
-    pub(super) fn diode(name: &str) -> Option<(f64, f64)> {
+    /// (IS, N, farads)
+    pub(super) fn diode(name: &str) -> Option<(f64, f64, f64)> {
         Some(match name {
-            "1N4148" => (2.52e-9, 1.752),
+            "1N4148" => (2.52e-9, 1.752, 4e-12),
+            // 1.70, 1.92 and 2.06 V at 1 mA; red as in the common QTLP690C card, the others moved to typical voltages
+            "red LED" => (1e-22, 1.5, 50e-12),
+            "yellow LED" => (3e-25, 1.5, 50e-12),
+            "green LED" => (1e-26, 1.5, 50e-12),
             _ => return None,
         })
     }
@@ -138,10 +148,10 @@ type Line = (f64, [f64; MAX_DEPS]);
 enum Dev {
     /// conductance fixed by a value, or one half of a pot
     Res { a: usize, b: usize, g: f64, j: [usize; 4] },
-    Pot { a: usize, w: usize, b: usize, r: f64, end: f64, audio: bool, knob: usize, g: [f64; 2], j: [usize; 8] },
+    Pot { a: usize, w: usize, b: usize, r: f64, end: f64, taper: Taper, knob: usize, g: [f64; 2], j: [usize; 8] },
     Cap { a: usize, b: usize, c: f64, g: f64, i: usize, j: [usize; 4] },
     Bjt { c: usize, b: usize, e: usize, m: Bjt, sign: f64, lim: usize, j: [usize; 9] },
-    Diode { a: usize, b: usize, is: f64, nvt: f64, knee: f64, lim: usize, j: [usize; 4] },
+    Diode { a: usize, b: usize, is: f64, nvt: f64, c: f64, knee: f64, lim: usize, j: [usize; 4] },
     /// x = the compensation node inside: tanh input stage into cc, clamp at +-`clip`, 50 ohm output. That node is far faster than a
     /// sample, so it always steps with backward Euler: the trapezoid rule would ring on the clamp.
     Opamp { p: usize, m: usize, o: usize, x: usize, k: Opamp, lim: usize, j: [usize; 5] },
@@ -348,7 +358,7 @@ impl Circuit {
                 "pot" => {
                     want(3)?;
                     let k = p.knob.as_ref().and_then(|k| spec.knobs.iter().position(|s| &s.id == k)).ok_or_else(|| format!("{}: a pot needs a knob", p.id))?;
-                    Dev::Pot { a: n[0], w: n[1], b: n[2], r: number()?, end: p.end.unwrap_or(1.0), audio: p.taper.as_deref() == Some("audio"), knob: k, g: [0.0; 2], j: [0; 8] }
+                    Dev::Pot { a: n[0], w: n[1], b: n[2], r: number()?, end: p.end.unwrap_or(1.0), taper: Taper::of(p.taper.as_deref()).map_err(|e| format!("{}: {e}", p.id))?, knob: k, g: [0.0; 2], j: [0; 8] }
                 }
                 "cap" => { want(2)?; n_cap += 1; Dev::Cap { a: n[0], b: n[1], c: number()?, g: 0.0, i: n_cap - 1, j: [0; 4] } }
                 "npn" | "pnp" => {
@@ -360,8 +370,8 @@ impl Circuit {
                 "diode" => {
                     want(2)?;
                     n_lim += 1;
-                    let (is, nn) = models::diode(&text).ok_or_else(unknown)?;
-                    Dev::Diode { a: n[0], b: n[1], is, nvt: nn * VT, knee: knee(nn * VT, is), lim: n_lim - 1, j: [0; 4] }
+                    let (is, nn, c) = models::diode(&text).ok_or_else(unknown)?;
+                    Dev::Diode { a: n[0], b: n[1], is, nvt: nn * VT, c, knee: knee(nn * VT, is), lim: n_lim - 1, j: [0; 4] }
                 }
                 "opamp" => {
                     want(3)?;
@@ -811,8 +821,8 @@ impl Circuit {
         for d in &mut self.devs {
             match d {
                 Dev::Res { g, j, .. } => stamp(j, *g),
-                Dev::Pot { r, end, audio, knob, g, j, .. } => {
-                    let x = turn(knobs[*knob], *audio);
+                Dev::Pot { r, end, taper, knob, g, j, .. } => {
+                    let x = turn(knobs[*knob], *taper);
                     *g = [1.0 / (*end + *r * (1.0 - x)), 1.0 / (*end + *r * x)];
                     stamp(&j[..4], g[0]);
                     stamp(&j[4..], g[1]);
@@ -826,7 +836,7 @@ impl Circuit {
                     stamp(&[j[4], j[3], j[1], j[0]], m.cjc / h);
                     stamp(&[j[0], j[2], j[6], j[8]], m.cce / h);
                 }
-                Dev::Diode { j, .. } => stamp(j, C_DIODE / h),
+                Dev::Diode { c, j, .. } => stamp(j, *c / h),
                 Dev::Opamp { k, j, .. } => {
                     stamp(&[j[2], none, none, none], k.cc / h + k.gm / k.a0);
                     stamp(&[j[4], j[3], none, none], 1.0 / 50.0);
@@ -927,11 +937,11 @@ impl Circuit {
                         jac[j[6 + i]] -= dc[i] + db[i];
                     }
                 }
-                Dev::Diode { a, b, is, nvt, lim, j, .. } => {
+                Dev::Diode { a, b, is, nvt, c, lim, j, .. } => {
                     let u = v[*a] - v[*b];
                     let (l, e) = (&self.lim[*lim], self.exps[*lim]);
                     let g = is * e / nvt + GMIN;
-                    flow(f, r(*a), r(*b), is * (e - 1.0) + GMIN * *l + g * (u - *l) + C_DIODE / h * change(*a, *b));
+                    flow(f, r(*a), r(*b), is * (e - 1.0) + GMIN * *l + g * (u - *l) + c / h * change(*a, *b));
                     jac[j[0]] += g;
                     jac[j[1]] -= g;
                     jac[j[2]] -= g;
@@ -1000,7 +1010,7 @@ impl Circuit {
     pub fn currents(&self, v: &[f64], knobs: &[f64]) -> Vec<(&str, Option<f64>)> {
         let i = |d: &Dev| match d {
             Dev::Res { a, b, g, .. } => Some(g * (v[*a] - v[*b])),
-            Dev::Pot { a, w, r, end, audio, knob, .. } => Some((v[*a] - v[*w]) / (end + r * (1.0 - turn(knobs[*knob], *audio)))),
+            Dev::Pot { a, w, r, end, taper, knob, .. } => Some((v[*a] - v[*w]) / (end + r * (1.0 - turn(knobs[*knob], *taper)))),
             Dev::Bjt { c, b, e, m, sign, .. } => {
                 let (be, bc) = (sign * (v[*b] - v[*e]), sign * (v[*b] - v[*c]));
                 Some(sign * m.currents(be, bc, &m.args(be, bc).map(f64::exp)).0)
@@ -1087,10 +1097,33 @@ fn flow(f: &mut [f64], a: usize, b: usize, i: f64) {
     f[b] -= i;
 }
 
-/// How far along its track a pot's wiper sits. Audio taper: 10 % at half way.
-pub fn turn(knob: f64, audio: bool) -> f64 {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Taper {
+    Linear,
+    Audio,
+    /// also sold as antilog, or C: quick at first, fine at the end
+    ReverseAudio,
+}
+impl Taper {
+    pub fn of(name: Option<&str>) -> Result<Taper, String> {
+        Ok(match name {
+            None => Taper::Linear,
+            Some("audio") => Taper::Audio,
+            Some("reverse audio") => Taper::ReverseAudio,
+            Some(t) => return Err(format!("no pot taper called '{t}'")),
+        })
+    }
+}
+
+/// How far along its track a pot's wiper sits. Half way: 10 % with audio taper, 90 % with reverse audio.
+pub fn turn(knob: f64, taper: Taper) -> f64 {
     let x = knob.clamp(0.0, 1.0);
-    if audio { (81f64.powf(x) - 1.0) / 80.0 } else { x }
+    let audio = |x: f64| (81f64.powf(x) - 1.0) / 80.0;
+    match taper {
+        Taper::Linear => x,
+        Taper::Audio => audio(x),
+        Taper::ReverseAudio => 1.0 - audio(1.0 - x),
+    }
 }
 
 /// Where a junction's current starts to run away.

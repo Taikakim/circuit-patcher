@@ -1,0 +1,190 @@
+[
+ {
+  "name": "Filter",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"resonance": [165, 320]},
+  "parts": {
+   "R4": {"at": [60, 150], "turn": true},
+   "R1": {"at": [110, 190]},
+   "U3_ldr": {"at": [220, 150], "boxed": true},
+   "U4_ldr": {"at": [450, 150], "boxed": true},
+   "C6": {"at": [545, 190]},
+   "C5": {"at": [335, 190]},
+   "RV_res": {"at": [240, 320]},
+   "U1b": {"at": [610, 160]},
+   "D2": {"at": [630, 220], "turn": true, "flip": true},
+   "D3": {"at": [630, 265], "turn": true},
+   "R2": {"at": [630, 310], "turn": true, "flip": true},
+   "R7": {"at": [572, 360]},
+   "U1a": {"at": [770, 170]},
+   "R8": {"at": [770, 240], "turn": true, "flip": true},
+   "R6": {"at": [725, 290]},
+   "R12": {"at": [860, 170], "turn": true}
+  },
+  "wires": [
+   {"node": "ia", "path": [[80, 150], [150, 150]]},
+   {"node": "ia", "path": [[110, 150], [110, 170]]},
+   {"node": "fa", "path": [[290, 150], [380, 150]]},
+   {"node": "fb", "path": [[520, 150], [580, 150]]},
+   {"node": "l1", "path": [[220, 170], [220, 190]]},
+   {"node": "l2", "path": [[450, 170], [450, 190]]},
+   {"node": "fb", "path": [[545, 150], [545, 170]]},
+   {"node": "fa", "path": [[335, 150], [335, 170]]},
+   {"node": "rw", "path": [[260, 320], [335, 320], [335, 210]]},
+   {"node": "fo", "path": [[640, 160], [740, 160]]},
+   {"node": "fm", "path": [[580, 170], [572, 170], [572, 335]]},
+   {"node": "fm", "path": [[572, 220], [610, 220]]},
+   {"node": "fo", "path": [[650, 220], [690, 220]]},
+   {"node": "fm", "path": [[572, 265], [610, 265]]},
+   {"node": "fo", "path": [[650, 265], [690, 265]]},
+   {"node": "fm", "path": [[572, 310], [610, 310]]},
+   {"node": "fo", "path": [[650, 310], [690, 310]]},
+   {"node": "fo", "path": [[690, 160], [690, 310]]},
+   {"node": "fm", "path": [[572, 335], [572, 340]]},
+   {"node": "om", "path": [[740, 180], [725, 180], [725, 270]]},
+   {"node": "om", "path": [[725, 240], [750, 240]]},
+   {"node": "oo", "path": [[790, 240], [820, 240], [820, 170]]},
+   {"node": "oo", "path": [[800, 170], [840, 170]]},
+   {"node": "out", "path": [[880, 170], [900, 170]]}
+  ],
+  "flags": [
+   {"node": "in", "at": [40, 150], "side": "up"},
+   {"node": "0", "at": [110, 210], "side": "down"},
+   {"node": "l1", "at": [220, 190], "side": "down"},
+   {"node": "l2", "at": [450, 190], "side": "down"},
+   {"node": "0", "at": [545, 210], "side": "down"},
+   {"node": "fo", "at": [240, 300], "side": "up"},
+   {"node": "0", "at": [240, 340], "side": "down"},
+   {"node": "fo", "at": [690, 160], "side": "up"},
+   {"node": "0", "at": [572, 380], "side": "down"},
+   {"node": "0", "at": [725, 310], "side": "down"},
+   {"node": "out", "at": [900, 170], "side": "right"}
+  ],
+  "readings": [
+   {"node": "fa", "at": [340, 138], "side": "right"},
+   {"node": "fb", "at": [525, 205], "side": "right"},
+   {"node": "oo", "at": [825, 205], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Two resistors made of light", "color": [110, 165, 235], "title": [150, 100], "areas": [[145, 122, 425, 95]], "hint": "Each box is a resistor that sees an LED. More light, less resistance, a higher cutoff. With the two capacitors that makes 12 dB per octave.", "times": [], "tries": [{"parts": ["C5", "C6"], "times": 2, "says": "an octave lower"}]},
+   {"name": "Resonance", "color": [230, 130, 165], "title": [215, 255], "areas": [[205, 270, 150, 85]], "hint": "Part of the amplified wave goes back through C5. At the end of the knob the filter whistles, but only up to about 3 kHz.", "times": [], "tries": []},
+   {"name": "Gain, held in by two LEDs", "color": [230, 175, 90], "title": [560, 100], "areas": [[558, 122, 145, 265]], "hint": "The filter needs to amplify a little more than three times to whistle. If the wave gets too big, the LEDs start to conduct (and light up) and hold it. Even dark they swallow some of the highest notes, and with them the whistle.", "times": [], "tries": [{"parts": ["R7"], "times": 1.5, "says": "too little gain: no whistle at all"}, {"parts": ["R2", "R7"], "times": 0.2, "says": "it whistles past 10 kHz"}]},
+   {"name": "Output", "color": [125, 200, 130], "title": [800, 128], "areas": [[712, 145, 210, 180]], "hint": "Makes up for the input, where R4 and R1 shrink the wave 19 times. Light-dependent resistors distort when they see much more than that.", "times": [], "tries": []}
+  ]
+ },
+ {
+  "name": "Control",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"cutoff": [40, 100], "cv_amount": [40, 210], "range": [390, 215], "offset": [390, 320]},
+  "parts": {
+   "RV_cut": {"at": [120, 100]},
+   "R14": {"at": [210, 100], "turn": true},
+   "RV_cv": {"at": [120, 210]},
+   "R16": {"at": [210, 210], "turn": true},
+   "U2b": {"at": [340, 160], "up": true},
+   "R13": {"at": [340, 100], "turn": true},
+   "RV2": {"at": [470, 215]},
+   "RV1": {"at": [470, 320]},
+   "R11": {"at": [550, 215], "turn": true},
+   "R10": {"at": [550, 320], "turn": true},
+   "U2a": {"at": [690, 225], "up": true},
+   "R9": {"at": [690, 160], "turn": true}
+  },
+  "wires": [
+   {"node": "cw", "path": [[140, 100], [190, 100]]},
+   {"node": "cm", "path": [[230, 100], [270, 100]]},
+   {"node": "vw", "path": [[140, 210], [190, 210]]},
+   {"node": "cm", "path": [[230, 210], [270, 210]]},
+   {"node": "cm", "path": [[270, 100], [270, 210]]},
+   {"node": "cm", "path": [[270, 150], [310, 150]]},
+   {"node": "cm", "path": [[270, 100], [320, 100]]},
+   {"node": "co", "path": [[360, 100], [400, 100], [400, 160]]},
+   {"node": "co", "path": [[370, 160], [470, 160], [470, 195]]},
+   {"node": "rgw", "path": [[490, 215], [530, 215]]},
+   {"node": "lm", "path": [[570, 215], [610, 215]]},
+   {"node": "ofw", "path": [[490, 320], [530, 320]]},
+   {"node": "lm", "path": [[570, 320], [610, 320]]},
+   {"node": "lm", "path": [[610, 160], [610, 320]]},
+   {"node": "lm", "path": [[610, 215], [660, 215]]},
+   {"node": "lm", "path": [[610, 160], [670, 160]]},
+   {"node": "led", "path": [[710, 160], [750, 160], [750, 225]]},
+   {"node": "led", "path": [[720, 225], [800, 225]]}
+  ],
+  "flags": [
+   {"node": "vp", "at": [120, 80], "side": "up"},
+   {"node": "0", "at": [120, 120], "side": "down"},
+   {"node": "cv", "at": [120, 190], "side": "up"},
+   {"node": "0", "at": [120, 230], "side": "down"},
+   {"node": "0", "at": [310, 170], "side": "down"},
+   {"node": "0", "at": [470, 235], "side": "down"},
+   {"node": "vn", "at": [470, 300], "side": "up"},
+   {"node": "0", "at": [470, 340], "side": "down"},
+   {"node": "0", "at": [660, 235], "side": "down"},
+   {"node": "led", "at": [800, 225], "side": "right"}
+  ],
+  "readings": [
+   {"node": "co", "at": [405, 148], "side": "right"},
+   {"node": "led", "at": [755, 190], "side": "right"},
+   {"node": "rgw", "at": [495, 240], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Knob plus modulation", "color": [230, 175, 90], "title": [80, 40], "areas": [[75, 58, 345, 185]], "hint": "Both are added up as currents. The sum comes out upside down, and the next amplifier turns it back.", "times": [], "tries": [{"parts": ["R16"], "times": 2, "says": "modulation counts half"}]},
+   {"name": "Matching it to your LEDs", "color": [175, 145, 235], "title": [440, 118], "areas": [[425, 130, 140, 235]], "hint": "No two home-made vactrols are alike. Offset sets how much the LEDs glow at the lowest cutoff, range how far the knob goes.", "times": [], "tries": []},
+   {"name": "LED driver", "color": [110, 165, 235], "title": [625, 118], "areas": [[598, 132, 235, 130]], "hint": "Below about 2 V the LEDs are dark and the filter is shut. All the sweeping happens between 2 and 5 V here.", "times": [], "tries": []}
+  ]
+ },
+ {
+  "name": "Inside the vactrols",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {},
+  "parts": {
+   "U3_led": {"at": [100, 85]},
+   "U3_rs": {"at": [100, 135]},
+   "R3": {"at": [100, 185]},
+   "U3_lag": {"at": [290, 135], "boxed": true},
+   "U3_mem": {"at": [420, 170]},
+   "U4_led": {"at": [100, 280]},
+   "U4_rs": {"at": [100, 330]},
+   "R5": {"at": [100, 380]},
+   "U4_lag": {"at": [290, 330], "boxed": true},
+   "U4_mem": {"at": [420, 365]}
+  },
+  "wires": [
+   {"node": "d1", "path": [[100, 105], [100, 115]]},
+   {"node": "k1", "path": [[100, 155], [100, 165]]},
+   {"node": "d1", "path": [[100, 110], [250, 110], [250, 115]]},
+   {"node": "k1", "path": [[100, 160], [250, 160], [250, 155]]},
+   {"node": "l1", "path": [[360, 135], [470, 135]]},
+   {"node": "l1", "path": [[420, 135], [420, 150]]},
+   {"node": "d2", "path": [[100, 300], [100, 310]]},
+   {"node": "k2", "path": [[100, 350], [100, 360]]},
+   {"node": "d2", "path": [[100, 305], [250, 305], [250, 310]]},
+   {"node": "k2", "path": [[100, 355], [250, 355], [250, 350]]},
+   {"node": "l2", "path": [[360, 330], [470, 330]]},
+   {"node": "l2", "path": [[420, 330], [420, 345]]}
+  ],
+  "flags": [
+   {"node": "led", "at": [100, 65], "side": "up"},
+   {"node": "0", "at": [100, 205], "side": "down"},
+   {"node": "l1", "at": [470, 135], "side": "right"},
+   {"node": "0", "at": [420, 190], "side": "down"},
+   {"node": "led", "at": [100, 260], "side": "up"},
+   {"node": "0", "at": [100, 400], "side": "down"},
+   {"node": "l2", "at": [470, 330], "side": "right"},
+   {"node": "0", "at": [420, 385], "side": "down"}
+  ],
+  "readings": [
+   {"node": "k1", "at": [110, 225], "side": "right"},
+   {"node": "l1", "at": [425, 123], "side": "right"},
+   {"node": "k2", "at": [110, 420], "side": "right"},
+   {"node": "l2", "at": [425, 318], "side": "right"}
+  ],
+  "zones": [
+   {"name": "LED", "color": [230, 175, 90], "title": [560, 90], "areas": [[70, 60, 100, 155], [70, 255, 100, 155]], "hint": "The brightness follows the current: 1 V across R3 is 1 mA.", "times": [], "tries": []},
+   {"name": "A resistor with a memory", "color": [110, 165, 235], "title": [560, 130], "areas": [[212, 100, 285, 120], [212, 295, 285, 120]], "hint": "A light-dependent resistor needs time to notice: here 20 ms for more light, 30 ms for less. So a sharp envelope comes out soft, which is why vactrols sound like something being struck. The box is a stand-in for that, not a part you can buy.", "times": [], "tries": [{"parts": ["U3_mem", "U4_mem"], "times": 0.1, "says": "ten times quicker: the softness is gone"}]}
+  ]
+ }
+]
