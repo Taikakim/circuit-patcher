@@ -1,6 +1,7 @@
 {
  "type": "basspp",
  "what": "Bass++ drum by Thomas Henry, part by part: bass drum, toms, woodblock",
+ "runs_alone": true,
  "inputs": [
   {
    "id": "trig",

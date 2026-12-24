@@ -265,6 +265,8 @@ pub struct Bank<const W: usize> {
     nortons: Vec<NortonV>,
     diodes: Vec<DiodeV<W>>,
     opamps: Vec<OpampV>,
+    flips: Vec<(usize, usize, f64)>, // op-amps which jump up when their in+ gets too low: which, node of in+, voltage
+    push: List<W>,                   // what that adds between their inputs in this sample
     vcos: Vec<([usize; 16], [usize; 16])>, // oscillator chips: nodes and rows of their pins
     vco_src: List<W>,                      // currents out of those pins
     sources: Vec<Source<W>>,
@@ -442,6 +444,7 @@ impl<const W: usize> Bank<W> {
         let (n_in, k_was) = (first.inputs.len(), first.defaults.clone());
         let z = List::<W>::new;
         let n_amp = opamps.len();
+        let flips = opamps.iter().enumerate().filter(|(_, o): &(usize, &OpampV)| o.p != 0 && o.k.flip.is_finite()).map(|(i, o)| (i, o.p, o.k.flip)).collect();
         flat.out = std::array::from_fn(|_| vec![0.0; flat.is.len()]);
         let pick = |get: &dyn Fn(&BjtV<W>) -> V<W>| bjts.iter().flat_map(|q| get(q).0).chain(std::iter::repeat(1.0)).take(n_bjt * W).collect::<Vec<f64>>();
         let (knees, own): (Vec<f64>, Vec<f64>) = (pick(&|q| q.knee), diodes.iter().flat_map(|d: &DiodeV<W>| d.knee.0).collect());
@@ -451,7 +454,7 @@ impl<const W: usize> Bank<W> {
         let group = |x: &dyn Fn(&DiodeV<W>, usize) -> f64| (0..(n_diode * W).next_multiple_of(4)).map(|i| diodes.get(i / W).map_or(0.0, |d| x(d, i % W))).collect::<Vec<f64>>();
         let (diode_is, diode_per) = (group(&|d, l| d.is.0[l]), group(&|d, _| 1.0 / d.nvt));
         let mut b = Bank {
-            n_bjt, amps: vec![], amp_in: std::array::from_fn(|_| z(n_amp)), amp_out: std::array::from_fn(|_| z(n_amp)),
+            n_bjt, flips, push: z(n_amp), amps: vec![], amp_in: std::array::from_fn(|_| z(n_amp)), amp_out: std::array::from_fn(|_| z(n_amp)),
             norton_in: std::array::from_fn(|_| z(nortons.len())), norton_out: std::array::from_fn(|_| z(nortons.len())),
             diode_is, diode_per, crit, vt, new: z(n_lim), di: z(n_diode), dg: z(n_diode), sides: vec![], k: z(0), frozen: None,
             v: z(nn), old: z(nn), t: z(nn), ic: z(n_ic), ic_t: z(n_ic), vcos, vco_src: z(16 * n_vco), links, pots, caps, stray, edge, edge_stray, core, range, bjts, flat, nortons, diodes, opamps, sources, lu, inv: z(n),
@@ -616,8 +619,11 @@ impl<const W: usize> Bank<W> {
 
         let nb = self.n_bjt;
         let least = |a: f64, b: f64| if a < b { a } else { b };
-        for (o, last) in self.opamps.iter().zip(&mut self.lim_amp) {
-            *last = (v[o.p] - v[o.m]) * (o.k.gm / o.k.imax);
+        for (i, p, flip) in &self.flips {
+            self.push[*i] = self.v[*p].map(|v| if v < *flip { 60.0 } else { 0.0 });
+        }
+        for ((o, push), last) in self.opamps.iter().zip(&self.push).zip(&mut self.lim_amp) {
+            *last = (v[o.p] - v[o.m] + *push) * (o.k.gm / o.k.imax);
         }
         for (i, q) in self.bjts.iter().enumerate() {
             self.lim[i] = ((v[q.b] - v[q.e]) * q.sign).with(q.knee, least);
@@ -699,9 +705,9 @@ impl<const W: usize> Bank<W> {
                 jac[d.j[2]] -= g;
                 jac[d.j[3]] += g;
             }
-            for (o, last) in self.opamps.iter().zip(&mut self.lim_amp) {
+            for ((o, push), last) in self.opamps.iter().zip(&self.push).zip(&mut self.lim_amp) {
                 let k = &o.k;
-                let u = (v[o.p] - v[o.m]) * (k.gm / k.imax);
+                let u = (v[o.p] - v[o.m] + *push) * (k.gm / k.imax);
                 let (mut at, mut stop) = (*last, V::<W>::ZERO);
                 for l in 0..W {
                     (at.0[l], stop.0[l]) = aim(k, h, k.cc / h * self.v[o.x].0[l], last.0[l], if open[l] { u.0[l] } else { last.0[l] });
@@ -720,7 +726,7 @@ impl<const W: usize> Bank<W> {
                     i += g * v[o.m];
                 }
                 // the clamp: 100 ohm from +-`clip` on
-                f[o.row] += i + stop * (1e-2 * k.clip);
+                f[o.row] += i + stop.map(|s| if s != 0.0 { 1e-2 * k.stop(s) } else { 0.0 });
                 jac[o.j[0]] -= g;
                 jac[o.j[1]] += g;
                 jac[o.j[2]] += stop.map(|s| 1e-2 * s.abs());
@@ -923,16 +929,21 @@ impl<const W: usize> Voices for Bank<W> {
         std::mem::swap(&mut self.old, &mut self.v);
         std::mem::swap(&mut self.v, &mut self.t); // `t` is written anew by the next `pass`
         std::mem::swap(&mut self.ic, &mut self.ic_t);
+        let n_in = self.x_was.len() / W;
+        let jump: [bool; W] = std::array::from_fn(|l| self.lane[l].turn.sign != 0.0 && super::jumped(&self.x_was[l * n_in..][..n_in], &self.x_now[l * n_in..][..n_in]));
         std::mem::swap(&mut self.x_was, &mut self.x_now);
         self.k_was.copy_from_slice(&self.knobs);
         for l in (0..W).filter(|l| self.by_hand[*l]) {
             self.lane[l].failed += !self.lane[l].ok as u64;
         }
         for (l, c) in self.lane.iter_mut().enumerate() {
-            if c.turn.fell {
+            if c.turn.fell || jump[l] {
                 self.old.iter_mut().zip(&self.v).for_each(|(o, v)| o.0[l] = v.0[l]); // nothing carries on in the direction of a fall
             }
             c.turn.commit();
+            if jump[l] {
+                c.turn.start_over();
+            }
         }
         self.by_hand = [false; W];
     }

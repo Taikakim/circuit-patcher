@@ -17,7 +17,7 @@
  ],
  "parts": [
   { "ref": "BIN", "kind": "volts", "value": "0.02*drive*in", "nodes": [ "bin" ], "role": "input attenuator", "source": "eurorack.py flt303 shell", "status": "IDEAL" },
-  { "ref": "BFB", "kind": "volts", "value": "18*resonance*heat*(r3-l3)", "nodes": [ "fbin" ], "role": "resonance gain", "source": "eurorack.py flt303 shell", "status": "IDEAL" },
+  { "ref": "BFB", "kind": "volts", "value": "min(max(18*resonance*heat*(r3-l3),-11),11)", "nodes": [ "fbin" ], "role": "resonance gain", "source": "eurorack.py flt303 shell", "status": "IDEAL" },
   { "ref": "XFB", "kind": "opamp", "value": "TL072", "nodes": [ "fbin", "fbo", "fbo" ], "role": "resonance buffer, clips", "source": "eurorack.py flt303 shell", "status": "OK" },
   { "ref": "CFB", "kind": "cap", "value": "1u", "nodes": [ "fbo", "x" ], "role": "resonance coupling", "source": "eurorack.py flt303 shell", "status": "OK" },
   { "ref": "RFB", "kind": "res", "value": "10k", "nodes": [ "x", "0" ], "role": "resonance coupling", "source": "eurorack.py flt303 shell", "status": "OK" },
@@ -38,7 +38,7 @@
   { "ref": "C19", "kind": "cap", "value": "33n", "nodes": [ "l1", "r1" ], "role": "ladder", "source": "TB-303 service notes p5, traced in diode303_spice.py", "status": "OK" },
   { "ref": "C24", "kind": "cap", "value": "33n", "nodes": [ "l2", "r2" ], "role": "ladder", "source": "TB-303 service notes p5, traced in diode303_spice.py", "status": "OK" },
   { "ref": "C26", "kind": "cap", "value": "33n", "nodes": [ "l3", "r3" ], "role": "ladder", "source": "TB-303 service notes p5, traced in diode303_spice.py", "status": "OK" },
-  { "ref": "BOG", "kind": "volts", "value": "160*(r3-l3)", "nodes": [ "og" ], "role": "output gain", "source": "eurorack.py flt303 shell", "status": "IDEAL" },
+  { "ref": "BOG", "kind": "volts", "value": "min(max(160*(r3-l3),-11),11)", "nodes": [ "og" ], "role": "output gain", "source": "eurorack.py flt303 shell", "status": "IDEAL" },
   { "ref": "XO", "kind": "opamp", "value": "TL072", "nodes": [ "og", "out", "out" ], "role": "output buffer", "source": "eurorack.py flt303 shell", "status": "OK" }
  ]
 }

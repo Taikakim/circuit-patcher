@@ -185,23 +185,27 @@ fn settled<L: Lanes, const W: usize>(most: L, sum: L, tol: f64, open: &[bool; W]
     (0..W).all(|l| !open[l] | (m[l] < tol) & !held[l] & s[l].is_finite())
 }
 
-/// Op-amps side by side, four numbers of each kind at a time: gain, input stage's current, slope, the most its inner node takes, clamp.
-const KINDS: usize = 5;
+/// Op-amps side by side, four numbers of each kind at a time: gain, input stage's current, slope, the most its inner node takes,
+/// clamp's voltage: mean of both stops, and how much further the upper one lies than that.
+const KINDS: usize = 6;
 pub(super) fn amplifier_numbers<const W: usize>(amps: &[OpampV], h: f64) -> Vec<f64> {
     let n = (amps.len() * W).next_multiple_of(4);
     let mut x = vec![0.0; KINDS * n];
     for i in 0..n {
         let of = amps.get(i / W).map(|o| &o.k);
-        let all = of.map_or([0.0, 0.0, 0.0, f64::INFINITY, 0.0], |k| [k.gm / k.imax, k.imax, k.gm, k.clip * (k.cc / h + k.gm / k.a0), k.clip]);
+        let all = of.map_or([0.0, 0.0, 0.0, f64::INFINITY, 0.0, 0.0], |k| [k.gm / k.imax, k.imax, k.gm, k.top.min(k.low) * (k.cc / h + k.gm / k.a0), 0.5 * (k.top + k.low), 0.5 * (k.top - k.low)]);
         (0..KINDS).for_each(|k| x[(i / 4 * KINDS + k) * 4 + i % 4] = all[k]);
     }
     x
 }
 #[inline(always)]
 unsafe fn first_amplifiers<const W: usize>(b: &mut Bank<W>, n: usize) {
-    let (d, last) = (flat(&mut b.amp_in[0]).as_ptr(), flat(&mut b.lim_amp).as_mut_ptr());
+    for (i, p, flip) in &b.flips {
+        b.push[*i] = b.v[*p].map(|v| if v < *flip { 60.0 } else { 0.0 });
+    }
+    let (d, last, push) = (flat(&mut b.amp_in[0]).as_ptr(), flat(&mut b.lim_amp).as_mut_ptr(), flat(&mut b.push).as_ptr());
     for i in (0..n * W).step_by(4) {
-        (F64x4::load(d.add(i)) * F64x4::load(b.amps.as_ptr().add(i * KINDS))).store(last.add(i));
+        ((F64x4::load(d.add(i)) + F64x4::load(push.add(i))) * F64x4::load(b.amps.as_ptr().add(i * KINDS))).store(last.add(i));
     }
 }
 /// Every op-amp's input stage as a straight line. In: input voltage, and what the inner node remembers. Out: current at 0 V input with the
@@ -214,10 +218,11 @@ unsafe fn amplifiers<const W: usize>(b: &mut Bank<W>, n: usize, h: f64, open: &[
     let [d, keep] = [0, 1].map(|k| flat(&mut b.amp_in[k]).as_ptr());
     let [out, slope, clamp] = [0, 1, 2].map(|k| flat(&mut b.amp_out[k]).as_mut_ptr());
     let last_at = flat(&mut b.lim_amp).as_mut_ptr();
+    let push = flat(&mut b.push).as_ptr();
     let may = F64x4::each(|l| open[l % W] as u8 as f64);
     for i in (0..n * W).step_by(4) {
-        let [gain, imax, gm, most_in, clip] = [0, 1, 2, 3, 4].map(|k| F64x4::load(b.amps.as_ptr().add(i * KINDS + 4 * k)));
-        let (d, keep, last) = (F64x4::load(d.add(i)), F64x4::load(keep.add(i)), F64x4::load(last_at.add(i)));
+        let [gain, imax, gm, most_in, mean, more] = [0, 1, 2, 3, 4, 5].map(|k| F64x4::load(b.amps.as_ptr().add(i * KINDS + 4 * k)));
+        let (d, keep, last) = (F64x4::load(d.add(i)) + F64x4::load(push.add(i)), F64x4::load(keep.add(i)), F64x4::load(last_at.add(i)));
         let u = may.pick(d * gain, last);
         // `aim`, where the inner node cannot reach a stop whatever the input does
         let far = not_above(c(2.0), last.abs()).pick(c(0.0), not_above(u.abs(), c(2.0)).pick(c(0.0), c(1.0)));
@@ -239,7 +244,7 @@ unsafe fn amplifiers<const W: usize>(b: &mut Bank<W>, n: usize, h: f64, open: &[
         at.store(last_at.add(i));
         let t = at.tanh();
         let g = c(1.0).less(t, t) * gm;
-        ((t * imax).more(g, d).less(c(1.0).less(t, t) * imax, at) + stop * c(1e-2) * clip).store(out.add(i));
+        ((t * imax).more(g, d).less(c(1.0).less(t, t) * imax, at) + c(1e-2) * (stop * mean + stop.abs() * more)).store(out.add(i));
         g.store(slope.add(i));
         (stop.abs() * c(1e-2)).store(clamp.add(i));
     }

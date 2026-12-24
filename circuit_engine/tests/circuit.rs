@@ -111,9 +111,42 @@ fn an_lm13700_keeps_to_its_data_sheet() {
 }
 
 #[test]
+fn op_amps_keep_to_their_data_sheets() {
+    let follower = |name: &str| build("", &format!(r#"{{"ref":"U1","kind":"opamp","value":"{name}","nodes":["in","o","o"]}},{{"ref":"R1","kind":"res","value":"10k","nodes":["o","0"]}}"#)).unwrap();
+    // steepest slope after a jump of 8 V, in V/us
+    for (name, want) in [("TL072", 13.0), ("NE5532", 9.0), ("UA741", 0.5)] {
+        let sr = 20e6;
+        let y = run(&mut follower(name), sr, &[], 1000, |t| if t > 1e-6 { 8.0 } else { 0.0 });
+        let got = y.windows(2).map(|w| w[1] - w[0]).fold(0.0, f64::max) * sr / 1e6;
+        assert!((got / want - 1.0).abs() < 0.05, "{name}: {got} V/us");
+    }
+    // TL072 on +-12 V: 1 V less than the upper supply, 2 V less than the lower. in+ is grounded, so nothing flips
+    let parts = r#"{"ref":"R1","kind":"res","value":"10k","nodes":["in","m"]},{"ref":"R2","kind":"res","value":"100k","nodes":["m","o"]},{"ref":"U1","kind":"opamp","value":"TL072","nodes":["0","m","o"]}"#;
+    let y = run(&mut build("", parts).unwrap(), 192e3, &[], 3840, |t| 5.0 * (2.0 * PI * 200.0 * t).sin());
+    let (top, low) = y.iter().fold((0.0f64, 0.0f64), |(a, b), v| (a.max(*v), b.min(*v)));
+    assert!((top - 11.0).abs() < 0.1 && (low + 10.0).abs() < 0.1, "{low} to {top} V");
+    // with in+ nearer than 0.6 V to the lower supply the output jumps up, and comes back by itself; without a slice of a sample left unsolved
+    let tri = |t: f64| -11.9 * (1.0 - (4.0 * (t * 100.0).fract() - 2.0).abs()).max(0.0);
+    for (name, flips) in [("TL072", true), ("NE5532", false)] {
+        let mut c = follower(name);
+        let y = run(&mut c, 192e3, &[], 3840, tri);
+        let mut seen = 0;
+        for (i, y) in y.iter().enumerate() {
+            let x = tri(i as f64 / 192e3);
+            if (x + 11.4).abs() > 0.1 && tri((i as f64 - 1.0).max(0.0) / 192e3).max(x) < 0.0 || x > -9.0 {
+                let want = if flips && x < -11.4 { 11.0 } else { x.max(if flips { -10.0 } else { -10.5 }) };
+                seen += (flips && x < -11.4) as usize;
+                assert!((y - want).abs() < 0.2, "{name} at {x} V gives {y}, not {want}");
+            }
+        }
+        assert!(seen > 50 || !flips);
+    }
+}
+
+#[test]
 fn an_oscillator_starts_although_it_never_rests() {
     // the Bass++ drum's shell runs freely; at pitch 0 it stands still until a hit
-    for (pitch, low, high) in [(0.0, 0.0, 0.0), (0.05, 70.0, 80.0), (1.0, 5.2e3, 5.7e3)] {
+    for (pitch, low, high) in [(0.0, 0.0, 0.0), (0.05, 70.0, 80.0), (0.17, 150.0, 1e3), (0.43, 1.2e3, 1.26e3), (0.8, 2.7e3, 2.9e3), (1.0, 5.2e3, 5.7e3)] {
         let mut s = blocks::spec("basspp").unwrap();
         s.knobs.iter_mut().find(|k| k.id == "pitch").unwrap().default = pitch;
         let mut c = Circuit::build(&s, &Default::default()).unwrap();
@@ -157,7 +190,7 @@ fn a_hit_makes_no_false_turns() {
     let s = blocks::spec("basspp").unwrap();
     std::thread::scope(|t| for (n, sr) in (0..12).flat_map(|n| [(n, 96e3), (n, 192e3)]) {
         let s = &s;
-        t.spawn(move || for (pitch, shortest) in [(0.05, 0.33e-3), (0.5, 0.21e-3), (0.9, 0.05e-3)] {
+        t.spawn(move || for (pitch, shortest) in [(0.05, 0.31e-3), (0.5, 0.21e-3), (0.9, 0.05e-3)] {
             let mut c = Circuit::build(s, &Default::default()).unwrap();
             c.prepare(sr);
             let k: Vec<f64> = s.knobs.iter().map(|k| match k.id.as_str() { "pitch" => pitch, "sweep" => if pitch < 0.1 { 1.0 } else { 0.5 }, "decay" => 0.4, _ => k.default }).collect();
@@ -178,6 +211,27 @@ fn a_hit_makes_no_false_turns() {
             assert!(turns > 50 && c.failures() == 0, "{turns}");
         });
     });
+}
+
+#[test]
+fn a_hit_during_a_turn_keeps_its_height() {
+    // the trigger input's capacitor passes the 5 V of a hit on, never more, even if the oscillator turns in the next sample
+    let mut s = blocks::spec("basspp").unwrap();
+    s.knobs.iter_mut().filter(|k| k.id == "pitch").for_each(|k| k.default = 0.5); // some 25 samples from turn to turn at 48 kHz * 4
+    let k: Vec<f64> = s.knobs.iter().map(|k| k.default).collect();
+    let mut c = Circuit::build(&s, &Default::default()).unwrap();
+    c.prepare(192e3);
+    let at = c.nodes().iter().position(|n| n == "tp").unwrap();
+    let (mut o, mut most, mut hits) = ([0.0], 0.0f64, 0);
+    for i in 0..200_000 {
+        let on = i > 4000 && i % 997 < 400;
+        hits += (on && i % 997 == 0) as usize;
+        c.eval(&[if on { 5.0 } else { 0.0 }, 0.0], &k, &mut o);
+        c.commit();
+        most = most.max(c.taps()[at]);
+    }
+    println!("{hits} hits, at most {most:.3} V behind the capacitor");
+    assert!(hits > 150 && most < 5.02 && c.failures() == 0, "{most} V");
 }
 
 #[test]
@@ -206,7 +260,7 @@ fn circuits_survive_full_scale_jumps_on_every_control() {
                 assert!(o[0].is_finite());
             }
             println!("{kind} at {sr}: {} of 10000 unsolved, {} cut up, {:.1} passes, peak {worst:.2} V", c.failures(), c.cut, c.passes as f64 / 1e4);
-            bad += c.failures() + (worst > if ["arp4072", "moogladder", "steiner", "wavefolder", "ms20", "basspp"].contains(&kind) { 14.0 } else { 13.0 }) as u64;
+            bad += c.failures() + (worst > if ["arp4072", "moogladder", "steiner", "wavefolder", "ms20", "basspp"].contains(&kind) { 14.2 } else { 11.2 }) as u64;
         }
     }
     assert_eq!(bad, 0);

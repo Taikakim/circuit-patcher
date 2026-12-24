@@ -58,6 +58,7 @@ const VT: f64 = 1.380649e-23 * 300.15 / 1.602176634e-19;
 const TOL: f64 = 1e-5; // volts moved by the last Newton pass; the error left is far smaller (about 1e-6 V at a TB-303's output)
 const TOL_LOOP: f64 = 1e-7;
 const RAIL: f64 = 12.0;
+const NUDGE: f64 = 1.05;
 const GMIN: f64 = 1e-12;
 // Junction capacitances, of diodes and transistors, are taken as constant, and always step with backward Euler. They hardly
 // change the sound, except an LED's across a big resistor, but without them a node between switched-off transistors has nothing that
@@ -85,7 +86,9 @@ struct Opamp {
     imax: f64,
     cc: f64,
     a0: f64,
-    clip: f64, // volts the output reaches, either way
+    top: f64, // volts the output reaches, up and down
+    low: f64,
+    flip: f64, // with in+ below this voltage the output jumps up instead of following
 }
 
 mod vco3340;
@@ -151,13 +154,18 @@ pub mod models {
             format!("0.005*{i}*(1-{t})"),
         ]
     }
+    const NEVER: f64 = f64::NEG_INFINITY;
+    /// TL07x: swing from the graphs of the TL082, the same design (TI SNOSBW5C, figures 7 and 8): 1 V below the upper supply, 2 V above
+    /// the lower. Where it flips is from ngspice, with the chip's transistors wired as on page 11 there: 0.5 to 0.7 V above the lower
+    /// supply, whatever the JFETs (the data sheet's 3 V is how far it works well). Not measured on a real one. It never locks up,
+    /// so a low in- alone does nothing special. Left out: the current limit (20 mA).
     pub(super) fn opamp(name: &str) -> Option<Opamp> {
         Some(match name {
-            "TL072" => Opamp { gm: 1e-3, imax: 0.69e-3, cc: 53e-12, a0: 2e5, clip: 10.5 },
-            "TL074 +-15V" => Opamp { gm: 1e-3, imax: 0.69e-3, cc: 53e-12, a0: 2e5, clip: 13.5 },
-            "NE5532" => Opamp { gm: 1e-3, imax: 0.48e-3, cc: 16e-12, a0: 1e5, clip: 10.5 },
-            "LM358" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 1e5, clip: 10.5 },
-            "UA741" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 2e5, clip: 10.5 },
+            "TL072" => Opamp { gm: 1e-3, imax: 0.69e-3, cc: 53e-12, a0: 2e5, top: 11.0, low: 10.0, flip: -11.4 },
+            "TL074 +-15V" => Opamp { gm: 1e-3, imax: 0.69e-3, cc: 53e-12, a0: 2e5, top: 14.0, low: 13.0, flip: -14.4 },
+            "NE5532" => Opamp { gm: 1e-3, imax: 0.144e-3, cc: 16e-12, a0: 1e5, top: 10.5, low: 10.5, flip: NEVER },
+            "LM358" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 1e5, top: 10.5, low: 10.5, flip: NEVER },
+            "UA741" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 2e5, top: 10.5, low: 10.5, flip: NEVER },
             _ => return None,
         })
     }
@@ -236,7 +244,8 @@ pub struct Circuit {
     tol: f64,
     ok: bool,
     turn: Turn,
-    restless: bool, // found no rest while it was built
+    alone: bool,    // its file says that it oscillates by itself
+    restless: bool, // so, or it found no rest while it was built
     by_dense: bool, // the last pass went through `dense`, which leaves no pivots
     failed: u64,
     pub passes: u64, // Newton passes since `prepare`, for judging cost
@@ -295,6 +304,11 @@ impl Turn {
             full += f * f;
         }
         along > BEND * full
+    }
+    /// An input jumped: the voltages of before say nothing about where things are heading.
+    fn start_over(&mut self) {
+        (self.now, self.was) = (f64::NAN, [f64::NAN; 3]);
+        self.bend.clear();
     }
     fn commit(&mut self) {
         if !self.fell {
@@ -614,7 +628,7 @@ impl Circuit {
         let (xs, ks): (Vec<f64>, Vec<f64>) = (vec![0.0; spec.inputs.len()], spec.knobs.iter().map(|k| k.default).collect());
         let mut c = Circuit {
             names, refs, devs, vcos, n_cap, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
-            turn: Turn::default(), restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
+            turn: Turn::default(), alone: spec.runs_alone, restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
             lim: vec![0.0; n_lim], args: vec![0.0; n_lim], exps: vec![0.0; n_lim], reach, range, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, tol: TOL, ok: true, failed: 0, passes: 0,
         };
         c.slots();
@@ -772,8 +786,14 @@ impl Circuit {
         self.old_v.fill(0.0);
         self.advance(&inputs, &knobs);
         // A filter that whistles can pass through the wrong sign and be right. Only a circuit that runs by itself is watched.
-        self.turn.sign = if self.restless && self.turn.now.is_finite() { self.turn.now.signum() } else { 0.0 };
+        let sound = if self.turn.now.is_finite() { self.turn.now.signum() } else { 0.0 };
         self.power = 1.0;
+        if self.alone && !self.restless {
+            // It found the point where the oscillator is balanced like a pencil on its tip. A real one leaves it by its own noise.
+            self.start.v.iter_mut().skip(3).for_each(|v| *v *= NUDGE);
+            self.restless = true;
+        }
+        self.turn.sign = if self.restless { sound } else { 0.0 };
         self.reset();
         (self.failed, self.passes) = (0, 0);
         Ok(())
@@ -808,7 +828,7 @@ impl Circuit {
                     self.lim[lim + 1] = (sign * (self.t.v[*b] - self.t.v[*c])).min(m.knee);
                 }
                 Dev::Diode { a, b, lim, knee, .. } => self.lim[*lim] = (self.t.v[*a] - self.t.v[*b]).min(*knee),
-                Dev::Opamp { p, m, k, lim, .. } => self.lim[*lim] = (self.t.v[*p] - self.t.v[*m]) * k.gm / k.imax,
+                Dev::Opamp { p, m, k, lim, .. } => self.lim[*lim] = (self.t.v[*p] - self.t.v[*m] + k.push(self.s.v[*p])) * k.gm / k.imax,
                 _ => {}
             }
         }
@@ -911,7 +931,7 @@ impl Circuit {
     /// A sample with a turn in it, if one is due within `soon` samples: straight on to that moment, then the rest of the sample from the other side.
     fn turn_round(&mut self, inputs: &[f64], knobs: &[f64], soon: f64) -> bool {
         let at = self.turn.due();
-        if at > soon || !self.turn.falls.iter().any(|f| self.turn.bends(f)) {
+        if at > soon || jumped(&self.x_was, inputs) || !self.turn.falls.iter().any(|f| self.turn.bends(f)) {
             return false;
         }
         self.ok = false;
@@ -1172,14 +1192,14 @@ impl Circuit {
                     jac[j[3]] += g;
                 }
                 Dev::Opamp { p, m, o, x, k, lim, j } => {
-                    let u = k.gm * (v[*p] - v[*m]) / k.imax;
+                    let u = k.gm * (v[*p] - v[*m] + k.push(was[*p])) / k.imax;
                     let (at, stop) = aim(k, h, k.cc / h * was[*x], self.lim[*lim], u);
                     self.lim[*lim] = at;
                     limited |= at != u;
                     let t = curve(at);
                     let g = k.gm * (1.0 - t * t);
                     let t = t + (1.0 - t * t) * (u - at);
-                    let over = if stop != 0.0 { v[*x] - stop * k.clip } else { 0.0 };
+                    let over = if stop != 0.0 { v[*x] - k.stop(stop) } else { 0.0 };
                     f[r(*x)] += (k.cc / h + k.gm / k.a0) * v[*x] - k.imax * t + 1e-2 * over;
                     jac[j[0]] -= g;
                     jac[j[1]] += g;
@@ -1350,6 +1370,11 @@ pub fn turn(knob: f64, taper: Taper) -> f64 {
     }
 }
 
+/// An input that moved this far (volts) within a sample did not slide there, it jumped.
+fn jumped(was: &[f64], now: &[f64]) -> bool {
+    was.iter().zip(now).any(|(a, b)| (a - b).abs() > 0.1)
+}
+
 /// Where a junction's current starts to run away.
 fn knee(vt: f64, is: f64) -> f64 {
     vt * (vt / (std::f64::consts::SQRT_2 * is)).ln()
@@ -1376,10 +1401,10 @@ fn limit(last: &mut f64, new: f64, vt: f64, crit: f64) -> bool {
 /// Returns where to put the straight stand-in, and which stop holds the inner node there: -1, 0 or 1.
 #[inline(always)]
 fn aim(k: &Opamp, h: f64, keep: f64, last: f64, new: f64) -> (f64, f64) {
-    let most = k.clip * (k.cc / h + k.gm / k.a0);
+    let [top, low] = [k.top, k.low].map(|v| v * (k.cc / h + k.gm / k.a0));
     let stop = |u: f64| {
         let i = k.imax * curve(u) + keep;
-        (i > most) as i32 as f64 - (i < -most) as i32 as f64
+        (i > top) as i32 as f64 - (i < -low) as i32 as f64
     };
     // the input voltage at which the inner node gets the current `i`, as far as the input stage can give it
     let input = |i: f64| {
@@ -1393,7 +1418,7 @@ fn aim(k: &Opamp, h: f64, keep: f64, last: f64, new: f64) -> (f64, f64) {
     }
     if from == 0.0 && to != 0.0 {
         // look at the corner first: the ramp is not quite straight, and may have overshot it
-        let corner = input(to * most - keep);
+        let corner = input(if to > 0.0 { top } else { -low } - keep);
         if (last - corner).abs() > 1e-9 && (new - last) * (corner - last) > 0.0 {
             return (corner, 0.0);
         }
@@ -1406,6 +1431,18 @@ fn curve(u: f64) -> f64 {
     (e - 1.0) / (e + 1.0)
 }
 
+impl Opamp {
+    /// Volts added between the inputs once in+ was too low in the last sample: more than any signal, so the output goes up.
+    #[inline(always)]
+    fn push(&self, plus: f64) -> f64 {
+        if plus < self.flip { 60.0 } else { 0.0 }
+    }
+    /// Voltage of the inner node's stop: 1 = upper, -1 = lower
+    #[inline(always)]
+    fn stop(&self, which: f64) -> f64 {
+        if which > 0.0 { self.top } else { -self.low }
+    }
+}
 impl Bjt {
     fn args(&self, vbe: f64, vbc: f64) -> [f64; 3] {
         [vbe / VT, vbc / VT, vbe / (self.ne * VT)]
@@ -1463,8 +1500,12 @@ impl Block for Circuit {
             self.turn.bend.extend(self.t.v.iter().zip(self.s.v.iter().zip(&self.old_v)).map(|(t, (s, o))| t - 2.0 * s + o));
         }
         // nothing carries on in the direction of a fall
-        self.old_v.copy_from_slice(if self.turn.fell { &self.t.v } else { &self.s.v });
+        let jump = self.turn.sign != 0.0 && jumped(&self.x_was, &self.x_now);
+        self.old_v.copy_from_slice(if self.turn.fell || jump { &self.t.v } else { &self.s.v });
         self.turn.commit();
+        if jump {
+            self.turn.start_over();
+        }
         self.s.v.copy_from_slice(&self.t.v);
         self.s.ic.copy_from_slice(&self.t.ic);
         self.failed += !self.ok as u64;

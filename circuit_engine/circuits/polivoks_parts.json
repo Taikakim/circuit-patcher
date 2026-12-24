@@ -46,7 +46,7 @@
   { "ref": "U4_co", "kind": "cap", "value": "1p", "nodes": [ "lp_core", "0" ], "role": "solver aid", "source": "uA776 macro-model, eurorack.py polivoks_v3", "status": "OK" },
   { "ref": "C6", "kind": "cap", "value": "1u", "nodes": [ "lp_core", "o1" ], "role": "coupling", "source": "MB2003 clone, polivoks_schem.pdf", "status": "OK" },
   { "ref": "R20", "kind": "res", "value": "100k", "nodes": [ "o1", "0" ], "role": "coupling", "source": "MB2003 clone, polivoks_schem.pdf", "status": "OK" },
-  { "ref": "GO", "kind": "volts", "value": "11*o1", "nodes": [ "og" ], "role": "x11 output stage", "source": "MB2003 clone, polivoks_schem.pdf", "status": "IDEAL" },
+  { "ref": "GO", "kind": "volts", "value": "min(max(11*o1,-11),11)", "nodes": [ "og" ], "role": "x11 output stage", "source": "MB2003 clone, polivoks_schem.pdf", "status": "IDEAL" },
   { "ref": "U5", "kind": "opamp", "value": "TL072", "nodes": [ "og", "lp", "lp" ], "role": "output", "source": "MB2003 clone, polivoks_schem.pdf", "status": "OK" },
   { "ref": "DL1", "kind": "diode", "value": "1N4148", "nodes": [ "bp_core", "xd" ], "role": "resonance limiter", "source": "DJB's soft switch", "status": "OK" },
   { "ref": "DL2", "kind": "diode", "value": "1N4148", "nodes": [ "xd", "bp_core" ], "role": "resonance limiter", "source": "DJB's soft switch", "status": "OK" },

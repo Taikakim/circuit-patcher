@@ -59,6 +59,10 @@ pub struct BlockSpec {
     /// The bill of materials. If the parts say where they are connected, the circuit solver can run them (`circuit`).
     #[serde(default)]
     pub parts: Vec<Part>,
+    /// It has an oscillator made of parts that runs without being played. The solver then watches for its sudden turns and gives it a
+    /// nudge when it is switched on.
+    #[serde(default)]
+    pub runs_alone: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
