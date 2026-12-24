@@ -94,7 +94,7 @@ pub struct Flag {
     side: String,
 }
 
-const DRAWINGS: [(&str, &str); 21] = [("trisine", include_str!("../drawings/trisine.json")), ("metalizer", include_str!("../drawings/metalizer.json")), ("proone", include_str!("../drawings/proone.json")), ("digisound_vcf", include_str!("../drawings/digisound_vcf.json")), ("precision_adsr", include_str!("../drawings/precision_adsr.json")), ("fuzz4", include_str!("../drawings/fuzz4.json")), ("opdist", include_str!("../drawings/opdist.json")), ("filtdist", include_str!("../drawings/filtdist.json")), ("basspp", include_str!("../drawings/basspp.json")), ("arp4072", include_str!("../drawings/arp4072.json")), ("digisound80", include_str!("../drawings/digisound80.json")), ("flt303", include_str!("../drawings/flt303.json")), ("moogladder", include_str!("../drawings/moogladder.json")), ("steiner", include_str!("../drawings/steiner.json")), ("wavefolder", include_str!("../drawings/wavefolder.json")), ("monotropa", include_str!("../drawings/monotropa.json")), ("ms20", include_str!("../drawings/ms20.json")), ("polivoks_parts", include_str!("../drawings/polivoks_parts.json")), ("tb303", include_str!("../drawings/tb303.json")), ("vactrol_vcf", include_str!("../drawings/vactrol_vcf.json")), ("yamaha_cs", include_str!("../drawings/yamaha_cs.json"))];
+const DRAWINGS: [(&str, &str); 22] = [("vco555", include_str!("../drawings/vco555.json")), ("trisine", include_str!("../drawings/trisine.json")), ("metalizer", include_str!("../drawings/metalizer.json")), ("proone", include_str!("../drawings/proone.json")), ("digisound_vcf", include_str!("../drawings/digisound_vcf.json")), ("precision_adsr", include_str!("../drawings/precision_adsr.json")), ("fuzz4", include_str!("../drawings/fuzz4.json")), ("opdist", include_str!("../drawings/opdist.json")), ("filtdist", include_str!("../drawings/filtdist.json")), ("basspp", include_str!("../drawings/basspp.json")), ("arp4072", include_str!("../drawings/arp4072.json")), ("digisound80", include_str!("../drawings/digisound80.json")), ("flt303", include_str!("../drawings/flt303.json")), ("moogladder", include_str!("../drawings/moogladder.json")), ("steiner", include_str!("../drawings/steiner.json")), ("wavefolder", include_str!("../drawings/wavefolder.json")), ("monotropa", include_str!("../drawings/monotropa.json")), ("ms20", include_str!("../drawings/ms20.json")), ("polivoks_parts", include_str!("../drawings/polivoks_parts.json")), ("tb303", include_str!("../drawings/tb303.json")), ("vactrol_vcf", include_str!("../drawings/vactrol_vcf.json")), ("yamaha_cs", include_str!("../drawings/yamaha_cs.json"))];
 const BOX: Vec2 = vec2(140.0, 40.0);
 /// The oscillator chip: its pins 1 to 16, sorted by what they do and not by where they are on the package, and their names.
 const VCO_PINS: [[f32; 2]; 16] = [[-70.0, 30.0], [-70.0, 60.0], [30.0, 90.0], [70.0, 0.0], [70.0, 30.0], [-30.0, -90.0], [70.0, 60.0], [70.0, -30.0], [30.0, -90.0], [70.0, -60.0], [-30.0, 90.0], [0.0, 90.0], [-70.0, -60.0], [-70.0, 0.0], [-70.0, -30.0], [0.0, -90.0]];
@@ -206,6 +206,9 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, p: &PatcherParams, shared:
         st.current = vec![0.0; c.currents(&vec![0.0; c.nodes().len()], &vec![0.5; spec.knobs.len()]).len()];
         st.built = Some((inst.kind.clone(), inst.bom.clone(), c));
         st.seen = None;
+        if matches!(&st.pick, Pick::Node(n) if !spec.outputs.iter().any(|o| &o.id == n)) {
+            st.pick = Pick::Node(spec.outputs[0].id.clone()); // an oscillator has no "out": show its first wave
+        }
     }
     let mut stay = true;
     ui.horizontal(|ui| {

@@ -48,7 +48,7 @@
    "id": "coarse",
    "min": 0,
    "max": 1,
-   "default": 0.31277
+   "default": 0.312533
   },
   {
    "id": "fine",

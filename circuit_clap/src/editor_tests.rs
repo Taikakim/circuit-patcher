@@ -354,7 +354,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "vco555", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -809,6 +809,35 @@ fn what_the_newer_filters_hints_promise_is_true() {
     let clean = pure(none, &[]);
     println!("sine: {} V, rest {}; triangle too loud {:?}", clean.0, clean.1, pure(none, &[("shape", 0.2)]));
     assert!(clean.1 < 0.01 && (5.0..5.8).contains(&clean.0));
+    // Hz, highest and lowest of a node of the VCO-555, one volt up from its rest
+    let osc = |p: (&str, f64), knobs: &[(&str, f64)], volts: f64, sync: f64, node: &str| {
+        let y = run("vco555", p, knobs, &|id: &str, t: f64| match id { "voct" => volts, "sync" if (t * sync).fract() < 0.5 && sync > 0.0 => 5.0, _ => 0.0 }, node, 0.6);
+        let y = &y[y.len() / 2..];
+        let (hi, lo) = y.iter().fold((-99.0f64, 99.0f64), |(h, l), v| (h.max(*v), l.min(*v)));
+        let up: Vec<usize> = (1..y.len()).filter(|i| y[i - 1] < 0.5 * (hi + lo) && y[*i] >= 0.5 * (hi + lo)).collect();
+        (if up.len() > 1 { (up.len() - 1) as f64 * SR / (up[up.len() - 1] - up[0]) as f64 } else { 0.0 }, hi, lo)
+    };
+    let tri = |p, volts| osc(p, &[], volts, 0.0, "tri");
+    let plain = tri(none, 1.0);
+    // how much of the VCO-555's sine is not the sine itself, as a share
+    let rest = |p: (&str, f64)| { let y = run("vco555", p, &[], &|id: &str, _| if id == "voct" { 1.0 } else { 0.0 }, "sine", 0.6); let y = &y[y.len() / 2..]; let n = y.len() as f64;
+        let hz = osc(p, &[], 1.0, 0.0, "sine").0; let m = y.iter().sum::<f64>() / n; let window = |i: usize| 1.0 - (std::f64::consts::TAU * i as f64 / n).cos();
+        let part = |k: f64| { let (a, b) = y.iter().enumerate().fold((0.0, 0.0), |(a, b), (i, v)| { let w = std::f64::consts::TAU * k * hz * i as f64 / SR; (a + (v - m) * window(i) * w.sin(), b + (v - m) * window(i) * w.cos()) }); a.hypot(b) };
+        (2..12).map(|k| part(k as f64).powi(2)).sum::<f64>().sqrt() / part(1.0) };
+    println!("555: {plain:?}, not sine {:.5}, R34 {:.4}; sync {:?}", rest(none), rest(("R34", 0.5)), osc(none, &[], 1.0, 170.0, "tri"));
+    assert!(rest(none) < 1e-3 && (plain.0 - 110.0).abs() < 0.05 && rest(("R34", 0.5)) > 0.03);
+    assert!((osc(none, &[], 1.0, 170.0, "tri").0 - 110.0).abs() > 5.0); // every second pulse gets it
+    test("vco555", &[
+        ("R30", 2.0, tri(("R30", 2.0), 3.0).0 / tri(("R30", 2.0), 1.0).0, 1.98, 2.02),
+        ("R11", 0.5, tri(("R11", 0.5), 3.0).0 / tri(("R11", 0.5), 1.0).0, 1.98, 2.02),
+        ("R52", 2.0, tri(("R52", 2.0), 1.0).0 / plain.0, 0.49, 0.51),
+        ("R7", 0.01, { let t = tri(("R7", 0.01), 1.0); t.1 - t.2 }, 0.0, 1e-3),
+        ("C4", 2.0, tri(("C4", 2.0), 1.0).0 / plain.0, 0.49, 0.51),
+        ("C2", 0.02, osc(("C2", 0.02), &[], 1.0, 170.0, "tri").0 / plain.0, 0.999, 1.001),
+        ("R22", 2.0, tri(("R22", 2.0), 1.0).2, -5.0, -4.9),
+        ("R18", 0.5, { let t = osc(("R18", 0.5), &[], 1.0, 0.0, "ramp"); -t.2 / t.1 }, 0.48, 0.52),
+        ("R34", 0.5, osc(("R34", 0.5), &[], 1.0, 0.0, "sine").1 / osc(none, &[], 1.0, 0.0, "sine").1, 3.7, 4.1),
+    ]);
     test("trisine", &[("R3", 3.0, pure(("R3", 3.0), &[]).1 / clean.1, 5.0, 30.0), ("R7 R8", 2.0, pure(("R7 R8", 2.0), &[]).0 / clean.0, 1.85, 2.05)]);
     let key = |id: &str, t: f64| if id == "gate" && t > 0.01 { 5.0 } else { 0.0 };
     let rise = |p: (&str, f64)| run("precision_adsr", p, &[("attack", 0.1)], &key, "ev", 0.4).iter().position(|v| *v > 7.0).unwrap_or(0) as f64 / SR - 0.01;
@@ -1082,6 +1111,8 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Pro-One", "26_proone", [("Cutoff control", "IC2b"), ("Resonance and output", "R240"), ("Stages 1 and 2", "RN2")]),
         ("Digisound 80 filter", "27_digisound", [("Resonance", "R32"), ("Input and output", "RV8"), ("Cutoff control", "R15")]),
         ("Metalizer", "28_metalizer", [("Folds 1 and 2", "Q8"), ("Folds 3 and 4", "RL"), ("How loud it goes in", "R43")]),
+        ("VCO-555", "31_vco555", [("Pitch", "Q3"), ("Triangle", "C4"), ("Ramp", "IC4a")]),
+        ("VCO-555", "32_vco555", [("Sine and pulse", "R26b"), ("Pitch", "R52"), ("Triangle", "Q1")]),
         ("Triangle", "30_sine", [("Corners", "R3"), ("Second output", "IC1d"), ("Corners", "RV2")]),
         ("Precision", "29_adsr", [("Attack, decay, release", "U2c"), ("Timer and sustain", "R14"), ("Gate and second output", "Q3")]),
         ("Effect: four", "22_fuzz4", [("First clipper", "Q2"), ("Second clipper and tone", "R20"), ("First clipper", "C6")]),

@@ -18,6 +18,7 @@ https://electricdruid.net/cem3320-filter-designs/; its cutoff control is borrowe
 The Metalizer folder after YuSynth (http://yusynth.net/Modular/EN/METALIZER/index.html, https://www.eddybergman.com/2021/03/synthesizer-build-part-41-metalizer-by.html), the precision ADSR envelope
 of Kassutronics (https://kassu2000.blogspot.com/2015/05/precision-adsr.html, https://www.eddybergman.com/2025/04/Kassutronic-precision-adsr.html) and a triangle to sine converter after
 Thomas Henry (https://www.eddybergman.com/2019/11/synthersizer-build-part-3-triangle-to.html).
+The VCO-555 is a design by Thomas Henry, (c) 2011, and carries his copyright; built by Eddy Bergman (part 37). It is not published without his or the owner's decision.
 The Bass++ drum is a design by Thomas Henry and carries his copyright; built by Eddy Bergman (part 59, https://www.eddybergman.com/). Mono, or up to eight voices whose parts differ like those of real units.
 
 - `circuit_engine/`: the sound, no plugin code. Patches, circuit solver, blocks, parts lists (`circuits/*.json`), control board.
