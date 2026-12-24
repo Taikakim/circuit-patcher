@@ -30,6 +30,9 @@ const TABLE: &[(&str, &str, Make)] = &[
     ("moogladder", include_str!("../../circuits/moogladder.json"), Parts),
     ("yamaha_cs", include_str!("../../circuits/yamaha_cs.json"), Parts),
     ("vactrol_vcf", include_str!("../../circuits/vactrol_vcf.json"), Parts),
+    ("steiner", include_str!("../../circuits/steiner.json"), Parts),
+    ("wavefolder", include_str!("../../circuits/wavefolder.json"), Parts),
+    ("monotropa", include_str!("../../circuits/monotropa.json"), Parts),
     ("polivoks_parts", include_str!("../../circuits/polivoks_parts.json"), Parts),
 ];
 

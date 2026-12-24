@@ -1,0 +1,166 @@
+{
+ "name": "Wavefolder, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.05,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "vco",
+    "type": "vco"
+   },
+   {
+    "id": "fold",
+    "type": "wavefolder",
+    "knobs": {
+     "range": 0.02,
+     "shape": 0.4
+    }
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.02,
+     "decay": 0.9,
+     "sustain": 0.2,
+     "release": 0.3
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.pitch"
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "vco.tri",
+    "to": "fold.in"
+   },
+   {
+    "from": "env.out",
+    "to": "fold.cv",
+    "amount": 0.5
+   },
+   {
+    "from": "fold.out",
+    "to": "vca.in",
+    "amount": 0.8
+   },
+   {
+    "from": "env.out",
+    "to": "vca.cv"
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "fold",
+    "knob": "range"
+   }
+  },
+  {
+   "knob": {
+    "block": "fold",
+    "knob": "shape"
+   }
+  },
+  {
+   "cable": {
+    "from": "env.out",
+    "to": "fold.cv"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "semi"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "shape"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "vco": [
+   215,
+   20
+  ],
+  "env": [
+   215,
+   210
+  ],
+  "vca": [
+   705,
+   20
+  ],
+  "out": [
+   845,
+   20
+  ],
+  "fold": [
+   420,
+   20
+  ]
+ },
+ "quality": "normal"
+}

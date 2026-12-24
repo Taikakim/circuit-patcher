@@ -1,0 +1,184 @@
+{
+ "name": "Monotropa feedback distortion, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.05,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "vco",
+    "type": "vco"
+   },
+   {
+    "id": "eq",
+    "type": "monotropa",
+    "knobs": {
+     "feedback": 0.45,
+     "low": 0.65,
+     "lowmid": 0.4,
+     "highmid": 0.9,
+     "high": 0.4,
+     "level": 0.8
+    }
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.003,
+     "decay": 0.5,
+     "sustain": 0.25,
+     "release": 0.2
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.pitch"
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "vco.saw",
+    "to": "eq.in",
+    "amount": 1.0
+   },
+   {
+    "from": "eq.out",
+    "to": "vca.in",
+    "amount": 0.8
+   },
+   {
+    "from": "env.out",
+    "to": "vca.cv"
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "eq",
+    "knob": "feedback"
+   }
+  },
+  {
+   "knob": {
+    "block": "eq",
+    "knob": "low"
+   }
+  },
+  {
+   "knob": {
+    "block": "eq",
+    "knob": "lowmid"
+   }
+  },
+  {
+   "knob": {
+    "block": "eq",
+    "knob": "highmid"
+   }
+  },
+  {
+   "knob": {
+    "block": "eq",
+    "knob": "high"
+   }
+  },
+  {
+   "knob": {
+    "block": "eq",
+    "knob": "level"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "semi"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "shape"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "vco": [
+   215,
+   20
+  ],
+  "env": [
+   215,
+   210
+  ],
+  "vca": [
+   705,
+   20
+  ],
+  "out": [
+   845,
+   20
+  ],
+  "eq": [
+   420,
+   20
+  ]
+ },
+ "quality": "draft"
+}

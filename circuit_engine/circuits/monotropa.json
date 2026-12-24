@@ -1,0 +1,104 @@
+{
+ "type": "monotropa",
+ "what": "Monotropa, a four-band equalizer that feeds its output back into its input, part by part. With feedback it howls at the bands you turn up.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  },
+  {
+   "id": "in2",
+   "signal": "audio"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "low",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "lowmid",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "highmid",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "high",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "feedback",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "level",
+   "min": 0,
+   "max": 1,
+   "default": 0.8
+  }
+ ],
+ "parts": [
+  {"ref": "R1", "kind": "res", "value": "10k", "nodes": ["in", "am"], "role": "input mixer", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "R2", "kind": "res", "value": "10k", "nodes": ["in2", "am"], "role": "input mixer", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "R3", "kind": "res", "value": "10k", "nodes": ["fw", "am"], "role": "feedback comes in here", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "R4", "kind": "res", "value": "6.8k", "nodes": ["am", "ao"], "role": "input mixer", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "IC1a", "kind": "opamp", "value": "TL072", "nodes": ["0", "am", "ao"], "role": "input mixer", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "10k", "nodes": ["ao", "p"], "role": "equalizer", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "R6", "kind": "res", "value": "10k", "nodes": ["m", "bo"], "role": "equalizer", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "IC1b", "kind": "opamp", "value": "TL072", "nodes": ["p", "m", "bo"], "role": "equalizer", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "P1", "kind": "pot", "value": "10k", "nodes": ["m", "w1", "p"], "role": "lows: up = more, down = less", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK", "knob": "low", "end": 10},
+  {"ref": "C1", "kind": "cap", "value": "1u", "nodes": ["w1", "g1"], "role": "lows: sets the pitch together with the coil", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "C1g", "kind": "cap", "value": "22n", "nodes": ["g1", "q1"], "role": "lows: op-amp pretending to be a coil", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "R1g", "kind": "res", "value": "180k", "nodes": ["q1", "0"], "role": "lows: op-amp pretending to be a coil", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "R1s", "kind": "res", "value": "1.8k", "nodes": ["g1", "h1"], "role": "lows: how narrow the band is", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "IC2a", "kind": "opamp", "value": "TL072", "nodes": ["q1", "h1", "h1"], "role": "lows: op-amp pretending to be a coil", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "P2", "kind": "pot", "value": "10k", "nodes": ["m", "w2", "p"], "role": "low mids: up = more, down = less", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK", "knob": "lowmid", "end": 10},
+  {"ref": "C2", "kind": "cap", "value": "470n", "nodes": ["w2", "g2"], "role": "low mids: sets the pitch together with the coil", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "C2g", "kind": "cap", "value": "8.2n", "nodes": ["g2", "q2"], "role": "low mids: op-amp pretending to be a coil", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "R2g", "kind": "res", "value": "120k", "nodes": ["q2", "0"], "role": "low mids: op-amp pretending to be a coil", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "R2s", "kind": "res", "value": "1.8k", "nodes": ["g2", "h2"], "role": "low mids: how narrow the band is", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "IC2b", "kind": "opamp", "value": "TL072", "nodes": ["q2", "h2", "h2"], "role": "low mids: op-amp pretending to be a coil", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "P3", "kind": "pot", "value": "10k", "nodes": ["m", "w3", "p"], "role": "high mids: up = more, down = less", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK", "knob": "highmid", "end": 10},
+  {"ref": "C3", "kind": "cap", "value": "82n", "nodes": ["w3", "g3"], "role": "high mids: sets the pitch together with the coil", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "C3g", "kind": "cap", "value": "2.2n", "nodes": ["g3", "q3"], "role": "high mids: op-amp pretending to be a coil", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "R3g", "kind": "res", "value": "82k", "nodes": ["q3", "0"], "role": "high mids: op-amp pretending to be a coil", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "R3s", "kind": "res", "value": "1.8k", "nodes": ["g3", "h3"], "role": "high mids: how narrow the band is", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "IC2c", "kind": "opamp", "value": "TL072", "nodes": ["q3", "h3", "h3"], "role": "high mids: op-amp pretending to be a coil", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "P4", "kind": "pot", "value": "10k", "nodes": ["m", "w4", "p"], "role": "highs: up = more, down = less", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK", "knob": "high", "end": 10},
+  {"ref": "C4", "kind": "cap", "value": "33n", "nodes": ["w4", "g4"], "role": "highs: sets the pitch together with the coil", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "C4g", "kind": "cap", "value": "1n", "nodes": ["g4", "q4"], "role": "highs: op-amp pretending to be a coil", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "R4g", "kind": "res", "value": "68k", "nodes": ["q4", "0"], "role": "highs: op-amp pretending to be a coil", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "R4s", "kind": "res", "value": "1.8k", "nodes": ["g4", "h4"], "role": "highs: how narrow the band is", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "IC2d", "kind": "opamp", "value": "TL072", "nodes": ["q4", "h4", "h4"], "role": "highs: op-amp pretending to be a coil", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "R7", "kind": "res", "value": "4.7k", "nodes": ["bo", "cm"], "role": "amplifier, 1.4 times", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "6.8k", "nodes": ["cm", "co"], "role": "amplifier, 1.4 times", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "C5", "kind": "cap", "value": "10p", "nodes": ["cm", "co"], "role": "amplifier, 1.4 times", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "IC1c", "kind": "opamp", "value": "TL072", "nodes": ["0", "cm", "co"], "role": "amplifier, 1.4 times", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "P5", "kind": "pot", "value": "10k", "nodes": ["co", "p5w", "0"], "role": "level, inside the feedback loop", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK", "knob": "level", "end": 10},
+  {"ref": "IC1d", "kind": "opamp", "value": "TL072", "nodes": ["p5w", "do", "do"], "role": "output buffer", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "R9", "kind": "res", "value": "1k", "nodes": ["do", "c6"], "role": "feedback", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "C6", "kind": "cap", "value": "10u", "nodes": ["c6", "ft"], "role": "feedback", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "P6", "kind": "pot", "value": "10k", "nodes": ["ft", "fw", "0"], "role": "feedback", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK", "knob": "feedback", "end": 10},
+  {"ref": "R10", "kind": "res", "value": "1k", "nodes": ["do", "c7"], "role": "output", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "C7", "kind": "cap", "value": "1u", "nodes": ["c7", "out"], "role": "output", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "OK"},
+  {"ref": "RL", "kind": "res", "value": "100k", "nodes": ["out", "0"], "role": "input of the next module", "source": "Monotropa, reverselandfill.org, as redrawn by Eddy Bergman, build part 52; part numbers are ours", "status": "ASSUMED"}
+ ]
+}

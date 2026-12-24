@@ -12,8 +12,8 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   each cable has a small amount knob. Knobs: drag up/down, Shift = fine, double-click = default, right-click = macro.
 - `schematic.rs`: "open" on a block shows its schematic with live voltages, currents and a waveform, and lets you change parts
   (stored in the patch as `bom`, undoable). Drawn so far: `flt303` (TB-303 filter), `tb303` (the whole TB-303 sound board, four
-  pages), `digisound80` (Digisound-80 oscillator with its AS3340 chip, three pages; factory patch "Digisound oscillator, part by part"), `moogladder` (Moog ladder), `yamaha_cs` (Yamaha CS filter; the inside of its chip is partly guessed), `vactrol_vcf` (light-controlled filter; three pages each), `arp4072` (ARP 2600 low-pass filter, three pages) and `polivoks_parts` (three pages, the insides of its two op-amps among them; factory patch "Polivoks filter, part by part"). A drawing is a data file (`drawings/<kind>.json`, a list of pages; the same name on two pages is a connection); a test checks
-  that it connects exactly what the parts list connects. `drawings/tb303.py`, `arp4072.py`, `polivoks_parts.py`, `digisound80.py`, `moogladder.py`, `yamaha_cs.py` and `vactrol_vcf.py` write the `.json` files
+  pages), `digisound80` (Digisound-80 oscillator with its AS3340 chip, three pages; factory patch "Digisound oscillator, part by part"), `moogladder` (Moog ladder), `yamaha_cs` (Yamaha CS filter; the inside of its chip is partly guessed), `vactrol_vcf` (light-controlled filter; three pages each), `steiner` (Steiner-Parker filter, three pages), `wavefolder` and `monotropa` (feedback equalizer; two pages each), `arp4072` (ARP 2600 low-pass filter, three pages) and `polivoks_parts` (three pages, the insides of its two op-amps among them; factory patch "Polivoks filter, part by part"). A drawing is a data file (`drawings/<kind>.json`, a list of pages; the same name on two pages is a connection); a test checks
+  that it connects exactly what the parts list connects. `drawings/tb303.py`, `arp4072.py`, `polivoks_parts.py`, `digisound80.py`, `moogladder.py`, `yamaha_cs.py`, `vactrol_vcf.py`, `steiner.py`, `wavefolder.py` and `monotropa.py` write the `.json` files
   (shared code in `page.py`): edit the script, not the file.
 - `sequencer.rs`: "open" on a control board. Block `control` (`../circuit_engine/src/blocks/control.rs`) is universal: it turns keys into
   pitch, gate, accent, velocity and a free `lane` value per step. Keys play live, pick a pattern (first key C1 = MIDI 36), or transpose
@@ -57,6 +57,9 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   | Moog ladder filter, part by part | 9 % | 18 % | 33 % | 28 % |
   | Yamaha CS filter, part by part | 6 % | 12 % | 22 % | 21 % |
   | Vactrol filter, part by part | 4 % | 9 % | 17 % | 18 % |
+  | Steiner-Parker filter, part by part | 7 % | 14 % | 25 % | 23 % |
+  | Wavefolder, part by part | 11 % | 21 % | 38 % | 35 % |
+  | Monotropa, part by part | 7 % | 12 % | 22 % | 27 % |
   | TB-303 with sequencer | 15 % (24) | 27 % (46) | 49 % (82) | 30 % (54) |
   | TB-303, the whole sound board | 17 % (27) | 30 % (49) | 52 % (86) | 44 % (69) |
 
@@ -64,6 +67,8 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
 - CPU, whole ARP 2600 patch at full resonance, one voice, slowest block: Draft 52 % at cutoff 0.7, 87 % at 0.85, 152 % at 1; Normal 81, 130 and
   342 %. Above 100 % the host drops sound; the status bar shows the load. The whistle there is 15-24 kHz, where it also takes over the
   output amplifier, so the audible part really does get quiet. The patch opens in Draft.
+- Steiner-Parker with its original R18 (3.9k, offered as a hint): the last part of the resonance knob whistles at 12-28 kHz and costs several whole cores,
+  so the host drops the sound. That is why R18 is 27k here.
 - The TB-303 board opens in Draft. Played live, the accent switches on above velocity 0.78 (about 99 of 127): knob `accent_at` on the
   control board.
 - A key without a pattern is silent. With swing, a pattern with an odd number of steps does not keep the beat.

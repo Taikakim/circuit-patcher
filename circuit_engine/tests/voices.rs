@@ -35,7 +35,10 @@ fn a_bank_equals_its_voices_one_by_one() {
             ("tb303", 1, Level::Avx512, true), ("tb303", 2, Level::Avx512, true), ("tb303", 4, Level::Avx512, true), ("flt303", 1, Level::Avx512, true), ("flt303", 2, Level::Avx512, true), ("flt303", 4, Level::Avx512, true), ("polivoks_parts", 1, Level::Avx512, true), ("polivoks_parts", 2, Level::Avx512, true), ("polivoks_parts", 4, Level::Avx512, true), ("arp4072", 1, Level::Avx512, true), ("arp4072", 2, Level::Avx512, true), ("arp4072", 4, Level::Avx512, true), ("digisound80", 1, Level::Avx512, true), ("digisound80", 2, Level::Avx512, true), ("digisound80", 4, Level::Avx512, true),
             ("moogladder", 8, Level::Avx512, false), ("moogladder", 4, Level::Avx2, false), ("moogladder", 1, Level::Plain, false), ("moogladder", 1, Level::Avx512, true), ("moogladder", 2, Level::Avx512, true), ("moogladder", 4, Level::Avx512, true),
             ("yamaha_cs", 8, Level::Avx512, false), ("yamaha_cs", 4, Level::Avx2, false), ("yamaha_cs", 1, Level::Plain, false), ("yamaha_cs", 1, Level::Avx512, true), ("yamaha_cs", 2, Level::Avx512, true), ("yamaha_cs", 4, Level::Avx512, true),
-            ("vactrol_vcf", 8, Level::Avx512, false), ("vactrol_vcf", 4, Level::Avx2, false), ("vactrol_vcf", 1, Level::Plain, false), ("vactrol_vcf", 1, Level::Avx512, true), ("vactrol_vcf", 2, Level::Avx512, true), ("vactrol_vcf", 4, Level::Avx512, true)] {
+            ("vactrol_vcf", 8, Level::Avx512, false), ("vactrol_vcf", 4, Level::Avx2, false), ("vactrol_vcf", 1, Level::Plain, false), ("vactrol_vcf", 1, Level::Avx512, true), ("vactrol_vcf", 2, Level::Avx512, true), ("vactrol_vcf", 4, Level::Avx512, true),
+            ("steiner", 8, Level::Avx512, false), ("steiner", 4, Level::Avx2, false), ("steiner", 1, Level::Plain, false), ("steiner", 1, Level::Avx512, true), ("steiner", 2, Level::Avx512, true), ("steiner", 4, Level::Avx512, true),
+            ("wavefolder", 8, Level::Avx512, false), ("wavefolder", 4, Level::Avx2, false), ("wavefolder", 1, Level::Plain, false), ("wavefolder", 1, Level::Avx512, true), ("wavefolder", 2, Level::Avx512, true), ("wavefolder", 4, Level::Avx512, true),
+            ("monotropa", 8, Level::Avx512, false), ("monotropa", 4, Level::Avx2, false), ("monotropa", 1, Level::Plain, false), ("monotropa", 1, Level::Avx512, true), ("monotropa", 2, Level::Avx512, true), ("monotropa", 4, Level::Avx512, true)] {
             s.spawn(move || {
                 let spec = blocks::spec(kind).unwrap();
                 let (ni, no) = (spec.inputs.len(), spec.outputs.len());
@@ -49,6 +52,9 @@ fn a_bank_equals_its_voices_one_by_one() {
                 let mut knobs: Vec<f64> = spec.knobs.iter().map(|k| k.default).collect();
                 let (mut x, mut y, mut one) = (vec![0.0; n * ni], vec![0.0; n * no], vec![0.0; no]);
                 let (mut worst, mut loud) = (0.0f64, 0.0f64);
+                // A saw edge into the wavefolder walks along 16 diodes and takes about as many passes as are allowed. By a hair one side
+                // makes it and the other cuts the sample into slices: both right, up to 0.3 V apart, and together again a few samples later.
+                let (mut free, mut let_off) = (vec![0; n], 0);
                 for i in 0..50_000 {
                     if i > 30_000 && i < 31_000 {
                         knobs[0] += 0.2 * (spec.knobs[0].max - spec.knobs[0].min) / 1000.0; // a knob on the move
@@ -58,11 +64,22 @@ fn a_bank_equals_its_voices_one_by_one() {
                             x[v * ni + p] = signal(&port.id, v, i);
                         }
                     }
+                    let handed = all.handed_over();
                     all.eval(&x, &knobs, &mut y);
                     all.commit();
+                    let handed = all.handed_over() > handed;
                     for (v, c) in single.iter_mut().enumerate() {
+                        let before = c.passes;
                         c.eval(&x[v * ni..][..ni], &knobs, &mut one);
                         c.commit();
+                        if kind == "wavefolder" && (handed || c.passes - before > 50) {
+                            free[v] = 8;
+                        }
+                        if free[v] > 0 {
+                            (free[v], let_off) = (free[v] - 1, let_off + 1);
+                            assert!(one.iter().zip(&y[v * no..]).all(|(a, b)| (a - b).abs() < 0.5), "{kind} x{n}: apart after a jump");
+                            continue;
+                        }
                         for (a, b) in one.iter().zip(&y[v * no..]) {
                             worst = worst.max((a - b).abs());
                             loud = loud.max(a.abs());
@@ -71,6 +88,7 @@ fn a_bank_equals_its_voices_one_by_one() {
                 }
                 println!("{kind} x{n} {level:?} frozen {frozen}: off by {worst:.1e} V of {loud:.1}, handed over {} of {}", all.handed_over(), n * 50_000);
                 assert!(worst < 1e-3 * loud.max(1.0) && loud > 0.1, "{kind} x{n}: {worst} V apart");
+                assert!(let_off <= n * 500, "{kind} x{n}: {let_off} samples not compared");
                 assert_eq!(all.failures(), 0);
             });
         }
@@ -108,6 +126,27 @@ fn a_loud_high_whistle_stays_solvable() {
         assert_eq!(b.failures(), 0);
         assert!(passes < most, "cutoff {cut}, resonance {res}: {passes:.1} passes a sample");
         assert!(b.handed_over() < n / 30, "cutoff {cut}, resonance {res}: {} samples had to be cut up", b.handed_over());
+    }
+}
+
+/// With the original 3.9k for R18 the Steiner-Parker's whistle ran up to 28 kHz at full resonance and cost 40 passes a sample.
+#[test]
+fn the_steiner_whistle_stays_affordable() {
+    let spec = blocks::spec("steiner").unwrap();
+    for cut in [0.35, 0.5, 0.7, 0.85, 1.0] {
+        let mut c = Circuit::build(&spec, &Default::default()).unwrap();
+        c.prepare(96e3);
+        let mut b = bank(vec![c]);
+        let k: Vec<f64> = spec.knobs.iter().map(|k| match k.id.as_str() { "cutoff" => cut, "resonance" => 1.0, _ => k.default }).collect();
+        let (n, mut y) = (10_000, [0.0]);
+        for i in 0..n {
+            let t = i as f64 / 96e3;
+            let x: Vec<f64> = spec.inputs.iter().map(|p| match p.id.as_str() { "in" => 10.0 * (t * 130.8).fract() - 5.0, "cv1" => 1.5 * (-t / 0.05).exp(), _ => 0.0 }).collect();
+            b.eval(&x, &k, &mut y);
+            b.commit();
+        }
+        let passes = b.passes() as f64 / n as f64;
+        assert!(passes < 7.0 && b.failures() == 0 && b.handed_over() < 20, "cutoff {cut}: {passes:.1} passes a sample, {} cut up", b.handed_over());
     }
 }
 

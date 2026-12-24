@@ -344,7 +344,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -778,6 +778,41 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("R16", 2.0, led(("R16", 2.0)) / led(none), 0.48, 0.52),
         ("U3_mem U4_mem", 0.1, fade(("U3_mem U4_mem", 0.1)) / fade(none), 0.08, 0.12),
     ]);
+    let (sing, folds) = (|p: (&str, f64), cutoff: f64| tone(&run("steiner", p, &[r1, ("cutoff", cutoff)], &push, "out", 0.3)).1, |p: (&str, f64)| {
+        let y = run("wavefolder", p, &[("range", 0.2), ("shape", 0.0)], &sine(220.0, 5.0), "out", 0.03);
+        let y = &y[y.len() / 2..];
+        (2..y.len()).filter(|i| (y[*i] - y[i - 1]) * (y[i - 1] - y[i - 2]) < 0.0).count() as f64
+    });
+    // pitch of the ring a small click leaves, below the point where it whistles
+    let steiner = |p: (&str, f64), cutoff: f64| {
+        let y = run("steiner", p, &[("resonance", 0.93), ("cutoff", cutoff)], &|id, t| if t < 0.3 { 0.0 } else { 0.02 * push(id, t - 0.3) }, "mid", 0.32);
+        let ups: Vec<f64> = { let y: Vec<f64> = y[(0.3015 * SR) as usize..].iter().map(|v| v - y[(0.299 * SR) as usize]).collect(); (1..y.len()).filter(|i| y[i - 1] < 0.0 && y[*i] >= 0.0).map(|i| i as f64 - y[i] / (y[i] - y[i - 1])).take(5).collect() };
+        SR * (ups.len() - 1) as f64 / (ups[ups.len() - 1] - ups[0])
+    };
+    let loud = |kind: &str, p: (&str, f64), k: &[(&str, f64)], volts: f64| tone(&run(kind, p, k, &sine(100.0, volts), "out", 0.15)).1;
+    let howl = |p: (&str, f64), band: &'static str| tone(&run("monotropa", p, &[(band, 1.0)], &push, "out", 0.6));
+    let far = |p: (&str, f64)| { let at = |v: f64| *run("steiner", p, &[("cutoff", v)], &|_, _| 0.0, "bus", 0.002).last().unwrap(); at(0.7) - at(0.2) };
+    let (back, quiet_fold) = (|p: (&str, f64)| loud("monotropa", p, &[("feedback", 0.4)], 0.5), [("range", 0.3), ("shape", 0.0)]);
+    // what goes round once: the part of the loudness that feedback adds
+    let round = |p: (&str, f64)| { let none = loud("monotropa", p, &[("feedback", 0.0)], 0.5); 1.0 - none / back(p) };
+    assert!(sing(none, 0.6) > 5.0 && howl(none, "highmid").1 > 5.0 && folds(none) > 0.0, "{} {:?} {}", sing(none, 0.6), howl(none, "highmid"), folds(none));
+    println!("newest: Steiner rings at {}, howl {:?}, folds {}", steiner(none, 0.6), howl(none, "low"), folds(none));
+    test("steiner", &[
+        ("C9 C10 C11", 2.0, steiner(("C9 C10 C11", 2.0), 0.6) / steiner(none, 0.6), 0.47, 0.53),
+        ("R20", 0.5, loud("steiner", ("R20", 0.5), &[("resonance", 0.0), ("cutoff", 0.7)], 1.0) / loud("steiner", none, &[("resonance", 0.0), ("cutoff", 0.7)], 1.0), 0.48, 0.52),
+        ("R17", 0.5, [0.3, 0.6, 1.0].into_iter().map(|c| sing(("R17", 0.5), c)).fold(0.0, f64::max), 0.0, 0.05),
+        ("R27", 2.0, far(("R27", 2.0)) / far(none), 0.48, 0.56),
+        ("R18", 0.144, tone(&run("steiner", ("R18", 0.144), &[r1, ("cutoff", 0.7)], &push, "out", 0.1)).0 / 20e3, 1.0, 2.0),
+    ]);
+    test("wavefolder", &[
+        ("R28", 2.0, loud("wavefolder", ("R28", 2.0), &quiet_fold, 5.0) / loud("wavefolder", none, &quiet_fold, 5.0), 1.95, 2.05),
+        ("R4", 0.5, folds(("R4", 0.5)) / folds(none), 0.3, 0.8),
+    ]);
+    test("monotropa", &[
+        ("R3", 2.0, round(("R3", 2.0)) / round(none), 0.45, 0.6),
+        ("R8", 0.5, howl(("R8", 0.5), "highmid").1, 0.0, 0.05),
+        ("C1 C1g", 2.0, howl(("C1 C1g", 2.0), "low").0 / howl(none, "low").0, 0.48, 0.52),
+    ]);
     // it rings but never whistles by itself
     let left = |from: f64| { let y = run("yamaha_cs", none, &[r1, ("cutoff", 0.7)], &push, "lp", 0.4); y[(from * SR) as usize..][..4000].iter().fold(0.0f64, |m, v| m.max(v.abs())) };
     assert!(left(0.3) < 0.01 * left(0.0), "{} {}", left(0.0), left(0.3));
@@ -927,9 +962,14 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Moog", "13_moog", [("Ladder", "Q4"), ("Input and output", "R29"), ("Cutoff control", "U1c")]),
         ("Yamaha", "14_yamaha", [("Filter", "R3"), ("Cutoff and resonance", "R12"), ("Input and output", "R24")]),
         ("Vactrol", "15_vactrol", [("Filter", "RV_res"), ("Control", "RV2"), ("Inside the vactrols", "U4_mem")]),
+        ("Steiner", "16_steiner", [("Filter", "D7"), ("Input and output", "RP5"), ("Cutoff control", "Q1")]),
+        ("Wavefolder", "17_folder", [("Folds", "D18"), ("How far it folds", "Q3"), ("Folds", "R27")]),
+        ("Monotropa", "18_monotropa", [("Loop", "IC1d"), ("Bands", "IC2d"), ("Loop", "RL")]),
     ] {
         let mut w = Window::new();
-        *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with(name)).unwrap();
+        let mut d = doc::factory().into_iter().find(|d| d.name.starts_with(name)).unwrap();
+        d.macros.fill(None); // the host of these tests would leave the macros where the last preset had them
+        *w.p.doc.lock().unwrap() = d;
         let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
         w.player.install(Some(rig), 48e3);
         (0..3).for_each(|_| w.step(vec![]));

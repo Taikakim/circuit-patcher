@@ -5,8 +5,11 @@ Second circuit: the low-pass filter of the ARP 2600 (4072), after the YuSynth cl
 (https://www.eddybergman.com/2020/03/synthesizer-build-part-21-arp2600.html). Third: the Digisound-80 oscillator with its AS3340 chip
 (https://www.eddybergman.com/2020/01/synthesizer-build-part-18-really-good.html). Also from Eddy Bergman's
 pages: the Moog ladder after YuSynth (https://www.eddybergman.com/2019/12/synthesizer-build-part-7-moog-ladder.html), the Yamaha CS filter (the inside of
-its chip is partly guessed; https://www.eddybergman.com/2025/02/Yamaha%20CS%20VCF.html) and the vactrol filter of Skull & Circuits
-(https://www.eddybergman.com/2021/07/synthesizer-build-part-43-vactrol-vcf-1.html). Mono, or up to eight voices whose parts differ like those of real units.
+its chip is partly guessed; https://www.eddybergman.com/2025/02/Yamaha%20CS%20VCF.html), the vactrol filter of Skull & Circuits
+(https://www.eddybergman.com/2021/07/synthesizer-build-part-43-vactrol-vcf-1.html), the Steiner-Parker filter after YuSynth
+(https://www.eddybergman.com/2020/04/synthesizer-build-part-26-steiner-vcf.html; one resistor of the resonance control is ours), the wavefolder after YuSynth
+(https://www.eddybergman.com/2020/04/synthesizer-build-part-28-wavefolder.html) and the Monotropa feedback equalizer of reverselandfill.org
+(https://www.eddybergman.com/2023/03/Feedbackequalizer.html). Mono, or up to eight voices whose parts differ like those of real units.
 
 - `circuit_engine/`: the sound, no plugin code. Patches, circuit solver, blocks, parts lists (`circuits/*.json`), control board.
 - `circuit_clap/`: the plugin and its window. Build, install, tests and known limits: `circuit_clap/README.md`.

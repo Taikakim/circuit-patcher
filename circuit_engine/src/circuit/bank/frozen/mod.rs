@@ -4,10 +4,13 @@ use super::*;
 mod arp4072;
 mod digisound80;
 mod flt303;
+mod monotropa;
 mod moogladder;
 mod polivoks_parts;
 mod tb303;
+mod steiner;
 mod vactrol_vcf;
+mod wavefolder;
 mod yamaha_cs;
 
 pub(super) use lanes::{F64x2, F64x4, Lanes};
@@ -34,7 +37,7 @@ macro_rules! table {
         }
     };
 }
-table!(arp4072 digisound80 flt303 moogladder polivoks_parts tb303 vactrol_vcf yamaha_cs);
+table!(arp4072 digisound80 flt303 monotropa moogladder polivoks_parts steiner tb303 vactrol_vcf wavefolder yamaha_cs);
 
 /// A list of `L`s inside a bank.
 #[derive(Clone, Copy)]
