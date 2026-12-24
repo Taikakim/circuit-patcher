@@ -69,6 +69,7 @@ struct Places<L> {
     chip: At<L>,
     base: At<L>,
     inv: At<L>,
+    per_last: At<L>,
     x: At<L>,
     last: At<L>,
     new: At<L>,
@@ -94,7 +95,7 @@ impl<L: Lanes> Places<L> {
         let [q0, q1, q2, q3, q4, q5] = &mut b.flat.out;
         Places {
             v: list(&mut b.t), was: list(&mut b.v), old: list(&mut b.old), ic: list(&mut b.ic), ic_t: list(&mut b.ic_t), k: list(&mut b.k), chip: list(&mut b.vco_src), base: list(&mut b.base),
-            inv: list(&mut b.inv), x: list(&mut b.x), last: list(&mut b.lim), new: list(&mut b.new), amp: b.opamps.as_ptr(),
+            inv: list(&mut b.inv), per_last: at(b.per_last.0.as_mut_ptr()), x: list(&mut b.x), last: list(&mut b.lim), new: list(&mut b.new), amp: b.opamps.as_ptr(),
             amp_in: b.amp_in.each_mut().map(list), amp_out: b.amp_out.each_mut().map(list), norton_in: b.norton_in.each_mut().map(list), norton_out: b.norton_out.each_mut().map(list),
             q0: at(q0.as_mut_ptr()), q1: at(q1.as_mut_ptr()), q2: at(q2.as_mut_ptr()), q3: at(q3.as_mut_ptr()), q4: at(q4.as_mut_ptr()), q5: at(q5.as_mut_ptr()), di: list(&mut b.di), dg: list(&mut b.dg),
         }

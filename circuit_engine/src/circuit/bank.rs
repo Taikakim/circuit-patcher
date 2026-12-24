@@ -302,6 +302,7 @@ pub struct Bank<const W: usize> {
     sides: Vec<Vec<freeze::Side>>, // what the numbers in `k` are made of
     k: List<W>,
     frozen: Option<frozen::Pass<W>>, // this wiring as code
+    per_last: V<W>, // one over the last pivots, see `Turn`
     by_hand: [bool; W], // lanes whose latest trial came from their own `Circuit`
     level: Level,
     handed_over: u64,
@@ -456,7 +457,7 @@ impl<const W: usize> Bank<W> {
             v: z(nn), old: z(nn), t: z(nn), ic: z(n_ic), ic_t: z(n_ic), vcos, vco_src: z(16 * n_vco), links, pots, caps, stray, edge, edge_stray, core, range, bjts, flat, nortons, diodes, opamps, sources, lu, inv: z(n),
             knobs: vec![f64::NAN; k_was.len()], base: z(used + 1), jac: z(used + 1), f0: z(n + 1), f: z(n + 1), x: z(n), room: z(n), moved: z(n),
             lim: z(n_lim), lim_amp: z(n_amp), args: z(n_exp), exps: z(n_exp), scratch: vec![(V::ZERO, [V::ZERO; MAX_DEPS]); expr::STACK],
-            x_was: vec![0.0; W * n_in], x_now: vec![0.0; W * n_in], k_was, by_hand: [false; W], level: Level::best(), handed_over: 0, passes: 0, lane,
+            x_was: vec![0.0; W * n_in], x_now: vec![0.0; W * n_in], k_was, per_last: V::ZERO, by_hand: [false; W], level: Level::best(), handed_over: 0, passes: 0, lane,
         };
         let (code, sides) = b.freeze();
         (b.k, b.sides, b.frozen) = (z(sides.len()), sides, find(freeze::fingerprint(&code)));
@@ -630,7 +631,7 @@ impl<const W: usize> Bank<W> {
         }
 
         let tail = self.lu.tail;
-        let mut open = [true; W]; // lanes still on their way; the others are not touched any more
+        let mut open = self.by_hand.map(|b| !b); // lanes still on their way; the others are not touched any more
         let mut good = [false; W];
         for _ in 0..MOST_PASSES {
             self.passes += 1;
@@ -776,6 +777,7 @@ impl<const W: usize> Bank<W> {
                 break;
             }
         }
+        self.per_last = self.inv[self.lu.n.saturating_sub(lu::LAST)..].iter().fold(V::all(1.0), |d, i| d * *i);
         // the other nodes follow from these
         let c = &self.lane[0];
         let v = &mut self.t;
@@ -868,7 +870,10 @@ impl<const W: usize> Voices for Bank<W> {
                 o.src.iter().enumerate().for_each(|(i, x)| self.vco_src[16 * k + i].0[l] = *x);
             }
         }
-        let good = match self.level {
+        // a voice about to turn round goes straight to its own circuit
+        self.lane.iter_mut().for_each(|c| c.turn.fell = false);
+        self.by_hand = std::array::from_fn(|l| self.lane[l].turn.is_due());
+        let mut good = if self.by_hand == [true; W] { [false; W] } else { match self.level {
             // SAFETY: the processor has AVX2 and FMA at these levels, and `new` picked the code by the wiring's fingerprint
             Level::Avx2 | Level::Avx512 if self.frozen.is_some() => unsafe { self.frozen.unwrap()(self, inputs, knobs) },
             // SAFETY: `Level::best` checked that the processor has these, and `set_level` only goes down from there
@@ -877,13 +882,23 @@ impl<const W: usize> Voices for Bank<W> {
             #[cfg(target_arch = "x86_64")]
             Level::Avx2 => unsafe { self.pass_256(inputs, knobs) },
             _ => self.pass(inputs, knobs),
-        };
+        } };
+        for (l, good) in good.iter_mut().enumerate() {
+            let turn = &mut self.lane[l].turn;
+            turn.now = self.per_last.0[l];
+            *good &= !(turn.now * turn.sign < 0.0);
+        }
         let n_in = inputs.len() / W;
         for l in (0..W).filter(|l| !good[*l]) {
             self.hand(l);
             self.handed_over += 1;
             let c = &mut self.lane[l];
-            c.sample_in_slices(&inputs[l * n_in..][..n_in], knobs); // in one go it would fail the same way again
+            let x = &inputs[l * n_in..][..n_in];
+            if self.by_hand[l] {
+                c.sample(x, knobs);
+            } else {
+                c.sample_by_hand(x, knobs); // in one go it would fail the same way again
+            }
             self.t.iter_mut().zip(&c.t.v).for_each(|(a, b)| a.0[l] = *b);
             self.ic_t.iter_mut().zip(&c.t.ic).for_each(|(a, b)| a.0[l] = *b);
         }
@@ -901,6 +916,10 @@ impl<const W: usize> Voices for Bank<W> {
         }
     }
     fn commit(&mut self) {
+        for (l, c) in self.lane.iter_mut().enumerate().filter(|(_, c)| c.turn.sign != 0.0) {
+            c.turn.bend.clear();
+            c.turn.bend.extend(self.t.iter().zip(self.v.iter().zip(&self.old)).map(|(t, (s, o))| t.0[l] - 2.0 * s.0[l] + o.0[l]));
+        }
         std::mem::swap(&mut self.old, &mut self.v);
         std::mem::swap(&mut self.v, &mut self.t); // `t` is written anew by the next `pass`
         std::mem::swap(&mut self.ic, &mut self.ic_t);
@@ -908,6 +927,12 @@ impl<const W: usize> Voices for Bank<W> {
         self.k_was.copy_from_slice(&self.knobs);
         for l in (0..W).filter(|l| self.by_hand[*l]) {
             self.lane[l].failed += !self.lane[l].ok as u64;
+        }
+        for (l, c) in self.lane.iter_mut().enumerate() {
+            if c.turn.fell {
+                self.old.iter_mut().zip(&self.v).for_each(|(o, v)| o.0[l] = v.0[l]); // nothing carries on in the direction of a fall
+            }
+            c.turn.commit();
         }
         self.by_hand = [false; W];
     }
@@ -943,6 +968,7 @@ impl<const W: usize> Voices for Bank<W> {
                 a.0[l] = self.lane[l].start.v[i] + (v[i] - was[i]); // see `Block::take_state`
             }
             self.ic.iter_mut().zip(ic).for_each(|(a, b)| a.0[l] = *b);
+            self.lane[l].turn.forget();
         }
         self.old.copy_from_slice(&self.v);
         true

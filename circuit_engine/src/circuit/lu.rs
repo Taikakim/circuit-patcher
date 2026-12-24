@@ -16,6 +16,8 @@ pub struct Sparse {
     inv: Vec<f64>,
 }
 
+pub const LAST: usize = 3; // see `Turn`
+
 /// The order of elimination a frozen circuit was written with: (row, column), the first `ahead` of them by `reduce`.
 #[derive(Clone, Copy)]
 pub struct Order {
@@ -176,6 +178,11 @@ impl Sparse {
             }
         }
         true
+    }
+
+    /// One over the product of the last `LAST` pivots of the latest `solve`.
+    pub fn per_last(&self) -> f64 {
+        self.inv[self.n.saturating_sub(LAST)..].iter().product()
     }
 
     /// Solves a x = b for an `a` that went through `reduce`; `a` and `b` are used up. False if a pivot vanished: the caller then

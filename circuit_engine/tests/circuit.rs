@@ -126,6 +126,61 @@ fn an_oscillator_starts_although_it_never_rests() {
 }
 
 #[test]
+fn an_oscillator_turns_between_samples() {
+    // every cycle as long as the last one, although no turn falls on a sample, and without much work
+    let s = blocks::spec("basspp").unwrap();
+    for (pitch, most_off, most_passes) in [(0.05, 0.05, 1.3), (0.3, 0.02, 1.6), (0.6, 0.05, 2.2)] {
+        let mut c = Circuit::build(&s, &Default::default()).unwrap();
+        c.prepare(192e3);
+        let k: Vec<f64> = s.knobs.iter().map(|k| match k.id.as_str() { "pitch" => pitch, "sweep" => 0.0, _ => k.default }).collect();
+        let (at, mut o, mut last, mut up) = (c.nodes().iter().position(|n| n == "vco").unwrap(), [0.0], 0.0, vec![]);
+        for i in 0..96_000 {
+            c.eval(&[0.0, 0.0], &k, &mut o);
+            c.commit();
+            let v = c.taps()[at];
+            if last < 0.0 && v >= 0.0 {
+                up.push(i as f64 - v / (v - last));
+            }
+            last = v;
+        }
+        let long: Vec<f64> = up.windows(2).skip(up.len() / 5).map(|w| w[1] - w[0]).collect();
+        let off = (long.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum::<f64>() / (long.len() - 1) as f64 / 6.0).sqrt();
+        let passes = c.passes as f64 / 96e3;
+        println!("pitch {pitch}: turns off by {off:.4} samples, {passes:.2} passes per sample");
+        assert!(long.len() > 20 && off < most_off && passes < most_passes && c.failures() == 0, "pitch {pitch}: {off} samples, {passes} passes");
+    }
+}
+
+#[test]
+fn a_hit_makes_no_false_turns() {
+    // while the pitch races up, no half cycle may be much shorter than the ones around it, wherever in its cycle the hit finds the oscillator
+    let s = blocks::spec("basspp").unwrap();
+    std::thread::scope(|t| for (n, sr) in (0..12).flat_map(|n| [(n, 96e3), (n, 192e3)]) {
+        let s = &s;
+        t.spawn(move || for (pitch, shortest) in [(0.05, 0.33e-3), (0.5, 0.21e-3), (0.9, 0.05e-3)] {
+            let mut c = Circuit::build(s, &Default::default()).unwrap();
+            c.prepare(sr);
+            let k: Vec<f64> = s.knobs.iter().map(|k| match k.id.as_str() { "pitch" => pitch, "sweep" => if pitch < 0.1 { 1.0 } else { 0.5 }, "decay" => 0.4, _ => k.default }).collect();
+            let at = c.nodes().iter().position(|n| n == "p1").unwrap();
+            let hit = (sr * (0.03 + 0.0012 * n as f64)) as usize;
+            let (mut o, mut last, mut turned, mut turns) = ([0.0], 0.0, 0, 0);
+            for i in 0..hit + (0.08 * sr) as usize {
+                c.eval(&[if i >= hit { 5.0 } else { 0.0 }, 0.0], &k, &mut o);
+                c.commit();
+                let v = c.taps()[at];
+                if v * last < 0.0 {
+                    let long = (i - turned) as f64 / sr;
+                    assert!(long > shortest || i < 2000, "pitch {pitch}, hit {n}, {sr} Hz: a half cycle of {long} s, {} samples after the hit", i as i64 - hit as i64);
+                    (turned, turns) = (i, turns + 1);
+                }
+                last = v;
+            }
+            assert!(turns > 50 && c.failures() == 0, "{turns}");
+        });
+    });
+}
+
+#[test]
 fn circuits_survive_full_scale_jumps_on_every_control() {
     let mut bad = 0;
     for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp"] {

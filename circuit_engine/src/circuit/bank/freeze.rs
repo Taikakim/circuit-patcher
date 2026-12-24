@@ -356,7 +356,7 @@ impl<const W: usize> Bank<W> {
         t.line(format_args!("first_guess::<W>(b, {nj});"));
 
         // the passes
-        t.line(format_args!("let mut open = [true; W];\nlet mut good = [false; W];\nfor turn in 0..MOST_PASSES {{\nb.passes += 1;\nlet mut held = [false; W];\nlet may = L::each(|l| open[l] as u8 as f64);"));
+        t.line(format_args!("let mut open = b.by_hand.map(|b| !b);\nlet mut good = [false; W];\nfor turn in 0..MOST_PASSES {{\nb.passes += 1;\nlet mut held = [false; W];\nlet may = L::each(|l| open[l] as u8 as f64);"));
         let mut now = fix.clone();
         for (_, n, _) in &self.core {
             now[*n] = Some(t.get("v", *n));
@@ -492,6 +492,11 @@ impl<const W: usize> Bank<W> {
             inv.push(one);
             (nb_, nr_) = (nb_ + nb as usize, nr_ + nr as usize);
         }
+        let mut last = C(1.0);
+        for i in inv.iter().rev().take(crate::circuit::lu::LAST) {
+            last = t.mul(&last, i);
+        }
+        t.put("per_last", 0, &last);
         forward(&mut t, lu, false, &mut |t, s| entry(t, &mut j, s), &mut f);
         let mut x: Vec<Option<X>> = vec![None; none];
         back(&mut t, lu, false, &mut |t, s| entry(t, &mut j, s), &mut |_, p| inv[p - lu.ahead].clone(), &f, &mut x);
@@ -588,7 +593,7 @@ const HEAD: &str = "if b.knobs != knobs {
 }
 let (h, tol) = (b.lane[0].h, b.lane[0].tol);
 debug_assert!(inputs.len() == W * b.lane[0].inputs.len() && b.k.len() == SIDES);
-let Places { v, was, old, ic, ic_t, k, chip, base, inv, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
+let Places { v, was, old, ic, ic_t, k, chip, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
 ";
 
 pub(super) fn fingerprint(code: &str) -> u64 {

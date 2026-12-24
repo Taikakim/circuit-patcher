@@ -235,12 +235,90 @@ pub struct Circuit {
     pub cut: u64, // samples that needed slices since `prepare`
     tol: f64,
     ok: bool,
+    turn: Turn,
+    restless: bool, // found no rest while it was built
+    by_dense: bool, // the last pass went through `dense`, which leaves no pivots
     failed: u64,
     pub passes: u64, // Newton passes since `prepare`, for judging cost
 }
 
 fn at(node: &str) -> bool {
     !node.is_empty() && node.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// Sudden turns, as of an oscillator whose comparator is made of parts: the state the circuit is in ceases to exist and it falls into another
+/// one, far away. Where that happens the determinant of the equations goes through zero, and shortly before, its square falls in a
+/// straight line. So the moment is known in advance, to a small part of a sample. The other state is found from where the last such
+/// fall went. A determinant of the wrong sign is an answer on the ridge between the two states, where no real circuit stays.
+/// Watched is not the determinant itself, which jumps when a diode switches anywhere, but the last three pivots of the elimination: the determinant
+/// less what has nothing to do with the last nodes. The elimination leaves the most entangled nodes for last, and those are the loop that turns.
+/// If they ever are not in the loop, no turn is foreseen and the sample is cut into slices as in any other circuit.
+#[derive(Clone, Default)]
+struct Turn {
+    sign: f64,       // of a sound answer; 0 = leave all this alone: a circuit that comes to rest, or one still being built
+    now: f64,        // one over the last pivots: of the trial, the committed sample and the two before. NaN = not comparable
+    was: [f64; 3],
+    falls: Vec<Vec<f64>>, // how far every node fell, up to one for each direction
+    last: usize,     // which of them came last
+    fell: bool,      // the trial has a fall in it, and here is how far
+    fall: Vec<f64>,
+    try_fall: Option<usize>, // start searching from there
+    bend: Vec<f64>, // how far each node was from going straight on in the committed sample
+}
+const SOON: f64 = 8.0; // samples: a circuit that cannot be solved has turned if a turn was this close
+const BEND: f64 = 1e-4;
+const LEAP_PASSES: usize = 15; // the guess is good or useless
+
+impl Turn {
+    /// When the next turn is due, in samples after the committed one. Infinite if none is in sight.
+    fn due(&self) -> f64 {
+        // Squares of the pivots, as shares of the latest: a parabola through three of them. A wrong alarm would throw the circuit into
+        // the other state, which often exists too. A turn comes on over several samples, so they must have fallen twice in a row.
+        let [y1, y2] = [1, 2].map(|i| (self.was[0] / self.was[i]).powi(2));
+        if !(y1 > 1.0 && y2 > y1) {
+            return f64::INFINITY;
+        }
+        let line = 1.0 / (y1 - 1.0);
+        let (a, b) = (1.5 - 2.0 * y1 + 0.5 * y2, 0.5 - y1 + 0.5 * y2);
+        // the first zero of 1 + a t + b t^2 for t > 0; not a number = none
+        let t = 2.0 / ((a * a - 4.0 * b).sqrt() - a);
+        if t > 0.0 && line < 4.0 { t } else { line }
+    }
+    fn is_due(&self) -> bool {
+        !self.falls.is_empty() && self.due() <= 1.0 && self.falls.iter().any(|f| self.bends(f))
+    }
+    /// Where a circuit is about to tip over, the voltages bend towards the side they will fall to.
+    fn bends(&self, fall: &[f64]) -> bool {
+        let (mut along, mut full) = (0.0, 0.0);
+        for (b, f) in self.bend.iter().zip(fall) {
+            along += b * f;
+            full += f * f;
+        }
+        along > BEND * full
+    }
+    fn commit(&mut self) {
+        if !self.fell {
+            self.was = [self.now, self.was[0], self.was[1]];
+            return;
+        }
+        self.was = [f64::NAN; 3];
+        let same = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>() > 0.0;
+        self.last = match self.falls.iter().position(|f| same(f, &self.fall)) {
+            Some(i) => i,
+            None if self.falls.len() < 2 => {
+                self.falls.push(self.fall.clone());
+                self.falls.len() - 1
+            }
+            None => 1 - self.last,
+        };
+        self.falls[self.last].copy_from_slice(&self.fall);
+        self.fell = false;
+    }
+    fn forget(&mut self) {
+        (self.now, self.was, self.fell) = (f64::NAN, [f64::NAN; 3], false);
+        self.falls.clear();
+        self.bend.clear();
+    }
 }
 
 impl Circuit {
@@ -536,7 +614,7 @@ impl Circuit {
         let (xs, ks): (Vec<f64>, Vec<f64>) = (vec![0.0; spec.inputs.len()], spec.knobs.iter().map(|k| k.default).collect());
         let mut c = Circuit {
             names, refs, devs, vcos, n_cap, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
-            h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
+            turn: Turn::default(), restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
             lim: vec![0.0; n_lim], args: vec![0.0; n_lim], exps: vec![0.0; n_lim], reach, range, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, tol: TOL, ok: true, failed: 0, passes: 0,
         };
         c.slots();
@@ -600,6 +678,7 @@ impl Circuit {
     fn settle(&mut self, inputs: &[f64]) -> Result<(), String> {
         let knobs = self.defaults.clone();
         self.key = (0.0, true); // a trimmer may have moved
+        (self.turn.sign, self.restless) = (0.0, false);
         for s in [&mut self.s, &mut self.t] {
             s.v.fill(0.0);
             s.ic.fill(0.0);
@@ -627,6 +706,7 @@ impl Circuit {
                 if power == 1.0 {
                     turned_back += 1;
                     if turned_back > 20 && (ran > 1.5 || tries > 600) {
+                        self.restless = true;
                         break;
                     }
                     self.h *= 0.2;
@@ -683,6 +763,17 @@ impl Circuit {
         self.jac = vec![0.0; lu.used + 1];
         self.lu = Some(lu);
         self.slots();
+        // With the power off nothing amplifies, so nothing can run away: that is the sign of a sound answer.
+        self.power = 0.0;
+        for s in [&mut self.s, &mut self.t] {
+            s.v.fill(0.0);
+            s.ic.fill(0.0);
+        }
+        self.old_v.fill(0.0);
+        self.advance(&inputs, &knobs);
+        // A filter that whistles can pass through the wrong sign and be right. Only a circuit that runs by itself is watched.
+        self.turn.sign = if self.restless && self.turn.now.is_finite() { self.turn.now.signum() } else { 0.0 };
+        self.power = 1.0;
         self.reset();
         (self.failed, self.passes) = (0, 0);
         Ok(())
@@ -693,6 +784,9 @@ impl Circuit {
         // always from the same starting guess, so that trying a sample again gives exactly the same answer
         for ((t, s), o) in self.t.v.iter_mut().zip(&self.s.v).zip(&self.old_v) {
             *t = if self.euler { *s } else { 2.0 * s - o }; // carry on in the same direction
+        }
+        if let Some(i) = self.turn.try_fall {
+            self.t.v.iter_mut().zip(&self.turn.falls[i]).for_each(|(t, d)| *t += d);
         }
         let v = &mut self.t.v;
         (v[0], v[1], v[2]) = (0.0, self.power * RAIL, -self.power * RAIL);
@@ -721,7 +815,8 @@ impl Circuit {
         self.ok = false;
         self.moved.fill(0.0);
         self.room.copy_from_slice(&self.reach);
-        for _ in 0..if self.lu.is_none() { 4 * MOST_PASSES } else { MOST_PASSES } {
+        self.turn.now = f64::NAN;
+        for _ in 0..if self.lu.is_none() { 4 * MOST_PASSES } else if self.turn.try_fall.is_some() { LEAP_PASSES } else { MOST_PASSES } {
             self.passes += 1;
             let limited = self.curved(knobs);
             let n = self.unknown.len();
@@ -747,7 +842,10 @@ impl Circuit {
                 *v += self.moved[i];
             }
             if big < self.tol && !limited {
-                self.ok = true;
+                if let (Some(lu), false) = (&self.lu, self.by_dense) {
+                    self.turn.now = lu.per_last();
+                }
+                self.ok = !(self.turn.now * self.turn.sign < 0.0);
                 break;
             }
         }
@@ -786,10 +884,82 @@ impl Circuit {
     /// One sample. A jump too big to solve in one go is cut into slices of time, with inputs and knobs sliding across, as SPICE
     /// does; those slices use backward Euler, which cannot ring.
     fn sample(&mut self, inputs: &[f64], knobs: &[f64]) {
-        self.advance(inputs, knobs);
-        if !self.ok {
-            self.sample_in_slices(inputs, knobs);
+        if !self.turn_round(inputs, knobs, 1.0) {
+            self.advance(inputs, knobs);
+            if !self.ok {
+                self.sample_by_hand(inputs, knobs);
+            }
         }
+    }
+    /// A sample that cannot be solved in one go.
+    fn sample_by_hand(&mut self, inputs: &[f64], knobs: &[f64]) {
+        if self.turn_round(inputs, knobs, SOON) {
+            return;
+        }
+        self.sample_in_slices(inputs, knobs);
+        self.turn.now = f64::NAN;
+        if self.ok && self.turn.sign != 0.0 && self.turn.due() < 2.0 {
+            self.fell(self.turn.due().min(1.0));
+        }
+    }
+    fn fell(&mut self, at: f64) {
+        let turn = &mut self.turn;
+        turn.fall.clear();
+        turn.fall.extend(self.t.v.iter().zip(self.s.v.iter().zip(&self.old_v)).map(|(t, (s, o))| t - (s + at * (s - o))));
+        turn.fell = turn.fall.iter().any(|d| d.abs() > 0.1) && turn.bends(&turn.fall);
+    }
+    /// A sample with a turn in it, if one is due within `soon` samples: straight on to that moment, then the rest of the sample from the other side.
+    fn turn_round(&mut self, inputs: &[f64], knobs: &[f64], soon: f64) -> bool {
+        let at = self.turn.due();
+        if at > soon || !self.turn.falls.iter().any(|f| self.turn.bends(f)) {
+            return false;
+        }
+        self.ok = false;
+        let (at, whole) = (if at < 1.5 { at.min(1.0) } else { 0.5 }, self.h); // no telling: the middle is the best guess
+        self.hold.v.copy_from_slice(&self.s.v);
+        self.euler = true;
+        let n = self.turn.falls.len();
+        // The fall itself takes a moment, since small capacitors have to follow. Near the end of the sample it gets more time than is left,
+        // and starts from as much further along: before a turn an oscillator moves one way, after it back.
+        'found: for least in [0.1, 0.4, 1.0] {
+            if least > 0.1 && least <= 1.0 - at {
+                continue; // tried already
+            }
+            let rest = f64::max(1.0 - at, least);
+            let from = at + (rest - (1.0 - at));
+            for ((s, was), o) in self.s.v.iter_mut().zip(&self.hold.v).zip(&self.old_v) {
+                *s = was + from * (was - o);
+            }
+            for ((n, was), x) in self.inputs.iter().zip(&self.x_was).zip(inputs) {
+                self.s.v[*n] = was + at * (x - was);
+            }
+            self.h = whole * rest;
+            for i in 1..=n {
+                let i = (self.turn.last + i) % n; // mostly they take turns
+                if !self.turn.bends(&self.turn.falls[i]) {
+                    continue;
+                }
+                self.turn.try_fall = Some(i);
+                self.advance(inputs, knobs);
+                let (mut along, mut full) = (0.0, 0.0);
+                for ((t, s), d) in self.t.v.iter().zip(&self.s.v).zip(&self.turn.falls[i]) {
+                    along += (t - s) * d;
+                    full += d * d;
+                }
+                self.ok &= along > 0.5 * full; // else it only slid back to where it came from
+                if self.ok {
+                    break 'found;
+                }
+            }
+        }
+        self.turn.try_fall = None;
+        self.s.v.copy_from_slice(&self.hold.v);
+        self.h = whole;
+        self.euler = false;
+        if self.ok {
+            self.fell(at);
+        }
+        self.ok
     }
     fn sample_in_slices(&mut self, inputs: &[f64], knobs: &[f64]) {
         let whole = self.h;
@@ -836,11 +1006,13 @@ impl Circuit {
     /// The voltage changes that would cancel `f` if every part were a straight line.
     fn newton_step(&mut self, knobs: &[f64]) -> bool {
         let n = self.unknown.len();
+        self.by_dense = false;
         if let Some(lu) = &mut self.lu {
             if lu.solve(&mut self.jac, &mut self.f[..n], &mut self.dx) {
                 return true;
             }
             // a pivot vanished: do this one the slow way, from the unreduced equations
+            self.by_dense = true;
             std::mem::swap(&mut self.raw, &mut self.base);
             self.curved(knobs);
             std::mem::swap(&mut self.raw, &mut self.base);
@@ -1269,6 +1441,7 @@ impl Block for Circuit {
         self.t.v.copy_from_slice(&self.start.v);
         self.t.ic.copy_from_slice(&self.start.ic);
         self.old_v.copy_from_slice(&self.start.v);
+        self.turn.forget();
         self.x_was.fill(0.0);
         self.k_was.copy_from_slice(&self.defaults);
         self.ok = true;
@@ -1277,6 +1450,7 @@ impl Block for Circuit {
         self.x_now.copy_from_slice(inputs);
         self.k_now.copy_from_slice(knobs);
         self.chips(self.h);
+        self.turn.fell = false;
         self.sample(inputs, knobs);
         self.remember();
         for (o, n) in outputs.iter_mut().zip(&self.outputs) {
@@ -1284,7 +1458,13 @@ impl Block for Circuit {
         }
     }
     fn commit(&mut self) {
-        self.old_v.copy_from_slice(&self.s.v);
+        if self.turn.sign != 0.0 {
+            self.turn.bend.clear();
+            self.turn.bend.extend(self.t.v.iter().zip(self.s.v.iter().zip(&self.old_v)).map(|(t, (s, o))| t - 2.0 * s + o));
+        }
+        // nothing carries on in the direction of a fall
+        self.old_v.copy_from_slice(if self.turn.fell { &self.t.v } else { &self.s.v });
+        self.turn.commit();
         self.s.v.copy_from_slice(&self.t.v);
         self.s.ic.copy_from_slice(&self.t.ic);
         self.failed += !self.ok as u64;
@@ -1314,6 +1494,7 @@ impl Block for Circuit {
             *x = self.start.v[i] + (v[i] - rest[i]);
         }
         self.old_v.copy_from_slice(&self.s.v);
+        self.turn.forget();
         self.s.ic.copy_from_slice(ic);
         true
     }

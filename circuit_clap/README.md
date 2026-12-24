@@ -61,7 +61,7 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   | Wavefolder, part by part | 11 % | 21 % | 38 % | 35 % |
   | Monotropa, part by part | 7 % | 12 % | 22 % | 27 % |
   | MS-20 filter, part by part | 9 % | 16 % | 29 % | 23 % |
-  | Bass++ drum, part by part | 33 % | 42 % | 56 % | 161 % |
+  | Bass++ drum, part by part | 12 % | 22 % | 37 % | 21 % |
   | TB-303 with sequencer | 15 % (24) | 27 % (46) | 49 % (82) | 30 % (54) |
   | TB-303, the whole sound board | 17 % (27) | 30 % (49) | 52 % (86) | 44 % (69) |
 
@@ -72,8 +72,8 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
 - Steiner-Parker with its original R18 (3.9k, offered as a hint): the last part of the resonance knob whistles at 12-28 kHz and costs several whole cores,
   so the host drops the sound. That is why R18 is 27k here.
 - MS-20 filter near its original R17 (offered as a hint): wide open it whistles above 25 kHz and costs up to three cores. R17 is 15k here.
-- Bass++ drum: the higher its oscillator is tuned, the more it costs. In Draft it needs about 80 % of a core at pitch 0.1 and more than a whole core from 0.2, where the host drops sound.
-  One voice only. The keys move its pitch in even steps of Hz, so it does not play in tune, like the original.
+- Bass++ drum: with fast notes one voice takes about 40 % of a core in Draft and 75 % in Normal up to pitch 0.6. At the very top of the pitch knob it takes more than a whole core and
+  the host drops sound. Eight voices had single blocks above 100 %. The keys move its pitch in even steps of Hz, so it does not play in tune, like the original.
 - The TB-303 board opens in Draft. Played live, the accent switches on above velocity 0.78 (about 99 of 127): knob `accent_at` on the
   control board.
 - A key without a pattern is silent. With swing, a pattern with an odd number of steps does not keep the beat.
