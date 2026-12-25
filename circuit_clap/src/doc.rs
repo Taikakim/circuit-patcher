@@ -74,7 +74,7 @@ pub enum Target {
 
 /// The groups of the preset menu, by column.
 pub const GROUPS: [&[&str]; 3] = [&["Patches", "TB-303", "Distortion"], &["Oscillators", "Folders, drum, envelope"], &["Filters"]];
-const FACTORY: [(&str, &str); 32] = [
+const FACTORY: [(&str, &str); 33] = [
     ("Patches", include_str!("../patches/polivoks_feedback.json")),
     ("Patches", include_str!("../patches/polivoks_acid.json")),
     ("Patches", include_str!("../patches/cross_modulation.json")),
@@ -90,6 +90,7 @@ const FACTORY: [(&str, &str); 32] = [
     ("Filters", include_str!("../patches/yamaha_cs.json")),
     ("Filters", include_str!("../patches/vactrol_vcf.json")),
     ("Filters", include_str!("../patches/steiner.json")),
+    ("Folders, drum, envelope", include_str!("../patches/folder259.json")),
     ("Folders, drum, envelope", include_str!("../patches/wavefolder.json")),
     ("Folders, drum, envelope", include_str!("../patches/monotropa.json")),
     ("Filters", include_str!("../patches/ms20.json")),

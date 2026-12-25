@@ -379,7 +379,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -826,6 +826,21 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("R41", 0.5, size("metalizer", ("R41", 0.5), &[], 5.0, "out") / size("metalizer", none, &[], 5.0, "out"), 0.45, 0.55),
         ("R4", 0.5, size("metalizer", ("R4", 0.5), &[], 1.0, "o1") / size("metalizer", none, &[], 1.0, "o1"), 0.48, 0.55),
     ]);
+    // the West Coast folder: where its first fold starts, in volts at the jack, and how strong it gets
+    let fold = |p: (&str, f64)| {
+        let y = run("folder259", p, &[("fold", 1.0)], &|id: &str, t| if id == "in" { 50.0 * t } else { 0.0 }, "v1", 0.1);
+        (y.iter().position(|v| v.abs() > 0.02).unwrap_or(0) as f64 / SR * 50.0, y.iter().fold(0.0f64, |m, v| m.max(v.abs())))
+    };
+    let pushed = |p: (&str, f64)| { let at = |v: f64| *run("folder259", p, &[], &|id: &str, _| if id == "sym_cv" { v } else { 0.0 }, "x", 0.02).last().unwrap(); at(1.0) - at(0.0) };
+    let bright = |p: (&str, f64)| tone(&run("folder259", p, &[("fold", 1.0)], &sine(5000.0, 0.1), "out", 0.03)).1;
+    let f1 = fold(none).0;
+    test("folder259", &[
+        ("R1_1", 2.0, fold(("R1_1", 2.0)).0 / f1, 1.9, 2.1),
+        ("R1_1", 100.0, fold(("R1_1", 100.0)).1, 0.0, 0.01),
+        ("C1", 0.1, bright(("C1", 0.1)) / bright(none), 3.4, 3.9),
+        ("RS", 0.5, pushed(("RS", 0.5)) / pushed(none), 1.98, 2.02),
+        ("RF0", 0.5, size("folder259", ("RF0", 0.5), &[], 1.0, "x") / size("folder259", none, &[], 1.0, "x"), 0.49, 0.51),
+    ]);
     // Hz, highest and lowest of a node of the Prism oscillator at so many volts
     let prism = |p: (&str, f64), volts: f64, node: &str| {
         let y = run("prism", p, &[], &|id: &str, _| if id == "voct" { volts } else { 0.0 }, node, 0.3);
@@ -1128,6 +1143,7 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Pro-One", "26_proone", [("Cutoff control", "IC2b"), ("Resonance and output", "R240"), ("Stages 1 and 2", "RN2")]),
         ("Digisound 80 filter", "27_digisound", [("Resonance", "R32"), ("Input and output", "RV8"), ("Cutoff control", "R15")]),
         ("Metalizer", "28_metalizer", [("Folds 1 and 2", "Q8"), ("Folds 3 and 4", "RL"), ("How loud it goes in", "R43")]),
+        ("West", "42_west", [("Five folds", "R3_3"), ("Into the folder", "SYM"), ("Five folds", "C1")]),
         ("Prism", "38_prism", [("Pitch", "R17"), ("Volts into current", "Q2"), ("Triangle", "C1")]),
         ("Prism", "39_prism", [("Outputs", "IC1B"), ("Triangle", "IC2A"), ("Pitch", "FREQ")]),
         ("Triangle", "30_sine", [("Corners", "R3"), ("Second output", "IC1d"), ("Corners", "RV2")]),

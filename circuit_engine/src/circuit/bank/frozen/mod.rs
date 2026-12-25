@@ -17,6 +17,7 @@ mod polivoks_parts;
 mod precision_adsr;
 mod proone;
 mod tb303;
+mod folder259;
 mod prism;
 mod trisine;
 mod steiner;
@@ -48,7 +49,7 @@ macro_rules! table {
         }
     };
 }
-table!(prism trisine digisound_vcf metalizer precision_adsr proone arp4072 basspp digisound80 filtdist flt303 fuzz4 monotropa moogladder ms20 opdist polivoks_parts steiner tb303 vactrol_vcf wavefolder yamaha_cs);
+table!(folder259 prism trisine digisound_vcf metalizer precision_adsr proone arp4072 basspp digisound80 filtdist flt303 fuzz4 monotropa moogladder ms20 opdist polivoks_parts steiner tb303 vactrol_vcf wavefolder yamaha_cs);
 
 /// A list of `L`s inside a bank.
 #[derive(Clone, Copy)]
