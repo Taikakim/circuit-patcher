@@ -175,10 +175,10 @@ impl Tape {
         let kind = kind(name)?;
         let now = sets()[3].clone();
         let cells = (kind.heads[2] * 1e3 / CELL) as usize + 4 * LATELY;
-        // slope of the curve at the reference flux (peak 1.414)
-        let want = std::f64::consts::SQRT_2;
+        // slope of the curve at the reference flux, whose peak is 1 here, as in the fit
+        let want = 1.0;
         let i = now.curve.iter().position(|r| r.iter().sum::<f32>() as f64 > want).unwrap_or(CURVE);
-        let field = HIGHEST * (i as f64 / CURVE as f64).powi(2) / (want * kind.amps);
+        let field = HIGHEST * (i as f64 / CURVE as f64).powi(2) / (std::f64::consts::SQRT_2 * kind.amps);
         Some(Tape { now, bias: 0.0, kept: vec![[0.0; 2 * LATELY]; LAYERS], flux: vec![0.0; cells.next_power_of_two()], field, seed, kind })
     }
     fn set_bias(&mut self, db: f64) {
@@ -277,7 +277,7 @@ impl Tape {
             at = to;
         }
         let mut next = [end, now, sum, 0.0, 0.0, 0.0, 0.0];
-        let volts = self.kind.volts / (std::f64::consts::TAU * 1e3);
+        let volts = std::f64::consts::SQRT_2 * self.kind.volts / (std::f64::consts::TAU * 1e3);
         for i in 0..3 {
             // a finished cell's flux belongs to the place `SIDE` cells before it
             let place = end - 0.5 - self.kind.heads[i] * 1e3 / CELL + SIDE as f64;
@@ -286,5 +286,112 @@ impl Tape {
             src[1 + i] = volts * (flux - s[3 + i]) / h / INSIDE;
         }
         (src, next)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::{SQRT_2, TAU};
+
+    /// A sine of `amps` rms through the tape, at `speed` cm/s: what head 1 gives, in volts, once it has arrived.
+    fn play(hz: f64, amps: f64, [speed, unsteady, bias]: [f64; 3], sr: f64, seconds: f64) -> Vec<f64> {
+        let mut t = Tape::new("3 heads", 1).unwrap();
+        let mut v = [0.0; 16];
+        (v[5], v[6], v[7]) = (speed, unsteady, bias);
+        let mut s = t.run(&v, [0.0; STATE], 0.0, 1.0).1;
+        let start = ((2.3 / speed + 0.02) * sr) as usize;
+        let n = (seconds * sr) as usize;
+        (0..start + n).map(|i| {
+            v[0] = SQRT_2 * amps * INSIDE * (TAU * hz * i as f64 / sr).sin();
+            let (src, next) = t.run(&v, s, 1.0 / sr, 1.0);
+            s = next;
+            src[1] * INSIDE
+        }).skip(start).collect()
+    }
+    /// rms of one frequency. The window forgives a length that does not fit.
+    fn tone(x: &[f64], hz: f64, sr: f64) -> f64 {
+        let (mut re, mut im, mut all, x_len) = (0.0, 0.0, 0.0, x.len() as f64);
+        for (i, x) in x.iter().enumerate() {
+            let w = 1.0 - (TAU * (i as f64 + 0.5) / x_len).cos();
+            let a = TAU * hz * i as f64 / sr;
+            (re, im, all) = (re + w * x * a.cos(), im + w * x * a.sin(), all + w);
+        }
+        SQRT_2 * (re * re + im * im).sqrt() / all
+    }
+    const REF: f64 = 77e-6;
+    fn db(x: f64) -> f64 {
+        20.0 * x.log10()
+    }
+
+    /// Against the particle model in Python (`tape_fit.py` in the lab repo), which was fitted to a tape's data sheet.
+    #[test]
+    fn like_the_model_it_was_worked_out_from() {
+        let sr = 192e3;
+        // speed, bias, then dB over 1 kHz at 500 Hz, 2, 4 and 8 kHz
+        for (speed, bias, want) in [
+            (11.0, -3.0, [-4.81, 3.68, 5.38, 4.08]),
+            (11.0, 0.0, [-4.41, 2.99, 3.76, 1.55]),
+            (11.0, 3.0, [-4.09, 2.47, 2.47, -0.89]),
+            (20.0, 0.0, [-5.11, 4.26, 6.99, 7.4]),
+            (34.0, -3.0, [-5.62, 5.23, 9.7, 12.76]),
+            (34.0, 0.0, [-5.48, 4.95, 8.92, 11.19]),
+            (34.0, 3.0, [-5.36, 4.73, 8.31, 9.96]),
+        ] {
+            let l = |hz: f64| db(tone(&play(hz, 0.1 * REF, [speed, 0.0, bias], sr, 0.1), hz, sr));
+            let one = l(1e3);
+            let got = [500.0, 2e3, 4e3, 8e3].map(|f| l(f) - one);
+            println!("{speed} cm/s, bias {bias}: {got:.2?}, 1 kHz {:.2} dB", one + 20.0 - db(5.3e-3));
+            assert!(got.iter().zip(want).all(|(g, w)| (g - w).abs() < 0.8), "{got:?} {want:?}");
+        }
+        // third harmonic in percent of the flux at the reference level and 6 dB over it
+        for (bias, want) in [(-3.0, [0.284, 1.416]), (0.0, [0.12, 0.583]), (3.0, [0.075, 0.359])] {
+            let got = [1.0, 2.0].map(|level| {
+                let x = play(200.0, level * REF, [34.0, 0.0, bias], sr, 0.1);
+                100.0 / 3.0 * tone(&x, 600.0, sr) / tone(&x, 200.0, sr)
+            });
+            println!("bias {bias}: 3rd harmonic {got:.3?} %");
+            assert!(got.iter().zip(want).all(|(g, w)| (0.75..1.35).contains(&(g / w))), "{got:?} {want:?}");
+        }
+    }
+
+    #[test]
+    fn heads_hiss_and_steadiness() {
+        let sr = 192e3;
+        let run = |hz: f64, amps: f64, unsteady: f64, stop: f64, seconds: f64| {
+            let mut t = Tape::new("3 heads", 1).unwrap();
+            let mut v = [0.0; 16];
+            (v[5], v[6]) = (20.0, unsteady);
+            let mut s = t.run(&v, [0.0; STATE], 0.0, 1.0).1;
+            (0..(seconds * sr) as usize).map(|i| {
+                let at = i as f64 / sr;
+                v[0] = if at < stop { SQRT_2 * amps * INSIDE * (TAU * hz * at).sin() } else { 0.0 };
+                let (src, next) = t.run(&v, s, 1.0 / sr, 1.0);
+                s = next;
+                [1, 2, 3].map(|p| src[p] * INSIDE)
+            }).collect::<Vec<_>>()
+        };
+        // a short burst arrives at 22, 51.3 and 83 mm
+        let x = run(1e3, REF, 0.0, 2e-3, 0.45);
+        for (head, mm) in [22.0, 51.33, 83.03].iter().enumerate() {
+            let first = x.iter().position(|v| v[head].abs() > 2e-3).unwrap() as f64 / sr;
+            println!("head {}: {:.1} ms", head + 1, 1e3 * first);
+            assert!((first - mm / 200.0).abs() < 1e-3);
+        }
+        // hiss up to 20 kHz, by a few narrow bands
+        let x: Vec<f64> = run(0.0, 0.0, 0.0, 0.0, 1.11).iter().skip(21120).map(|v| v[0]).collect();
+        let band = |hz: f64| (0..20).map(|i| tone(&x, hz + 7.0 * i as f64, sr).powi(2)).sum::<f64>() / 20.0 / 1.5; // per hertz: the window is 1.5 wide
+        let power: f64 = (0..20).map(|i| band(500.0 + 1e3 * i as f64) * 1e3).sum();
+        println!("hiss {:.1} dB under the reference", db(5.3e-3 / power.sqrt()));
+        // how far the time between zeros wanders, in percent
+        let wander = |unsteady: f64| {
+            let x: Vec<f64> = run(3e3, REF, unsteady, 9.0, 3.0).iter().skip(25000).map(|v| v[0]).collect();
+            let zeros: Vec<f64> = x.windows(2).enumerate().filter(|(_, w)| w[0] < 0.0 && w[1] >= 0.0).map(|(i, w)| i as f64 - w[0] / (w[1] - w[0])).collect();
+            let hz: Vec<f64> = zeros.windows(31).step_by(30).map(|z| 30.0 * sr / (z[30] - z[0]) / 3e3 - 1.0).collect();
+            100.0 * (hz.iter().map(|x| x * x).sum::<f64>() / hz.len() as f64).sqrt()
+        };
+        let (still, off) = (wander(0.0), wander(1.0));
+        println!("pitch wanders {still:.3} % rms still, {off:.3} % at 1");
+        assert!(still < 0.05 && (0.2..1.2).contains(&off));
     }
 }
