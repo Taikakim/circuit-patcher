@@ -13,7 +13,9 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
 - `doc.rs`: what is stored (patch, macro targets, quality). User patches: `~/.local/share/circuit-patcher/patches/*.json`.
 - `player.rs`: the audio side. No locks, no allocation.
 - `canvas.rs`: the drawn patch. Drag titles, drag cables from jack to jack, pull a plug out of an input to move or drop it;
-  each cable has a small amount knob. Knobs: drag up/down, Shift = fine, double-click = default, right-click = macro.
+  each cable has a small amount knob. Knobs: drag up/down, Shift = fine, double-click = default, right-click = macro,
+  Ctrl-click = type the value (`value.rs`; also on cable amounts, the sliders of the list, tolerances and volume; "1.2k", "3 ms" and "0,5" are understood,
+  Enter or a click elsewhere takes it, Escape does not).
 - `schematic.rs`: "open" on a block shows its schematic with live voltages, currents and a waveform, and lets you change parts
   (stored in the patch as `bom`, undoable). Drawn so far: `flt303` (TB-303 filter), `tb303` (the whole TB-303 sound board, four
   pages), `digisound80` (Digisound-80 oscillator with its AS3340 chip, three pages; factory patch "Digisound oscillator, part by part"), `moogladder` (Moog ladder), `yamaha_cs` (Yamaha CS filter; the inside of its chip is partly guessed), `vactrol_vcf` (light-controlled filter; three pages each), `steiner` (Steiner-Parker filter, three pages), `ms20` (late MS-20 filter with an LM13700, three pages), `basspp` (Bass++ drum voice, four pages), `fuzz4`, `filtdist` (two pages each) and `opdist` (one page; distortion pedals), `wavefolder` and `monotropa` (feedback equalizer; two pages each), `proone` (Pro-One filter, four pages) and `digisound_vcf` (Digisound 80 filter, five pages; both with a 3320 chip), `metalizer` (folder), `precision_adsr` (envelope; three pages each), `trisine` (triangle to sine, two pages), `arp4072` (ARP 2600 low-pass filter, three pages) and `polivoks_parts` (three pages, the insides of its two op-amps among them; factory patch "Polivoks filter, part by part"). A drawing is a data file (`drawings/<kind>.json`, a list of pages; the same name on two pages is a connection); a test checks
@@ -52,6 +54,7 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   | preset | Draft | Normal | High | Draft, 8 voices, two cores |
   |---|---|---|---|---|
   | Polivoks acid | 5 % | 9 % | 17 % | 20 % |
+  | Shared-current filter (all three) | 9 % | 11 % | 14 % | 36 % |
   | Cross modulation | 5 % | 10 % | 19 % | 22 % |
   | Polivoks feedback | 14 % | 24 % | 44 % | 60 % |
   | TB-303 filter, part by part | 6 % (12) | 11 % (22) | 21 % (43) | 21 % (28) |

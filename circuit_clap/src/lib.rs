@@ -2,6 +2,7 @@
 //! Circuit Patcher: a CLAP synth whose patch (blocks and cables) is freely editable while it plays.
 //! `doc` = what is stored, `player` = the audio side, `editor` = the window, circuit_engine = the sound.
 pub mod doc;
+mod value;
 mod editor;
 pub mod player;
 

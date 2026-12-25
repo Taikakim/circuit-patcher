@@ -9,7 +9,7 @@ mod sequencer;
 
 use crate::doc::{Quality, self, Doc, Target, MACROS};
 use crate::player::{Parcel, Rig};
-use crate::{PatcherParams, Shared};
+use crate::{value, PatcherParams, Shared};
 use circuit_engine::{block::Knob, blocks};
 use nih_plug::prelude::*;
 use nih_plug_egui::egui::{self, Color32, RichText, Ui};
@@ -150,7 +150,10 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
         ui.checkbox(&mut d.render_high, if last > 0 { format!("Render high (last {last}x)") } else { "Render high".into() })
             .on_hover_text("Switch to High while the host renders to a file. Afterwards this shows the oversampling the last render really used; if it shows nothing, the host did not say it was rendering.");
         ui.label("Vol");
-        ui.add(nih_plug_egui::widgets::ParamSlider::for_param(&p.volume, setter).with_width(50.0));
+        let bar = ui.add(nih_plug_egui::widgets::ParamSlider::for_param(&p.volume, setter).with_width(50.0));
+        if let Some(v) = value::over(ui, &bar, &format!("{:.1}", p.volume.value())) {
+            turn(setter, &p.volume, (v as f32).clamp(-60.0, 24.0));
+        }
         let load = 100.0 * f32::from_bits(shared.load.load(Relaxed));
         let text = RichText::new(format!("CPU {load:.0} %"));
         ui.label(if load > 90.0 { text.color(WARN) } else { text.weak() })
@@ -267,7 +270,10 @@ fn voices_menu(ui: &mut Ui, play: &mut doc::Play) {
             let s = &mut play.spread;
             for (v, most, unit, label) in [(&mut s.resistors, 10.0, " %", "resistors"), (&mut s.capacitors, 20.0, " %", "capacitors"),
                                            (&mut s.transistors, 50.0, " %", "transistors, diodes"), (&mut s.tuning, 50.0, " cents", "tuning")] {
-                ui.add(egui::Slider::new(v, 0.0..=most).suffix(unit).max_decimals(1).text(label));
+                let bar = ui.add(egui::Slider::new(v, 0.0..=most).suffix(unit).max_decimals(1).text(label));
+                if let Some(new) = value::over(ui, &bar, &format!("{v:.1}")) {
+                    *v = new.clamp(0.0, most);
+                }
             }
             if ui.button("Other parts from the same bins").clicked() {
                 s.seed = s.seed.wrapping_add(1);
@@ -385,7 +391,10 @@ fn row(ui: &mut Ui, d: &mut Doc, t: &Target, label: &str, p: &PatcherParams, set
             .clamping(egui::SliderClamping::Edits)
             .custom_formatter(|v, _| number(v))
             .text(label);
-        if ui.add(slider).changed() {
+        let bar = ui.add(slider);
+        let new = value::over(ui, &bar, &number(v)).map(|v| k.from_unit(k.to_unit(v)));
+        if bar.changed() || new.is_some() {
+            v = new.unwrap_or(v);
             match on {
                 Some(m) => turn(setter, &p.macros[m].pos, k.to_unit(v) as f32),
                 None => d.set(t, v),

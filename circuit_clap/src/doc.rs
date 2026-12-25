@@ -71,10 +71,13 @@ pub enum Target {
     Cable { from: String, to: String },
 }
 
-const FACTORY: [&str; 28] = [
+const FACTORY: [&str; 31] = [
     include_str!("../patches/polivoks_feedback.json"),
     include_str!("../patches/polivoks_acid.json"),
     include_str!("../patches/cross_modulation.json"),
+    include_str!("../patches/shared_duck.json"),
+    include_str!("../patches/shared_growl.json"),
+    include_str!("../patches/shared_broken.json"),
     include_str!("../patches/polivoks_parts.json"),
     include_str!("../patches/digisound_vco.json"),
     include_str!("../patches/trisine.json"),
@@ -204,7 +207,7 @@ pub fn panel_size(s: &BlockSpec) -> [f32; 2] {
 
 /// Cable amounts are knobs too.
 pub fn cable_range() -> Knob {
-    Knob { id: "amount".into(), min: -1.0, max: 1.0, default: 1.0, log: false, switch: false }
+    Knob { id: "amount".into(), min: -1.0, max: 1.0, default: 1.0, log: false, switch: false, about: String::new() }
 }
 
 impl Doc {
