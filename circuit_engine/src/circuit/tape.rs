@@ -14,9 +14,9 @@ use super::bbd::chance;
 use super::chip::{Out, STATE};
 use std::sync::OnceLock;
 
-/// Pins: record head, playback heads 1 to 3, ground, then three that a real one does not have: speed in cm/s, unsteadiness in percent and bias
-/// in dB over what is right for this tape, as volts.
-pub(super) const PINS: usize = 8;
+/// Pins: record head, playback heads 1 to 3, ground, then four that a real one does not have: speed in cm/s, unsteadiness in percent, bias in dB
+/// over what is right for this tape, and how many micrometres wear and dirt keep the tape away from the playback heads, as volts.
+pub(super) const PINS: usize = 9;
 /// Ohms of a head's winding.
 pub(super) const INSIDE: f64 = 300.0;
 
@@ -37,6 +37,8 @@ const OXIDE: f64 = 15.0;
 const FULL: f64 = 2320.0 / 320.0; // flux of the fully magnetised tape, over the reference flux of 320 nWb/m
 /// The biases worked out beforehand, dB; between them it is a mix.
 const BIASES: [f64; 7] = [-9.0, -6.0, -3.0, 0.0, 3.0, 6.0, 9.0];
+/// Worn heads worked out beforehand, micrometres further from the tape.
+const WORN: [f64; 5] = [0.0, 1.0, 2.0, 4.0, 8.0];
 const CURVE: usize = 1024;
 const HIGHEST: f64 = 250.0; // kA/m, end of the curves
 
@@ -63,7 +65,7 @@ fn kind(name: &str) -> Option<Kind> {
 #[derive(Clone)]
 struct Set {
     curve: Vec<[f32; LAYERS]>,
-    weight: Vec<[f32; TAPS]>,
+    weight: Vec<[f32; TAPS]>, // for each of `WORN`, all layers
 }
 /// Share of the particles whose neighbours' field is below `u`: a bell somewhat boxier than the usual one.
 struct Below(Vec<f64>);
@@ -100,7 +102,7 @@ impl Set {
             if lo < hi { 2.0 * below.at(c * q / b) - 1.0 } else { below.at(hi) + below.at(lo) - 1.0 }
         };
         let field = |y: f64| 2.0 / std::f64::consts::PI * (RECORD_GAP / (2.0 * y)).atan(); // over that in the gap
-        let mut set = Set { curve: vec![[0.0; LAYERS]; CURVE + 1], weight: vec![[0.0; TAPS]; LAYERS] };
+        let mut set = Set { curve: vec![[0.0; LAYERS]; CURVE + 1], weight: vec![[0.0; TAPS]; LAYERS * WORN.len()] };
         for l in 0..LAYERS {
             let depths: Vec<(f64, f64)> = pieces(6, OXIDE * EDGES[l], OXIDE * EDGES[l + 1]).collect();
             let share = EDGES[l + 1] - EDGES[l];
@@ -129,24 +131,30 @@ impl Set {
                     re += a * (k * x).cos();
                     im += a * (k * x).sin();
                 }
-                for (j, w) in set.weight[l].iter_mut().enumerate() {
+                for j in 0..TAPS {
                     let x = (j as f64 - SIDE as f64) * CELL;
-                    *w += ((re * (k * x).cos() + im * (k * x).sin()) / WAVES as f64) as f32;
+                    let w = (re * (k * x).cos() + im * (k * x).sin()) / WAVES as f64;
+                    WORN.iter().enumerate().for_each(|(i, far)| set.weight[i * LAYERS + l][j] += (w * (-k * far).exp()) as f32);
                 }
             }
             // what lies further away still counts for the lowest notes
-            let rest = (1.0 - set.weight[l].iter().sum::<f32>()) / TAPS as f32;
-            set.weight[l].iter_mut().for_each(|w| *w += rest);
+            for worn in set.weight.iter_mut().skip(l).step_by(LAYERS) {
+                let rest = (1.0 - worn.iter().sum::<f32>()) / TAPS as f32;
+                worn.iter_mut().for_each(|w| *w += rest);
+            }
         }
         set
     }
-    fn mix(&mut self, a: &Set, b: &Set, t: f32) {
+    fn mix(&mut self, a: &Set, b: &Set, t: f32, worn: f64) {
+        let i = WORN[1..WORN.len() - 1].iter().filter(|w| **w <= worn).count();
+        let (part, i) = (((worn - WORN[i]) / (WORN[i + 1] - WORN[i])) as f32, i * LAYERS);
+        let far = |s: &Set, l: usize, j: usize| s.weight[i + l][j] + part * (s.weight[i + LAYERS + l][j] - s.weight[i + l][j]);
         let go = |to: &mut f32, a: f32, b: f32| *to = a + t * (b - a);
         for (i, row) in self.curve.iter_mut().enumerate() {
             (0..LAYERS).for_each(|l| go(&mut row[l], a.curve[i][l], b.curve[i][l]));
         }
-        for (l, row) in self.weight.iter_mut().enumerate() {
-            (0..TAPS).for_each(|j| go(&mut row[j], a.weight[l][j], b.weight[l][j]));
+        for (l, row) in self.weight.iter_mut().enumerate().take(LAYERS) {
+            (0..TAPS).for_each(|j| go(&mut row[j], far(a, l, j), far(b, l, j)));
         }
     }
 }
@@ -163,7 +171,7 @@ const LATELY: usize = 1024; // cells whose layers are kept, a power of two
 pub(super) struct Tape {
     kind: Kind,
     now: Set,
-    bias: f64,                       // of `now`, dB
+    set: [f64; 2],                   // bias in dB and wear of `now`
     kept: Vec<[f32; 2 * LATELY]>, // magnetisation of the last cells per layer, written twice so that any stretch lies in one piece
     flux: Vec<f32>,                  // along the tape
     field: f64,                      // kA/m per ampere in the record head
@@ -179,17 +187,17 @@ impl Tape {
         let want = 1.0;
         let i = now.curve.iter().position(|r| r.iter().sum::<f32>() as f64 > want).unwrap_or(CURVE);
         let field = HIGHEST * (i as f64 / CURVE as f64).powi(2) / (std::f64::consts::SQRT_2 * kind.amps);
-        Some(Tape { now, bias: 0.0, kept: vec![[0.0; 2 * LATELY]; LAYERS], flux: vec![0.0; cells.next_power_of_two()], field, seed, kind })
+        Some(Tape { now, set: [0.0; 2], kept: vec![[0.0; 2 * LATELY]; LAYERS], flux: vec![0.0; cells.next_power_of_two()], field, seed, kind })
     }
-    fn set_bias(&mut self, db: f64) {
-        let db = db.clamp(BIASES[0], BIASES[BIASES.len() - 1]);
-        if (db - self.bias).abs() < 0.02 {
+    fn set_to(&mut self, db: f64, worn: f64) {
+        let to = [db.clamp(BIASES[0], BIASES[BIASES.len() - 1]), worn.clamp(0.0, WORN[WORN.len() - 1])];
+        if to.iter().zip(self.set).all(|(a, b)| (a - b).abs() < 0.02) {
             return;
         }
-        self.bias = db;
-        let x = (db - BIASES[0]) / 3.0;
+        self.set = to;
+        let x = (to[0] - BIASES[0]) / 3.0;
         let i = (x as usize).min(BIASES.len() - 2);
-        self.now.mix(&sets()[i], &sets()[i + 1], (x - i as f64) as f32);
+        self.now.mix(&sets()[i], &sets()[i + 1], (x - i as f64) as f32, to[1]);
     }
     /// Cell `n` has passed the record gap under the mean field `q`.
     fn write(&mut self, n: u64, q: f64) {
@@ -260,7 +268,7 @@ impl Tape {
             self.flux.fill(0.0);
             self.kept.iter_mut().for_each(|k| k.fill(0.0));
         }
-        self.set_bias(v[7]);
+        self.set_to(v[7], v[8]);
         let speed = v[5].clamp(0.5, 200.0) * (1.0 + 0.01 * v[6].clamp(0.0, 20.0) * self.off(s[0])).max(0.1) * power.max(0.02);
         let cells = speed * 1e4 / CELL * h; // this sample
         let (begin, end) = (s[0], s[0] + cells);
@@ -343,6 +351,26 @@ mod tests {
             let got = [500.0, 2e3, 4e3, 8e3].map(|f| l(f) - one);
             println!("{speed} cm/s, bias {bias}: {got:.2?}, 1 kHz {:.2} dB", one + 20.0 - db(5.3e-3));
             assert!(got.iter().zip(want).all(|(g, w)| (g - w).abs() < 0.8), "{got:?} {want:?}");
+        }
+        // worn heads: `exp(-2 pi d / wavelength)`
+        let worn = |um: f64, hz: f64| {
+            let mut t = Tape::new("3 heads", 1).unwrap();
+            t.set_to(0.0, um);
+            let k = TAU * hz / 2e5; // per micrometre at 20 cm/s
+            let mut sum = (0.0, 0.0);
+            for l in 0..LAYERS {
+                for j in 0..TAPS {
+                    let a = k * CELL * (j as f64 - SIDE as f64);
+                    let w = t.now.weight[l][j] as f64 * t.now.curve[40][l] as f64;
+                    sum = (sum.0 + w * a.cos(), sum.1 + w * a.sin());
+                }
+            }
+            db(f64::hypot(sum.0, sum.1))
+        };
+        for (um, hz) in [(2.0, 4e3), (3.0, 8e3), (6.0, 3e3)] {
+            let (got, want) = (worn(um, hz) - worn(0.0, hz), -db(std::f64::consts::E) * TAU * hz / 2e5 * um);
+            println!("{um} um worn, {hz} Hz: {got:.2} dB, by the formula {want:.2}");
+            assert!((got - want).abs() < 0.8);
         }
         // third harmonic in percent of the flux at the reference level and 6 dB over it
         for (bias, want) in [(-3.0, [0.284, 1.416]), (0.0, [0.12, 0.583]), (3.0, [0.075, 0.359])] {
