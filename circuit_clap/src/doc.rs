@@ -8,7 +8,8 @@ use circuit_engine::{
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs, io, path::PathBuf};
 
-pub const MACROS: usize = 16;
+/// Slots the host can automate. More can be added at the end; fewer would break saved projects.
+pub const MACROS: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -63,7 +64,7 @@ fn yes() -> bool {
     true
 }
 
-/// Something a macro knob can turn.
+/// Something an automation slot ("macro") can turn.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Target {
@@ -247,6 +248,42 @@ impl Doc {
         })
     }
 
+    /// What the host shows for slot `m` at position `u`: the thing it turns and the value there.
+    pub fn slot_text(&self, m: usize, u: f32) -> Option<String> {
+        let t = self.macros.get(m)?.as_ref()?;
+        let k = self.lookup(t)?.0;
+        let v = k.from_unit(u as f64);
+        let what = match t {
+            Target::Knob { block, knob } => format!("{block} {knob}"),
+            Target::Cable { from, to } => format!("{from} > {to}"),
+        };
+        Some(if k.switch { format!("{what}: {}", if v > 0.5 { "on" } else { "off" }) } else { format!("{what}: {v:.4}") })
+    }
+
+    /// The way back, also for a bare number typed into the host.
+    pub fn slot_position(&self, m: usize, text: &str) -> Option<f32> {
+        let k = self.lookup(self.macros.get(m)?.as_ref()?)?.0;
+        let v = match text.rsplit(": ").next()?.trim() {
+            "on" => 1.0,
+            "off" => 0.0,
+            v => crate::value::parse(v)?,
+        };
+        Some(k.to_unit(v) as f32)
+    }
+
+    /// Give every value among `ts` that has no slot yet a free one; returns them with the value they have now.
+    pub fn automate(&mut self, ts: Vec<Target>) -> Vec<(usize, f32)> {
+        self.macros.resize(MACROS, None);
+        let mut new = Vec::new();
+        for t in ts {
+            let (Some((k, v)), false) = (self.lookup(&t), self.macros.contains(&Some(t.clone()))) else { continue };
+            let Some(m) = self.macros.iter().position(Option::is_none) else { break };
+            self.macros[m] = Some(t);
+            new.push((m, k.to_unit(v) as f32));
+        }
+        new
+    }
+
     /// Write the macros' current positions into the patch, so a saved file sounds like what is playing.
     pub fn bake(&mut self, positions: &[f32; MACROS]) {
         for (t, &u) in self.macros.clone().iter().zip(positions) {
@@ -379,6 +416,20 @@ impl Doc {
 
 fn data_dir() -> Option<PathBuf> {
     Some(directories::ProjectDirs::from("online", "aavepyora", "circuit-patcher")?.data_dir().into())
+}
+
+/// The size of the window is a matter of the screen, not of the song: one setting for all.
+pub fn scale() -> f32 {
+    let text = data_dir().and_then(|d| fs::read_to_string(d.join("scale.txt")).ok());
+    text.and_then(|t| t.trim().parse().ok()).filter(|s| SCALES.contains(s)).unwrap_or(1.0)
+}
+
+pub const SCALES: [f32; 7] = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5];
+
+pub fn save_scale(s: f32) -> std::io::Result<()> {
+    let dir = data_dir().ok_or_else(|| std::io::Error::other("no data folder"))?;
+    fs::create_dir_all(&dir)?;
+    fs::write(dir.join("scale.txt"), s.to_string())
 }
 
 pub fn user_dir() -> Option<PathBuf> {

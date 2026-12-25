@@ -57,7 +57,7 @@ impl Window {
     }
     fn step(&mut self, events: Vec<egui::Event>) {
         self.time += 0.05;
-        let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SIZE.0 as f32, SIZE.1 as f32))),
+        let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SIZE.0 as f32, SIZE.1 as f32))), // in points: the window grows with the zoom
                                      time: Some(self.time), events, modifiers: self.held, ..Default::default() };
         let setter = ParamSetter::new(&self.host);
         let (view, p, shared) = (&mut self.view, &self.p, &self.shared);
@@ -233,9 +233,10 @@ fn a_macro_can_be_moved_off_and_onto_a_knob() {
     let on = |d: &Doc, k: &str| d.macros.iter().position(|m| matches!(m, Some(Target::Knob { knob, .. }) if knob == k));
     assert_eq!(on(&w.doc(), "cutoff"), Some(0));
     w.click("M1", 0);
-    w.click("no macro", 0);
+    w.click("Stop automating", 0);
     assert_eq!(on(&w.doc(), "cutoff"), None);
     w.click("-", 0); // the first knob without a macro: the keys' glide
+    w.click("Choose macro", 0);
     w.click("Macro 1", 0);
     assert_eq!(on(&w.doc(), "glide"), Some(0));
     let sent = w.host.0.lock().unwrap();
@@ -327,6 +328,7 @@ fn knobs_turn_and_go_on_macros_and_undo_brings_a_block_back() {
     assert!(rail(&w) > 10.9, "{}", rail(&w));
     w.press(knob, knob, egui::PointerButton::Secondary);
     w.shot("7_macro_menu");
+    w.click("Choose macro", 0);
     w.click("Macro 11", 0);
     assert!(matches!(&w.doc().macros[10], Some(Target::Knob { knob, .. }) if knob == "rail"));
     let before = w.doc();
@@ -1387,4 +1389,56 @@ fn the_shared_current_filter_opens_and_sounds() {
         (0..30).for_each(|_| w.step(vec![egui::Event::PointerMoved(greed)]));
         w.shot(&format!("34_shared_{n}"));
     }
+}
+
+#[test]
+fn everything_can_be_automated_and_the_host_reads_what_it_is() {
+    let mut w = Window::new();
+    let slot = |w: &Window, t: &Target| w.doc().macros.iter().position(|m| m.as_ref() == Some(t));
+    let knob = |k: &str| Target::Knob { block: "flt".into(), knob: k.into() };
+    let used = w.doc().macros.iter().flatten().count();
+    let at = w.find("rail")[0] - egui::vec2(0.0, 23.0);
+    w.press(at, at, egui::PointerButton::Secondary);
+    w.shot("36_automate");
+    w.click("Automate", 0);
+    let m = slot(&w, &knob("rail")).unwrap();
+    assert_eq!(w.p.macros[m].pos.normalized_value_to_string(0.25, true), "flt rail: 10.5000");
+    assert_eq!(w.p.macros[m].pos.string_to_normalized_value("flt rail: 12.0"), Some(0.5));
+    assert_eq!(w.p.macros[m].pos.string_to_normalized_value("12"), Some(0.5));
+    // a cable
+    let (t, at) = w.view.canvas.beads.iter().find(|(t, _)| matches!(t, Target::Cable { from, to } if from == "flt.lp" && to == "vca.in")).unwrap().clone();
+    w.press(at, at, egui::PointerButton::Secondary);
+    w.click("Automate", 0);
+    let c = slot(&w, &t).unwrap();
+    assert!(w.p.macros[c].pos.normalized_value_to_string(1.0, true).starts_with("flt.lp > vca.in: 1.0"));
+    assert_eq!(w.doc().macros.iter().flatten().count(), used + 2);
+    // a whole block, and back
+    let head = w.find("vco")[0];
+    w.press(head, head, egui::PointerButton::Secondary);
+    w.click("Automate all knobs", 0);
+    for k in ["f0", "semi", "fm_hz_per_v"] {
+        assert!(slot(&w, &Target::Knob { block: "vco".into(), knob: k.into() }).is_some(), "{k}");
+    }
+    w.click("Undo", 0);
+    assert!(slot(&w, &Target::Knob { block: "vco".into(), knob: "f0".into() }).is_none());
+    // a free slot is a plain percentage
+    let free = w.doc().macros.iter().position(Option::is_none).unwrap();
+    assert_eq!(w.p.macros[free].pos.normalized_value_to_string(0.5, true), "50.0 %");
+}
+
+#[test]
+fn the_window_can_be_drawn_larger_and_smaller() {
+    let mut w = Window::new();
+    let gap = |w: &Window| w.find("vca")[0].x - w.find("keys")[0].x;
+    let before = gap(&w);
+    w.click("100 %  v", 0);
+    w.shot("37_size");
+    w.click("150 %", 0);
+    (0..3).for_each(|_| w.step(vec![]));
+    assert_eq!(w.ctx.zoom_factor(), 1.5);
+    assert!((gap(&w) - before).abs() < 1.5, "the drawing itself does not change, only how large a point is");
+    let rail = w.find("rail")[0] - egui::vec2(0.0, 23.0);
+    let get = |w: &Window| w.doc().lookup(&Target::Knob { block: "flt".into(), knob: "rail".into() }).unwrap().1;
+    w.drag(rail, rail - egui::vec2(0.0, 40.0));
+    assert!(get(&w) > 10.9);
 }

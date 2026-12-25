@@ -38,7 +38,10 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
 - Portamento is on the `keys` block (its description says how `glide`, `shape` and `always` work).
 - `editor.rs`: the window around it, the list view, undo. Every edit goes through `commit`: build a new engine, refuse it if it cannot play, hand it over
   through a triple buffer. Moving blocks around never touches the audio side.
-- The host sees 16 fixed macros and the volume. A macro turns any knob or cable amount.
+- Automation: right-click a knob, a cable's knob or a block's title: "Automate". The host sees 64 fixed macros (a plugin cannot add parameters while it runs) and the volume; a macro's
+  name stays "Macro 7", but its value text says what it turns and how far ("flt cutoff: 220.0000"), and the host accepts typed values in the knob's own unit. Controller pages of eight.
+- Size: the "100 %" menu, 75 to 250 %, remembered for all projects in `scale.txt` in the data folder. Needs two patched copies in `vendor/` (see `Cargo.toml`), because the window layer ignored egui's zoom.
+  The window tests feed egui directly and never see that layer: after touching it run `cargo run --release --example zoom_window` and click the button.
 - Quality: Normal runs at 176.4 kHz or more inside (4x at 44.1/48 kHz), Draft at half of that, High at double. "Render high" switches to
   High while the host renders to a file and then shows the oversampling really used. The plugin only learns of a render when the host
   restarts it for that; not yet confirmed in Bitwig. Against High, on a held note: Draft 1-3 % off, Normal 0.3-1.2 %, except

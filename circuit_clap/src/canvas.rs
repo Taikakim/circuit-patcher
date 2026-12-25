@@ -121,6 +121,10 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
             d.patch.blocks.retain(|o| o.id != b.id);
             ui.close_menu();
         }
+        if !spec.knobs.is_empty() && ui.button("Automate all knobs").on_hover_text("Each knob gets the next free \"Macro\" of the host").clicked() {
+            automate(d, spec.knobs.iter().map(|k| Target::Knob { block: b.id.clone(), knob: k.id.clone() }).collect(), p, setter);
+            ui.close_menu();
+        }
         if b.kind == "host" && ui.button("Make it a control board").on_hover_text("Same notes and cables, plus a step sequencer and an accent threshold").clicked() {
             d.patch.blocks.iter_mut().filter(|o| o.id == b.id).for_each(|o| o.kind = "control".into());
             ui.close_menu();

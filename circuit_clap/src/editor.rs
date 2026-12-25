@@ -45,6 +45,8 @@ pub fn create(params: Arc<PatcherParams>, shared: Arc<Shared>) -> Option<Box<dyn
         |ctx, view| {
             ctx.set_visuals(egui::Visuals::dark());
             view.user = doc::user_patches().0;
+            ctx.options_mut(|o| o.zoom_with_keyboard = false); // the menu does it, and remembers it
+            ctx.set_zoom_factor(doc::scale());
         },
         move |ctx, setter, view| {
             ResizableWindow::new("patcher").min_size(egui::vec2(640.0, 420.0)).show(ctx, &p.editor, |ui| {
@@ -109,6 +111,26 @@ fn open(d: &mut Doc, new: Doc, p: &PatcherParams, setter: &ParamSetter) {
     *d = new;
 }
 
+/// How large everything is drawn. The window grows and shrinks along, so it keeps showing the same part of the patch.
+fn size_menu(ui: &mut Ui, p: &PatcherParams, shared: &Shared) {
+    let now = ui.ctx().zoom_factor();
+    ui.menu_button(format!("{:.0} %  v", 100.0 * now), |ui| {
+        for s in doc::SCALES {
+            if ui.selectable_label(s == now, format!("{:.0} %", 100.0 * s)).clicked() {
+                let (w, h) = p.editor.size();
+                p.editor.set_requested_size(((w as f32 * s / now).round() as u32, (h as f32 * s / now).round() as u32));
+                ui.ctx().set_zoom_factor(s);
+                if !cfg!(test) {
+                    if let Err(e) = doc::save_scale(s) {
+                        *shared.error.lock().unwrap_or_else(|e| e.into_inner()) = format!("size not remembered: {e}");
+                    }
+                }
+                ui.close_menu();
+            }
+        }
+    }).response.on_hover_text("Size of the window and everything in it, for all your projects");
+}
+
 /// Returns true if the change it made was an undo.
 fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &Shared, setter: &ParamSetter) -> bool {
     let mut undone = false;
@@ -159,6 +181,7 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
         ui.label(if load > 90.0 { text.color(WARN) } else { text.weak() })
             .on_hover_text("The slowest block lately: time spent over time it lasts. At 100 % the host starts dropping sound. Choose Draft, use fewer voices, or turn down a filter that whistles very high: that is the most expensive thing to solve.");
         let n = shared.troubles.load(Relaxed);
+        size_menu(ui, p, shared);
         if n > 0 {
             ui.label(RichText::new(format!("{n} unsettled")).color(WARN))
                 .on_hover_text("Samples on which the feedback did not settle. High quality usually helps.");
@@ -324,14 +347,26 @@ fn module_menu(ui: &mut Ui, d: &mut Doc, id: &str, save: &mut Option<(String, St
 fn macro_menu(ui: &mut Ui, d: &mut Doc, t: &Target, k: &Knob, v: f64, p: &PatcherParams, setter: &ParamSetter) {
     let on = d.macros.iter().position(|m| m.as_ref() == Some(t));
     let mut to = None;
-    if on.is_some() && ui.button("no macro").clicked() {
-        to = Some(None);
-    }
-    for m in 0..MACROS {
-        if d.macros[m].is_none() && ui.button(format!("Macro {}", m + 1)).clicked() {
-            to = Some(Some(m));
+    let free: Vec<usize> = (0..MACROS).filter(|m| d.macros[*m].is_none()).collect();
+    if let Some(m) = on {
+        ui.label(format!("Automated: \"Macro {}\" in the host", m + 1));
+        if ui.button("Stop automating").clicked() {
+            to = Some(None);
+        }
+    } else if let Some(m) = free.first() {
+        let b = ui.button("Automate").on_hover_text(format!("The host then sees this value as \"Macro {}\", to record, draw or modulate", m + 1));
+        if b.clicked() {
+            to = Some(Some(*m));
         }
     }
+    ui.menu_button("Choose macro", |ui| {
+        ui.set_width(330.0);
+        ui.horizontal_wrapped(|ui| for m in free {
+            if ui.button(format!("Macro {}", m + 1)).clicked() {
+                to = Some(Some(m));
+            }
+        });
+    });
     if let Some(to) = to {
         if let Some(on) = on {
             d.macros[on] = None;
@@ -342,6 +377,13 @@ fn macro_menu(ui: &mut Ui, d: &mut Doc, t: &Target, k: &Knob, v: f64, p: &Patche
         }
         d.set(t, v);
         ui.close_menu();
+    }
+}
+
+/// Slots for everything among `ts` that has none yet.
+fn automate(d: &mut Doc, ts: Vec<Target>, p: &PatcherParams, setter: &ParamSetter) {
+    for (m, u) in d.automate(ts) {
+        turn(setter, &p.macros[m].pos, u);
     }
 }
 

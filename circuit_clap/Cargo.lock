@@ -297,8 +297,10 @@ name = "circuit_clap"
 version = "0.1.0"
 dependencies = [
  "assert_no_alloc",
+ "baseview",
  "circuit_engine",
  "directories",
+ "egui-baseview",
  "nih_plug",
  "nih_plug_egui",
  "serde",
@@ -571,7 +573,6 @@ dependencies = [
 [[package]]
 name = "egui-baseview"
 version = "0.5.0"
-source = "git+https://github.com/BillyDM/egui-baseview.git?rev=ec70c3fe6b2f070dcacbc22924431edbe24bd1c0#ec70c3fe6b2f070dcacbc22924431edbe24bd1c0"
 dependencies = [
  "baseview",
  "copypasta",
@@ -1125,7 +1126,6 @@ dependencies = [
 [[package]]
 name = "nih_plug_egui"
 version = "0.0.0"
-source = "git+https://github.com/robbert-vdh/nih-plug.git?rev=28b149ec4d62757d0b448809148a0c3ca6e09a95#28b149ec4d62757d0b448809148a0c3ca6e09a95"
 dependencies = [
  "baseview",
  "crossbeam",

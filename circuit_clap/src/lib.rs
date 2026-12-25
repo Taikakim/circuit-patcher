@@ -35,24 +35,36 @@ pub struct Macro {
 impl PatcherParams {
     pub fn starting_with(doc: Doc) -> Self {
         let pos = doc.macro_positions();
+        let doc = Arc::new(Mutex::new(doc));
+        let size = doc::scale();
         PatcherParams {
-            editor: EguiState::from_size(1000, 660),
+            editor: EguiState::from_size((1000.0 * size) as u32, (660.0 * size) as u32),
             volume: FloatParam::new("Volume", 6.0, FloatRange::Linear { min: -60.0, max: 24.0 })
                 .with_unit(" dB")
                 .with_smoother(SmoothingStyle::Linear(10.0))
                 .with_step_size(0.1),
             macros: std::array::from_fn(|i| Macro {
                 pos: FloatParam::new(format!("Macro {}", i + 1), pos[i].unwrap_or(0.5), FloatRange::Linear { min: 0.0, max: 1.0 })
-                    .with_value_to_string(formatters::v2s_f32_percentage(1))
-                    .with_string_to_value(formatters::s2v_f32_percentage())
-                    .with_unit(" %"),
+                    .with_value_to_string(shown(doc.clone(), i))
+                    .with_string_to_value(typed(doc.clone(), i)),
             }),
-            doc: Arc::new(Mutex::new(doc)),
+            doc,
         }
     }
     pub fn positions(&self) -> [f32; MACROS] {
         std::array::from_fn(|i| self.macros[i].pos.value())
     }
+}
+
+// The host fixes a parameter's name when it loads the plugin, but asks for the value's text again and again: so the text says what the
+// slot turns. `try_lock`: the host may ask from anywhere, and must never wait.
+fn shown(doc: Arc<Mutex<Doc>>, i: usize) -> Arc<dyn Fn(f32) -> String + Send + Sync> {
+    let percent = formatters::v2s_f32_percentage(1);
+    Arc::new(move |u| doc.try_lock().ok().and_then(|d| d.slot_text(i, u)).unwrap_or_else(|| format!("{} %", percent(u))))
+}
+fn typed(doc: Arc<Mutex<Doc>>, i: usize) -> Arc<dyn Fn(&str) -> Option<f32> + Send + Sync> {
+    let percent = formatters::s2v_f32_percentage();
+    Arc::new(move |s| if s.trim().ends_with('%') { percent(s) } else { doc.try_lock().ok()?.slot_position(i, s).or_else(|| percent(s)) })
 }
 
 impl Default for PatcherParams {
@@ -203,6 +215,13 @@ impl<const FX: bool> ClapPlugin for Machine<FX> {
     } else {
         &[ClapFeature::Instrument, ClapFeature::Synthesizer, ClapFeature::Mono]
     };
+
+    /// The pages of eight a controller steps through.
+    fn remote_controls(&self, context: &mut impl RemoteControlsContext) {
+        context.add_section("Macros", |section| for (i, eight) in self.params.macros.chunks(8).enumerate() {
+            section.add_page(format!("Macros {}-{}", 8 * i + 1, 8 * i + 8), |page| eight.iter().for_each(|m| page.add_param(&m.pos)));
+        });
+    }
 }
 
 nih_export_clap!(Patcher, PatcherFx);
