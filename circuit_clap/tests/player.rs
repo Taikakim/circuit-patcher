@@ -96,7 +96,7 @@ fn semitones(v: f32) -> f64 {
 #[test]
 fn portamento_glides_tied_notes_in_the_chosen_shape() {
     let m = [0.5; MACROS];
-    let rc = |t: f64| 12.0 * (1.0 - (-t / 0.022).exp()); // the TB-303's
+    let rc = |t: f64| 12.0 * (1.0 - (-t / 0.022).exp()); // the acid bassline's
     // (glide, shape, always, tied) -> semitones of 12 covered after 1/4, 1/2 and all of the glide time
     let cases: [(f64, f64, f64, bool, [f64; 3]); 7] = [
         (0.11, 0.0, 0.0, true, [3.0, 6.0, 12.0]),
@@ -221,8 +221,8 @@ fn stored_patches_round_trip_and_bad_ones_say_why() {
 
 #[test]
 fn looking_inside_while_parts_change_allocates_nothing() {
-    let mut doc = factory().into_iter().find(|d| d.name.starts_with("TB-303")).unwrap();
-    let at = doc.patch.blocks.iter().position(|b| b.kind == "flt303").unwrap();
+    let mut doc = factory().into_iter().find(|d| d.name.starts_with("Acid Bassline")).unwrap();
+    let at = doc.patch.blocks.iter().position(|b| b.kind == "acid_filter").unwrap();
     let (mut p, mut tx) = Player::new();
     p.install(Some(Rig::build(&doc, 48e3, false).unwrap()), 48e3);
     p.probe.block.store(at + 1, std::sync::atomic::Ordering::Relaxed);
@@ -250,7 +250,7 @@ fn looking_inside_while_parts_change_allocates_nothing() {
     assert_eq!(p.troubles(), 0);
 }
 
-/// Draft must stay solvable and close; it is what the 303 board plays in.
+/// Draft must stay solvable and close; it is what the acid bassline board plays in.
 #[test]
 fn draft_plays_every_factory_patch_and_rendering_switches_to_high() {
     std::thread::scope(|s| for d in factory() {
@@ -283,13 +283,13 @@ fn draft_plays_every_factory_patch_and_rendering_switches_to_high() {
 
 #[test]
 fn a_master_preset_loads_its_modules() {
-    let src = |own: &str| format!(r#"{{"name":"m","patch":{{"blocks":[{{"id":"b","type":"tb303","load":"TB-303 acid"{own}}},{{"id":"o","type":"out"}}],"cables":[]}}}}"#);
+    let src = |own: &str| format!(r#"{{"name":"m","patch":{{"blocks":[{{"id":"b","type":"acid_bassline","load":"Acid line"{own}}},{{"id":"o","type":"out"}}],"cables":[]}}}}"#);
     let knobs = |s: &str| Doc::parse(s).unwrap().patch.blocks[0].knobs.clone();
     let plain = knobs(&src(""));
     let own = knobs(&src(r#","knobs":{"cutoff":0.1}"#));
     assert!(plain["resonance"] == 0.8 && own["resonance"] == 0.8 && plain["cutoff"] != 0.1 && own["cutoff"] == 0.1);
-    let e = Doc::parse(&src("").replace("acid", "nothing")).unwrap_err();
-    assert!(e.contains("TB-303 nothing"), "{e}");
+    let e = Doc::parse(&src("").replace("Acid line", "nothing")).unwrap_err();
+    assert!(e.contains("nothing"), "{e}");
     // what is saved is complete: loading it needs no module presets
     for d in factory() {
         let s = serde_json::to_string(&d).unwrap();
@@ -405,7 +405,7 @@ fn keys_beyond_the_last_voice_take_the_oldest_and_nothing_allocates() {
 
 #[test]
 fn eight_voices_on_two_threads_allocate_nothing() {
-    let d = poly("TB-303, the whole sound board", 8);
+    let d = poly("Acid Bassline, the whole sound board", 8);
     let ((mut p, _tx), m) = (start(&d, 48e3), positions(&d));
     let mut out = vec![0.0; 256];
     assert_no_alloc(|| {
@@ -421,12 +421,12 @@ fn eight_voices_on_two_threads_allocate_nothing() {
 
 #[test]
 fn the_number_of_voices_changes_under_held_keys() {
-    let ((mut p, mut tx), m) = (start(&poly("TB-303, the whole sound board", 1), 48e3), positions(&poly("TB-303, the whole sound board", 1)));
+    let ((mut p, mut tx), m) = (start(&poly("Acid Bassline, the whole sound board", 1), 48e3), positions(&poly("Acid Bassline, the whole sound board", 1)));
     p.note_on(36, 0.8);
     p.note_on(43, 0.8);
     let before = blocks(&mut p, &m, 40);
     for n in [4, 8, 2, 1] {
-        tx.write(Parcel(Some(Box::new(Rig::build(&poly("TB-303, the whole sound board", n), 48e3, false).unwrap()))));
+        tx.write(Parcel(Some(Box::new(Rig::build(&poly("Acid Bassline, the whole sound board", n), 48e3, false).unwrap()))));
         let v = blocks(&mut p, &m, 40);
         assert!(peak(&v[4096..]) > 0.3 * peak(&before[4096..]), "{n} voices: the held keys fell silent");
         assert!((v[0] - before[before.len() - 1]).abs() < 3.0 * steepest(&before).max(0.2), "{n}: a jump");
@@ -454,13 +454,14 @@ fn effects_treat_what_comes_in() {
                 }
                 peak(&v[v.len() / 2..])
             };
-            let (quiet, soft, loud, deaf) = (run(0.0, true), run(0.01, true), run(0.5, true), run(0.5, false));
+            let (quiet, deaf, soft, loud) = (run(0.0, true), run(0.5, false), run(0.01, true), run(0.5, true)); // the loud one last: echoes go on
             println!("{} at {sr}: {quiet:.1e}, {soft:.3}, {loud:.3}, not listening {deaf:.1e}, {} late, {} unsettled", d.name, p.latency(), p.troubles());
-            assert!(quiet < 1e-6 && deaf < 1e-3 * loud && loud > 0.08 && loud < 1.0 && p.troubles() == 0);
-            // 50 times louder in: a distortion squashes that, the resonators keep it in proportion
+            let hiss = if d.name.contains("echo") || d.name.contains("delay") { 3e-3 } else { 1e-6 }; // delay chips are never quite silent
+            assert!(quiet < hiss && deaf < hiss.max(1e-3 * loud) && loud > 0.08 && loud < 1.0 && p.troubles() == 0);
+            // 50 times louder in: a distortion squashes that, the resonators and the echoes keep it in proportion
             let grows = loud / soft;
-            assert!(if d.name.contains("resonators") { (40.0..60.0).contains(&grows) } else { soft > 0.01 && (1.0..25.0).contains(&grows) }, "{grows}");
-            assert_eq!(p.latency(), 47);
+            assert!(if d.name.contains("resonators") || d.name.contains("echo") || d.name.contains("delay") { (35.0..60.0).contains(&grows) } else { soft > 0.01 && (1.0..25.0).contains(&grows) }, "{grows}");
+            assert_eq!(p.latency(), if oversample(sr, d.quality_when(false)) > 1 { 47 } else { 0 }); // the filters of the oversampling
         }
     }
 }

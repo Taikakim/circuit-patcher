@@ -5,7 +5,7 @@
    {
     "id": "keys",
     "type": "control",
-    "load": "TB-303 sequencer"
+    "load": "Acid sequencer"
    },
    {
     "id": "vco",
@@ -13,8 +13,8 @@
    },
    {
     "id": "board",
-    "type": "tb303",
-    "load": "TB-303 acid"
+    "type": "acid_bassline",
+    "load": "Acid line"
    },
    {
     "id": "pedal",

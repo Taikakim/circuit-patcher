@@ -19,7 +19,7 @@
    },
    {
     "id": "flt",
-    "type": "polivoks",
+    "type": "growler",
     "knobs": {
      "cutoff": 1.5,
      "resonance": 0.4,

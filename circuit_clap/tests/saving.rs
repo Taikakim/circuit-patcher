@@ -32,3 +32,12 @@ fn a_saved_module_can_be_loaded_by_a_master_preset() {
     assert!(file_for("../../away").unwrap().starts_with(user_dir().unwrap()), "a name must not lead out of the folder");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// Projects saved before the blocks were renamed (version 0.1) still load.
+#[test]
+fn old_block_names_still_load() {
+    let old = r#"{"name":"m","patch":{"blocks":[{"id":"f","type":"flt303"},{"id":"o","type":"out"}],"cables":[]}}"#;
+    let doc = Doc::parse(old).unwrap();
+    assert_eq!(doc.patch.blocks[0].kind, "acid_filter");
+    assert!(serde_json::to_string(&doc).unwrap().contains("acid_filter"));
+}

@@ -3,7 +3,7 @@
 use circuit_clap::{doc::{factory, MACROS}, player::{Player, Rig}};
 
 fn main() {
-    for d in factory().into_iter().filter(|d| d.name.starts_with("Shared") || d.name == "Polivoks acid") {
+    for d in factory().into_iter().filter(|d| d.name.starts_with("Shared") || d.name == "Growler acid") {
         println!("{}", d.name);
         let m: [f32; MACROS] = d.macro_positions().map(|p| p.unwrap_or(0.5));
         for note in [28u8, 33, 36, 40, 45] {

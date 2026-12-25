@@ -94,11 +94,14 @@ pub struct Flag {
     side: String,
 }
 
-const DRAWINGS: [(&str, &str); 27] = [("resonators", include_str!("../drawings/resonators.json")), ("lowpass_gate", include_str!("../drawings/lowpass_gate.json")), ("korg35", include_str!("../drawings/korg35.json")), ("ringmod", include_str!("../drawings/ringmod.json")), ("folder259", include_str!("../drawings/folder259.json")), ("prism", include_str!("../drawings/prism.json")), ("trisine", include_str!("../drawings/trisine.json")), ("metalizer", include_str!("../drawings/metalizer.json")), ("proone", include_str!("../drawings/proone.json")), ("digisound_vcf", include_str!("../drawings/digisound_vcf.json")), ("precision_adsr", include_str!("../drawings/precision_adsr.json")), ("fuzz4", include_str!("../drawings/fuzz4.json")), ("opdist", include_str!("../drawings/opdist.json")), ("filtdist", include_str!("../drawings/filtdist.json")), ("basspp", include_str!("../drawings/basspp.json")), ("arp4072", include_str!("../drawings/arp4072.json")), ("digisound80", include_str!("../drawings/digisound80.json")), ("flt303", include_str!("../drawings/flt303.json")), ("moogladder", include_str!("../drawings/moogladder.json")), ("steiner", include_str!("../drawings/steiner.json")), ("wavefolder", include_str!("../drawings/wavefolder.json")), ("monotropa", include_str!("../drawings/monotropa.json")), ("ms20", include_str!("../drawings/ms20.json")), ("polivoks_parts", include_str!("../drawings/polivoks_parts.json")), ("tb303", include_str!("../drawings/tb303.json")), ("vactrol_vcf", include_str!("../drawings/vactrol_vcf.json")), ("yamaha_cs", include_str!("../drawings/yamaha_cs.json"))];
+const DRAWINGS: [(&str, &str); 32] = [("rackdelay", include_str!("../drawings/rackdelay.json")), ("echo3005", include_str!("../drawings/echo3005.json")), ("echo3205", include_str!("../drawings/echo3205.json")), ("vco555", include_str!("../drawings/vco555.json")), ("buzzy_filter", include_str!("../drawings/buzzy_filter.json")), ("resonators", include_str!("../drawings/resonators.json")), ("lowpass_gate", include_str!("../drawings/lowpass_gate.json")), ("gritty_twin", include_str!("../drawings/gritty_twin.json")), ("ringmod", include_str!("../drawings/ringmod.json")), ("west_folder", include_str!("../drawings/west_folder.json")), ("prism", include_str!("../drawings/prism.json")), ("trisine", include_str!("../drawings/trisine.json")), ("metalizer", include_str!("../drawings/metalizer.json")), ("punchy_filter", include_str!("../drawings/punchy_filter.json")), ("chip_vcf", include_str!("../drawings/chip_vcf.json")), ("precision_adsr", include_str!("../drawings/precision_adsr.json")), ("fuzz4", include_str!("../drawings/fuzz4.json")), ("opdist", include_str!("../drawings/opdist.json")), ("filtdist", include_str!("../drawings/filtdist.json")), ("basspp", include_str!("../drawings/basspp.json")), ("paired_ladder", include_str!("../drawings/paired_ladder.json")), ("chip_vco", include_str!("../drawings/chip_vco.json")), ("acid_filter", include_str!("../drawings/acid_filter.json")), ("ladder", include_str!("../drawings/ladder.json")), ("diode_chain", include_str!("../drawings/diode_chain.json")), ("wavefolder", include_str!("../drawings/wavefolder.json")), ("monotropa", include_str!("../drawings/monotropa.json")), ("gritty_multi", include_str!("../drawings/gritty_multi.json")), ("growler_parts", include_str!("../drawings/growler_parts.json")), ("acid_bassline", include_str!("../drawings/acid_bassline.json")), ("vactrol_vcf", include_str!("../drawings/vactrol_vcf.json")), ("brass_filter", include_str!("../drawings/brass_filter.json"))];
 const BOX: Vec2 = vec2(140.0, 40.0);
 /// The oscillator chip: its pins 1 to 16, sorted by what they do and not by where they are on the package, and their names.
 const VCO_PINS: [[f32; 2]; 16] = [[-70.0, 30.0], [-70.0, 60.0], [30.0, 90.0], [70.0, 0.0], [70.0, 30.0], [-30.0, -90.0], [70.0, 60.0], [70.0, -30.0], [30.0, -90.0], [70.0, -60.0], [-30.0, 90.0], [0.0, 90.0], [-70.0, -60.0], [-70.0, 0.0], [-70.0, -30.0], [0.0, -90.0]];
 const VCO_NAMES: [&str; 16] = ["scale", "scale", "V-", "pulse", "width", "sync", "high", "saw", "soft", "tri", "cap", "gnd", "linear", "gain", "pitch", "V+"];
+
+const BBD_PINS: [[f32; 2]; 6] = [[-70.0, 0.0], [70.0, -20.0], [70.0, 20.0], [0.0, 50.0], [-30.0, 50.0], [30.0, 50.0]];
+const BBD_NAMES: [&str; 6] = ["in", "out 1", "out 2", "gnd", "clock", "shake"];
 
 /// The pages of a circuit; empty if it has no drawing.
 pub fn drawings(kind: &str) -> &'static [Drawing] {
@@ -118,7 +121,9 @@ pub fn pins(part: &Part, at: &Place) -> &'static [[f32; 2]] {
         "opamp" => &[[-30.0, -10.0], [-30.0, 10.0], [30.0, 0.0]],
         "norton" => &[[-30.0, 10.0], [-30.0, -10.0], [30.0, 0.0], [0.0, -20.0], [0.0, 20.0]],
         "ota" => &[[-30.0, -10.0], [-30.0, 10.0], [30.0, 0.0], [10.0, 20.0], [-10.0, -20.0], [-10.0, 20.0]],
+        "inverter" => &[[-30.0, 0.0], [30.0, 0.0], [0.0, -20.0], [0.0, 20.0]],
         "vco" => &VCO_PINS,
+        "bbd" => &BBD_PINS,
         "pot" => &[[0.0, -20.0], [20.0, 0.0], [0.0, 20.0]],
         "volts" => &[],
         _ => &[[0.0, -20.0], [0.0, 20.0]],
@@ -136,7 +141,7 @@ impl Place {
         match part.kind.as_str() {
             "volts" => {}
             _ if self.boxed => {}
-            "opamp" | "norton" | "ota" => r.min.y -= 13.0,
+            "opamp" | "norton" | "ota" | "inverter" => r.min.y -= 13.0,
             "npn" | "pnp" if self.flip => r.min.x -= 28.0,
             "npn" | "pnp" => r.max.x += 28.0,
             "amps" => r.max.x += 130.0,
@@ -151,8 +156,9 @@ impl Place {
         let half = match part.kind.as_str() {
             "volts" => BOX / 2.0,
             _ if self.boxed => BOX / 2.0,
-            "opamp" | "norton" | "ota" => vec2(20.0, 20.0),
+            "opamp" | "norton" | "ota" | "inverter" => vec2(20.0, 20.0),
             "vco" => vec2(60.0, 80.0),
+            "bbd" => vec2(60.0, 40.0),
             "amps" => vec2(14.0, 14.0),
             "npn" | "pnp" => vec2(16.0, 16.0),
             _ if self.turn => vec2(14.0, 11.0),
@@ -374,6 +380,7 @@ fn draw(ui: &Ui, dr: &Drawing, spec: &BlockSpec, bom: &BTreeMap<String, String>,
         let c = ink(&Pick::Part(part.id.clone()), INK);
         symbol(paint, part, at, o, c);
         let (value, changed) = (value_of(part, bom), bom.contains_key(&part.id));
+        let value = if part.kind == "switch" && value.len() > 12 { "" } else { value }; // a long formula: seen when it is clicked
         let shown = if changed { ACCENT } else { DIM };
         let mid = Pos2::from(at.at) + o;
         let out = if at.flip { (-1.0, Align2::RIGHT_CENTER) } else { (1.0, Align2::LEFT_CENTER) };
@@ -405,9 +412,21 @@ fn draw(ui: &Ui, dr: &Drawing, spec: &BlockSpec, bom: &BTreeMap<String, String>,
                     }
                 }
             }
+            "bbd" => {
+                text(vec2(-4.0, -29.0), Align2::RIGHT_CENTER, &part.id, c);
+                text(vec2(4.0, -29.0), Align2::LEFT_CENTER, value, shown);
+                for ([x, y], name) in BBD_PINS.iter().zip(BBD_NAMES) {
+                    let (p, a) = if y.abs() > 40.0 { (vec2(*x, 32.0), Align2::CENTER_CENTER) } else if *x < 0.0 { (vec2(-56.0, *y), Align2::LEFT_CENTER) } else { (vec2(56.0, 0.6 * *y - 2.0), Align2::RIGHT_CENTER) };
+                    text(p, a, name, c.gamma_multiply(0.6));
+                }
+            }
             "ota" => {
                 text(vec2(3.0, -27.0), Align2::LEFT_CENTER, &part.id, c);
                 text(vec2(20.0, -27.0), Align2::LEFT_CENTER, value, shown);
+            }
+            "inverter" => {
+                text(vec2(14.0, -13.0), Align2::LEFT_CENTER, &part.id, c);
+                text(vec2(6.0, 27.0), Align2::LEFT_CENTER, value, shown);
             }
             "opamp" | "norton" => {
                 text(vec2(-2.0, -27.0), Align2::RIGHT_CENTER, &part.id, c);
@@ -494,6 +513,26 @@ fn symbol(paint: &egui::Painter, part: &Part, at: &Place, o: Vec2, c: Color32) {
                 line(&[[x, y], if y.abs() > 80.0 { [x, y.signum() * 80.0] } else { [x.signum() * 60.0, y] }]);
             }
         }
+        "inverter" => {
+            line(&[[-20.0, -20.0], [-20.0, 20.0], [14.0, 0.0], [-20.0, -20.0]]);
+            paint.circle_stroke(at.point([17.0, 0.0]) + o, 3.0, Stroke::new(1.5_f32, c));
+            line(&[[-30.0, 0.0], [-20.0, 0.0]]);
+            line(&[[20.0, 0.0], [30.0, 0.0]]);
+            line(&[[0.0, -20.0], [0.0, -8.0]]);
+            line(&[[0.0, 20.0], [0.0, 8.0]]);
+        }
+        "bbd" => {
+            paint.rect(Rect::from_center_size(mid, vec2(120.0, 80.0)), 3.0, Color32::from_rgb(40, 42, 50), Stroke::new(1.5_f32, c), egui::StrokeKind::Inside);
+            for [x, y] in BBD_PINS {
+                line(&[[x, y], if y.abs() > 40.0 { [x, 40.0] } else { [x.signum() * 60.0, y] }]);
+            }
+            // buckets in a row, each a little emptier
+            for i in 0..5 {
+                let (x, level) = (-36.0 + 13.0 * i as f32, -6.0 + 2.5 * i as f32);
+                line(&[[x, -9.0], [x + 2.0, 9.0], [x + 7.0, 9.0], [x + 9.0, -9.0]]);
+                line(&[[x + 1.0, level], [x + 8.0, level]]);
+            }
+        }
         "ota" => {
             line(&[[-20.0, -20.0], [-20.0, 20.0], [20.0, 0.0], [-20.0, -20.0]]);
             line(&[[-30.0, -10.0], [-20.0, -10.0]]);
@@ -571,7 +610,9 @@ fn part_ui(ui: &mut Ui, d: &mut Doc, st: &mut State, at: usize, spec: &BlockSpec
             "opamp" => "op-amp",
             "norton" => "op-amp for currents",
             "ota" => "amplifier set by a current (OTA)",
+            "inverter" => "CMOS inverter, used as an amplifier",
             "vco" => "oscillator chip",
+            "bbd" => "delay chip (bucket brigade)",
             "pot" => "potentiometer",
             "volts" => "ideal voltage",
             "amps" => "ideal current",

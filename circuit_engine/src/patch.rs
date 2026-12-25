@@ -14,7 +14,7 @@ pub struct Patch {
 #[serde(deny_unknown_fields)]
 pub struct Instance {
     pub id: String,
-    #[serde(rename = "type")]
+    #[serde(rename = "type", deserialize_with = "crate::blocks::kind_from")]
     pub kind: String,
     #[serde(default)]
     pub knobs: BTreeMap<String, f64>,

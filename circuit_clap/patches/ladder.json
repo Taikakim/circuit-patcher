@@ -1,0 +1,177 @@
+{
+ "name": "Classic Ladder, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.05,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "vco",
+    "type": "vco"
+   },
+   {
+    "id": "flt",
+    "type": "ladder",
+    "knobs": {
+     "cutoff": 0.3,
+     "resonance": 0.7,
+     "level": 0.7
+    }
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.003,
+     "decay": 0.5,
+     "sustain": 0.25,
+     "release": 0.2
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.pitch"
+   },
+   {
+    "from": "keys.pitch",
+    "to": "flt.voct"
+   },
+   {
+    "from": "vco.saw",
+    "to": "flt.in"
+   },
+   {
+    "from": "env.out",
+    "to": "flt.cv1",
+    "amount": 0.7
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "flt.out",
+    "to": "vca.in",
+    "amount": 1.0
+   },
+   {
+    "from": "env.out",
+    "to": "vca.cv"
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "level"
+   }
+  },
+  {
+   "cable": {
+    "from": "env.out",
+    "to": "flt.cv1"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "semi"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "shape"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "vco": [
+   215,
+   20
+  ],
+  "env": [
+   215,
+   210
+  ],
+  "flt": [
+   420,
+   20
+  ],
+  "vca": [
+   712,
+   20
+  ],
+  "out": [
+   862,
+   20
+  ]
+ },
+ "quality": "draft"
+}

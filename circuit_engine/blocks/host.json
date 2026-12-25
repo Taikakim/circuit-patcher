@@ -1,6 +1,6 @@
 {
  "type": "host",
- "what": "Notes from the host: pitch (1 V/oct, 0 V = MIDI 33, 55 Hz), gate (0/5 V), velocity (0..1). Glide = time from note to note in seconds (lowest = off). Shape: -1 exponential, 0 linear, 1 logarithmic (TB-303: 0.11 s, shape 1). Always off = only tied notes glide.",
+ "what": "Notes from the host: pitch (1 V/oct, 0 V = MIDI 33, 55 Hz), gate (0/5 V), velocity (0..1). Glide = time from note to note in seconds (lowest = off). Shape: -1 exponential, 0 linear, 1 logarithmic (acid slide: 0.11 s, shape 1). Always off = only tied notes glide.",
  "inputs": [],
  "outputs": [
   {"id": "pitch", "signal": "cv"},

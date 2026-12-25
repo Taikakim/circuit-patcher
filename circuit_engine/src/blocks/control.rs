@@ -1,5 +1,5 @@
 //! Control board: live keys or a step sequencer between the host and the instrument. Knows nothing about any synth; what makes it
-//! a TB-303's is a preset. Step rules (slide, tie, accent) as in `boomstar_diff/mode303.py`, which sources them.
+//! the acid bassline's is a preset. Step rules (slide, tie, accent) as in `boomstar_diff/mode303.py`, which sources them.
 use super::basic::{Glide, GAP_S, NO_GLIDE};
 use crate::block::Block;
 use serde::{Deserialize, Serialize};

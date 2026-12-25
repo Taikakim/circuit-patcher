@@ -5,7 +5,8 @@
 //!   res [a, b] ohms        cap [a, b] farads        pot [top, wiper, bottom] ohms + knob, optional taper "audio" or "reverse audio" and end ohms
 //!   npn, pnp [c, b, e]     diode [anode, cathode]   opamp [in+, in-, out]        value = model name, see `models`
 //!   norton [in+, in-, out, supply, ground]  an op-amp for currents (LM3900): out rises while more current flows into in+ than into in-
-//!   ota [in+, in-, out, control, supply, low supply]  the control pin's current sets how strongly out follows in+ minus in- (LM13700)
+//!   ota [in+, in-, out, control, supply, low supply]  the control pin's current sets how strongly out follows in+ minus in- (LM13700, CA3080)
+//!   inverter [in, out, supply, low supply]  one gate of a CMOS chip without buffers (CD4069UB), used as an amplifier
 //!   switch [a, b] formula: 0 = open (1 Gohm), 1 = closed (300 ohm, a CMOS switch), gradual in between
 //!   volts [a] formula: node a is held at this voltage     amps [a, b] formula: this current flows from a to b
 //! Left out compared with ngspice's cards: series resistances inside transistors and diodes, and how their capacitance varies.
@@ -55,7 +56,7 @@ impl Spread {
 }
 
 const VT: f64 = 1.380649e-23 * 300.15 / 1.602176634e-19;
-const TOL: f64 = 1e-5; // volts moved by the last Newton pass; the error left is far smaller (about 1e-6 V at a TB-303's output)
+const TOL: f64 = 1e-5; // volts moved by the last Newton pass; the error left is far smaller (about 1e-6 V at the acid bassline's output)
 const TOL_LOOP: f64 = 1e-7;
 const RAIL: f64 = 12.0;
 const NUDGE: f64 = 1.05;
@@ -93,8 +94,10 @@ struct Opamp {
     flip: f64, // with in+ below this voltage the output jumps up instead of following
 }
 
+mod bbd;
+mod chip;
 mod vco3340;
-use vco3340::Vco;
+use chip::{Chip, What};
 
 pub mod models {
     use super::{Bjt, Opamp};
@@ -116,7 +119,7 @@ pub mod models {
             // and for the BC557C also for the reverse Early effect at 0.5 V, which is left out here
             "BC547C" => Bjt { is: 3.82e-14, bf: 458.7, br: 11.57, vaf: 52.64, ise: 2.642e-15, ne: 1.581, ikf: 0.1371, cje: 12.29e-12, cjc: 4.42e-12, cce: 0.0, knee: 0.0 },
             "BC557C" => Bjt { is: 4.73e-14, bf: 516.7, br: 12.45, vaf: 26.03, ise: 3.88e-15, ne: 1.408, ikf: 0.08039, cje: 12.6e-12, cjc: 7.8e-12, cce: 0.0, knee: 0.0 },
-            // inside the Korg35. Both gains as in the PSpice card T. Stinchcombe used; 0.62 V at 1 mA and 3 pF at 6 V from the data sheet
+            // inside the filter chip. Both gains as in the PSpice card T. Stinchcombe used; 0.62 V at 1 mA and 3 pF at 6 V from the data sheet
             "2SC1623" => Bjt { is: 3.9e-14, bf: 206.7, br: 4.21, vaf: 100.0, ise: 0.0, ne: 1.5, ikf: 0.1, cje: 10e-12, cjc: 6e-12, cce: 0.0, knee: 0.0 },
             "2N3906" => Bjt { is: 1.41e-15, bf: 180.7, br: 4.977, vaf: 18.7, ise: 0.0, ne: 1.5, ikf: 80e-3, cje: 8.063e-12, cjc: 9.728e-12, cce: 0.0, knee: 0.0 },
             _ => return None,
@@ -127,10 +130,12 @@ pub mod models {
             "npn" => &["2N3904", "2N5088", "BC547C", "CA3046", "LM13700", "MC1496", "2SC1623"],
             "pnp" => &["2N3906", "BC557C"],
             "diode" => &["1N4148", "1N270", "BAT85", "red LED", "yellow LED", "green LED", "VTL5C3 LED"],
-            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "4558 +-15 V", "1458 +-15 V", "UA741 9 V", "LM308 9 V", "CA3160 +-6 V"],
+            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "4558 +-15 V", "4558 0/-15 V", "570 0/-15 V", "570 +15 V", "1458 +-15 V", "UA741 9 V", "LM308 9 V", "AN6550 5 V", "CA3160 +-6 V"],
             "norton" => &["LM3900"],
-            "ota" => &["LM13700"],
+            "ota" => &["LM13700", "CA3080"],
+            "inverter" => &["CD4069 5 V"],
             "vco" => &["AS3340"],
+            "bbd" => &["MN3004", "MN3005", "MN3205"],
             _ => &[],
         }
     }
@@ -153,17 +158,35 @@ pub mod models {
     }
     /// 1.23 V on the control pin at 10 uA, 120 mV more for ten times the current (LM13700 data sheet, figure 10)
     pub(super) const OTA_IS: f64 = 4.67e-16;
-    /// Formulas of an LM13700 half, for its nodes in the order of the part: current from the low supply to the output, and into in+ and in-.
+    /// The control pin of an amplifier set by a current: saturation current, and volts for e times the current. LM13700: two junctions in a row.
+    /// CA3080: one, 0.71 V at 500 uA and 60 mV for ten times the current (Intersil FN475, table and figure 27).
+    pub(super) fn control_pin(name: &str) -> (f64, f64) {
+        if name == "CA3080" { (5.9e-16, super::VT) } else { (OTA_IS, 2.0 * super::VT) }
+    }
+    /// One CMOS gate without buffers: what flows from its output to the low supply, as two transistors pulling against each other. TI's data
+    /// sheet of the CD4069UB (SCHS054E), at 5 V: 1 mA with 0.4 V left over, about 4 mA at most (figures 4 and 6), and it turns over at
+    /// half the supply (figure 2). Threshold 1.5 V and 0.76 mA/V2 give 1.0 and 4.7 mA. ASSUMED: 6 % more current per volt, so a gain of about 30.
+    /// The same numbers are too strong at 10 and 15 V, hence "5 V". Left out: input capacitance (10 pF) and what flows below the threshold.
+    pub(super) fn inverter([input, out, top, low]: [&String; 4]) -> String {
+        let pull = |open: String, across: String| format!("0.76m*(max({open},0)*min({across},max({open},0))-0.5*min({across},max({open},0))*min({across},max({open},0)))*(1+0.06*max({across},0))");
+        let down = pull(format!("({input}-{low}-1.5)"), format!("({out}-{low})"));
+        let up = pull(format!("({top}-{input}-1.5)"), format!("({top}-{out})"));
+        format!("{down}-{up}")
+    }
+    /// Formulas of an LM13700 half or a CA3080, for its nodes in the order of the part: current from the low supply to the output, and into in+ and in-.
     /// The control current is shared by a transistor pair: tanh. The output gives out 0.65 V before either supply and pulls
     /// back when pushed further, as the transistors of figure 16 do in ngspice (figure 5 has 0.5 to 1 V). The inputs take
     /// 1 % of the pair's current (figures 3 and 9). Left out: output resistance (15 Mohm at 100 uA), 5 pF at the pins, supply current, and
     /// what happens when an input comes closer than 1.5 V to a supply.
-    pub(super) fn ota([plus, minus, out, control, top, low]: [&String; 6]) -> [String; 3] {
+    pub(super) fn ota(name: &str, [plus, minus, out, control, top, low]: [&String; 6]) -> [String; 3] {
         let vt2 = 2.0 * super::VT;
-        let i = format!("{OTA_IS}*exp(min(({control}-{low})/{vt2},32))");
+        let (is, nvt) = control_pin(name);
+        // how far from the supplies the output stops: the CA3080 reaches 13.5 and -14.4 V on +-15 V
+        let (over, under) = if name == "CA3080" { (1.5, 0.6) } else { (0.65, 0.65) };
+        let i = format!("{is}*exp(min(({control}-{low})/{nvt},32))");
         let t = format!("tanh(({plus}-{minus})/{vt2})");
         [
-            format!("0.5*{i}*((1+{t})*tanh(({top}-0.65-{out})/0.1)-(1-{t})*tanh(({out}-{low}-0.65)/0.1))"),
+            format!("0.5*{i}*((1+{t})*tanh(({top}-{over}-{out})/0.1)-(1-{t})*tanh(({out}-{low}-{under})/0.1))"),
             format!("0.005*{i}*(1+{t})"),
             format!("0.005*{i}*(1-{t})"),
         ]
@@ -179,6 +202,11 @@ pub mod models {
             "TL074 +-15V" => Opamp { gm: 1e-3, imax: 0.69e-3, cc: 53e-12, a0: 2e5, top: 14.0, low: 13.0, flip: -14.4 },
             // data sheet of the NJM4558: 3 MHz, 1 V/us, +-14 V
             "4558 +-15 V" => Opamp { gm: 1e-3, imax: 53e-6, cc: 53e-12, a0: 1e5, top: 14.0, low: 14.0, flip: NEVER },
+            // the same between ground and -15 V, 1 V short of either end
+            "4558 0/-15 V" => Opamp { top: -1.0, low: 14.0, ..opamp("4558 +-15 V")? },
+            // inside an NE570 compander: like a 741, 1 MHz and 0.5 V/us (Philips' data sheet)
+            "570 0/-15 V" => Opamp { top: -1.0, low: 14.0, ..opamp("UA741")? },
+            "570 +15 V" => Opamp { top: 14.0, low: -1.0, ..opamp("UA741")? },
             "NE5532" => Opamp { gm: 1e-3, imax: 0.144e-3, cc: 16e-12, a0: 1e5, top: 10.5, low: 10.5, flip: NEVER },
             // CMOS output that reaches its supplies: data sheet (Intersil/Harris), 4 MHz, 10 V/us, gain 320000.
             // On +-6 V; 25 mV less here, because the limit of this model gives a little
@@ -190,6 +218,8 @@ pub mod models {
             // On one 9 V battery, 1 V short of either end, as both do on +-15 V (data sheets). LM308: 0.3 V/us and 1 MHz with the usual
             // 30 pF (National's graphs); left out: the diodes between its inputs, and that it gives no more than 6 mA
             "UA741 9 V" => Opamp { top: 8.0, low: -1.0, ..opamp("UA741")? },
+            // Matsushita's 4558 for low supplies, on 5 V. No data sheet found: speed of the 4558, 0.8 V short of either end taken as typical
+            "AN6550 5 V" => Opamp { top: 4.2, low: -0.8, ..opamp("4558 +-15 V")? },
             "LM308 9 V" => Opamp { gm: 0.19e-3, imax: 9e-6, cc: 30e-12, a0: 3e5, top: 8.0, low: -1.0, flip: NEVER },
             _ => return None,
         })
@@ -225,7 +255,7 @@ pub struct Circuit {
     names: Vec<String>,
     refs: Vec<String>, // part of each device
     devs: Vec<Dev>,
-    vcos: Vec<Vco>,
+    chips: Vec<Chip>,
     n_cap: usize,
     fixed: Vec<(usize, Expr)>, // nodes that follow inputs and knobs only
     inputs: Vec<usize>,
@@ -270,6 +300,7 @@ pub struct Circuit {
     ok: bool,
     turn: Turn,
     tips: Option<usize>, // the unknown its file says tips over
+    patience: f64,  // seconds it may take to settle, 1.5 unless its file says otherwise: big coupling capacitors take longer
     alone: bool,    // its file says that it oscillates by itself
     restless: bool, // so, or it found no rest while it was built
     by_dense: bool, // the last pass went through `dense`, which leaves no pivots
@@ -439,8 +470,8 @@ impl Circuit {
                     (self.s.v[pin] - self.s.v[low]) / (2.0 * VT * std::f64::consts::LN_2) - c.log2()
                 }
                 None => {
-                    let o = &self.vcos[0];
-                    (vco3340::current(&o.n.map(|n| self.s.v[n])) / o.c).log2()
+                    let Some((n, c)) = self.chips.iter().find_map(|o| if let What::Vco { c } = o.what { Some((o.n, c)) } else { None }) else { return Err("no oscillator chip to tune".into()) };
+                    (vco3340::current(&n.map(|n| self.s.v[n])) / c).log2()
                 }
             };
         }
@@ -538,7 +569,7 @@ impl Circuit {
             }
         }
 
-        let (mut devs, mut refs, mut n_cap, mut n_lim, mut vcos) = (Vec::new(), Vec::new(), 0, 0, Vec::<Vco>::new());
+        let (mut devs, mut refs, mut n_cap, mut n_lim, mut chips) = (Vec::new(), Vec::new(), 0, 0, Vec::<Chip>::new());
         for (_, p) in spec.parts.iter().enumerate().filter(|(i, _)| !is_fixed[*i]) {
             let n: Vec<usize> = p.nodes.iter().map(|n| node(n, &names)).collect();
             let text = val(p);
@@ -602,29 +633,48 @@ impl Circuit {
                         return Err(unknown());
                     }
                     let amps = |a, b, f: String| Ok::<_, String>(Dev::Amps { a, b, f: Expr::parse(&f, &|s| name_of(s, &names)).map_err(|e| format!("{}: {e}", p.id))?, line: None, j: vec![] });
-                    let [out, plus, minus] = models::ota([&p.nodes[0], &p.nodes[1], &p.nodes[2], &p.nodes[3], &p.nodes[4], &p.nodes[5]]);
+                    let [out, plus, minus] = models::ota(&text, [&p.nodes[0], &p.nodes[1], &p.nodes[2], &p.nodes[3], &p.nodes[4], &p.nodes[5]]);
                     // the output (listed first: the part's current in the window), then what the inputs draw
                     for d in [amps(n[5], n[2], out)?, amps(n[0], n[5], plus)?, amps(n[1], n[5], minus)?] {
                         devs.push(d);
                         refs.push(p.id.clone());
                     }
-                    // the control pin: two junctions in a row down to the low supply
+                    // the control pin: one or two junctions down to the low supply
                     n_lim += 1;
-                    let (is, nvt) = (models::OTA_IS, 2.0 * VT);
+                    let (is, nvt) = models::control_pin(&text);
                     Dev::Diode { a: n[3], b: n[5], is, nvt, c: 0.0, knee: knee(nvt, is), lim: n_lim - 1, j: [0; 4] }
+                }
+                "inverter" => {
+                    want(4)?;
+                    if !models::names("inverter").contains(&text.as_str()) {
+                        return Err(unknown());
+                    }
+                    let f = models::inverter([&p.nodes[0], &p.nodes[1], &p.nodes[2], &p.nodes[3]]);
+                    let f = Expr::parse(&f, &|s| name_of(s, &names)).map_err(|e| format!("{}: {e}", p.id))?;
+                    Dev::Amps { a: n[1], b: n[3], f, line: None, j: vec![] }
                 }
                 "vco" => {
                     want(16)?;
                     if !models::names("vco").contains(&text.as_str()) {
                         return Err(unknown());
                     }
-                    vcos.push(Vco { n: std::array::from_fn(|i| n[i]), dev: devs.len(), c: 0.0, src: [0.0; 16], next: [0.0; vco3340::STATE] });
+                    chips.push(Chip::new(&n, devs.len(), What::Vco { c: 0.0 }));
                     for (a, b, ohms) in vco3340::INSIDE {
                         devs.push(Dev::Res { a: n[a], b: n[b], g: 1.0 / ohms, j: [0; 4] });
                         refs.push(p.id.clone());
                     }
                     let (a, b, ohms) = vco3340::CAP;
                     Dev::Res { a: n[a], b: n[b], g: 1.0 / ohms, j: [0; 4] }
+                }
+                "bbd" => {
+                    want(bbd::PINS)?;
+                    let kind = bbd::kind(&text).ok_or_else(unknown)?;
+                    let seed = |what: &str| spread.draw(voice, id, what).to_bits();
+                    chips.push(Chip::new(&n, devs.len(), What::Bbd(bbd::Bbd::new(kind, seed(&format!("{} clock", p.nodes[4])), seed(&format!("{} noise", p.id))))));
+                    let out = |pin: usize| Dev::Res { a: n[pin], b: n[3], g: 1.0 / bbd::INSIDE, j: [0; 4] };
+                    devs.push(out(1));
+                    refs.push(p.id.clone());
+                    out(2)
                 }
                 "volts" => Dev::Volts { node: n[0], f: formula(p, &names)?, line: None, jn: 0, j: vec![] },
                 "amps" | "switch" => { want(2)?; Dev::Amps { a: n[0], b: n[1], f: formula(p, &names)?, line: None, j: vec![] } }
@@ -634,8 +684,8 @@ impl Circuit {
         }
         let off = |percent: f64, part: &str, what: &str| 1.0 + percent / 100.0 * spread.draw(voice, id, &format!("{part}{what}"));
         // transistors on one chip are alike
-        let chips: Vec<&String> = spec.parts.iter().filter(|p| ["norton", "ota", "vco"].contains(&p.kind.as_str())).map(|p| &p.id).collect();
-        for (d, r) in devs.iter_mut().zip(&refs).filter(|(_, r)| !chips.contains(r)) {
+        let alike: Vec<&String> = spec.parts.iter().filter(|p| ["norton", "ota", "inverter", "vco", "bbd"].contains(&p.kind.as_str())).map(|p| &p.id).collect();
+        for (d, r) in devs.iter_mut().zip(&refs).filter(|(_, r)| !alike.contains(r)) {
             match d {
                 Dev::Res { g, .. } => *g /= off(spread.resistors, r, ""),
                 Dev::Pot { r: track, .. } => *track *= off(spread.resistors, r, ""),
@@ -652,11 +702,12 @@ impl Circuit {
                 _ => {}
             }
         }
-        for (o, r) in vcos.iter_mut().map(|o| { let r = refs[o.dev].clone(); (o, r) }) {
+        for o in &mut chips {
+            let What::Vco { c: farads } = &mut o.what else { continue };
             // the chip works out this capacitor's voltage by itself, so it has to know what is there
-            o.c = devs.iter().filter_map(|d| if let Dev::Cap { a, b, c, .. } = d { (*a == o.n[10] || *b == o.n[10]).then_some(*c) } else { None }).sum();
-            if o.c <= 0.0 {
-                return Err(format!("{r}: no capacitor at pin 11"));
+            *farads = devs.iter().filter_map(|d| if let Dev::Cap { a, b, c, .. } = d { (*a == o.n[10] || *b == o.n[10]).then_some(*c) } else { None }).sum();
+            if *farads <= 0.0 {
+                return Err(format!("{}: no capacitor at pin 11", refs[o.dev]));
             }
         }
         let unknown: Vec<usize> = (0..names.len()).filter(|n| !known[*n]).collect();
@@ -709,11 +760,11 @@ impl Circuit {
                 range[row[x]] = (ground - 1.0, top + 1.0);
             }
         }
-        let zero = State { v: vec![0.0; nn], ic: vec![0.0; n_cap + vco3340::STATE * vcos.len()] };
+        let zero = State { v: vec![0.0; nn], ic: vec![0.0; n_cap + chip::STATE * chips.len()] };
         let (xs, ks): (Vec<f64>, Vec<f64>) = (vec![0.0; spec.inputs.len()], spec.knobs.iter().map(|k| k.default).collect());
         let mut c = Circuit {
-            names, refs, devs, vcos, n_cap, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
-            turn: Turn { tip, ..Turn::default() }, alone: spec.runs_alone, tips, restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
+            names, refs, devs, chips, n_cap, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
+            turn: Turn { tip, ..Turn::default() }, alone: spec.runs_alone, patience: spec.settles.unwrap_or(1.5), tips, restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
             lim: vec![0.0; n_lim], args: vec![0.0; n_lim], exps: vec![0.0; n_lim], reach, range, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, tol: TOL, ok: true, failed: 0, passes: 0,
         };
         c.slots();
@@ -773,7 +824,8 @@ impl Circuit {
 
     /// The resting point: turn the supply and all fixed voltages up from zero, then let time run with ever longer steps, knobs
     /// at their defaults. A step that fails is retried smaller. A circuit that oscillates by itself never rests: long steps keep
-    /// failing while short ones go on well. After 1.5 seconds or 600 tries of that (300 if its file names the node that tips) it starts from there.
+    /// failing while short ones go on well. After 1.5 seconds or 600 tries of that (300 if its file names the node that tips; more if the file says that it settles slowly) it
+    /// starts from there.
     fn settle(&mut self, inputs: &[f64]) -> Result<(), String> {
         self.settle_until(inputs, None)
     }
@@ -819,7 +871,7 @@ impl Circuit {
             } else {
                 if power == 1.0 {
                     turned_back += 1;
-                    if turned_back > 20 && (ran > 1.5 || tries > if self.tips.is_some() { 300 } else { 600 }) {
+                    if turned_back > 20 && (ran > self.patience || tries as f64 > f64::min(self.patience / 1.5 * if self.tips.is_some() { 300.0 } else { 600.0 }, 1400.0)) {
                         self.restless = true;
                         break;
                     }
@@ -1020,12 +1072,12 @@ impl Circuit {
 
     /// What the oscillator chips do in the next `h` seconds, from the last sample's voltages. 0 = the resting point.
     fn chips(&mut self, h: f64) {
-        for (k, o) in self.vcos.iter_mut().enumerate() {
-            let at = self.n_cap + k * vco3340::STATE;
+        for (k, o) in self.chips.iter_mut().enumerate() {
+            let at = self.n_cap + k * chip::STATE;
             let state = std::array::from_fn(|i| self.s.ic[at + i]);
             o.run(o.n.map(|n| self.s.v[n]), state, h, self.power);
             if h == 0.0 {
-                self.s.ic[at..at + vco3340::STATE].copy_from_slice(&o.next);
+                self.s.ic[at..at + chip::STATE].copy_from_slice(&o.next);
             }
         }
         if h == 0.0 {
@@ -1033,8 +1085,8 @@ impl Circuit {
         }
     }
     fn remember(&mut self) {
-        for (k, o) in self.vcos.iter().enumerate() {
-            self.t.ic[self.n_cap + k * vco3340::STATE..][..vco3340::STATE].copy_from_slice(&o.next);
+        for (k, o) in self.chips.iter().enumerate() {
+            self.t.ic[self.n_cap + k * chip::STATE..][..chip::STATE].copy_from_slice(&o.next);
         }
     }
 
@@ -1251,7 +1303,7 @@ impl Circuit {
         self.f0.fill(0.0);
         let last = self.f0.len() - 1;
         let r = |n: usize| row[n].min(last);
-        for o in &self.vcos {
+        for o in &self.chips {
             o.n.iter().zip(o.src).for_each(|(n, i)| self.f0[r(*n)] -= i);
         }
         let v = &self.t.v;
@@ -1413,7 +1465,7 @@ impl Circuit {
             Dev::Cap { .. } | Dev::Volts { .. } => None,
         };
         let mut all: Vec<_> = self.refs.iter().map(String::as_str).zip(self.devs.iter().map(i)).collect();
-        for o in &self.vcos {
+        for o in self.chips.iter().filter(|o| matches!(o.what, What::Vco { .. })) {
             all[o.dev].1 = Some(vco3340::current(&o.n.map(|n| v[n]))); // what charges its capacitor
         }
         all
@@ -1693,6 +1745,7 @@ impl Block for Circuit {
         self.old_v.copy_from_slice(&self.s.v);
         self.turn.forget();
         self.s.ic.copy_from_slice(ic);
+        self.chips.iter().enumerate().for_each(|(k, o)| o.taken_over(&mut self.s.ic[self.n_cap + k * chip::STATE]));
         true
     }
 }

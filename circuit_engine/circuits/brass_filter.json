@@ -1,0 +1,153 @@
+{
+ "type": "brass_filter",
+ "what": "Brassy multimode filter with the IG00156 chip: low-pass, band-pass and high-pass. The parts around the chip are Eddy Bergman's; the chip itself is modelled by what it does. mode: 0 low-pass, 1 band-pass, 2 high-pass.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  },
+  {
+   "id": "voct",
+   "signal": "cv"
+  },
+  {
+   "id": "cv1",
+   "signal": "cv"
+  },
+  {
+   "id": "cv2",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  },
+  {
+   "id": "lp_out",
+   "signal": "audio"
+  },
+  {
+   "id": "bp_out",
+   "signal": "audio"
+  },
+  {
+   "id": "hp_out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "cutoff",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "resonance",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "level",
+   "min": 0,
+   "max": 1,
+   "default": 0.3
+  },
+  {
+   "id": "mode",
+   "min": 0,
+   "max": 2,
+   "default": 0
+  },
+  {
+   "id": "cv1_amount",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "cv2_amount",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "gain",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  {
+   "id": "cutoff_trim",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "res_trim",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  }
+ ],
+ "parts": [
+  {"ref": "P1", "kind": "pot", "value": "100k", "nodes": ["in", "p1w", "0"], "role": "input level", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK", "knob": "level", "end": 10},
+  {"ref": "A1a", "kind": "opamp", "value": "TL072", "nodes": ["p1w", "a1", "a1"], "role": "input buffer", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "C1", "kind": "cap", "value": "1u", "nodes": ["a1", "c1"], "role": "input", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "R1", "kind": "res", "value": "33k", "nodes": ["c1", "p1"], "role": "input", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "R2", "kind": "res", "value": "270k", "nodes": ["p1", "0"], "role": "to ground at the summing point", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "R3", "kind": "res", "value": "820k", "nodes": ["bp", "p1"], "role": "keeps some damping: the highest resonance there is", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "C2", "kind": "cap", "value": "180p", "nodes": ["bp", "p1"], "role": "more damping the higher the pitch", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "R4", "kind": "res", "value": "33k", "nodes": ["p16", "hp"], "role": "feedback", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "33k", "nodes": ["p16", "lp"], "role": "feedback from the low-pass", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "IC_op1", "kind": "opamp", "value": "TL072", "nodes": ["p1", "p16", "hp"], "role": "amplifier 1 in the chip", "source": "J. Haible's analysis of a related filter (2001)", "status": "ASSUMED"},
+  {"ref": "R6", "kind": "res", "value": "4.7meg", "nodes": ["hp", "p14"], "role": "lets a little past the first cell: the lowest cutoff", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "IC_gm1", "kind": "amps", "value": "1u*gm*5*tanh(hp/5)", "nodes": ["0", "p14"], "role": "variable resistor 1", "source": "J. Haible's analysis of a related filter (2001)", "status": "ASSUMED"},
+  {"ref": "C3", "kind": "cap", "value": "1.5n", "nodes": ["p14", "bp"], "role": "first filter capacitor", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "IC_op2", "kind": "opamp", "value": "TL072", "nodes": ["0", "p14", "bp"], "role": "amplifier 2 in the chip", "source": "J. Haible's analysis of a related filter (2001)", "status": "ASSUMED"},
+  {"ref": "R7", "kind": "res", "value": "4.7meg", "nodes": ["bp", "p11"], "role": "lets a little past the second cell", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "IC_gm2", "kind": "amps", "value": "1u*gm*5*tanh(bp/5)", "nodes": ["0", "p11"], "role": "variable resistor 2", "source": "J. Haible's analysis of a related filter (2001)", "status": "ASSUMED"},
+  {"ref": "C4", "kind": "cap", "value": "1.5n", "nodes": ["p11", "lp"], "role": "second filter capacitor", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "IC_op3", "kind": "opamp", "value": "TL072", "nodes": ["0", "p11", "lp"], "role": "amplifier 3 in the chip", "source": "J. Haible's analysis of a related filter (2001)", "status": "ASSUMED"},
+  {"ref": "IC_q", "kind": "amps", "value": "1u*gq*5*tanh(bp/5)", "nodes": ["0", "p1"], "role": "damping", "source": "J. Haible's analysis of a related filter (2001)", "status": "ASSUMED"},
+  {"ref": "IC_fc", "kind": "volts", "value": "1/(1/(0.3125*exp2(vf/45.9m+kv/25.4m))+1/600)", "nodes": ["gm"], "role": "cutoff, 1 V = 100 Hz", "source": "service guide of the synth it was made for, page on the IG00156", "status": "ASSUMED"},
+  {"ref": "IC_qc", "kind": "volts", "value": "min(max(vq,0)*100,40)*q0/6", "nodes": ["gq"], "role": "resonance control", "source": "J. Haible's analysis of a related filter (2001)", "status": "ASSUMED"},
+  {"ref": "R8", "kind": "res", "value": "18k", "nodes": ["voct", "kv"], "role": "1 V per octave", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "R9", "kind": "res", "value": "470", "nodes": ["kv", "0"], "role": "1 V per octave", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "R10", "kind": "res", "value": "1.8k", "nodes": ["vp", "p2t"], "role": "10 V for the cutoff knob", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "P2", "kind": "pot", "value": "10k", "nodes": ["p2t", "p2w", "0"], "role": "cutoff", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK", "knob": "cutoff", "end": 10},
+  {"ref": "R11", "kind": "res", "value": "39k", "nodes": ["p2w", "vf"], "role": "cutoff", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "R12", "kind": "res", "value": "2.2k", "nodes": ["vf", "0"], "role": "cutoff control", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "C5", "kind": "cap", "value": "1n", "nodes": ["vf", "0"], "role": "cutoff control", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "T1", "kind": "pot", "value": "100k", "nodes": ["vp", "t1w", "vn"], "role": "cutoff calibration", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK", "knob": "cutoff_trim"},
+  {"ref": "R13", "kind": "res", "value": "150k", "nodes": ["t1w", "vf"], "role": "cutoff calibration", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "P3", "kind": "pot", "value": "100k", "nodes": ["cv1", "p3w", "0"], "role": "CV 1 amount", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK", "knob": "cv1_amount", "end": 10},
+  {"ref": "R14", "kind": "res", "value": "22k", "nodes": ["p3w", "vf"], "role": "CV 1", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "P4", "kind": "pot", "value": "100k", "nodes": ["cv2", "p4w", "0"], "role": "CV 2 amount", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK", "knob": "cv2_amount", "end": 10},
+  {"ref": "R15", "kind": "res", "value": "39k", "nodes": ["p4w", "vf"], "role": "CV 2", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "R16", "kind": "res", "value": "1.8k", "nodes": ["vp", "p5t"], "role": "10 V for the resonance knob", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "P5", "kind": "pot", "value": "10k", "nodes": ["0", "p5w", "p5t"], "role": "resonance: turned up, less voltage and less damping", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK", "knob": "resonance", "end": 10},
+  {"ref": "R17", "kind": "res", "value": "22k", "nodes": ["p5w", "vq"], "role": "resonance", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "R18", "kind": "res", "value": "470", "nodes": ["vq", "0"], "role": "resonance", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "C6", "kind": "cap", "value": "1n", "nodes": ["vq", "0"], "role": "resonance", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "T2", "kind": "pot", "value": "200k", "nodes": ["vp", "q0", "q0"], "role": "resonance calibration", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK", "knob": "res_trim", "end": 10},
+  {"ref": "IC_rq", "kind": "res", "value": "100k", "nodes": ["q0", "0"], "role": "stands for what the chip draws at pin 6", "source": "a guess", "status": "ASSUMED"},
+  {"ref": "C7", "kind": "cap", "value": "1u", "nodes": ["hp", "hp_out"], "role": "hp output", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "R19", "kind": "res", "value": "100k", "nodes": ["hp_out", "0"], "role": "output", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "S1_hp", "kind": "switch", "value": "mode-1", "nodes": ["hp_out", "sw"], "role": "mode switch", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "C8", "kind": "cap", "value": "1u", "nodes": ["bp", "bp_out"], "role": "bp output", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "R20", "kind": "res", "value": "100k", "nodes": ["bp_out", "0"], "role": "output", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "S1_bp", "kind": "switch", "value": "1-abs(mode-1)", "nodes": ["bp_out", "sw"], "role": "mode switch", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "C9", "kind": "cap", "value": "1u", "nodes": ["lp", "lp_out"], "role": "lp output", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "R21", "kind": "res", "value": "100k", "nodes": ["lp_out", "0"], "role": "output", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "S1_lp", "kind": "switch", "value": "1-mode", "nodes": ["lp_out", "sw"], "role": "mode switch", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "A1b", "kind": "opamp", "value": "TL072", "nodes": ["sw", "a2", "a2o"], "role": "output amplifier", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "R22", "kind": "res", "value": "47k", "nodes": ["a2", "0"], "role": "output amplifier", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "R23", "kind": "res", "value": "47k", "nodes": ["a2", "g1"], "role": "output amplifier", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"},
+  {"ref": "P6", "kind": "pot", "value": "100k", "nodes": ["a2o", "a2o", "g1"], "role": "output gain", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK", "knob": "gain", "end": 10},
+  {"ref": "R24", "kind": "res", "value": "1k", "nodes": ["a2o", "out"], "role": "output protection", "source": "Filter of a small synth of 1978 as redrawn by Eddy Bergman, build part 65", "status": "OK"}
+ ]
+}

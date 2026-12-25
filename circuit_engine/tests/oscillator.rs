@@ -1,11 +1,11 @@
-//! The Digisound-80 oscillator with its AS3340 against the chip's data sheet and against itself.
+//! The Chip-80 oscillator with its AS3340 against the chip's data sheet and against itself.
 use circuit_engine::{block::Block, blocks, circuit::Circuit};
 
 const JACKS: [&str; 8] = ["voct", "cv1", "fm", "pwm_in", "hard_sync", "pos_sync", "neg_sync", "soft_sync"];
 
 /// `secs` of the three waves [saw, triangle, square] after 0.3 s, with `x(jack, seconds)` in the jacks
 fn play(sr: f64, secs: f64, knobs: &[(&str, f64)], x: impl Fn(&str, f64) -> f64) -> Vec<[f64; 3]> {
-    let s = blocks::spec("digisound80").unwrap();
+    let s = blocks::spec("chip_vco").unwrap();
     assert_eq!(s.inputs.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), JACKS);
     let k: Vec<f64> = s.knobs.iter().map(|k| knobs.iter().find(|s| s.0 == k.id).map_or(k.default, |s| s.1)).collect();
     let mut c = Circuit::build(&s, &Default::default()).unwrap();
@@ -113,7 +113,7 @@ fn linear_fm_moves_the_pitch_by_the_same_hertz_both_ways() {
 
 #[test]
 fn starting_over_gives_the_same_sound() {
-    let s = blocks::spec("digisound80").unwrap();
+    let s = blocks::spec("chip_vco").unwrap();
     let k: Vec<f64> = s.knobs.iter().map(|k| k.default).collect();
     let mut c = Circuit::build(&s, &Default::default()).unwrap();
     let mut run = || {
@@ -124,12 +124,12 @@ fn starting_over_gives_the_same_sound() {
 }
 
 /// Oscillators made of parts that run freely: name, which wave is the triangle, the capacitor that sets the pitch.
-const FREE: &[(&str, usize, &str)] = &[("prism", 0, "C1")];
+const FREE: &[(&str, usize, &str)] = &[("prism", 0, "C1"), ("vco555", 1, "C4")];
 
 #[test]
 fn every_voice_is_tuned_like_a_real_unit() {
     use circuit_engine::circuit::Spread;
-    std::thread::scope(|t| for &(kind, tri, part) in [("digisound80", 1, "C7")].iter().chain(FREE) { t.spawn(move || {
+    std::thread::scope(|t| for &(kind, tri, part) in [("chip_vco", 1, "C7")].iter().chain(FREE) { t.spawn(move || {
         let s = blocks::spec(kind).unwrap();
         let k: Vec<f64> = s.knobs.iter().map(|k| k.default).collect();
         let spread = Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: 1 };
@@ -215,4 +215,35 @@ fn the_prism_keeps_its_pitch_and_height_at_every_quality() {
             assert!(volts > 3.0 || (lo + 4.99).abs() < 0.03 && (hi - 4.54).abs() < 0.03, "{lo:.3} to {hi:.3} V");
         }
     }); });
+}
+
+/// Sync resets the timer, which then has to fall all the way to 4 V before it rises again. The end of the reset looks like the end of a state.
+#[test]
+fn the_555_rises_only_from_the_bottom() {
+    let s = blocks::spec("vco555").unwrap();
+    let k: Vec<f64> = s.knobs.iter().map(|k| k.default).collect();
+    let rises: usize = std::thread::scope(|t| (0..18usize).map(|j| { let (s, k) = (&s, &k); t.spawn(move || {
+        let sr = [96e3, 192e3, 384e3][j % 3];
+        let mut c = Circuit::build(s, &Default::default()).unwrap();
+        c.prepare(sr);
+        let mut rises = 0;
+        for run in 0..12 {
+            c.reset();
+            let (volts, sync) = (0.4 * (j / 3) as f64 + 0.1 * run as f64 + 0.03, 71.3 * 1.37f64.powi(run));
+            let (mut o, mut was, mut step) = ([0.0; 4], 0.0, 0.0);
+            for i in 0..(0.05 * sr) as usize {
+                c.eval(&[volts, 0.0, 0.0, if (i as f64 / sr * sync).fract() < 0.5 { 5.0 } else { 0.0 }, 0.0], k, &mut o);
+                c.commit();
+                let d = o[1] - was;
+                if i > 200 && step < -1e-4 && d > 1e-4 {
+                    rises += 1; // the bottom is at -4 V, and at most a sample's way off
+                    assert!(was < -3.85 || o[1] - d.max(-step) < -3.9, "{volts:.2} V, sync {sync:.0} Hz at {sr}: rises from {was:.3} V");
+                }
+                (was, step) = (o[1], d);
+            }
+        }
+        assert_eq!(c.failures(), 0);
+        rises
+    }) }).collect::<Vec<_>>().into_iter().map(|h| h.join().unwrap()).sum());
+    assert!(rises > 3000, "{rises}");
 }

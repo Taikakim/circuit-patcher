@@ -1,0 +1,95 @@
+{
+ "name": "Effect: echo with one delay chip",
+ "patch": {
+  "blocks": [
+   {
+    "id": "in",
+    "type": "input",
+    "knobs": {
+     "volts": 0.6
+    }
+   },
+   {
+    "id": "echo",
+    "type": "echo3205",
+    "knobs": {
+     "time": 0.75,
+     "echo": 0.8,
+     "mix": 0.4,
+     "jitter": 0.3
+    }
+   },
+   {
+    "id": "out",
+    "type": "out",
+    "knobs": {
+     "level": 1.0
+    }
+   }
+  ],
+  "cables": [
+   {
+    "from": "in.out",
+    "to": "echo.in"
+   },
+   {
+    "from": "echo.out",
+    "to": "out.in",
+    "amount": 12.0
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "time"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "echo"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "mix"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "jitter"
+   }
+  },
+  {
+   "knob": {
+    "block": "in",
+    "knob": "volts"
+   }
+  },
+  {
+   "knob": {
+    "block": "out",
+    "knob": "level"
+   }
+  }
+ ],
+ "layout": {
+  "in": [
+   60,
+   40
+  ],
+  "echo": [
+   320,
+   40
+  ],
+  "out": [
+   660,
+   40
+  ]
+ },
+ "quality": "normal"
+}

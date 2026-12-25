@@ -73,49 +73,52 @@ pub enum Target {
 }
 
 /// The folders of the preset menu.
-pub const FOLDERS: [&str; 7] = ["Patches", "TB-303", "Oscillators", "Filters", "Wavefolders and ring modulators", "Distortion", "Drums and envelopes"];
+pub const FOLDERS: [&str; 8] = ["Patches", "Acid Bassline", "Oscillators", "Filters", "Wavefolders and ring modulators", "Distortion", "Echo", "Drums and envelopes"];
 /// The folders of the block menu. Every kind but "out" is in one of them.
-pub const BLOCK_FOLDERS: [(&str, &[&str]); 7] = [
+pub const BLOCK_FOLDERS: [(&str, &[&str]); 8] = [
     ("Keys and input", &["host", "control", "input"]),
-    ("Whole voices", &["tb303", "basspp"]),
-    ("Oscillators", &["vco", "digisound80", "prism", "trisine"]),
-    ("Filters", &["polivoks", "polivoks_parts", "shared_vcf", "flt303", "arp4072", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "ms20", "korg35", "lowpass_gate", "resonators", "proone", "digisound_vcf"]),
-    ("Wavefolders and ring modulators", &["wavefolder", "folder259", "ringmod", "metalizer"]),
+    ("Whole voices", &["acid_bassline", "basspp"]),
+    ("Oscillators", &["vco", "chip_vco", "vco555", "prism", "trisine"]),
+    ("Filters", &["growler", "growler_parts", "shared_vcf", "acid_filter", "paired_ladder", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "punchy_filter", "chip_vcf"]),
+    ("Wavefolders and ring modulators", &["wavefolder", "west_folder", "ringmod", "metalizer"]),
     ("Distortion", &["fuzz4", "opdist", "filtdist", "monotropa"]),
+    ("Echo", &["rackdelay", "echo3005", "echo3205"]),
     ("Envelopes and level", &["env", "precision_adsr", "vca"]),
 ];
-const FACTORY: [(&str, &str); 38] = [
-    ("Patches", include_str!("../patches/polivoks_feedback.json")),
-    ("Patches", include_str!("../patches/polivoks_acid.json")),
+const FACTORY: [(&str, &str); 46] = [
+    ("Patches", include_str!("../patches/growler_feedback.json")),
+    ("Patches", include_str!("../patches/growler_acid.json")),
     ("Patches", include_str!("../patches/cross_modulation.json")),
     ("Filters", include_str!("../patches/shared_duck.json")),
     ("Filters", include_str!("../patches/shared_growl.json")),
     ("Filters", include_str!("../patches/shared_broken.json")),
-    ("Filters", include_str!("../patches/polivoks_parts.json")),
-    ("Oscillators", include_str!("../patches/digisound_vco.json")),
+    ("Filters", include_str!("../patches/growler_parts.json")),
+    ("Oscillators", include_str!("../patches/chip_vco.json")),
+    ("Oscillators", include_str!("../patches/vco555.json")),
     ("Oscillators", include_str!("../patches/prism.json")),
     ("Oscillators", include_str!("../patches/trisine.json")),
-    ("Filters", include_str!("../patches/arp2600_filter.json")),
-    ("Filters", include_str!("../patches/moog_ladder.json")),
-    ("Filters", include_str!("../patches/yamaha_cs.json")),
+    ("Filters", include_str!("../patches/paired_ladder.json")),
+    ("Filters", include_str!("../patches/ladder.json")),
+    ("Filters", include_str!("../patches/brass_filter.json")),
     ("Filters", include_str!("../patches/vactrol_vcf.json")),
-    ("Filters", include_str!("../patches/steiner.json")),
-    ("Wavefolders and ring modulators", include_str!("../patches/folder259.json")),
+    ("Filters", include_str!("../patches/diode_chain.json")),
+    ("Wavefolders and ring modulators", include_str!("../patches/west_folder.json")),
     ("Wavefolders and ring modulators", include_str!("../patches/wavefolder.json")),
     ("Wavefolders and ring modulators", include_str!("../patches/ringmod.json")),
     ("Distortion", include_str!("../patches/monotropa.json")),
-    ("Filters", include_str!("../patches/ms20.json")),
-    ("Filters", include_str!("../patches/korg35.json")),
+    ("Filters", include_str!("../patches/gritty_multi.json")),
+    ("Filters", include_str!("../patches/gritty_twin.json")),
     ("Filters", include_str!("../patches/lowpass_gate.json")),
     ("Filters", include_str!("../patches/resonators.json")),
+    ("Filters", include_str!("../patches/buzzy_filter.json")),
     ("Drums and envelopes", include_str!("../patches/basspp.json")),
-    ("Filters", include_str!("../patches/proone.json")),
-    ("Filters", include_str!("../patches/digisound_vcf.json")),
+    ("Filters", include_str!("../patches/punchy_filter.json")),
+    ("Filters", include_str!("../patches/chip_vcf.json")),
     ("Wavefolders and ring modulators", include_str!("../patches/metalizer.json")),
     ("Drums and envelopes", include_str!("../patches/precision_adsr.json")),
-    ("TB-303", include_str!("../patches/tb303_filter.json")),
-    ("TB-303", include_str!("../patches/tb303_board.json")),
-    ("TB-303", include_str!("../patches/tb303_sequencer.json")),
+    ("Acid Bassline", include_str!("../patches/acid_filter.json")),
+    ("Acid Bassline", include_str!("../patches/acid_board.json")),
+    ("Acid Bassline", include_str!("../patches/acid_sequencer.json")),
     ("Distortion", include_str!("../patches/acid_fuzz4.json")),
     ("Distortion", include_str!("../patches/acid_opdist.json")),
     ("Distortion", include_str!("../patches/acid_filtdist.json")),
@@ -123,6 +126,12 @@ const FACTORY: [(&str, &str); 38] = [
     ("Distortion", include_str!("../patches/effect_opdist.json")),
     ("Distortion", include_str!("../patches/effect_filtdist.json")),
     ("Distortion", include_str!("../patches/effect_resonators.json")),
+    ("Echo", include_str!("../patches/ladder_echo.json")),
+    ("Echo", include_str!("../patches/acid_echo.json")),
+    ("Echo", include_str!("../patches/effect_echo3205.json")),
+    ("Echo", include_str!("../patches/effect_echo3005.json")),
+    ("Echo", include_str!("../patches/effect_rackdelay.json")),
+    ("Echo", include_str!("../patches/acid_rackdelay.json")),
 ];
 
 /// A preset for one block. A patch file can name one for a block ("load"); whatever the file sets itself wins.
@@ -130,6 +139,7 @@ const FACTORY: [(&str, &str); 38] = [
 #[serde(deny_unknown_fields)]
 pub struct Module {
     pub name: String,
+    #[serde(deserialize_with = "blocks::kind_from")]
     pub kind: String,
     #[serde(default)]
     pub knobs: BTreeMap<String, f64>,
@@ -140,14 +150,14 @@ pub struct Module {
 }
 
 const MODULES: [&str; 9] = [
-    include_str!("../modules/tb303_sequencer.json"),
-    include_str!("../modules/tb303_live.json"),
-    include_str!("../modules/tb303_acid.json"),
+    include_str!("../modules/acid_sequencer.json"),
+    include_str!("../modules/acid_live.json"),
+    include_str!("../modules/acid_line.json"),
     include_str!("../modules/fuzz4_1969.json"),
     include_str!("../modules/fuzz4_1973.json"),
     include_str!("../modules/fuzz4_1973_lead.json"),
     include_str!("../modules/fuzz4_1991.json"),
-    include_str!("../modules/resonators_korg.json"),
+    include_str!("../modules/resonators_divider.json"),
     include_str!("../modules/resonators_fast.json"),
 ];
 
@@ -172,7 +182,7 @@ fn load_modules(v: &mut serde_json::Value) -> Result<(), String> {
     let blocks = v.pointer_mut("/patch/blocks").and_then(|b| b.as_array_mut()).into_iter().flatten().filter_map(|b| b.as_object_mut());
     for b in blocks {
         let Some(name) = b.remove("load") else { continue };
-        let (name, kind) = (name.as_str().unwrap_or_default().to_string(), b.get("type").and_then(|k| k.as_str()).unwrap_or_default().to_string());
+        let (name, kind) = (name.as_str().unwrap_or_default().to_string(), blocks::now_called(b.get("type").and_then(|k| k.as_str()).unwrap_or_default()).to_string());
         let own = |m: &Module| m.name == name && m.kind == kind;
         let m = factory_modules().into_iter().find(own).or_else(|| user_modules().into_iter().find(own));
         let m = m.ok_or_else(|| format!("needs the module preset '{name}' for a '{kind}' block, which is not here"))?;
@@ -495,6 +505,7 @@ fn json_files(dir: Option<PathBuf>) -> impl Iterator<Item = PathBuf> {
 /// Every readable module preset of the user, by name.
 pub fn user_modules() -> Vec<Module> {
     let mut all: Vec<Module> = blocks::kinds()
+        .flat_map(|k| [Some(k), blocks::once_called(k)]).flatten()
         .flat_map(|k| json_files(data_dir().map(|d| d.join("modules").join(k))))
         .filter_map(|p| serde_json::from_str(&fs::read_to_string(p).ok()?).ok())
         .collect();

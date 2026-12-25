@@ -1,7 +1,7 @@
 //! Block registry. Adding a block = one JSON description in `blocks/`, one Rust file here, one line in the table.
 mod basic;
 pub mod control;
-mod polivoks;
+mod growler;
 mod shared;
 
 use crate::block::{Block, BlockSpec};
@@ -24,35 +24,40 @@ const TABLE: &[(&str, &str, Make)] = &[
     ("vco", include_str!("../../blocks/vco.json"), Fast(|| Box::<basic::Vco>::default())),
     ("env", include_str!("../../blocks/env.json"), Fast(|| Box::<basic::Env>::default())),
     ("vca", include_str!("../../blocks/vca.json"), Fast(|| Box::new(basic::Vca))),
-    ("polivoks", include_str!("../../blocks/polivoks.json"), Fast(|| Box::<polivoks::Polivoks>::default())),
+    ("growler", include_str!("../../blocks/growler.json"), Fast(|| Box::<growler::Growler>::default())),
     ("shared_vcf", include_str!("../../blocks/shared_vcf.json"), Fast(|| Box::<shared::Shared>::default())),
-    ("flt303", include_str!("../../circuits/flt303.json"), Parts),
-    ("tb303", include_str!("../../circuits/tb303.json"), Parts),
-    ("arp4072", include_str!("../../circuits/arp4072.json"), Parts),
+    ("acid_filter", include_str!("../../circuits/acid_filter.json"), Parts),
+    ("acid_bassline", include_str!("../../circuits/acid_bassline.json"), Parts),
+    ("paired_ladder", include_str!("../../circuits/paired_ladder.json"), Parts),
     ("basspp", include_str!("../../circuits/basspp.json"), Parts),
-    ("digisound80", include_str!("../../circuits/digisound80.json"), Parts),
-    ("moogladder", include_str!("../../circuits/moogladder.json"), Parts),
-    ("yamaha_cs", include_str!("../../circuits/yamaha_cs.json"), Parts),
+    ("chip_vco", include_str!("../../circuits/chip_vco.json"), Parts),
+    ("ladder", include_str!("../../circuits/ladder.json"), Parts),
+    ("brass_filter", include_str!("../../circuits/brass_filter.json"), Parts),
     ("vactrol_vcf", include_str!("../../circuits/vactrol_vcf.json"), Parts),
-    ("steiner", include_str!("../../circuits/steiner.json"), Parts),
+    ("diode_chain", include_str!("../../circuits/diode_chain.json"), Parts),
     ("wavefolder", include_str!("../../circuits/wavefolder.json"), Parts),
     ("monotropa", include_str!("../../circuits/monotropa.json"), Parts),
-    ("ms20", include_str!("../../circuits/ms20.json"), Parts),
+    ("gritty_multi", include_str!("../../circuits/gritty_multi.json"), Parts),
     ("fuzz4", include_str!("../../circuits/fuzz4.json"), Parts),
     ("opdist", include_str!("../../circuits/opdist.json"), Parts),
-    ("folder259", include_str!("../../circuits/folder259.json"), Parts),
+    ("west_folder", include_str!("../../circuits/west_folder.json"), Parts),
+    ("rackdelay", include_str!("../../circuits/rackdelay.json"), Parts),
+    ("echo3005", include_str!("../../circuits/echo3005.json"), Parts),
+    ("echo3205", include_str!("../../circuits/echo3205.json"), Parts),
     ("resonators", include_str!("../../circuits/resonators.json"), Parts),
+    ("buzzy_filter", include_str!("../../circuits/buzzy_filter.json"), Parts),
     ("lowpass_gate", include_str!("../../circuits/lowpass_gate.json"), Parts),
-    ("korg35", include_str!("../../circuits/korg35.json"), Parts),
+    ("gritty_twin", include_str!("../../circuits/gritty_twin.json"), Parts),
     ("ringmod", include_str!("../../circuits/ringmod.json"), Parts),
+    ("vco555", include_str!("../../circuits/vco555.json"), Parts),
     ("prism", include_str!("../../circuits/prism.json"), Parts),
     ("trisine", include_str!("../../circuits/trisine.json"), Parts),
     ("metalizer", include_str!("../../circuits/metalizer.json"), Parts),
-    ("proone", include_str!("../../circuits/proone.json"), Parts),
-    ("digisound_vcf", include_str!("../../circuits/digisound_vcf.json"), Parts),
+    ("punchy_filter", include_str!("../../circuits/punchy_filter.json"), Parts),
+    ("chip_vcf", include_str!("../../circuits/chip_vcf.json"), Parts),
     ("precision_adsr", include_str!("../../circuits/precision_adsr.json"), Parts),
     ("filtdist", include_str!("../../circuits/filtdist.json"), Parts),
-    ("polivoks_parts", include_str!("../../circuits/polivoks_parts.json"), Parts),
+    ("growler_parts", include_str!("../../circuits/growler_parts.json"), Parts),
 ];
 
 pub fn kinds() -> impl Iterator<Item = &'static str> {
@@ -91,4 +96,34 @@ pub fn create(kind: &str, bom: &BTreeMap<String, String>) -> Result<Box<dyn Bloc
 /// For kinds that run on their parts list: the circuit as it is in one voice of the block called `id`.
 pub fn circuit(kind: &str, bom: &BTreeMap<String, String>, id: &str, voice: usize, spread: &Spread) -> Option<Result<Circuit, String>> {
     TABLE.iter().find(|t| t.0 == kind && matches!(t.2, Parts)).map(|_| Circuit::build_voice(&spec(kind).unwrap(), bom, id, voice, spread))
+}
+
+/// Blocks had other names before version 0.1; projects saved then still say those.
+const FORMERLY: [(&str, &str); 15] = [
+    ("tb303", "acid_bassline"),
+    ("flt303", "acid_filter"),
+    ("arp4072", "paired_ladder"),
+    ("moogladder", "ladder"),
+    ("polivoks_parts", "growler_parts"),
+    ("polivoks", "growler"),
+    ("ms20", "gritty_multi"),
+    ("korg35", "gritty_twin"),
+    ("steiner", "diode_chain"),
+    ("digisound80", "chip_vco"),
+    ("digisound_vcf", "chip_vcf"),
+    ("proone", "punchy_filter"),
+    ("yamaha_cs", "brass_filter"),
+    ("wasp", "buzzy_filter"),
+    ("folder259", "west_folder"),
+];
+pub fn now_called(kind: &str) -> &str {
+    FORMERLY.iter().find(|(old, _)| *old == kind).map_or(kind, |(_, new)| new)
+}
+/// What a block was called before, if it had another name.
+pub fn once_called(kind: &str) -> Option<&'static str> {
+    FORMERLY.iter().find(|(_, new)| *new == kind).map(|(old, _)| *old)
+}
+/// For `deserialize_with`: a block's kind, whatever it was called when it was saved.
+pub fn kind_from<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    <String as serde::Deserialize>::deserialize(d).map(|k| now_called(&k).to_string())
 }

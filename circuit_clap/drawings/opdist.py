@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lays out the op-amp distortion with germanium diodes on one page and writes opdist.json next to this file; see page.py and tb303.py."""
+"""Lays out the op-amp distortion with germanium diodes on one page and writes opdist.json next to this file; see page.py and acid_bassline.py."""
 from page import Page, save, start
 
 start("opdist")

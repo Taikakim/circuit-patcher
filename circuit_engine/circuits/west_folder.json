@@ -1,0 +1,70 @@
+{
+ "type": "west_folder",
+ "what": "West Coast folder, part by part; five op-amps side by side that run into their limits one after the other. Best with a sine or triangle, and an envelope on how loud it goes in.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  },
+  {
+   "id": "sym_cv",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "fold",
+   "min": 0,
+   "max": 1,
+   "default": 0.7
+  },
+  {
+   "id": "symmetry",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  }
+ ],
+ "parts": [
+  {"ref": "FOLD", "kind": "pot", "value": "10k", "nodes": ["in", "fw", "0"], "role": "how far it folds", "source": "ours: the paper drives the folder straight from an oscillator", "status": "OK", "knob": "fold"},
+  {"ref": "RA", "kind": "res", "value": "100k", "nodes": ["fw", "im"], "role": "input", "source": "ours: the paper drives the folder straight from an oscillator", "status": "OK"},
+  {"ref": "SYM", "kind": "pot", "value": "100k", "nodes": ["vp", "sw", "vn"], "role": "moves the wave off centre: even overtones", "source": "ours: the paper drives the folder straight from an oscillator", "status": "OK", "knob": "symmetry"},
+  {"ref": "RB", "kind": "res", "value": "220k", "nodes": ["sw", "im"], "role": "symmetry", "source": "ours: the paper drives the folder straight from an oscillator", "status": "OK"},
+  {"ref": "RS", "kind": "res", "value": "220k", "nodes": ["sym_cv", "im"], "role": "symmetry from a jack", "source": "ours: the paper drives the folder straight from an oscillator", "status": "OK"},
+  {"ref": "RF0", "kind": "res", "value": "200k", "nodes": ["im", "x"], "role": "twice as loud", "source": "ours: the paper drives the folder straight from an oscillator", "status": "OK"},
+  {"ref": "IC0", "kind": "opamp", "value": "TL072", "nodes": ["0", "im", "x"], "role": "adds the wave and the symmetry", "source": "ours: the paper drives the folder straight from an oscillator", "status": "OK"},
+  {"ref": "R1_1", "kind": "res", "value": "10k", "nodes": ["x", "v1"], "role": "where this fold starts", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "IC1", "kind": "opamp", "value": "CA3160 +-6 V", "nodes": ["0", "v1", "o1"], "role": "holds its input at 0 V as long as it can", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "R1_2", "kind": "res", "value": "100k", "nodes": ["o1", "v1"], "role": "where this fold starts", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "R1_3", "kind": "res", "value": "100k", "nodes": ["v1", "sa"], "role": "how strong this fold is", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "R2_1", "kind": "res", "value": "49.9k", "nodes": ["x", "v2"], "role": "where this fold starts", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "IC2", "kind": "opamp", "value": "CA3160 +-6 V", "nodes": ["0", "v2", "o2"], "role": "holds its input at 0 V as long as it can", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "R2_2", "kind": "res", "value": "100k", "nodes": ["o2", "v2"], "role": "where this fold starts", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "R2_3", "kind": "res", "value": "43.2k", "nodes": ["v2", "sa"], "role": "how strong this fold is", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "R3_1", "kind": "res", "value": "91k", "nodes": ["x", "v3"], "role": "where this fold starts", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "IC3", "kind": "opamp", "value": "CA3160 +-6 V", "nodes": ["0", "v3", "o3"], "role": "holds its input at 0 V as long as it can", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "R3_2", "kind": "res", "value": "100k", "nodes": ["o3", "v3"], "role": "where this fold starts", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "R3_3", "kind": "res", "value": "56k", "nodes": ["v3", "sa"], "role": "how strong this fold is", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "R4_1", "kind": "res", "value": "30k", "nodes": ["x", "v4"], "role": "where this fold starts", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "IC4", "kind": "opamp", "value": "CA3160 +-6 V", "nodes": ["0", "v4", "o4"], "role": "holds its input at 0 V as long as it can", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "R4_2", "kind": "res", "value": "100k", "nodes": ["o4", "v4"], "role": "where this fold starts", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "R4_3", "kind": "res", "value": "68k", "nodes": ["v4", "sb"], "role": "how strong this fold is", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "R5_1", "kind": "res", "value": "68k", "nodes": ["x", "v5"], "role": "where this fold starts", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "IC5", "kind": "opamp", "value": "CA3160 +-6 V", "nodes": ["0", "v5", "o5"], "role": "holds its input at 0 V as long as it can", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "R5_2", "kind": "res", "value": "100k", "nodes": ["o5", "v5"], "role": "where this fold starts", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "R5_3", "kind": "res", "value": "33k", "nodes": ["v5", "sb"], "role": "how strong this fold is", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "R6_3", "kind": "res", "value": "240k", "nodes": ["x", "sb"], "role": "the plain wave", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "RF1", "kind": "res", "value": "24.9k", "nodes": ["sb", "v7"], "role": "adds up folds 4 and 5 and the plain wave", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "IC7", "kind": "opamp", "value": "TL072", "nodes": ["0", "sb", "v7"], "role": "adds up folds 4 and 5 and the plain wave", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "R7", "kind": "res", "value": "24.9k", "nodes": ["sa", "v7"], "role": "brings them to the others, upside down", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "RF2", "kind": "res", "value": "1.2meg", "nodes": ["sa", "out"], "role": "loudness", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "C1", "kind": "cap", "value": "100p", "nodes": ["sa", "out"], "role": "tone: softer above 1.3 kHz", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"},
+  {"ref": "IC6", "kind": "opamp", "value": "TL072", "nodes": ["0", "sa", "out"], "role": "adds up everything", "source": "F. Esqueda, H. Pontynen, V. Valimaki, J. Parker, DAFx-17, figure 1 and table 1", "status": "OK"}
+ ]
+}

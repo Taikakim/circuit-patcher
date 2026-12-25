@@ -1,4 +1,4 @@
-"""The 3320 filter chip and what always sits around it, shared by proone.py and digisound_vcf.py."""
+"""The 3320 filter chip and what always sits around it, shared by punchy_filter.py and chip_vcf.py."""
 
 
 def stage(p, n, y, rf, cap, inputs=(), rn=None):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lays out the Bass++ drum on four pages and writes basspp.json next to this file; see page.py and tb303.py."""
+"""Lays out the Bass++ drum on four pages and writes basspp.json next to this file; see page.py and acid_bassline.py."""
 from page import Page, save, start
 
 start("basspp")

@@ -65,6 +65,9 @@ pub struct BlockSpec {
     /// nudge when it is switched on.
     #[serde(default)]
     pub runs_alone: bool,
+    /// seconds such an oscillator needs until its slow parts rest, if more than 1.5
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settles: Option<f64>,
     /// the node that tips over when such an oscillator turns round, if the solver does not find it by itself
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tips: Option<String>,

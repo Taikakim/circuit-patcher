@@ -1,0 +1,155 @@
+{
+ "type": "diode_chain",
+ "what": "Diode chain multimode filter, part by part, from the YuSynth module: a chain of ten diodes as the variable resistor, with fierce resonance.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  },
+  {
+   "id": "in2",
+   "signal": "audio"
+  },
+  {
+   "id": "voct",
+   "signal": "cv"
+  },
+  {
+   "id": "cv1",
+   "signal": "cv"
+  },
+  {
+   "id": "cv2",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "cutoff",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "resonance",
+   "min": 0,
+   "max": 1,
+   "default": 0.4
+  },
+  {
+   "id": "level",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "mode",
+   "min": 0,
+   "max": 3,
+   "default": 0
+  },
+  {
+   "id": "cv1_amount",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "cv2_amount",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "cv_trim",
+   "min": 0,
+   "max": 1,
+   "default": 0.32
+  },
+  {
+   "id": "balance",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  }
+ ],
+ "parts": [
+  {"ref": "VP", "kind": "volts", "value": "15", "nodes": ["vp15"], "role": "+15 V supply", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "IDEAL"},
+  {"ref": "VN", "kind": "volts", "value": "0-15", "nodes": ["vn15"], "role": "-15 V supply", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "IDEAL"},
+  {"ref": "P1", "kind": "pot", "value": "47k", "nodes": ["in", "p1w", "0"], "role": "input level", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK", "knob": "level", "taper": "audio", "end": 10},
+  {"ref": "C3", "kind": "cap", "value": "10u", "nodes": ["p1w", "c3"], "role": "input", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R3", "kind": "res", "value": "10k", "nodes": ["c3", "am"], "role": "input mixer", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "C4", "kind": "cap", "value": "10u", "nodes": ["in2", "c4"], "role": "second input", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R4", "kind": "res", "value": "10k", "nodes": ["c4", "am"], "role": "input mixer", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "10k", "nodes": ["am", "ao"], "role": "input mixer", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "IC1a", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["0", "am", "ao"], "role": "input mixer", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R6", "kind": "res", "value": "47k", "nodes": ["ao", "sw"], "role": "with the 1k it meets, brings the wave down to millivolts", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "SW1a_lp", "kind": "switch", "value": "1-mode", "nodes": ["sw", "lpn"], "role": "mode switch: low-pass", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "SW1a_bp", "kind": "switch", "value": "1-abs(mode-1)", "nodes": ["sw", "bpn"], "role": "mode switch: band-pass", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "SW1a_hp", "kind": "switch", "value": "mode-1", "nodes": ["sw", "hpn"], "role": "mode switch: high-pass and all-pass", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "SW1b_ap", "kind": "switch", "value": "mode-2", "nodes": ["sw", "lpn"], "role": "mode switch: all-pass", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R7", "kind": "res", "value": "180k", "nodes": ["lpn", "0"], "role": "keeps the switch from popping", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "C5", "kind": "cap", "value": "2.2u", "nodes": ["top", "lpn"], "role": "low-pass input: both ends of the chain", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "180k", "nodes": ["bpn", "0"], "role": "keeps the switch from popping", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "C6", "kind": "cap", "value": "2.2u", "nodes": ["fb", "bpn"], "role": "band-pass input: feet of the outer capacitors", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R10", "kind": "res", "value": "390", "nodes": ["vp15", "vf"], "role": "supply filter", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "C7", "kind": "cap", "value": "47u", "nodes": ["vf", "0"], "role": "supply filter", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R11", "kind": "res", "value": "1k", "nodes": ["vf", "top"], "role": "feeds both ends of the chain", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "T2", "kind": "pot", "value": "1k", "nodes": ["tr", "top", "tl"], "role": "balance trimmer", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK", "knob": "balance"},
+  {"ref": "R9", "kind": "res", "value": "1.8k", "nodes": ["tl", "dl"], "role": "left end", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R13", "kind": "res", "value": "1.8k", "nodes": ["tr", "dr"], "role": "right end", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "D1", "kind": "diode", "value": "1N4148", "nodes": ["n1", "dl"], "role": "chain of variable resistors, matched", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "D2", "kind": "diode", "value": "1N4148", "nodes": ["n2", "n1"], "role": "chain of variable resistors, matched", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "D3", "kind": "diode", "value": "1N4148", "nodes": ["na", "n2"], "role": "chain of variable resistors, matched", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "D4", "kind": "diode", "value": "1N4148", "nodes": ["n4", "na"], "role": "chain of variable resistors, matched", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "D5", "kind": "diode", "value": "1N4148", "nodes": ["mid", "n4"], "role": "chain of variable resistors, matched", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "D6", "kind": "diode", "value": "1N4148", "nodes": ["n6", "mid"], "role": "chain of variable resistors, matched", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "D7", "kind": "diode", "value": "1N4148", "nodes": ["nb", "n6"], "role": "chain of variable resistors, matched", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "D8", "kind": "diode", "value": "1N4148", "nodes": ["n8", "nb"], "role": "chain of variable resistors, matched", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "D9", "kind": "diode", "value": "1N4148", "nodes": ["n9", "n8"], "role": "chain of variable resistors, matched", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "D10", "kind": "diode", "value": "1N4148", "nodes": ["dr", "n9"], "role": "chain of variable resistors, matched", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "C9", "kind": "cap", "value": "1.5n", "nodes": ["na", "fb"], "role": "filter capacitor", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "C10", "kind": "cap", "value": "1.5n", "nodes": ["mid", "hpn"], "role": "filter capacitor", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "C11", "kind": "cap", "value": "1.5n", "nodes": ["nb", "fb"], "role": "filter capacitor", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R12", "kind": "res", "value": "1k", "nodes": ["hpn", "0"], "role": "high-pass input: foot of the middle capacitor", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "C12", "kind": "cap", "value": "680n", "nodes": ["mid", "cp"], "role": "out of the chain", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R14", "kind": "res", "value": "2.2meg", "nodes": ["cp", "0"], "role": "bias", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R16", "kind": "res", "value": "22k", "nodes": ["cm", "0"], "role": "amplifier, 3 times", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R17", "kind": "res", "value": "47k", "nodes": ["cm", "co"], "role": "amplifier, 3 times", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "IC1c", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["cp", "cm", "co"], "role": "amplifier, 3 times", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "C13", "kind": "cap", "value": "47u", "nodes": ["co", "c13"], "role": "output", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R19", "kind": "res", "value": "10k", "nodes": ["c13", "dm"], "role": "output amplifier, 22 times", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R20", "kind": "res", "value": "220k", "nodes": ["dm", "do"], "role": "output amplifier, 22 times", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "IC1d", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["0", "dm", "do"], "role": "output amplifier, 22 times", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R21", "kind": "res", "value": "1k", "nodes": ["do", "out"], "role": "output", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R18", "kind": "res", "value": "27k", "nodes": ["co", "p5t"], "role": "resonance range; 3.9k in the original, where the last fifth of the knob whistles far above hearing", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OURS"},
+  {"ref": "P5", "kind": "pot", "value": "100k", "nodes": ["p5t", "p5w", "0"], "role": "resonance; linear with RP5 across it, as built, instead of a 50k reverse-log one", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK", "knob": "resonance", "end": 10},
+  {"ref": "RP5", "kind": "res", "value": "100k", "nodes": ["p5t", "p5w"], "role": "gives the resonance knob its curve", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "C14", "kind": "cap", "value": "10u", "nodes": ["p5w", "c14"], "role": "resonance path", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R22", "kind": "res", "value": "220k", "nodes": ["c14", "bp"], "role": "resonance path", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R23", "kind": "res", "value": "1meg", "nodes": ["bp", "0"], "role": "resonance path", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "IC1b", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["bp", "bo", "bo"], "role": "resonance buffer", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R15", "kind": "res", "value": "1k", "nodes": ["bo", "fb"], "role": "lifts the feet of the outer capacitors", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "P4", "kind": "pot", "value": "47k", "nodes": ["cv1", "p4w", "0"], "role": "CV 1 amount", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK", "knob": "cv1_amount", "end": 10},
+  {"ref": "R24", "kind": "res", "value": "220k", "nodes": ["p4w", "bus"], "role": "CV 1", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "P2", "kind": "pot", "value": "47k", "nodes": ["cv2", "p2w", "0"], "role": "CV 2 amount", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK", "knob": "cv2_amount", "end": 10},
+  {"ref": "R25", "kind": "res", "value": "220k", "nodes": ["p2w", "bus"], "role": "CV 2", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R26", "kind": "res", "value": "47k", "nodes": ["vp15", "p3t"], "role": "cutoff knob supply", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "P3", "kind": "pot", "value": "47k", "nodes": ["p3t", "p3w", "0"], "role": "cutoff", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK", "knob": "cutoff"},
+  {"ref": "R27", "kind": "res", "value": "150k", "nodes": ["p3w", "bus"], "role": "cutoff", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R31", "kind": "res", "value": "220k", "nodes": ["voct", "bus"], "role": "V/oct jack", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R28", "kind": "res", "value": "220", "nodes": ["bus", "t1"], "role": "control scale", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "T1", "kind": "pot", "value": "2k", "nodes": ["t1", "t1", "0"], "role": "control scale trimmer", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK", "knob": "cv_trim"},
+  {"ref": "Q1", "kind": "npn", "value": "BC547C", "nodes": ["dl", "bus", "em"], "role": "pulls current through the chain, matched pair", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "Q2", "kind": "npn", "value": "BC547C", "nodes": ["dr", "0", "em"], "role": "pulls current through the chain, matched pair", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R29", "kind": "res", "value": "3.9k", "nodes": ["em", "em2"], "role": "current of the pair", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "R30", "kind": "res", "value": "82", "nodes": ["em2", "vn15"], "role": "supply filter", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"},
+  {"ref": "C8", "kind": "cap", "value": "47u", "nodes": ["em2", "0"], "role": "supply filter", "source": "YuSynth's diode chain filter, as shown by Eddy Bergman, build parts 26 and 45", "status": "OK"}
+ ]
+}
