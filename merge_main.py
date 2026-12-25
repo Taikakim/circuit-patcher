@@ -11,7 +11,7 @@ line=lambda s,k: next(l for l in s.split("\n") if k in l)+"\n"
 kinds=lambda s: ('"folder259", "prism"','"folder259", "vco555", "prism"')
 put("README.md",("The Bass++ drum is a design",line(old("README.md"),"The VCO-555 is a design")+"The Bass++ drum is a design"))
 o=old("circuit_clap/README.md")
-put("circuit_clap/README.md",("  | Prism oscillator",line(o,"| VCO-555 oscillator")+"  | Prism oscillator"),("`korg35.py` and","`korg35.py`, `vco555.py` and"),("`prism` (Prism","`vco555` (VCO-555 oscillator, four pages, NOT PUBLISHED), `prism` (Prism"))
+put("circuit_clap/README.md",("  | Prism oscillator",line(o,"| VCO-555 oscillator")+"  | Prism oscillator"),("`lowpass_gate.py` and","`lowpass_gate.py`, `vco555.py` and"),("`prism` (Prism","`vco555` (VCO-555 oscillator, four pages, NOT PUBLISHED), `prism` (Prism"))
 s=show("main","circuit_clap/src/schematic.rs"); n=int(re.search(r"const DRAWINGS: \[\(&str, &str\); (\d+)\]",s)[1])
 put("circuit_clap/src/schematic.rs",(f"&str); {n}] = [",f'&str); {n+1}] = [("vco555", include_str!("../drawings/vco555.json")), '))
 s=show("main","circuit_clap/src/doc.rs"); n=int(re.search(r"const FACTORY: \[\(&str, &str\); (\d+)\]",s)[1])

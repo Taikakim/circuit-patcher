@@ -1,0 +1,199 @@
+{
+ "name": "Low-pass gate, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.05,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "vco",
+    "type": "vco"
+   },
+   {
+    "id": "gate",
+    "type": "lowpass_gate",
+    "knobs": {
+     "offset": 0.3,
+     "resonance": 0.0,
+     "cv1_amount": 1.0,
+     "mode": 1.0
+    }
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.06,
+     "sustain": 0.0,
+     "release": 0.06
+    }
+   },
+   {
+    "id": "fade",
+    "type": "env",
+    "knobs": {
+     "attack": 0.001,
+     "decay": 0.5,
+     "sustain": 1.0,
+     "release": 0.5
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.pitch"
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "vco.saw",
+    "to": "gate.in",
+    "amount": 1.0
+   },
+   {
+    "from": "env.out",
+    "to": "gate.cv1",
+    "amount": 1.0
+   },
+   {
+    "from": "keys.gate",
+    "to": "fade.gate"
+   },
+   {
+    "from": "gate.out",
+    "to": "vca.in",
+    "amount": 1.0
+   },
+   {
+    "from": "fade.out",
+    "to": "vca.cv"
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "gate",
+    "knob": "offset"
+   }
+  },
+  {
+   "knob": {
+    "block": "gate",
+    "knob": "mode"
+   }
+  },
+  {
+   "knob": {
+    "block": "gate",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "gate",
+    "knob": "cv1_amount"
+   }
+  },
+  {
+   "knob": {
+    "block": "gate",
+    "knob": "deep"
+   }
+  },
+  {
+   "knob": {
+    "block": "gate",
+    "knob": "glow"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "semi"
+   }
+  },
+  {
+   "knob": {
+    "block": "fade",
+    "knob": "release"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "vco": [
+   215,
+   20
+  ],
+  "env": [
+   215,
+   210
+  ],
+  "out": [
+   845,
+   20
+  ],
+  "gate": [
+   420,
+   20
+  ],
+  "fade": [
+   420,
+   300
+  ],
+  "vca": [
+   705,
+   20
+  ]
+ },
+ "quality": "normal"
+}
