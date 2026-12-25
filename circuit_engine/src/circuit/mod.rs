@@ -123,7 +123,7 @@ pub mod models {
             "npn" => &["2N3904", "2N5088", "BC547C", "CA3046", "LM13700"],
             "pnp" => &["2N3906", "BC557C"],
             "diode" => &["1N4148", "1N270", "BAT85", "red LED", "yellow LED", "green LED"],
-            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "UA741 9 V", "LM308 9 V"],
+            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "UA741 9 V", "LM308 9 V", "CA3160 +-6 V"],
             "norton" => &["LM3900"],
             "ota" => &["LM13700"],
             "vco" => &["AS3340"],
@@ -172,6 +172,9 @@ pub mod models {
             "TL072" => Opamp { gm: 1e-3, imax: 0.69e-3, cc: 53e-12, a0: 2e5, top: 11.0, low: 10.0, flip: -11.4 },
             "TL074 +-15V" => Opamp { gm: 1e-3, imax: 0.69e-3, cc: 53e-12, a0: 2e5, top: 14.0, low: 13.0, flip: -14.4 },
             "NE5532" => Opamp { gm: 1e-3, imax: 0.144e-3, cc: 16e-12, a0: 1e5, top: 10.5, low: 10.5, flip: NEVER },
+            // CMOS output that reaches its supplies: data sheet (Intersil/Harris), 4 MHz, 10 V/us, gain 320000.
+            // On +-6 V; 25 mV less here, because the limit of this model gives a little
+            "CA3160 +-6 V" => Opamp { gm: 0.754e-3, imax: 0.3e-3, cc: 30e-12, a0: 3.2e5, top: 5.975, low: 5.975, flip: NEVER },
             "LM358" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 1e5, top: 10.5, low: 10.5, flip: NEVER },
             "UA741" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 2e5, top: 10.5, low: 10.5, flip: NEVER },
             // On one 9 V battery, 1 V short of either end, as both do on +-15 V (data sheets). LM308: 0.3 V/us and 1 MHz with the usual

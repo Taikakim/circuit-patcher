@@ -23,6 +23,8 @@ Thomas Henry (https://www.eddybergman.com/2019/11/synthersizer-build-part-3-tria
 The Prism triangle core oscillator is a design by Aidan Taylor (Electric Noodle Box, 2020; https://electricnoodlebox.com/diy-pages/prism-triangle-core-voltage-controlled-oscillator/), open hardware
 under the CERN-OHL-W licence (https://github.com/AidanTek/ElectricNoodleBox, https://ohwr.org/cern_ohl_w_v2.txt). Our parts list `circuit_engine/circuits/prism.json` follows his schematic and stays under
 that licence; changed: the comparator is drawn as what it does, and the two trimmers are knobs.
+The West Coast folder follows the timbre circuit of the Buchla 259 as simplified, with values, in F. Esqueda, H. Pöntynen, V. Välimäki and J. D. Parker, "Virtual Analog Buchla 259 Wavefolder",
+DAFx-17, 2017 (CC BY; http://www.dafx17.eca.ed.ac.uk/papers/DAFx17_paper_82.pdf); the input stage with its two knobs is ours.
 The VCO-555 is a design by Thomas Henry, (c) 2011, and carries his copyright; built by Eddy Bergman (part 37). It is not published without his or the owner's decision.
 The Bass++ drum is a design by Thomas Henry and carries his copyright; built by Eddy Bergman (part 59, https://www.eddybergman.com/). Mono, or up to eight voices whose parts differ like those of real units.
 
