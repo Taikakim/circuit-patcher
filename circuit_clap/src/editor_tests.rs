@@ -452,7 +452,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "korg35", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -1032,6 +1032,30 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("R15", 0.5, (wire(("R15", 0.5), 0.7, 1.0) - wire(("R15", 0.5), 0.3, 0.0)) / (wire(none, 0.7, 1.0) - wire(none, 0.3, 0.0)), 0.48, 0.54),
         ("R17", 1.0 / 3.0, korg(("R17", 1.0 / 3.0), 1.0).0, 25e3, 60e3),
     ]);
+    // the early MS-20 filters: pitch and volts of either whistle, and how many octaves the knob covers
+    let mut early_ms = vec![];
+    for (side, r1, r3, caps, early, late, knob, r_in, small) in [("hp", "IC9_R1", "IC9_R3", "C26 C15", "R101", "R106", "R91", "R100", "hi"), ("lp", "IC10_R1", "IC10_R3", "C29 C28", "R116", "R113", "R129", "R108", "li")] {
+        let sing = |p: (&str, f64), cut: f64, peak: f64| {
+            let (c, k) = (format!("{side}_cutoff"), format!("{side}_peak"));
+            let open = if side == "hp" { [("lp_cutoff", 1.0), ("lp_peak", 0.0)] } else { [("hp_cutoff", 0.0), ("hp_peak", 0.0)] };
+            tone(&run("korg35", p, &[open[0], open[1], (&c, cut), (&k, peak)], &push, side, 0.3))
+        };
+        let octaves = |p: (&str, f64)| (sing(p, 0.6, 1.0).0 / sing(p, 0.4, 1.0).0).log2();
+        let level = |p: (&str, f64)| size("korg35", p, &[], 1.0, small);
+        println!("early MS-20 {side}: {:?} at 5, {} octaves from 4 to 6, volts by peak {:?}", sing(none, 0.5, 1.0), octaves(none), [0.6, 0.7, 0.75, 0.8].map(|q| sing(none, 0.5, q).1));
+        assert!((495.0..505.0).contains(&sing(none, 0.5, 1.0).0), "Korg's adjustment");
+        assert!(sing(none, 0.5, 0.7).1 < 0.01 && sing(none, 0.5, 0.8).1 > 0.05);
+        early_ms.extend([
+            (r1, 2.0, octaves((r1, 2.0)) / octaves(none), 0.48, 0.56),
+            (r3, 2.0, sing((r3, 2.0), 0.5, 1.0).0 / sing(none, 0.5, 1.0).0, 0.29, 0.33),
+            (caps, 2.0, sing((caps, 2.0), 0.5, 1.0).0 / sing(none, 0.5, 1.0).0, 0.48, 0.52),
+            (early, 0.5, sing((early, 0.5), 0.5, 0.6).1, 0.05, 1.0),
+            (late, 2.0, sing((late, 2.0), 0.5, 1.0).1, 0.0, 0.01),
+            (knob, 2.0, octaves((knob, 2.0)) / octaves(none), 0.47, 0.56),
+            (r_in, 0.5, level((r_in, 0.5)) / level(none), 1.8, 2.05),
+        ]);
+    }
+    test("korg35", &early_ms);
     // the Bass++ drum: one hit; pitch between hits, how fast the envelope falls, and the loudest moment of shell or stick
     let hit = |p: (&str, f64), knobs: &[(&str, f64)], node: &str| run("basspp", p, knobs, &|id, t| if id == "trig" && t > 0.02 { 5.0 } else { 0.0 }, node, 0.25);
     let hum = |p: (&str, f64)| tone(&run("basspp", p, &[("pitch", 0.1), ("sweep", 0.0)], &|_, _| 0.0, "vco", 0.12)).0;
@@ -1242,6 +1266,7 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Precision", "29_adsr", [("Attack, decay, release", "U2c"), ("Timer and sustain", "R14"), ("Gate and second output", "Q3")]),
         ("Effect: four", "22_fuzz4", [("First clipper", "Q2"), ("Second clipper and tone", "R20"), ("First clipper", "C6")]),
         ("Effect: op-amp distortion, g", "23_opdist", [("Distortion", "D1"), ("Distortion", "IC1"), ("Distortion", "R10")]),
+        ("Early MS-20 filters", "44_korg35", [("High-pass", "IC9_Q2"), ("Low-pass", "D20"), ("Cutoff controls", "R129")]),
         ("Effect: op-amp distortion w", "24_filtdist", [("Amplifier", "U1_d1"), ("Clipping and filter", "J1"), ("Amplifier", "C8")]),
         ("Bass++", "21_basspp", [("Impact and mixer", "R14"), ("Shell", "D5"), ("Trigger", "D6")]),
     ] {
