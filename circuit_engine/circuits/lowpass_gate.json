@@ -1,0 +1,141 @@
+{
+ "type": "lowpass_gate",
+ "what": "Resonant low-pass gate after Don Buchla's 292, part by part: volume and brightness close together, by the light of two vactrols that need time to go dark. That is the plucked, wooden sound.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  },
+  {
+   "id": "cv1",
+   "signal": "cv"
+  },
+  {
+   "id": "cv2",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "offset",
+   "min": 0,
+   "max": 1,
+   "default": 0.3
+  },
+  {
+   "id": "resonance",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  {
+   "id": "cv1_amount",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "cv2_amount",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "mode",
+   "min": 0,
+   "max": 2,
+   "default": 1
+  },
+  {
+   "id": "deep",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  {
+   "id": "glow",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "depth",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  }
+ ],
+ "parts": [
+  {"ref": "VP", "kind": "volts", "value": "15", "nodes": ["vp15"], "role": "+15 V supply", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "IDEAL"},
+  {"ref": "VN", "kind": "volts", "value": "0-15", "nodes": ["vn15"], "role": "-15 V supply", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "IDEAL"},
+  {"ref": "R9", "kind": "res", "value": "100k", "nodes": ["in", "0"], "role": "input", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "C6", "kind": "cap", "value": "1u", "nodes": ["in", "ia"], "role": "keeps standing voltage out", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "R10", "kind": "res", "value": "100k", "nodes": ["ia", "0"], "role": "input", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "U1a", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["ia", "im", "io"], "role": "input amplifier", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "R11", "kind": "res", "value": "15k", "nodes": ["io", "im"], "role": "input gain", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "R12", "kind": "res", "value": "15k", "nodes": ["im", "s1"], "role": "input gain: twice, in VCA mode", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "S_gain", "kind": "switch", "value": "1-mode", "nodes": ["s1", "0"], "role": "mode switch, first pole", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "V1_led", "kind": "diode", "value": "VTL5C3 LED", "nodes": ["z", "j1"], "role": "the LED in the vactrol", "source": "VTL5C3 data sheet (PerkinElmer), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "OK"},
+  {"ref": "V1_rs", "kind": "res", "value": "4.5", "nodes": ["j1", "led2"], "role": "the LED's own resistance", "source": "VTL5C3 data sheet (PerkinElmer), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "OK"},
+  {"ref": "V1_on", "kind": "amps", "value": "1m*(0.01327*pwr(max((j1-led2)*222.2,0),3.101)/(pwr(max((j1-led2)*222.2,0),2.231)+1.153)-0.9785*max(q1-h1,0)*q1)", "nodes": ["0", "q1"], "role": "light frees electrons", "source": "VTL5C3 data sheet (PerkinElmer), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V1_mem", "kind": "cap", "value": "1u", "nodes": ["q1", "0"], "role": "free electrons", "source": "VTL5C3 data sheet (PerkinElmer), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V1_trap", "kind": "amps", "value": "1m*0.01327*pwr(max((j1-led2)*222.2,0),3.101)/(pwr(max((j1-led2)*222.2,0),2.231)+1.153)", "nodes": ["0", "h1"], "role": "light leaves holes", "source": "VTL5C3 data sheet (PerkinElmer), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V1_slow", "kind": "res", "value": "3.45k", "nodes": ["h1", "0"], "role": "the holes fill up: 3.4 ms", "source": "VTL5C3 data sheet (PerkinElmer), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V1_hold", "kind": "cap", "value": "1u", "nodes": ["h1", "0"], "role": "holes", "source": "VTL5C3 data sheet (PerkinElmer), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V1_ldr", "kind": "amps", "value": "(io-mid)*(100n+0.1m*(q1+4.929*h1)/(1+3m*(q1+4.929*h1)))", "nodes": ["io", "mid"], "role": "light-dependent resistor", "source": "VTL5C3 data sheet (PerkinElmer), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V2_led", "kind": "diode", "value": "VTL5C3 LED", "nodes": ["led2", "j2"], "role": "the LED in the vactrol", "source": "VTL5C3 data sheet (PerkinElmer), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "OK"},
+  {"ref": "V2_rs", "kind": "res", "value": "4.5", "nodes": ["j2", "led3"], "role": "the LED's own resistance", "source": "VTL5C3 data sheet (PerkinElmer), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "OK"},
+  {"ref": "V2_on", "kind": "amps", "value": "1m*(0.01327*pwr(max((j2-led3)*222.2,0),3.101)/(pwr(max((j2-led3)*222.2,0),2.231)+1.153)-0.9785*max(q2-h2,0)*q2)", "nodes": ["0", "q2"], "role": "light frees electrons", "source": "VTL5C3 data sheet (PerkinElmer), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V2_mem", "kind": "cap", "value": "1u", "nodes": ["q2", "0"], "role": "free electrons", "source": "VTL5C3 data sheet (PerkinElmer), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V2_trap", "kind": "amps", "value": "1m*0.01327*pwr(max((j2-led3)*222.2,0),3.101)/(pwr(max((j2-led3)*222.2,0),2.231)+1.153)", "nodes": ["0", "h2"], "role": "light leaves holes", "source": "VTL5C3 data sheet (PerkinElmer), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V2_slow", "kind": "res", "value": "3.45k", "nodes": ["h2", "0"], "role": "the holes fill up: 3.4 ms", "source": "VTL5C3 data sheet (PerkinElmer), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V2_hold", "kind": "cap", "value": "1u", "nodes": ["h2", "0"], "role": "holes", "source": "VTL5C3 data sheet (PerkinElmer), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V2_ldr", "kind": "amps", "value": "(mid-fo)*(100n+0.1m*(q2+4.929*h2)/(1+3m*(q2+4.929*h2)))", "nodes": ["mid", "fo"], "role": "light-dependent resistor", "source": "VTL5C3 data sheet (PerkinElmer), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "C7", "kind": "cap", "value": "220p", "nodes": ["mid", "0"], "role": "first filter capacitor", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "C8", "kind": "cap", "value": "4.7n", "nodes": ["mid", "s5"], "role": "first filter capacitor, fed by the resonance", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "S_res", "kind": "switch", "value": "mode-1", "nodes": ["s5", "ro"], "role": "mode switch, third pole", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "C9", "kind": "cap", "value": "1n", "nodes": ["fo", "0"], "role": "second filter capacitor", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "R13", "kind": "res", "value": "4.7meg", "nodes": ["fo", "0"], "role": "leads the last charge away", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "R16", "kind": "res", "value": "10k", "nodes": ["fo", "s3"], "role": "in VCA mode: makes it a volume control", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "S_load", "kind": "switch", "value": "1-mode", "nodes": ["s3", "0"], "role": "mode switch, second pole", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "U1c", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["fo", "om", "oo"], "role": "output amplifier", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "R14", "kind": "res", "value": "10k", "nodes": ["om", "oo"], "role": "output amplifier", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "R15", "kind": "res", "value": "1k", "nodes": ["oo", "out"], "role": "output", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "U1d", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["oo", "rm", "ro"], "role": "resonance amplifier", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "RV_res", "kind": "pot", "value": "100k", "nodes": ["rb", "rm", "ro"], "role": "resonance", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK", "knob": "resonance", "end": 10},
+  {"ref": "R18", "kind": "res", "value": "100k", "nodes": ["rb", "0"], "role": "resonance: twice at the most", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "C10", "kind": "cap", "value": "22p", "nodes": ["rm", "ro"], "role": "keeps the resonance calm", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "RV_cv1", "kind": "pot", "value": "100k", "nodes": ["cv1", "w1", "0"], "role": "CV 1 amount", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK", "knob": "cv1_amount", "end": 10},
+  {"ref": "R28", "kind": "res", "value": "100k", "nodes": ["w1", "sm"], "role": "CV 1", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "U2a", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["0", "vm", "vi"], "role": "turns CV 2 upside down", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "R23", "kind": "res", "value": "100k", "nodes": ["cv2", "vm"], "role": "turns CV 2 upside down", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "R20", "kind": "res", "value": "100k", "nodes": ["vm", "vi"], "role": "turns CV 2 upside down", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "RV_cv2", "kind": "pot", "value": "100k", "nodes": ["cv2", "w2", "vi"], "role": "CV 2 amount: the middle is none", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK", "knob": "cv2_amount", "end": 10},
+  {"ref": "R27", "kind": "res", "value": "100k", "nodes": ["w2", "sm"], "role": "CV 2", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "U2d", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["0", "sm", "so"], "role": "adds the control voltages", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "R30", "kind": "res", "value": "100k", "nodes": ["sm", "so"], "role": "adds the control voltages", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "R31", "kind": "res", "value": "100k", "nodes": ["so", "tm"], "role": "turns it back", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "U2c", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["0", "tm", "co"], "role": "turns it back", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "R33", "kind": "res", "value": "100k", "nodes": ["tm", "co"], "role": "turns it back", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "RV_off", "kind": "pot", "value": "100k", "nodes": ["vp15", "ow", "0"], "role": "offset", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK", "knob": "offset", "end": 10},
+  {"ref": "R3", "kind": "res", "value": "150k", "nodes": ["ow", "sum"], "role": "offset", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "100k", "nodes": ["co", "sum"], "role": "control", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "C5", "kind": "cap", "value": "2n", "nodes": ["sum", "c5"], "role": "a little extra push at the start", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "R4", "kind": "res", "value": "470k", "nodes": ["c5", "co"], "role": "a little extra push at the start", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "U1b", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["pb", "sum", "drv"], "role": "LED driver", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "10k", "nodes": ["pb", "0"], "role": "LED driver", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "TP1", "kind": "pot", "value": "20k", "nodes": ["sum", "sum", "t1"], "role": "trimmer: when the LEDs light up", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK", "knob": "glow", "end": 10},
+  {"ref": "R7", "kind": "res", "value": "33k", "nodes": ["t1", "z"], "role": "feedback, until the zener opens", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "TP2", "kind": "pot", "value": "500k", "nodes": ["sum", "sum", "t2"], "role": "trimmer: how deep", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK", "knob": "depth", "end": 10},
+  {"ref": "S1", "kind": "switch", "value": "deep", "nodes": ["t2", "drv"], "role": "deep switch", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "R17", "kind": "res", "value": "100k", "nodes": ["z", "0"], "role": "LED current: the faint part", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"},
+  {"ref": "D1", "kind": "amps", "value": "1.252f*(exp(min(z/25.85m,32))-1)-17.24m*exp(min((0-z-3.9)/62.08m,32))-8.619m*exp(min((0-z-3.9)/343.4m,20))+0.1009u", "nodes": ["z", "0"], "role": "zener diode, 3.9 V", "source": "3.9 V zener; Motorola's 1N748 card in LTspice's library", "status": "OK"},
+  {"ref": "R6", "kind": "res", "value": "470", "nodes": ["led3", "drv"], "role": "limits the LED current", "source": "Resonant Lopass Gate rev 3.0 by Thomas White (Natural Rhythm Music) after Don Buchla's 292 ('Circuit Used With Permission From Don', 'Non-Commercial Use Only'), with David J. Brown's changes; as shown by Eddy Bergman, build part 35", "status": "OK"}
+ ]
+}

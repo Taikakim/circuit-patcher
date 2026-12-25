@@ -126,7 +126,7 @@ pub mod models {
         match kind {
             "npn" => &["2N3904", "2N5088", "BC547C", "CA3046", "LM13700", "MC1496", "2SC1623"],
             "pnp" => &["2N3906", "BC557C"],
-            "diode" => &["1N4148", "1N270", "BAT85", "red LED", "yellow LED", "green LED"],
+            "diode" => &["1N4148", "1N270", "BAT85", "red LED", "yellow LED", "green LED", "VTL5C3 LED"],
             "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "4558 +-15 V", "UA741 9 V", "LM308 9 V", "CA3160 +-6 V"],
             "norton" => &["LM3900"],
             "ota" => &["LM13700"],
@@ -146,6 +146,8 @@ pub mod models {
             "red LED" => (1e-22, 1.5, 50e-12),
             "yellow LED" => (3e-25, 1.5, 50e-12),
             "green LED" => (1e-26, 1.5, 50e-12),
+            // inside a VTL5C3 vactrol: 1.5 V at 2 mA from the data sheet's curve (its 4.5 ohm is a part of its own); capacitance as the others
+            "VTL5C3 LED" => (5e-16, 2.0, 50e-12),
             _ => return None,
         })
     }

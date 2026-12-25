@@ -452,7 +452,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "korg35", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "korg35", "lowpass_gate", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -1032,6 +1032,29 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("R15", 0.5, (wire(("R15", 0.5), 0.7, 1.0) - wire(("R15", 0.5), 0.3, 0.0)) / (wire(none, 0.7, 1.0) - wire(none, 0.3, 0.0)), 0.48, 0.54),
         ("R17", 1.0 / 3.0, korg(("R17", 1.0 / 3.0), 1.0).0, 25e3, 60e3),
     ]);
+    // the low-pass gate: its whistle, and what a 20 ms tap of 5 V leaves
+    let tap = |id: &str, t: f64| match id { "in" => 5.0 * (std::f64::consts::TAU * 220.0 * t).sin(), "cv1" if (0.05..0.07).contains(&t) => 5.0, _ => 0.0 };
+    let lit = |v: f64| move |id: &str, _: f64| if id == "cv1" { v } else { 0.0 };
+    let ring_gate = |p: (&str, f64)| tone(&run("lowpass_gate", p, &[("mode", 2.0), r1, ("offset", 0.2)], &|id, t| if id == "cv1" { 5.0 } else if id == "in" && (0.2..0.2015).contains(&t) { 1.0 } else { 0.0 }, "out", 0.4));
+    let open_gate = |p: (&str, f64)| tone(&run("lowpass_gate", p, &[("mode", 0.0)], &|id, t| if id == "cv1" { 7.0 } else { 0.2 * tap(id, t) }, "out", 0.3)).1;
+    let wave = |y: &[f64]| { let m = y.iter().sum::<f64>() / y.len() as f64; (y.iter().map(|v| (v - m).powi(2)).sum::<f64>() / y.len() as f64).sqrt() };
+    let after = |p: (&str, f64), mode: f64| run("lowpass_gate", p, &[("mode", mode)], &tap, "out", 0.8).chunks((SR / 220.0) as usize).map(wave).collect::<Vec<f64>>();
+    // seconds from the loudest moment until a tenth of it
+    let tail = |p: (&str, f64)| { let y = after(p, 1.0); let top = (0..y.len()).max_by(|a, b| y[*a].total_cmp(&y[*b])).unwrap(); y[top..].iter().position(|v| *v < 0.1 * y[top]).expect("still loud") as f64 / 220.0 };
+    let quiet_tail = |p: (&str, f64)| after(p, 0.0)[66];
+    let glow = |p: (&str, f64), v: f64| { let at = |n: &'static str| *run("lowpass_gate", p, &[], &lit(v), n, 0.05).last().unwrap(); (at("j2") - at("led3")) / 4.5e-3 };
+    let sum_cv = |p: (&str, f64)| *run("lowpass_gate", p, &[], &lit(3.0), "co", 0.02).last().unwrap();
+    println!("gate: whistle {:?}, tail {} s, LEDs {} mA at rest and {} at 10 V", ring_gate(none), tail(none), glow(none, 0.0), glow(none, 10.0));
+    test("lowpass_gate", &[
+        ("R12", 0.5, open_gate(("R12", 0.5)) / open_gate(none), 1.4, 1.6),
+        ("C8 C9", 2.0, ring_gate(("C8 C9", 2.0)).0 / ring_gate(none).0, 0.46, 0.54),
+        ("R16", 3.0, quiet_tail(("R16", 3.0)) / quiet_tail(none), 2.7, 3.1),
+        ("R18", 3.0, ring_gate(("R18", 3.0)).1, 0.0, 0.01),
+        ("R6", 2.0, glow(("R6", 2.0), 10.0) / glow(none, 10.0), 0.5, 0.6),
+        ("R28", 2.0, sum_cv(("R28", 2.0)) / sum_cv(none), 0.49, 0.51),
+        ("R30", 2.0, sum_cv(("R30", 2.0)) / sum_cv(none), 1.98, 2.02),
+        ("V1_mem V2_mem", 0.33, tail(("V1_mem V2_mem", 0.33)) / tail(none), 0.3, 0.4),
+    ]);
     // the early MS-20 filters: pitch and volts of either whistle, and how many octaves the knob covers
     let mut early_ms = vec![];
     for (side, r1, r3, caps, early, late, knob, r_in, small) in [("hp", "IC9_R1", "IC9_R3", "C26 C15", "R101", "R106", "R91", "R100", "hi"), ("lp", "IC10_R1", "IC10_R3", "C29 C28", "R116", "R113", "R129", "R108", "li")] {
@@ -1267,6 +1290,8 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Effect: four", "22_fuzz4", [("First clipper", "Q2"), ("Second clipper and tone", "R20"), ("First clipper", "C6")]),
         ("Effect: op-amp distortion, g", "23_opdist", [("Distortion", "D1"), ("Distortion", "IC1"), ("Distortion", "R10")]),
         ("Early MS-20 filters", "44_korg35", [("High-pass", "IC9_Q2"), ("Low-pass", "D20"), ("Cutoff controls", "R129")]),
+        ("Low-pass gate", "45_gate", [("Gate", "S_gain"), ("LED driver", "R17"), ("Control voltages", "R31")]),
+        ("Low-pass gate", "46_gate", [("Inside the vactrols", "V2_hold"), ("LED driver", "V1_rs"), ("Gate", "C10")]),
         ("Effect: op-amp distortion w", "24_filtdist", [("Amplifier", "U1_d1"), ("Clipping and filter", "J1"), ("Amplifier", "C8")]),
         ("Bass++", "21_basspp", [("Impact and mixer", "R14"), ("Shell", "D5"), ("Trigger", "D6")]),
     ] {

@@ -25,6 +25,10 @@ under the CERN-OHL-W licence (https://github.com/AidanTek/ElectricNoodleBox, htt
 that licence; changed: the comparator is drawn as what it does, and the two trimmers are knobs.
 The early MS-20 filters follow Korg's service manual (circuit diagram 1); the inside of the Korg35 chip and the idea of how it works are from T. Stinchcombe, "A Study of the Korg MS10 & MS20
 Filters", 2006 (https://www.timstinchcombe.co.uk/index.php?pge=korg). One value unreadable in both scans we have, R101, is assumed. Not made or endorsed by Korg.
+The low-pass gate follows Thomas White's Resonant Lopass Gate, rev. 3.0 (https://naturalrhythmmusic.com/lopass), after Don Buchla's 292 and with his approval, with David J. Brown's changes
+(https://modularsynthesis.com/nrm/lopass/lopass.htm), as shown by Eddy Bergman (https://www.eddybergman.com/2020/10/synthesizer-build-part-35-resonant.html). **Its schematic is marked "Non-Commercial Use Only":
+please keep to that with this circuit.** Its vactrols are fitted to the VTL5C3 data sheet; the way of working is after Najnudel, Müller, Hélie and Roze, DAFx 2023 (CC BY; https://hal.science/hal-04452215).
+Not made or endorsed by Buchla.
 The ring modulator follows the YuSynth dual balanced modulator (http://yusynth.net/Modular/EN/RINGMOD/index.html, https://www.eddybergman.com/2020/03/synthesizer-build-part-22-ring.html);
 the inside of its chip is from the MC1496 data sheet (https://www.onsemi.com/pdf/datasheet/mc1496-d.pdf).
 The West Coast folder follows the timbre circuit of the Buchla 259 as simplified, with values, in F. Esqueda, H. Pöntynen, V. Välimäki and J. D. Parker, "Virtual Analog Buchla 259 Wavefolder",
