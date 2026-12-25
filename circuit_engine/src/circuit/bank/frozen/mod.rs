@@ -239,7 +239,8 @@ unsafe fn amplifiers<const W: usize>(b: &mut Bank<W>, n: usize, h: f64, open: &[
         let u = may.pick(d * gain, last);
         // `aim`, where the inner node cannot reach a stop whatever the input does
         let far = not_above(c(2.0), last.abs()).pick(c(0.0), not_above(u.abs(), c(2.0)).pick(c(0.0), c(1.0)));
-        let mut at = far.pick(u.most(c(-2.0)).least(c(2.0)), u);
+        let cross = not_above(last.abs(), c(1.0)).pick(c(0.0), not_above(c(0.0), last * u).pick(c(0.0), c(1.0)));
+        let mut at = cross.pick(c(0.0), far.pick(u.most(c(-2.0)).least(c(2.0)), u));
         let mut stop = c(0.0);
         let near = not_above(most_in, keep.abs() + imax);
         if near.any() {

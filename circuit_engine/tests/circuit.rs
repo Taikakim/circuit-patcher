@@ -183,6 +183,19 @@ fn op_amps_keep_to_their_data_sheets() {
     }
 }
 
+/// A slow op-amp in a high-pass, hit by a saw: its output races one way at full speed, and the solver must not guess to and fro.
+#[test]
+fn a_slow_op_amp_follows_a_saw_cheaply() {
+    let mut c = build("", r#"
+        {"ref":"C1","kind":"cap","value":"33n","nodes":["in","a"]}, {"ref":"C2","kind":"cap","value":"33n","nodes":["a","b"]},
+        {"ref":"R1","kind":"res","value":"68k","nodes":["b","0"]}, {"ref":"R2","kind":"res","value":"150k","nodes":["a","o"]},
+        {"ref":"IC1","kind":"opamp","value":"UA741","nodes":["b","o","o"]}"#).unwrap();
+    run(&mut c, 96e3, &[], 96_000, |t| 5.0 - 10.0 * (440.0 * t).fract());
+    let passes = c.passes as f64 / 96e3;
+    println!("{passes:.2} passes per sample, {} cut up", c.cut);
+    assert!(passes < 2.5 && c.cut == 0 && c.failures() == 0, "{passes} passes, {} cut up", c.cut);
+}
+
 #[test]
 fn an_oscillator_starts_although_it_never_rests() {
     // the Bass++ drum's shell runs freely; at pitch 0 it stands still until a hit
