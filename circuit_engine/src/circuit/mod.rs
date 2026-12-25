@@ -5,7 +5,8 @@
 //!   res [a, b] ohms        cap [a, b] farads        pot [top, wiper, bottom] ohms + knob, optional taper "audio" or "reverse audio" and end ohms
 //!   npn, pnp [c, b, e]     diode [anode, cathode]   opamp [in+, in-, out]        value = model name, see `models`
 //!   norton [in+, in-, out, supply, ground]  an op-amp for currents (LM3900): out rises while more current flows into in+ than into in-
-//!   ota [in+, in-, out, control, supply, low supply]  the control pin's current sets how strongly out follows in+ minus in- (LM13700)
+//!   ota [in+, in-, out, control, supply, low supply]  the control pin's current sets how strongly out follows in+ minus in- (LM13700, CA3080)
+//!   inverter [in, out, supply, low supply]  one gate of a CMOS chip without buffers (CD4069UB), used as an amplifier
 //!   switch [a, b] formula: 0 = open (1 Gohm), 1 = closed (300 ohm, a CMOS switch), gradual in between
 //!   volts [a] formula: node a is held at this voltage     amps [a, b] formula: this current flows from a to b
 //! Left out compared with ngspice's cards: series resistances inside transistors and diodes, and how their capacitance varies.
@@ -129,7 +130,8 @@ pub mod models {
             "diode" => &["1N4148", "1N270", "BAT85", "red LED", "yellow LED", "green LED", "VTL5C3 LED"],
             "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "4558 +-15 V", "1458 +-15 V", "UA741 9 V", "LM308 9 V", "CA3160 +-6 V"],
             "norton" => &["LM3900"],
-            "ota" => &["LM13700"],
+            "ota" => &["LM13700", "CA3080"],
+            "inverter" => &["CD4069 5 V"],
             "vco" => &["AS3340"],
             _ => &[],
         }
@@ -153,17 +155,35 @@ pub mod models {
     }
     /// 1.23 V on the control pin at 10 uA, 120 mV more for ten times the current (LM13700 data sheet, figure 10)
     pub(super) const OTA_IS: f64 = 4.67e-16;
-    /// Formulas of an LM13700 half, for its nodes in the order of the part: current from the low supply to the output, and into in+ and in-.
+    /// The control pin of an amplifier set by a current: saturation current, and volts for e times the current. LM13700: two junctions in a row.
+    /// CA3080: one, 0.71 V at 500 uA and 60 mV for ten times the current (Intersil FN475, table and figure 27).
+    pub(super) fn control_pin(name: &str) -> (f64, f64) {
+        if name == "CA3080" { (5.9e-16, super::VT) } else { (OTA_IS, 2.0 * super::VT) }
+    }
+    /// One CMOS gate without buffers: what flows from its output to the low supply, as two transistors pulling against each other. TI's data
+    /// sheet of the CD4069UB (SCHS054E), at 5 V: 1 mA with 0.4 V left over, about 4 mA at most (figures 4 and 6), and it turns over at
+    /// half the supply (figure 2). Threshold 1.5 V and 0.76 mA/V2 give 1.0 and 4.7 mA. ASSUMED: 6 % more current per volt, so a gain of about 30.
+    /// The same numbers are too strong at 10 and 15 V, hence "5 V". Left out: input capacitance (10 pF) and what flows below the threshold.
+    pub(super) fn inverter([input, out, top, low]: [&String; 4]) -> String {
+        let pull = |open: String, across: String| format!("0.76m*(max({open},0)*min({across},max({open},0))-0.5*min({across},max({open},0))*min({across},max({open},0)))*(1+0.06*max({across},0))");
+        let down = pull(format!("({input}-{low}-1.5)"), format!("({out}-{low})"));
+        let up = pull(format!("({top}-{input}-1.5)"), format!("({top}-{out})"));
+        format!("{down}-{up}")
+    }
+    /// Formulas of an LM13700 half or a CA3080, for its nodes in the order of the part: current from the low supply to the output, and into in+ and in-.
     /// The control current is shared by a transistor pair: tanh. The output gives out 0.65 V before either supply and pulls
     /// back when pushed further, as the transistors of figure 16 do in ngspice (figure 5 has 0.5 to 1 V). The inputs take
     /// 1 % of the pair's current (figures 3 and 9). Left out: output resistance (15 Mohm at 100 uA), 5 pF at the pins, supply current, and
     /// what happens when an input comes closer than 1.5 V to a supply.
-    pub(super) fn ota([plus, minus, out, control, top, low]: [&String; 6]) -> [String; 3] {
+    pub(super) fn ota(name: &str, [plus, minus, out, control, top, low]: [&String; 6]) -> [String; 3] {
         let vt2 = 2.0 * super::VT;
-        let i = format!("{OTA_IS}*exp(min(({control}-{low})/{vt2},32))");
+        let (is, nvt) = control_pin(name);
+        // how far from the supplies the output stops: the CA3080 reaches 13.5 and -14.4 V on +-15 V
+        let (over, under) = if name == "CA3080" { (1.5, 0.6) } else { (0.65, 0.65) };
+        let i = format!("{is}*exp(min(({control}-{low})/{nvt},32))");
         let t = format!("tanh(({plus}-{minus})/{vt2})");
         [
-            format!("0.5*{i}*((1+{t})*tanh(({top}-0.65-{out})/0.1)-(1-{t})*tanh(({out}-{low}-0.65)/0.1))"),
+            format!("0.5*{i}*((1+{t})*tanh(({top}-{over}-{out})/0.1)-(1-{t})*tanh(({out}-{low}-{under})/0.1))"),
             format!("0.005*{i}*(1+{t})"),
             format!("0.005*{i}*(1-{t})"),
         ]
@@ -602,16 +622,25 @@ impl Circuit {
                         return Err(unknown());
                     }
                     let amps = |a, b, f: String| Ok::<_, String>(Dev::Amps { a, b, f: Expr::parse(&f, &|s| name_of(s, &names)).map_err(|e| format!("{}: {e}", p.id))?, line: None, j: vec![] });
-                    let [out, plus, minus] = models::ota([&p.nodes[0], &p.nodes[1], &p.nodes[2], &p.nodes[3], &p.nodes[4], &p.nodes[5]]);
+                    let [out, plus, minus] = models::ota(&text, [&p.nodes[0], &p.nodes[1], &p.nodes[2], &p.nodes[3], &p.nodes[4], &p.nodes[5]]);
                     // the output (listed first: the part's current in the window), then what the inputs draw
                     for d in [amps(n[5], n[2], out)?, amps(n[0], n[5], plus)?, amps(n[1], n[5], minus)?] {
                         devs.push(d);
                         refs.push(p.id.clone());
                     }
-                    // the control pin: two junctions in a row down to the low supply
+                    // the control pin: one or two junctions down to the low supply
                     n_lim += 1;
-                    let (is, nvt) = (models::OTA_IS, 2.0 * VT);
+                    let (is, nvt) = models::control_pin(&text);
                     Dev::Diode { a: n[3], b: n[5], is, nvt, c: 0.0, knee: knee(nvt, is), lim: n_lim - 1, j: [0; 4] }
+                }
+                "inverter" => {
+                    want(4)?;
+                    if !models::names("inverter").contains(&text.as_str()) {
+                        return Err(unknown());
+                    }
+                    let f = models::inverter([&p.nodes[0], &p.nodes[1], &p.nodes[2], &p.nodes[3]]);
+                    let f = Expr::parse(&f, &|s| name_of(s, &names)).map_err(|e| format!("{}: {e}", p.id))?;
+                    Dev::Amps { a: n[1], b: n[3], f, line: None, j: vec![] }
                 }
                 "vco" => {
                     want(16)?;
@@ -634,7 +663,7 @@ impl Circuit {
         }
         let off = |percent: f64, part: &str, what: &str| 1.0 + percent / 100.0 * spread.draw(voice, id, &format!("{part}{what}"));
         // transistors on one chip are alike
-        let chips: Vec<&String> = spec.parts.iter().filter(|p| ["norton", "ota", "vco"].contains(&p.kind.as_str())).map(|p| &p.id).collect();
+        let chips: Vec<&String> = spec.parts.iter().filter(|p| ["norton", "ota", "inverter", "vco"].contains(&p.kind.as_str())).map(|p| &p.id).collect();
         for (d, r) in devs.iter_mut().zip(&refs).filter(|(_, r)| !chips.contains(r)) {
             match d {
                 Dev::Res { g, .. } => *g /= off(spread.resistors, r, ""),

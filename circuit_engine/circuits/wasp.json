@@ -1,0 +1,134 @@
+{
+ "type": "wasp",
+ "what": "Filter of the EDP Wasp after Juergen Haible, part by part: digital CMOS inverters misused as amplifiers on 5 V. Low-pass, band-pass, high-pass and notch, with an extra distortion stage.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  },
+  {
+   "id": "cv",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  },
+  {
+   "id": "lp",
+   "signal": "audio"
+  },
+  {
+   "id": "bp",
+   "signal": "audio"
+  },
+  {
+   "id": "hp",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "gain",
+   "min": 0,
+   "max": 1,
+   "default": 0.3
+  },
+  {
+   "id": "cutoff",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "resonance",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "cv_amount",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "mode",
+   "min": 0,
+   "max": 3,
+   "default": 0
+  },
+  {
+   "id": "dist",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  }
+ ],
+ "parts": [
+  {"ref": "U4", "kind": "volts", "value": "5", "nodes": ["vp5"], "role": "+5 V supply", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "IDEAL"},
+  {"ref": "P1", "kind": "pot", "value": "50k", "nodes": ["in", "pw", "0"], "role": "input level", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK", "knob": "gain", "end": 10},
+  {"ref": "R1", "kind": "res", "value": "33k", "nodes": ["pw", "ra"], "role": "input", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "C1", "kind": "cap", "value": "220n", "nodes": ["ra", "a"], "role": "input", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "U1a", "kind": "inverter", "value": "CD4069 5 V", "nodes": ["a", "hp", "vp5", "0"], "role": "adds up: the high-pass", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R2", "kind": "res", "value": "33k", "nodes": ["a", "hp"], "role": "adds up", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R3", "kind": "res", "value": "33k", "nodes": ["a", "lp"], "role": "low-pass fed back: closes the loop", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "C2", "kind": "cap", "value": "68p", "nodes": ["a", "lp"], "role": "calms the loop", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "D5", "kind": "diode", "value": "BAT85", "nodes": ["a", "vp5"], "role": "protects the chip", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "D4", "kind": "diode", "value": "BAT85", "nodes": ["0", "a"], "role": "protects the chip", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R7", "kind": "res", "value": "51k", "nodes": ["hp", "m2"], "role": "divides by 52 for the CA3080", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "1k", "nodes": ["m2", "h2"], "role": "divides by 52", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R9", "kind": "res", "value": "33k", "nodes": ["vp5", "h2"], "role": "half the supply", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R10", "kind": "res", "value": "33k", "nodes": ["h2", "0"], "role": "half the supply", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "U2", "kind": "ota", "value": "CA3080", "nodes": ["h2", "m2", "i1", "c2", "vp5", "0"], "role": "first integrator", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "U1b", "kind": "inverter", "value": "CD4069 5 V", "nodes": ["i1", "bp", "vp5", "0"], "role": "first integrator: the band-pass", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "C4", "kind": "cap", "value": "1n", "nodes": ["i1", "bp"], "role": "first integrator", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R12", "kind": "res", "value": "51k", "nodes": ["bp", "m3"], "role": "divides by 52 for the CA3080", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R13", "kind": "res", "value": "1k", "nodes": ["m3", "h3"], "role": "divides by 52", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R14", "kind": "res", "value": "33k", "nodes": ["vp5", "h3"], "role": "half the supply", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R15", "kind": "res", "value": "33k", "nodes": ["h3", "0"], "role": "half the supply", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "U3", "kind": "ota", "value": "CA3080", "nodes": ["h3", "m3", "i2", "c3", "vp5", "0"], "role": "second integrator", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "U1c", "kind": "inverter", "value": "CD4069 5 V", "nodes": ["i2", "lp", "vp5", "0"], "role": "second integrator: the low-pass", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "C5", "kind": "cap", "value": "1n", "nodes": ["i2", "lp"], "role": "second integrator", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R23", "kind": "res", "value": "33k", "nodes": ["a", "qw"], "role": "damping", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "P3", "kind": "pot", "value": "47k", "nodes": ["qb", "qw", "bp"], "role": "resonance: less damping", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK", "knob": "resonance", "end": 10},
+  {"ref": "C6", "kind": "cap", "value": "220n", "nodes": ["qb", "0"], "role": "keeps the end of the knob still", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "D1", "kind": "diode", "value": "1N4148", "nodes": ["a", "dd"], "role": "limits the whistling", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "D2", "kind": "diode", "value": "1N4148", "nodes": ["dd", "a"], "role": "limits the whistling", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R21", "kind": "res", "value": "100k", "nodes": ["dd", "bp"], "role": "limits the whistling", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R22", "kind": "res", "value": "100k", "nodes": ["dd", "qb"], "role": "limits the whistling", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R17", "kind": "res", "value": "1k", "nodes": ["vp5", "ct"], "role": "cutoff", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "P2", "kind": "pot", "value": "10k", "nodes": ["ct", "cw", "cb"], "role": "cutoff", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK", "knob": "cutoff", "taper": "audio", "end": 10},
+  {"ref": "D3", "kind": "diode", "value": "1N4148", "nodes": ["cb", "0"], "role": "lowest cutoff: as much as the control pins need", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R18", "kind": "res", "value": "1k", "nodes": ["cb", "0"], "role": "cutoff", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R19", "kind": "res", "value": "1k", "nodes": ["cw", "bus"], "role": "cutoff", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "P4", "kind": "pot", "value": "10k", "nodes": ["cv", "cj", "0"], "role": "CV amount", "source": "ours", "status": "OURS", "knob": "cv_amount", "end": 10},
+  {"ref": "R20", "kind": "res", "value": "10k", "nodes": ["cj", "bus"], "role": "control voltage", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R11", "kind": "res", "value": "4.7k", "nodes": ["bus", "c2"], "role": "shares the control current", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R16", "kind": "res", "value": "4.7k", "nodes": ["bus", "c3"], "role": "shares the control current", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R4", "kind": "res", "value": "100k", "nodes": ["lp", "ns"], "role": "notch: low-pass plus high-pass", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "100k", "nodes": ["hp", "ns"], "role": "notch", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "C3", "kind": "cap", "value": "220n", "nodes": ["ns", "ni"], "role": "notch", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "U1d", "kind": "inverter", "value": "CD4069 5 V", "nodes": ["ni", "np", "vp5", "0"], "role": "notch", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R6", "kind": "res", "value": "100k", "nodes": ["ni", "np"], "role": "notch", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "SW1a", "kind": "switch", "value": "max(0,1-max(mode-0,0-mode))", "nodes": ["lp", "sel"], "role": "low-pass", "source": "the board has a wire here: ours", "status": "OURS"},
+  {"ref": "SW1b", "kind": "switch", "value": "max(0,1-max(mode-1,1-mode))", "nodes": ["bp", "sel"], "role": "band-pass", "source": "the board has a wire here: ours", "status": "OURS"},
+  {"ref": "SW1c", "kind": "switch", "value": "max(0,1-max(mode-2,2-mode))", "nodes": ["hp", "sel"], "role": "high-pass", "source": "the board has a wire here: ours", "status": "OURS"},
+  {"ref": "SW1d", "kind": "switch", "value": "max(0,1-max(mode-3,3-mode))", "nodes": ["np", "sel"], "role": "notch", "source": "the board has a wire here: ours", "status": "OURS"},
+  {"ref": "C7", "kind": "cap", "value": "100n", "nodes": ["sel", "di"], "role": "distortion", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "U1e", "kind": "inverter", "value": "CD4069 5 V", "nodes": ["di", "do", "vp5", "0"], "role": "distortion: full gain", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R24", "kind": "res", "value": "1meg", "nodes": ["di", "do"], "role": "distortion", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R25", "kind": "res", "value": "51k", "nodes": ["do", "df"], "role": "distortion: softens", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "C8", "kind": "cap", "value": "1n", "nodes": ["df", "0"], "role": "distortion: softens", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R26", "kind": "res", "value": "100k", "nodes": ["df", "dg"], "role": "distortion", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "U1f", "kind": "inverter", "value": "CD4069 5 V", "nodes": ["dg", "dist_out", "vp5", "0"], "role": "distortion: makes it smaller", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R27", "kind": "res", "value": "33k", "nodes": ["dg", "dist_out"], "role": "distortion", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "C9", "kind": "cap", "value": "1n", "nodes": ["dg", "dist_out"], "role": "distortion: softens", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "SW2a", "kind": "switch", "value": "1-dist", "nodes": ["sel", "dc"], "role": "without distortion", "source": "the board has a wire here: ours", "status": "OURS"},
+  {"ref": "SW2b", "kind": "switch", "value": "dist", "nodes": ["dist_out", "dc"], "role": "with distortion", "source": "the board has a wire here: ours", "status": "OURS"},
+  {"ref": "C10", "kind": "cap", "value": "10u", "nodes": ["dc", "out"], "role": "takes the 2.5 V away", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"},
+  {"ref": "R28", "kind": "res", "value": "470k", "nodes": ["out", "0"], "role": "output", "source": "EDP Wasp VCF clone, rev. 1.1, by Juergen Haible, drawn by Matthias Herrmann (fonik, 2006, 'private use only')", "status": "OK"}
+ ]
+}

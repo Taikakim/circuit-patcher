@@ -123,6 +123,35 @@ fn an_lm3900_weighs_currents() {
 }
 
 #[test]
+fn a_ca3080_and_a_cd4069_keep_to_their_data_sheets() {
+    let at = |c: &mut Circuit, n: &str| { let i = c.nodes().iter().position(|m| m == n).unwrap(); c.taps()[i] };
+    let ota = |ohms: &str, load: &str| build("", &format!(r#"{{"ref":"VP","kind":"volts","value":"15","nodes":["top"]}},{{"ref":"VN","kind":"volts","value":"0-15","nodes":["low"]}},{{"ref":"RC","kind":"res","value":"{ohms}","nodes":["top","ctl"]}},
+        {{"ref":"R1","kind":"res","value":"100k","nodes":["in","p"]}},{{"ref":"R2","kind":"res","value":"100","nodes":["p","0"]}},{{"ref":"RL","kind":"res","value":"{load}","nodes":["o","0"]}},
+        {{"ref":"U","kind":"ota","value":"CA3080","nodes":["p","0","o","ctl","top","low"]}}"#)).unwrap();
+    let y = |c: &mut Circuit, x: f64| run(c, 48e3, &[], 20, |_| x)[19];
+    // typical at 500 uA: 9600 uS, 0.71 V on the control pin, 13.5 and -14.4 V without a load
+    let mut c = ota("58.58k", "100");
+    let gm = (y(&mut c, 1.0) - y(&mut c, -1.0)) / 100.0 / (2.0 * 100.0 / 100.1e3);
+    assert!((9.4e-3..9.9e-3).contains(&gm), "{gm}");
+    assert!((at(&mut c, "ctl") + 15.0 - 0.71).abs() < 0.005);
+    let mut c = ota("58.58k", "10meg");
+    let (up, down) = (y(&mut c, 400.0), y(&mut c, -400.0));
+    assert!((13.3..13.6).contains(&up) && (-14.5..-14.2).contains(&down), "{up} {down}");
+    // figure 27: 0.49 V at 0.1 uA
+    let mut c = ota("295meg", "100");
+    y(&mut c, 0.0);
+    assert!((at(&mut c, "ctl") + 15.0 - 0.49).abs() < 0.015);
+    // one inverter on 5 V: 1 mA with 0.4 V left over, either way, and it turns over at half the supply
+    let gate = |input: &str, load: &str, to: &str| {
+        let mut c = build("", &format!(r#"{{"ref":"VP","kind":"volts","value":"5","nodes":["top"]}},{{"ref":"VI","kind":"volts","value":"{input}","nodes":["g"]}},{{"ref":"VL","kind":"volts","value":"{to}","nodes":["l"]}},{{"ref":"R1","kind":"res","value":"1meg","nodes":["in","0"]}},
+            {{"ref":"RL","kind":"res","value":"{load}","nodes":["o","l"]}},{{"ref":"U","kind":"inverter","value":"CD4069 5 V","nodes":["g","o","top","0"]}}"#)).unwrap();
+        y(&mut c, 0.0)
+    };
+    let (low, high, middle) = (gate("5", "4.6k", "5"), gate("0", "4.6k", "0"), gate("2.5", "1meg", "0"));
+    assert!((0.33..0.45).contains(&low) && (4.55..4.67).contains(&high) && (2.3..2.6).contains(&middle), "{low} {high} {middle}");
+}
+
+#[test]
 fn an_lm13700_keeps_to_its_data_sheet() {
     // control current through a resistor, output into 100 ohm; typical values: 9600 uS and 500 uA at 500 uA, 1.23 V on the pin at 10 uA
     let half = |ohms: &str, load: &str| build("", &format!(r#"{{"ref":"VP","kind":"volts","value":"15","nodes":["top"]}},{{"ref":"VN","kind":"volts","value":"0-15","nodes":["low"]}},{{"ref":"RC","kind":"res","value":"{ohms}","nodes":["top","ctl"]}},
@@ -290,7 +319,7 @@ fn a_hit_during_a_turn_keeps_its_height() {
 #[test]
 fn circuits_survive_full_scale_jumps_on_every_control() {
     let mut bad = 0;
-    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "korg35", "lowpass_gate", "resonators", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
+    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "korg35", "lowpass_gate", "resonators", "wasp", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
         let s = blocks::spec(kind).unwrap();
         for sr in [176.4e3, 384e3] {
             let mut c = Circuit::build(&s, &Default::default()).unwrap();
@@ -313,7 +342,7 @@ fn circuits_survive_full_scale_jumps_on_every_control() {
                 assert!(o[0].is_finite());
             }
             println!("{kind} at {sr}: {} of 10000 unsolved, {} cut up, {:.1} passes, peak {worst:.2} V", c.failures(), c.cut, c.passes as f64 / 1e4);
-            bad += c.failures() + (worst > if ["arp4072", "moogladder", "steiner", "wavefolder", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "korg35", "lowpass_gate", "resonators", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"].contains(&kind) { 14.2 } else { 11.2 } + if kind == "ringmod" { 2.0 } else { 0.0 }) as u64; // its output capacitor's own voltage comes on top
+            bad += c.failures() + (worst > if ["arp4072", "moogladder", "steiner", "wavefolder", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "korg35", "lowpass_gate", "resonators", "wasp", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"].contains(&kind) { 14.2 } else { 11.2 } + if kind == "ringmod" { 2.0 } else { 0.0 }) as u64; // its output capacitor's own voltage comes on top
         }
     }
     assert_eq!(bad, 0);
@@ -358,7 +387,7 @@ fn bad_circuits_are_refused_with_a_reason() {
 
 #[test]
 fn every_knob_corner_and_swapped_part_has_a_resting_point() {
-    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "korg35", "lowpass_gate", "resonators", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
+    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "korg35", "lowpass_gate", "resonators", "wasp", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
         let s = blocks::spec(kind).unwrap();
         // an oscillator takes a tenth of a second to start, hence side by side
         std::thread::scope(|threads| for t in 0..8 {
