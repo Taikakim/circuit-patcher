@@ -366,7 +366,19 @@ fn same_priority(t: &std::thread::JoinHandle<()>) {
         }
     }
 }
-#[cfg(not(target_os = "linux"))]
+/// Windows does not tell how far a host's audio thread is lifted above others, so: as urgent as an ordinary program may ask for. The helper sleeps
+/// between blocks.
+#[cfg(windows)]
+fn same_priority(t: &std::thread::JoinHandle<()>) {
+    use std::os::windows::io::{AsRawHandle, RawHandle};
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn SetThreadPriority(thread: RawHandle, priority: i32) -> i32;
+    }
+    const TIME_CRITICAL: i32 = 15;
+    unsafe { SetThreadPriority(t.as_raw_handle(), TIME_CRITICAL) };
+}
+#[cfg(not(any(target_os = "linux", windows)))]
 fn same_priority(_: &std::thread::JoinHandle<()>) {}
 
 /// How the processor treats extremely small numbers is set per thread; hosts choose the fast way for theirs. Reads, or sets and reads.
