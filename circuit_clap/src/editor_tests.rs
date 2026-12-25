@@ -452,7 +452,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "korg35", "lowpass_gate", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "korg35", "lowpass_gate", "resonators", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -1055,6 +1055,37 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("R30", 2.0, sum_cv(("R30", 2.0)) / sum_cv(none), 1.98, 2.02),
         ("V1_mem V2_mem", 0.33, tail(("V1_mem V2_mem", 0.33)) / tail(none), 0.3, 0.4),
     ]);
+    // the resonators: a click makes a filter ring, and the ring holds its whole curve. (Hz, height, sharpness)
+    let bell = |p: (&str, f64)| {
+        let y = run("resonators", p, &[("lfo_depth", 0.0), ("freq1", 0.5)], &|id: &str, t| if id == "in" && (0.3..0.3 + 1.0 / SR).contains(&t) { 1.0 } else { 0.0 }, "r1", 0.4);
+        let y = &y[(0.299 * SR) as usize..];
+        let curve: Vec<(f64, f64)> = (0..240).map(|i| 60.0 * 2f64.powf(i as f64 / 40.0)).map(|hz| {
+            let (s, c) = y.iter().enumerate().fold((0.0, 0.0), |(s, c), (i, v)| { let (a, b) = (std::f64::consts::TAU * hz * i as f64 / SR).sin_cos(); (s + (v - y[0]) * a, c + (v - y[0]) * b) });
+            (hz, f64::hypot(s, c))
+        }).collect();
+        let top = curve.iter().fold((0.0, 0.0), |m, p| if p.1 > m.1 { *p } else { m });
+        let wide: Vec<f64> = curve.iter().filter(|p| p.1 > top.1 / 2f64.sqrt()).map(|p| p.0).collect();
+        (top.0, top.1, top.0 / (wide[wide.len() - 1] - wide[0]))
+    };
+    let lamp = |p: (&str, f64), knob: f64| run("resonators", p, &[("lfo_depth", 0.0), ("freq1", knob)], &|_, _| 0.0, "j1", 0.02).last().unwrap().log2();
+    // turns of the triangle: the time from one lowest point to the next
+    let period = |p: (&str, f64)| {
+        let y = run("resonators", p, &[("lfo_speed", 1.0)], &|_, _| 0.0, "tri", 2.8 * p.1.min(1.0));
+        let up: Vec<usize> = (1..y.len()).filter(|&i| y[i - 1] < 0.0 && y[i] >= 0.0).collect();
+        (up[1] - up[0]) as f64 / SR
+    };
+    let swing = |p: (&str, f64)| { let y = run("resonators", p, &[("lfo_speed", 1.0)], &|_, _| 0.0, "tri", 1.6); y.iter().fold(0.0f64, |m, v| m.max(*v)) - y.iter().fold(0.0f64, |m, v| m.min(*v)) };
+    let (first, blunt) = (bell(none), bell(("C15", 0.25)));
+    println!("resonator 1: {first:?}, with a quarter of C15 {blunt:?}, LFO {} V", swing(none));
+    assert!((4.0..5.3).contains(&first.2) && (1.8..2.1).contains(&(blunt.0 / first.0)) && blunt.1 < first.1 && (13.0..14.0).contains(&swing(none)));
+    test("resonators", &[
+        ("R4", 0.5, bell(("R4", 0.5)).1 / first.1, 1.8, 2.1),
+        ("C15 C18", 2.0, bell(("C15 C18", 2.0)).0 / first.0, 0.48, 0.52),
+        ("C15", 0.25, blunt.2 / first.2, 0.45, 0.62),
+        ("R15", 0.5, (lamp(("R15", 0.5), 0.6) - lamp(("R15", 0.5), 0.4)) / (lamp(none, 0.6) - lamp(none, 0.4)), 0.47, 0.55),
+        ("C22", 0.1, period(none) / period(("C22", 0.1)), 9.8, 10.2),
+        ("R37", 0.5, swing(("R37", 0.5)) / swing(none), 0.48, 0.52),
+    ]);
     // the early MS-20 filters: pitch and volts of either whistle, and how many octaves the knob covers
     let mut early_ms = vec![];
     for (side, r1, r3, caps, early, late, knob, r_in, small) in [("hp", "IC9_R1", "IC9_R3", "C26 C15", "R101", "R106", "R91", "R100", "hi"), ("lp", "IC10_R1", "IC10_R3", "C29 C28", "R116", "R113", "R129", "R108", "li")] {
@@ -1292,6 +1323,8 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Early MS-20 filters", "44_korg35", [("High-pass", "IC9_Q2"), ("Low-pass", "D20"), ("Cutoff controls", "R129")]),
         ("Low-pass gate", "45_gate", [("Gate", "S_gain"), ("LED driver", "R17"), ("Control voltages", "R31")]),
         ("Low-pass gate", "46_gate", [("Inside the vactrols", "V2_hold"), ("LED driver", "V1_rs"), ("Gate", "C10")]),
+        ("Three resonators", "47_res", [("Filters", "IC1A"), ("Light 1", "V1_mem"), ("LFO and reference", "C22")]),
+        ("Three resonators", "48_res", [("Light 3", "Q6"), ("LFO and reference", "SW1b"), ("Light 2", "R22")]),
         ("Effect: op-amp distortion w", "24_filtdist", [("Amplifier", "U1_d1"), ("Clipping and filter", "J1"), ("Amplifier", "C8")]),
         ("Bass++", "21_basspp", [("Impact and mixer", "R14"), ("Shell", "D5"), ("Trigger", "D6")]),
     ] {

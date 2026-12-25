@@ -1,0 +1,114 @@
+{
+ "name": "Effect: three resonators",
+ "patch": {
+  "blocks": [
+   {
+    "id": "in",
+    "type": "input",
+    "knobs": {
+     "volts": 5.0
+    }
+   },
+   {
+    "id": "res",
+    "type": "resonators",
+    "knobs": {
+     "freq1": 0.35,
+     "freq2": 0.55,
+     "freq3": 0.8,
+     "lfo_speed": 0.35,
+     "lfo_depth": 0.3,
+     "invert3": 1.0
+    }
+   },
+   {
+    "id": "out",
+    "type": "out",
+    "knobs": {
+     "level": 1.0
+    }
+   }
+  ],
+  "cables": [
+   {
+    "from": "in.out",
+    "to": "res.in"
+   },
+   {
+    "from": "res.out",
+    "to": "out.in",
+    "amount": 2.0
+   },
+   {
+    "from": "in.out",
+    "to": "out.in",
+    "amount": 0.5
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "res",
+    "knob": "freq1"
+   }
+  },
+  {
+   "knob": {
+    "block": "res",
+    "knob": "freq2"
+   }
+  },
+  {
+   "knob": {
+    "block": "res",
+    "knob": "freq3"
+   }
+  },
+  {
+   "knob": {
+    "block": "res",
+    "knob": "lfo_speed"
+   }
+  },
+  {
+   "knob": {
+    "block": "res",
+    "knob": "lfo_depth"
+   }
+  },
+  {
+   "knob": {
+    "block": "res",
+    "knob": "invert3"
+   }
+  },
+  {
+   "knob": {
+    "block": "in",
+    "knob": "volts"
+   }
+  },
+  {
+   "knob": {
+    "block": "out",
+    "knob": "level"
+   }
+  }
+ ],
+ "layout": {
+  "in": [
+   60,
+   40
+  ],
+  "res": [
+   320,
+   40
+  ],
+  "out": [
+   660,
+   40
+  ]
+ },
+ "quality": "normal"
+}

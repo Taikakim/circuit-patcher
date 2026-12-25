@@ -1,0 +1,183 @@
+{
+ "name": "Three resonators, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.05,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "vco",
+    "type": "vco"
+   },
+   {
+    "id": "res",
+    "type": "resonators",
+    "knobs": {
+     "freq1": 0.35,
+     "freq2": 0.55,
+     "freq3": 0.8,
+     "lfo_speed": 0.35,
+     "lfo_depth": 0.3,
+     "invert3": 1.0
+    }
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.15,
+     "decay": 0.8,
+     "sustain": 0.8,
+     "release": 0.6
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.pitch"
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "vco.saw",
+    "to": "res.in",
+    "amount": 1.0
+   },
+   {
+    "from": "res.out",
+    "to": "vca.in",
+    "amount": 0.8
+   },
+   {
+    "from": "vco.saw",
+    "to": "vca.in",
+    "amount": 0.12
+   },
+   {
+    "from": "env.out",
+    "to": "vca.cv"
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "res",
+    "knob": "freq1"
+   }
+  },
+  {
+   "knob": {
+    "block": "res",
+    "knob": "freq2"
+   }
+  },
+  {
+   "knob": {
+    "block": "res",
+    "knob": "freq3"
+   }
+  },
+  {
+   "knob": {
+    "block": "res",
+    "knob": "lfo_speed"
+   }
+  },
+  {
+   "knob": {
+    "block": "res",
+    "knob": "lfo_depth"
+   }
+  },
+  {
+   "knob": {
+    "block": "res",
+    "knob": "invert3"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "semi"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "vco": [
+   215,
+   20
+  ],
+  "env": [
+   215,
+   210
+  ],
+  "vca": [
+   705,
+   20
+  ],
+  "out": [
+   845,
+   20
+  ],
+  "res": [
+   420,
+   20
+  ]
+ },
+ "quality": "normal"
+}

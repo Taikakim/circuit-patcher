@@ -1,0 +1,218 @@
+{
+ "type": "resonators",
+ "tips": "tq",
+ "what": "Three resonators after the Korg PS-3100, part by part: three narrow band-pass filters side by side, each tuned by the light of a vactrol and moved by a slow triangle LFO.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  },
+  {
+   "id": "cv1",
+   "signal": "cv"
+  },
+  {
+   "id": "cv2",
+   "signal": "cv"
+  },
+  {
+   "id": "cv3",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  },
+  {
+   "id": "r1",
+   "signal": "audio"
+  },
+  {
+   "id": "r2",
+   "signal": "audio"
+  },
+  {
+   "id": "r3",
+   "signal": "audio"
+  },
+  {
+   "id": "lfo",
+   "signal": "cv"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "freq1",
+   "min": 0,
+   "max": 1,
+   "default": 0.25
+  },
+  {
+   "id": "freq2",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "freq3",
+   "min": 0,
+   "max": 1,
+   "default": 0.75
+  },
+  {
+   "id": "lfo_speed",
+   "min": 0,
+   "max": 1,
+   "default": 0.3
+  },
+  {
+   "id": "lfo_depth",
+   "min": 0,
+   "max": 1,
+   "default": 0.3
+  },
+  {
+   "id": "invert3",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  {
+   "id": "trim1",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "trim2",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "trim3",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  }
+ ],
+ "parts": [
+  {"ref": "VP", "kind": "volts", "value": "15", "nodes": ["vp15"], "role": "+15 V supply", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "IDEAL"},
+  {"ref": "VN", "kind": "volts", "value": "0-15", "nodes": ["vn15"], "role": "-15 V supply", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "IDEAL"},
+  {"ref": "R1", "kind": "res", "value": "100k", "nodes": ["in", "0"], "role": "input", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "C13", "kind": "cap", "value": "33n", "nodes": ["in", "ha"], "role": "input high-pass", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "C14", "kind": "cap", "value": "33n", "nodes": ["ha", "hb"], "role": "input high-pass", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R2", "kind": "res", "value": "68k", "nodes": ["hb", "0"], "role": "input high-pass", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R3", "kind": "res", "value": "150k", "nodes": ["ha", "ho"], "role": "input high-pass", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "IC1A", "kind": "opamp", "value": "1458 +-15 V", "nodes": ["hb", "ho", "ho"], "role": "input high-pass", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R4", "kind": "res", "value": "1.5k", "nodes": ["ho", "d"], "role": "makes the wave small", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "47", "nodes": ["d", "0"], "role": "makes the wave small", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "IC3B", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["0", "ref", "eo"], "role": "keeps the reference transistor at 4.5 uA", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R35", "kind": "res", "value": "3.3meg", "nodes": ["vp15", "ref"], "role": "sets the 4.5 uA", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "Q7", "kind": "npn", "value": "BC547C", "nodes": ["ref", "0", "e"], "role": "reference transistor", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "GENERIC"},
+  {"ref": "R36", "kind": "res", "value": "2.2k", "nodes": ["e", "eo"], "role": "reference", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "C21", "kind": "cap", "value": "1n", "nodes": ["ref", "eo"], "role": "keeps the reference calm", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "D4", "kind": "diode", "value": "1N4148", "nodes": ["e", "0"], "role": "protects the transistors", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R11", "kind": "res", "value": "4.7k", "nodes": ["vp15", "pt1"], "role": "upper end of the knob", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "P1", "kind": "pot", "value": "10k", "nodes": ["pt1", "pw1", "0"], "role": "frequency", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK", "knob": "freq1", "end": 10},
+  {"ref": "R12", "kind": "res", "value": "220k", "nodes": ["pw1", "b1"], "role": "frequency", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "T1", "kind": "pot", "value": "50k", "nodes": ["0", "tw1", "vn15"], "role": "trimmer: where the knob starts", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK", "knob": "trim1", "end": 10},
+  {"ref": "R13", "kind": "res", "value": "220k", "nodes": ["tw1", "b1"], "role": "trimmer", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R14", "kind": "res", "value": "220k", "nodes": ["lfo", "b1"], "role": "LFO", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R14c", "kind": "res", "value": "220k", "nodes": ["cv1", "b1"], "role": "control voltage", "source": "ours: the board's jack disconnects the LFO; here both count", "status": "OURS"},
+  {"ref": "R15", "kind": "res", "value": "2.7k", "nodes": ["b1", "0"], "role": "divides by 80: volts to millivolts", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "Q1", "kind": "npn", "value": "BC547C", "nodes": ["c1", "b1", "e"], "role": "millivolts to octaves", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "GENERIC"},
+  {"ref": "R16", "kind": "res", "value": "10k", "nodes": ["c1", "g1"], "role": "base of the LED driver", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "Q2", "kind": "pnp", "value": "BC557C", "nodes": ["k1", "g1", "vp15"], "role": "LED driver", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "GENERIC"},
+  {"ref": "R18", "kind": "res", "value": "1k", "nodes": ["k1", "m1"], "role": "panel LED", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "D1", "kind": "diode", "value": "red LED", "nodes": ["m1", "0"], "role": "panel LED", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "GENERIC"},
+  {"ref": "R17", "kind": "res", "value": "470", "nodes": ["k1", "a1"], "role": "limits the LED current", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "V1_led", "kind": "diode", "value": "VTL5C3 LED", "nodes": ["a1", "j1"], "role": "the LED in the vactrol", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "OK"},
+  {"ref": "V1_rs", "kind": "res", "value": "4.5", "nodes": ["j1", "0"], "role": "the LED's own resistance", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "OK"},
+  {"ref": "V1_on", "kind": "amps", "value": "1m*(0.01703*pwr(max(j1*222.2,0),2.2987)/(pwr(max(j1*222.2,0),1.527)+1.115)-0.06624*max(q1-h1,0)*q1)", "nodes": ["0", "q1"], "role": "light frees electrons", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V1_mem", "kind": "cap", "value": "1u", "nodes": ["q1", "0"], "role": "free electrons", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V1_trap", "kind": "amps", "value": "1m*0.01703*pwr(max(j1*222.2,0),2.2987)/(pwr(max(j1*222.2,0),1.527)+1.115)", "nodes": ["0", "h1"], "role": "light leaves holes", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V1_slow", "kind": "res", "value": "3.93k", "nodes": ["h1", "0"], "role": "the holes fill up: 3.9 ms", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V1_hold", "kind": "cap", "value": "1u", "nodes": ["h1", "0"], "role": "holes", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V1_a", "kind": "amps", "value": "(t1-r1)*(100n+10u*(q1+50.05*h1)/(1+10m*(q1+50.05*h1)))", "nodes": ["t1", "r1"], "role": "light-dependent resistor", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V1_b", "kind": "amps", "value": "(t1-n1)*(100n+10u*(q1+50.05*h1)/(1+10m*(q1+50.05*h1)))", "nodes": ["t1", "n1"], "role": "light-dependent resistor", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "C15", "kind": "cap", "value": "100n", "nodes": ["d", "t1"], "role": "filter capacitor", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "C18", "kind": "cap", "value": "1n", "nodes": ["r1", "n1"], "role": "filter capacitor", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "IC1B", "kind": "opamp", "value": "1458 +-15 V", "nodes": ["0", "n1", "r1"], "role": "band-pass", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R6", "kind": "res", "value": "100k", "nodes": ["r1", "mx"], "role": "mixer", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R19", "kind": "res", "value": "4.7k", "nodes": ["vp15", "pt2"], "role": "upper end of the knob", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "P2", "kind": "pot", "value": "10k", "nodes": ["pt2", "pw2", "0"], "role": "frequency", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK", "knob": "freq2", "end": 10},
+  {"ref": "R20", "kind": "res", "value": "220k", "nodes": ["pw2", "b2"], "role": "frequency", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "T2", "kind": "pot", "value": "50k", "nodes": ["0", "tw2", "vn15"], "role": "trimmer: where the knob starts", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK", "knob": "trim2", "end": 10},
+  {"ref": "R21", "kind": "res", "value": "220k", "nodes": ["tw2", "b2"], "role": "trimmer", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R22", "kind": "res", "value": "220k", "nodes": ["lfo", "b2"], "role": "LFO", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R22c", "kind": "res", "value": "220k", "nodes": ["cv2", "b2"], "role": "control voltage", "source": "ours: the board's jack disconnects the LFO; here both count", "status": "OURS"},
+  {"ref": "R23", "kind": "res", "value": "2.7k", "nodes": ["b2", "0"], "role": "divides by 80: volts to millivolts", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "Q3", "kind": "npn", "value": "BC547C", "nodes": ["c2", "b2", "e"], "role": "millivolts to octaves", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "GENERIC"},
+  {"ref": "R24", "kind": "res", "value": "10k", "nodes": ["c2", "g2"], "role": "base of the LED driver", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "Q4", "kind": "pnp", "value": "BC557C", "nodes": ["k2", "g2", "vp15"], "role": "LED driver", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "GENERIC"},
+  {"ref": "R26", "kind": "res", "value": "1k", "nodes": ["k2", "m2"], "role": "panel LED", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "D2", "kind": "diode", "value": "red LED", "nodes": ["m2", "0"], "role": "panel LED", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "GENERIC"},
+  {"ref": "R25", "kind": "res", "value": "470", "nodes": ["k2", "a2"], "role": "limits the LED current", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "V2_led", "kind": "diode", "value": "VTL5C3 LED", "nodes": ["a2", "j2"], "role": "the LED in the vactrol", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "OK"},
+  {"ref": "V2_rs", "kind": "res", "value": "4.5", "nodes": ["j2", "0"], "role": "the LED's own resistance", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "OK"},
+  {"ref": "V2_on", "kind": "amps", "value": "1m*(0.01703*pwr(max(j2*222.2,0),2.2987)/(pwr(max(j2*222.2,0),1.527)+1.115)-0.06624*max(q2-h2,0)*q2)", "nodes": ["0", "q2"], "role": "light frees electrons", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V2_mem", "kind": "cap", "value": "1u", "nodes": ["q2", "0"], "role": "free electrons", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V2_trap", "kind": "amps", "value": "1m*0.01703*pwr(max(j2*222.2,0),2.2987)/(pwr(max(j2*222.2,0),1.527)+1.115)", "nodes": ["0", "h2"], "role": "light leaves holes", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V2_slow", "kind": "res", "value": "3.93k", "nodes": ["h2", "0"], "role": "the holes fill up: 3.9 ms", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V2_hold", "kind": "cap", "value": "1u", "nodes": ["h2", "0"], "role": "holes", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V2_a", "kind": "amps", "value": "(t2-r2)*(100n+10u*(q2+50.05*h2)/(1+10m*(q2+50.05*h2)))", "nodes": ["t2", "r2"], "role": "light-dependent resistor", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V2_b", "kind": "amps", "value": "(t2-n2)*(100n+10u*(q2+50.05*h2)/(1+10m*(q2+50.05*h2)))", "nodes": ["t2", "n2"], "role": "light-dependent resistor", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "C16", "kind": "cap", "value": "100n", "nodes": ["d", "t2"], "role": "filter capacitor", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "C19", "kind": "cap", "value": "1n", "nodes": ["r2", "n2"], "role": "filter capacitor", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "IC2A", "kind": "opamp", "value": "1458 +-15 V", "nodes": ["0", "n2", "r2"], "role": "band-pass", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R7", "kind": "res", "value": "100k", "nodes": ["r2", "mx"], "role": "mixer", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R27", "kind": "res", "value": "4.7k", "nodes": ["vp15", "pt3"], "role": "upper end of the knob", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "P3", "kind": "pot", "value": "10k", "nodes": ["pt3", "pw3", "0"], "role": "frequency", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK", "knob": "freq3", "end": 10},
+  {"ref": "R28", "kind": "res", "value": "220k", "nodes": ["pw3", "b3"], "role": "frequency", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "T3", "kind": "pot", "value": "50k", "nodes": ["0", "tw3", "vn15"], "role": "trimmer: where the knob starts", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK", "knob": "trim3", "end": 10},
+  {"ref": "R29", "kind": "res", "value": "220k", "nodes": ["tw3", "b3"], "role": "trimmer", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R30", "kind": "res", "value": "220k", "nodes": ["l3", "b3"], "role": "LFO", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R30c", "kind": "res", "value": "220k", "nodes": ["cv3", "b3"], "role": "control voltage", "source": "ours: the board's jack disconnects the LFO; here both count", "status": "OURS"},
+  {"ref": "R31", "kind": "res", "value": "2.7k", "nodes": ["b3", "0"], "role": "divides by 80: volts to millivolts", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "Q5", "kind": "npn", "value": "BC547C", "nodes": ["c3", "b3", "e"], "role": "millivolts to octaves", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "GENERIC"},
+  {"ref": "R32", "kind": "res", "value": "10k", "nodes": ["c3", "g3"], "role": "base of the LED driver", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "Q6", "kind": "pnp", "value": "BC557C", "nodes": ["k3", "g3", "vp15"], "role": "LED driver", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "GENERIC"},
+  {"ref": "R34", "kind": "res", "value": "1k", "nodes": ["k3", "m3"], "role": "panel LED", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "D3", "kind": "diode", "value": "red LED", "nodes": ["m3", "0"], "role": "panel LED", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "GENERIC"},
+  {"ref": "R33", "kind": "res", "value": "470", "nodes": ["k3", "a3"], "role": "limits the LED current", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "V3_led", "kind": "diode", "value": "VTL5C3 LED", "nodes": ["a3", "j3"], "role": "the LED in the vactrol", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "OK"},
+  {"ref": "V3_rs", "kind": "res", "value": "4.5", "nodes": ["j3", "0"], "role": "the LED's own resistance", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "OK"},
+  {"ref": "V3_on", "kind": "amps", "value": "1m*(0.01703*pwr(max(j3*222.2,0),2.2987)/(pwr(max(j3*222.2,0),1.527)+1.115)-0.06624*max(q3-h3,0)*q3)", "nodes": ["0", "q3"], "role": "light frees electrons", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V3_mem", "kind": "cap", "value": "1u", "nodes": ["q3", "0"], "role": "free electrons", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V3_trap", "kind": "amps", "value": "1m*0.01703*pwr(max(j3*222.2,0),2.2987)/(pwr(max(j3*222.2,0),1.527)+1.115)", "nodes": ["0", "h3"], "role": "light leaves holes", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V3_slow", "kind": "res", "value": "3.93k", "nodes": ["h3", "0"], "role": "the holes fill up: 3.9 ms", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V3_hold", "kind": "cap", "value": "1u", "nodes": ["h3", "0"], "role": "holes", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V3_a", "kind": "amps", "value": "(t3-r3)*(100n+10u*(q3+50.05*h3)/(1+10m*(q3+50.05*h3)))", "nodes": ["t3", "r3"], "role": "light-dependent resistor", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "V3_b", "kind": "amps", "value": "(t3-n3)*(100n+10u*(q3+50.05*h3)/(1+10m*(q3+50.05*h3)))", "nodes": ["t3", "n3"], "role": "light-dependent resistor", "source": "VTL5C3/2 data sheet (PerkinElmer 2001), curves for 10 and 40 mA; way of working after Najnudel, Mueller, Helie and Roze, DAFx 2023", "status": "FITTED"},
+  {"ref": "C17", "kind": "cap", "value": "100n", "nodes": ["d", "t3"], "role": "filter capacitor", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "C20", "kind": "cap", "value": "1n", "nodes": ["r3", "n3"], "role": "filter capacitor", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "IC2B", "kind": "opamp", "value": "1458 +-15 V", "nodes": ["0", "n3", "r3"], "role": "band-pass", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "100k", "nodes": ["r3", "mx"], "role": "mixer", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R9", "kind": "res", "value": "100k", "nodes": ["mx", "mo"], "role": "mixer", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "IC3A", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["0", "mx", "mo"], "role": "mixer", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R10", "kind": "res", "value": "1k", "nodes": ["mo", "out"], "role": "output", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "IC4A", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["0", "li", "tri"], "role": "LFO: ramps up and down", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "C22", "kind": "cap", "value": "680n", "nodes": ["tri", "li"], "role": "LFO speed", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R39", "kind": "res", "value": "1meg", "nodes": ["lw", "li"], "role": "LFO speed", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "P4", "kind": "pot", "value": "50k", "nodes": ["lq", "lw", "slow"], "role": "LFO speed", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK", "knob": "lfo_speed", "end": 10},
+  {"ref": "R40", "kind": "res", "value": "1k", "nodes": ["slow", "0"], "role": "slowest speed", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "IC4B_q", "kind": "amps", "value": "1m*(tq*(max(tq,0-tq)+1-vp15/5)+tanh(8*tq)*vp15/15-lp/4.5)", "nodes": ["tq", "0"], "role": "turns round: which way", "source": "ours: IC4B of the board as a switch with two states; its output reaches as far as the TL074's", "status": "IDEAL"},
+  {"ref": "IC4B", "kind": "amps", "value": "(lq-vp15*(0.0333+0.9*tanh(8*tq)))/50", "nodes": ["lq", "0"], "role": "turns round: output", "source": "ours: IC4B of the board as a switch with two states; its output reaches as far as the TL074's", "status": "IDEAL"},
+  {"ref": "R37", "kind": "res", "value": "100k", "nodes": ["tri", "lp"], "role": "LFO: how high it goes", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R38", "kind": "res", "value": "200k", "nodes": ["lq", "lp"], "role": "LFO: how high it goes", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "P5", "kind": "pot", "value": "50k", "nodes": ["tri", "lfo", "0"], "role": "LFO depth", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK", "knob": "lfo_depth", "end": 10},
+  {"ref": "R43", "kind": "res", "value": "10k", "nodes": ["lfo", "iv"], "role": "LFO upside down", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "R42", "kind": "res", "value": "10k", "nodes": ["iv", "lx"], "role": "LFO upside down", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "IC4C", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["0", "iv", "lx"], "role": "LFO upside down", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "SW1a", "kind": "switch", "value": "1-invert3", "nodes": ["lfo", "l3"], "role": "filter 3 goes along", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"},
+  {"ref": "SW1b", "kind": "switch", "value": "invert3", "nodes": ["lx", "l3"], "role": "filter 3 goes against", "source": "PS3100 Resonators v3 by Matthias Herrmann (fonitronik.de, 2009, 'private use only'), after Korg's PS-3100 of 1977", "status": "OK"}
+ ]
+}
