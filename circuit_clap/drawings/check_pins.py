@@ -23,3 +23,13 @@ for d in D:
     for i,(n,a,b) in enumerate(segs):
         for m,c,e in segs[i+1:]:
             if n!=m and any(on(q,c,e) for q in(a,b)) or n!=m and any(on(q,a,b) for q in(c,e)): print(d['name'],'wires touch',n,m,a,b,c,e)
+    # wires, pins and names of one node that do not all hang together (crossing wires need a corner or an end where they meet); names join
+    for n in {s[0] for s in segs}:
+        S=[(a,b) for m,a,b in segs if m==n]; pts=[(p,p) for _,m,p in P if m==n]; F=[(tuple(f['at']),tuple(f['at'])) for f in d['flags'] if f['node']==n]; T=[([a[0],a[1]],[b[0],b[1]]) for a,b in S+pts+F]
+        group=list(range(len(T))); find=lambda i: i if group[i]==i else find(group[i])
+        for i,(a,b) in enumerate(T):
+            for j,(c,e) in enumerate(T[:i]):
+                if any(on(q,c,e) for q in(a,b)) or any(on(q,a,b) for q in(c,e)): group[find(i)]=find(j)
+        named={find(i) for i in range(len(S+pts),len(T))}; loose={find(i) for i in range(len(T))}-named
+        boxes=any(pl.get('boxed') and n in parts[r]['nodes'] for r,pl in d['parts'].items())
+        if len(loose)+bool(named)>1 and not boxes: print(d['name'],n,'is drawn in pieces that do not meet')

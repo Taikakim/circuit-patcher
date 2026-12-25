@@ -456,12 +456,12 @@ fn effects_treat_what_comes_in() {
             };
             let (quiet, deaf, soft, loud) = (run(0.0, true), run(0.5, false), run(0.01, true), run(0.5, true)); // the loud one last: echoes go on
             println!("{} at {sr}: {quiet:.1e}, {soft:.3}, {loud:.3}, not listening {deaf:.1e}, {} late, {} unsettled", d.name, p.latency(), p.troubles());
-            let hiss = if d.name.contains("echo") { 3e-3 } else { 1e-6 }; // delay chips are never quite silent
+            let hiss = if d.name.contains("echo") || d.name.contains("delay") { 3e-3 } else { 1e-6 }; // delay chips are never quite silent
             assert!(quiet < hiss && deaf < hiss.max(1e-3 * loud) && loud > 0.08 && loud < 1.0 && p.troubles() == 0);
-            // 50 times louder in: a distortion squashes that, the resonators and the echo keep it in proportion
+            // 50 times louder in: a distortion squashes that, the resonators and the echoes keep it in proportion
             let grows = loud / soft;
-            assert!(if d.name.contains("resonators") || d.name.contains("echo") { (35.0..60.0).contains(&grows) } else { soft > 0.01 && (1.0..25.0).contains(&grows) }, "{grows}");
-            assert_eq!(p.latency(), 47);
+            assert!(if d.name.contains("resonators") || d.name.contains("echo") || d.name.contains("delay") { (35.0..60.0).contains(&grows) } else { soft > 0.01 && (1.0..25.0).contains(&grows) }, "{grows}");
+            assert_eq!(p.latency(), if oversample(sr, d.quality_when(false)) > 1 { 47 } else { 0 }); // the filters of the oversampling
         }
     }
 }

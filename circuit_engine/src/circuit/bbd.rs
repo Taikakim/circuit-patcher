@@ -38,6 +38,9 @@ pub(super) fn kind(name: &str) -> Option<Kind> {
         // CoolAudio's data sheet of the V3205, the same chip, at 5 V: gain 1 into 100k, 0.8 % at 0.25 V rms, S/N 60 dB weighted. 2.5 % at 0.36 V is its worst
         // case; as with the MN3005 a typical one is taken to manage 1.7 times that. 3 dB less at 6 kHz with a 40 kHz clock is its worst case too:
         // half of that is taken here. `centre` and `rest` are guesses
+        // Panasonic data sheet, p. 19-22, at -15 V: input -4.2 to -11 V and output -6 to -12.2 V, gain -1 dB into 100k, 4.7 dB less at 18 kHz with a
+        // 40 kHz clock, 0.4 % at 1 V rms, 5 % at 2.2 V. Noise as in its curve: 0.25 mV weighted at 40 kHz, 0.1 mV at 100 kHz
+        "MN3004" => Kind { half: 256, centre: -7.6, span: 3.3, gain: 0.935, rest: -9.55, idle: 0.42, bend: 0.0057, smear: 0.035, noise: 0.25e-3 },
         "MN3205" => Kind { half: 2048, centre: 2.5, span: 0.95, gain: 1.048, rest: 2.0, idle: -0.45, bend: 0.045, smear: 0.35, noise: 0.7e-3 },
         _ => return None,
     })
