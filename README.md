@@ -23,6 +23,8 @@ Thomas Henry (https://www.eddybergman.com/2019/11/synthersizer-build-part-3-tria
 The Prism triangle core oscillator is a design by Aidan Taylor (Electric Noodle Box, 2020; https://electricnoodlebox.com/diy-pages/prism-triangle-core-voltage-controlled-oscillator/), open hardware
 under the CERN-OHL-W licence (https://github.com/AidanTek/ElectricNoodleBox, https://ohwr.org/cern_ohl_w_v2.txt). Our parts list `circuit_engine/circuits/prism.json` follows his schematic and stays under
 that licence; changed: the comparator is drawn as what it does, and the two trimmers are knobs.
+The early MS-20 filters follow Korg's service manual (circuit diagram 1); the inside of the Korg35 chip and the idea of how it works are from T. Stinchcombe, "A Study of the Korg MS10 & MS20
+Filters", 2006 (https://www.timstinchcombe.co.uk/index.php?pge=korg). One value unreadable in both scans we have, R101, is assumed. Not made or endorsed by Korg.
 The ring modulator follows the YuSynth dual balanced modulator (http://yusynth.net/Modular/EN/RINGMOD/index.html, https://www.eddybergman.com/2020/03/synthesizer-build-part-22-ring.html);
 the inside of its chip is from the MC1496 data sheet (https://www.onsemi.com/pdf/datasheet/mc1496-d.pdf).
 The West Coast folder follows the timbre circuit of the Buchla 259 as simplified, with values, in F. Esqueda, H. Pöntynen, V. Välimäki and J. D. Parker, "Virtual Analog Buchla 259 Wavefolder",

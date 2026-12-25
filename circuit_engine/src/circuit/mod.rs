@@ -116,16 +116,18 @@ pub mod models {
             // and for the BC557C also for the reverse Early effect at 0.5 V, which is left out here
             "BC547C" => Bjt { is: 3.82e-14, bf: 458.7, br: 11.57, vaf: 52.64, ise: 2.642e-15, ne: 1.581, ikf: 0.1371, cje: 12.29e-12, cjc: 4.42e-12, cce: 0.0, knee: 0.0 },
             "BC557C" => Bjt { is: 4.73e-14, bf: 516.7, br: 12.45, vaf: 26.03, ise: 3.88e-15, ne: 1.408, ikf: 0.08039, cje: 12.6e-12, cjc: 7.8e-12, cce: 0.0, knee: 0.0 },
+            // inside the Korg35. Both gains as in the PSpice card T. Stinchcombe used; 0.62 V at 1 mA and 3 pF at 6 V from the data sheet
+            "2SC1623" => Bjt { is: 3.9e-14, bf: 206.7, br: 4.21, vaf: 100.0, ise: 0.0, ne: 1.5, ikf: 0.1, cje: 10e-12, cjc: 6e-12, cce: 0.0, knee: 0.0 },
             "2N3906" => Bjt { is: 1.41e-15, bf: 180.7, br: 4.977, vaf: 18.7, ise: 0.0, ne: 1.5, ikf: 80e-3, cje: 8.063e-12, cjc: 9.728e-12, cce: 0.0, knee: 0.0 },
             _ => return None,
         })
     }
     pub fn names(kind: &str) -> &'static [&'static str] {
         match kind {
-            "npn" => &["2N3904", "2N5088", "BC547C", "CA3046", "LM13700", "MC1496"],
+            "npn" => &["2N3904", "2N5088", "BC547C", "CA3046", "LM13700", "MC1496", "2SC1623"],
             "pnp" => &["2N3906", "BC557C"],
             "diode" => &["1N4148", "1N270", "BAT85", "red LED", "yellow LED", "green LED"],
-            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "UA741 9 V", "LM308 9 V", "CA3160 +-6 V"],
+            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "4558 +-15 V", "UA741 9 V", "LM308 9 V", "CA3160 +-6 V"],
             "norton" => &["LM3900"],
             "ota" => &["LM13700"],
             "vco" => &["AS3340"],
@@ -173,6 +175,8 @@ pub mod models {
         Some(match name {
             "TL072" => Opamp { gm: 1e-3, imax: 0.69e-3, cc: 53e-12, a0: 2e5, top: 11.0, low: 10.0, flip: -11.4 },
             "TL074 +-15V" => Opamp { gm: 1e-3, imax: 0.69e-3, cc: 53e-12, a0: 2e5, top: 14.0, low: 13.0, flip: -14.4 },
+            // data sheet of the NJM4558: 3 MHz, 1 V/us, +-14 V
+            "4558 +-15 V" => Opamp { gm: 1e-3, imax: 53e-6, cc: 53e-12, a0: 1e5, top: 14.0, low: 14.0, flip: NEVER },
             "NE5532" => Opamp { gm: 1e-3, imax: 0.144e-3, cc: 16e-12, a0: 1e5, top: 10.5, low: 10.5, flip: NEVER },
             // CMOS output that reaches its supplies: data sheet (Intersil/Harris), 4 MHz, 10 V/us, gain 320000.
             // On +-6 V; 25 mV less here, because the limit of this model gives a little
