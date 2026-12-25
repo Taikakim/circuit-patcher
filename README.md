@@ -29,13 +29,16 @@ The low-pass gate follows Thomas White's Resonant Lopass Gate, rev. 3.0 (https:/
 (https://modularsynthesis.com/nrm/lopass/lopass.htm), as shown by Eddy Bergman (https://www.eddybergman.com/2020/10/synthesizer-build-part-35-resonant.html). **Its schematic is marked "Non-Commercial Use Only":
 please keep to that with this circuit.** Its vactrols are fitted to the VTL5C3 data sheet; the way of working is after Najnudel, Müller, Hélie and Roze, DAFx 2023 (CC BY; https://hal.science/hal-04452215).
 Not made or endorsed by Buchla.
-The three resonators follow M. Herrmann's "PS3100 Resonators" v3 (2009, http://www.modular.fonik.de), after the Korg PS-3100. **His documents are marked "for private use only".** One resistor
+The three resonators follow M. Herrmann's "PS3100 Resonators" v3 (2009, http://www.modular.fonik.de), after the Korg PS-3100. **The documents are marked "for private use only":
+please do not sell this design or boards made from it.** They are not included here; the parts list is our own transcription. One resistor
 per control jack is ours. Checked against G. Richter's simulation (synth-diy list, 2002); vactrols fitted to PerkinElmer's VTL5C3/2 data sheet. Not made or endorsed by Korg.
 The ring modulator follows the YuSynth dual balanced modulator (http://yusynth.net/Modular/EN/RINGMOD/index.html, https://www.eddybergman.com/2020/03/synthesizer-build-part-22-ring.html);
 the inside of its chip is from the MC1496 data sheet (https://www.onsemi.com/pdf/datasheet/mc1496-d.pdf).
 The West Coast folder follows the timbre circuit of the Buchla 259 as simplified, with values, in F. Esqueda, H. Pöntynen, V. Välimäki and J. D. Parker, "Virtual Analog Buchla 259 Wavefolder",
 DAFx-17, 2017 (CC BY; http://www.dafx17.eca.ed.ac.uk/papers/DAFx17_paper_82.pdf); the input stage with its two knobs is ours.
 The Bass++ drum is a design by Thomas Henry and carries his copyright; built by Eddy Bergman (part 59, https://www.eddybergman.com/). Mono, or up to eight voices whose parts differ like those of real units.
+
+This is a free, non-commercial project. If one of these designs is yours and you want its credit changed or the circuit taken out, please open an issue.
 
 - `circuit_engine/`: the sound, no plugin code. Patches, circuit solver, blocks, parts lists (`circuits/*.json`), control board.
 - `circuit_clap/`: the plugin and its window. Build, install, tests and known limits: `circuit_clap/README.md`.
