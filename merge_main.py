@@ -15,7 +15,7 @@ put("circuit_clap/README.md",("  | Prism oscillator",line(o,"| VCO-555 oscillato
 s=show("main","circuit_clap/src/schematic.rs"); n=int(re.search(r"const DRAWINGS: \[\(&str, &str\); (\d+)\]",s)[1])
 put("circuit_clap/src/schematic.rs",(f"&str); {n}] = [",f'&str); {n+1}] = [("vco555", include_str!("../drawings/vco555.json")), '))
 s=show("main","circuit_clap/src/doc.rs"); n=int(re.search(r"const FACTORY: \[\(&str, &str\); (\d+)\]",s)[1])
-put("circuit_clap/src/doc.rs",(f"FACTORY: [(&str, &str); {n}]",f"FACTORY: [(&str, &str); {n+1}]"),('    ("Oscillators", include_str!("../patches/prism.json")),\n','    ("Oscillators", include_str!("../patches/vco555.json")),\n    ("Oscillators", include_str!("../patches/prism.json")),\n'))
+put("circuit_clap/src/doc.rs",(f"FACTORY: [(&str, &str); {n}]",f"FACTORY: [(&str, &str); {n+1}]"),('    ("Oscillators", include_str!("../patches/prism.json")),\n','    ("Oscillators", include_str!("../patches/vco555.json")),\n    ("Oscillators", include_str!("../patches/prism.json")),\n'),('"digisound80", "prism", "trisine"]','"digisound80", "vco555", "prism", "trisine"]'))
 put("circuit_engine/src/blocks/mod.rs",('    ("prism", ','    ("vco555", include_str!("../../circuits/vco555.json"), Parts),\n    ("prism", '))
 put("circuit_engine/src/circuit/bank/frozen/mod.rs",("mod prism;","mod prism;\nmod vco555;"),("table!(","table!(vco555 "))
 put("circuit_engine/src/circuit/mod.rs")
