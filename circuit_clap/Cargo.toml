@@ -14,8 +14,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 circuit_engine = { path = "../circuit_engine" }
-# without its default "vst3": those bindings are GPLv3 and we only make a CLAP plugin
-nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "28b149ec4d62757d0b448809148a0c3ca6e09a95", default-features = false, features = ["assert_process_allocs"] }
+nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "28b149ec4d62757d0b448809148a0c3ca6e09a95", features = ["assert_process_allocs"] }
 nih_plug_egui = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "28b149ec4d62757d0b448809148a0c3ca6e09a95" }
 triple_buffer = "9"
 serde = { version = "1", features = ["derive"] }
