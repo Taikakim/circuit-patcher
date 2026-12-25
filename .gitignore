@@ -1,2 +1,4 @@
 target/
 __pycache__/
+# copyrighted books and their search index: local only
+/docs/
