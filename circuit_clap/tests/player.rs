@@ -1,5 +1,5 @@
 //! The audio side without a host: factory patches, notes, macros, live edits, no allocation.
-use assert_no_alloc::assert_no_alloc;
+use nice_assert_no_alloc::assert_no_alloc;
 use circuit_clap::doc::{Quality, factory, Doc, Target, MACROS};
 use circuit_clap::player::{oversample, Parcel, Player, Rig};
 use circuit_engine::{Cable, Instance};

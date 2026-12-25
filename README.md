@@ -131,7 +131,7 @@ The names are ours, and none of this is made or endorsed by the makers of the or
 
 - `circuit_engine/`: the sound, no plugin code. Patches, circuit solver, blocks, parts lists (`circuits/*.json`), control board.
 - `circuit_clap/`: the plugin and its window. Build, install, tests and known limits: `circuit_clap/README.md`.
-- `vst3/`: the VST3 version, and the script that makes a release.
+- `release/`: the script that makes a release.
 
 ```
 cd circuit_engine && cargo test --release

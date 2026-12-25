@@ -7,8 +7,7 @@ mod editor;
 pub mod player;
 
 use doc::{Doc, MACROS};
-use nih_plug::prelude::*;
-use nih_plug_egui::EguiState;
+use nice_plug::{midi::Key, prelude::*};
 use player::{Player, Probe, Rig, Sender};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
@@ -16,13 +15,19 @@ use std::sync::{Arc, Mutex};
 #[derive(Params)]
 pub struct PatcherParams {
     #[persist = "editor"]
-    pub editor: Arc<EguiState>,
+    pub window: Arc<Mutex<WindowSize>>,
     #[persist = "patch"]
     pub doc: Arc<Mutex<Doc>>,
     #[id = "volume"]
     pub volume: FloatParam,
     #[nested(array)]
     pub macros: [Macro; MACROS],
+}
+
+/// The window in pixels; saved with the project.
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+pub struct WindowSize {
+    pub size: (u32, u32),
 }
 
 /// A plugin cannot add parameters while it runs, so the host sees this fixed bank; the patch says what each one turns.
@@ -38,7 +43,7 @@ impl PatcherParams {
         let doc = Arc::new(Mutex::new(doc));
         let size = doc::scale();
         PatcherParams {
-            editor: EguiState::from_size((1000.0 * size) as u32, (660.0 * size) as u32),
+            window: Arc::new(Mutex::new(WindowSize { size: ((1000.0 * size) as u32, (660.0 * size) as u32) })),
             volume: FloatParam::new("Volume", 6.0, FloatRange::Linear { min: -60.0, max: 24.0 })
                 .with_unit(" dB")
                 .with_smoother(SmoothingStyle::Linear(10.0))
@@ -120,6 +125,7 @@ impl<const FX: bool> Plugin for Machine<FX> {
         if FX { &[AudioIOLayout { main_input_channels: NonZeroU32::new(2), ..STEREO_OUT }] } else { &[STEREO_OUT] };
     const MIDI_INPUT: MidiConfig = MidiConfig::MidiCCs;
     const SAMPLE_ACCURATE_AUTOMATION: bool = true;
+    type Editor = editor::Window;
     type SysExMessage = ();
     type BackgroundTask = ();
 
@@ -127,13 +133,13 @@ impl<const FX: bool> Plugin for Machine<FX> {
         self.params.clone()
     }
 
-    fn editor(&mut self, _: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
-        editor::create(self.params.clone(), self.shared.clone())
+    fn editor(&mut self, _: AsyncExecutor<Self>) -> Option<editor::Window> {
+        Some(editor::Window::new(self.params.clone(), self.shared.clone()))
     }
 
     /// Also called after the host loads a saved state, and when it switches between playing live and rendering to a file (as far as
     /// it restarts the plugin for that: the framework tells us at no other moment).
-    fn initialize(&mut self, _: &AudioIOLayout, config: &BufferConfig, context: &mut impl InitContext<Self>) -> bool {
+    fn activate(&mut self, _: &AudioIOLayout, config: &BufferConfig, context: &mut impl ActivateContext<Self>) -> bool {
         self.shared.sample_rate.store(config.sample_rate.to_bits(), Relaxed);
         let rendering = config.process_mode == ProcessMode::Offline;
         self.shared.rendering.store(rendering, Relaxed);
@@ -171,8 +177,11 @@ impl<const FX: bool> Plugin for Machine<FX> {
         while at < n {
             while let Some(event) = next.filter(|e| e.timing() as usize <= at) {
                 match event {
-                    NoteEvent::NoteOn { note, velocity, .. } => self.player.note_on(note, velocity),
-                    NoteEvent::NoteOff { note, .. } | NoteEvent::Choke { note, .. } => self.player.note_off(note),
+                    NoteEvent::NoteOn { key: Key::Number(note), velocity, .. } => self.player.note_on(note, velocity),
+                    NoteEvent::NoteOff { key, .. } | NoteEvent::Choke { key, .. } => match key {
+                        Key::Number(note) => self.player.note_off(note),
+                        Key::Wildcard => (0..128).for_each(|note| self.player.note_off(note)), // the host means every key
+                    },
                     NoteEvent::MidiPitchBend { value, .. } => self.player.bend(4.0 * value as f64 - 2.0),
                     _ => {}
                 }
@@ -224,4 +233,11 @@ impl<const FX: bool> ClapPlugin for Machine<FX> {
     }
 }
 
-nih_export_clap!(Patcher, PatcherFx);
+impl<const FX: bool> Vst3Plugin for Machine<FX> {
+    const VST3_CLASS_ID: [u8; 16] = if FX { *b"AavepCircPatchFX" } else { *b"AavepCircPatcher" };
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
+        if FX { &[Vst3SubCategory::Fx, Vst3SubCategory::Distortion] } else { &[Vst3SubCategory::Instrument, Vst3SubCategory::Synth] };
+}
+
+nice_export_clap!(Patcher, PatcherFx);
+nice_export_vst3!(Patcher, PatcherFx);

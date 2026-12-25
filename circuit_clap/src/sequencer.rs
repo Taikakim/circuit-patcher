@@ -71,7 +71,7 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, save: &mut Option<(String,
     ui.horizontal(|ui| {
         stay = !ui.button("< Patch").clicked();
         ui.label(RichText::new(&st.block).strong().color(ACCENT));
-        ui.menu_button("Module presets  v", |ui| {
+        value::menu(ui, "Module presets  v", |ui| {
             let mut new = d.clone();
             module_menu(ui, &mut new, &st.block, save, p, setter);
             if new != *d {

@@ -1,7 +1,7 @@
-"""Licence texts of everything that ends up in the plugin: the Rust crates it uses, clap-wrapper, CLAP and the VST3 SDK. Stops if a crate is only to be had
+"""Licence texts of everything that ends up in the plugin: the Rust crates it uses. Stops if a crate is only to be had
 under a licence that asks for more than its notice. Run by release.sh."""
 import json, pathlib, subprocess, sys
-crate, work = sys.argv[1], pathlib.Path(sys.argv[2])
+crate = sys.argv[1]
 meta = {}
 for target in ("x86_64-unknown-linux-gnu", "x86_64-pc-windows-gnu"):
     m = json.loads(subprocess.check_output(["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", target], cwd=crate))
@@ -15,7 +15,7 @@ for target in ("x86_64-unknown-linux-gnu", "x86_64-pc-windows-gnu"):
     meta.update({p["id"]: p for p in m["packages"] if p["id"] in seen})
 def texts(folder):
     return [f.read_text(errors="replace").strip() for f in sorted(folder.iterdir()) if f.is_file() and f.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE", "UNLICENSE", "OFL"))]
-parts = [("clap-wrapper", "MIT", texts(work / "clap-wrapper")), ("CLAP", "MIT", texts(work / "clap")), ("Steinberg VST3 SDK 3.8.0", "MIT", texts(work / "vst3sdk"))]
+parts = [("Steinberg VST3 interfaces 3.8", "MIT", [(pathlib.Path(__file__).parent / "steinberg-vst3.txt").read_text().strip()])]
 for p in sorted(meta.values(), key=lambda p: p["name"]):
     if p["name"] in ("circuit_clap", "circuit_engine"): continue
     folder = pathlib.Path(p["manifest_path"]).parent

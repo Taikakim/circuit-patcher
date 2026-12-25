@@ -61,7 +61,7 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, p: &PatcherParams, setter:
         if let (true, Some(at)) = (background.secondary_clicked(), background.interact_pointer_pos()) {
             st.menu_at = (at - origin).into();
         }
-        background.context_menu(|ui| {
+        value::context_menu(&background, |ui| {
             ui.label(RichText::new("Add a block").weak());
             add_menu(ui, d, Some(st.menu_at));
         });
@@ -107,27 +107,27 @@ pub(crate) fn about_input(spec: &BlockSpec, port: &Port) -> String {
 fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut State, p: &PatcherParams, setter: &ParamSetter) -> Option<Rect> {
     let (spec, at) = (blocks::spec(&b.kind)?, *d.layout.get(&b.id)?);
     let rect = Rect::from_min_size(Pos2::from(at) + origin, panel_size(&spec).into());
-    let id = ui.id().with(("block", &b.id));
+    let id = ui.scope_id().with(("block", &b.id));
     ui.interact(rect, id.with("body"), Sense::hover());
     let head = ui.interact(Rect::from_min_size(rect.min, vec2(rect.width(), HEAD)), id, Sense::click_and_drag()).on_hover_text(&spec.what);
     if head.dragged() {
         let to = Pos2::from(at) + head.drag_delta();
         d.layout.insert(b.id.clone(), [to.x.max(0.0), to.y.max(0.0)]);
     }
-    head.context_menu(|ui| {
+    value::context_menu(&head, |ui| {
         if b.kind == "out" {
             ui.label("The output cannot be removed");
         } else if ui.button(format!("Remove {}", b.id)).clicked() {
             d.patch.blocks.retain(|o| o.id != b.id);
-            ui.close_menu();
+            ui.close();
         }
         if !spec.knobs.is_empty() && ui.button("Automate all knobs").on_hover_text("Each knob gets the next free \"Macro\" of the host").clicked() {
             automate(d, spec.knobs.iter().map(|k| Target::Knob { block: b.id.clone(), knob: k.id.clone() }).collect(), p, setter);
-            ui.close_menu();
+            ui.close();
         }
         if b.kind == "host" && ui.button("Make it a control board").on_hover_text("Same notes and cables, plus a step sequencer and an accent threshold").clicked() {
             d.patch.blocks.iter_mut().filter(|o| o.id == b.id).for_each(|o| o.kind = "control".into());
-            ui.close_menu();
+            ui.close();
         }
     });
     let paint = ui.painter().clone();
@@ -141,7 +141,7 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
         let at = Rect::from_min_size(rect.right_top() + vec2(-22.0, 4.0), vec2(18.0, 16.0));
         let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(at).id_salt(id.with("presets")));
         inner.spacing_mut().button_padding = vec2(4.0, 0.0);
-        inner.menu_button(RichText::new("v").size(10.0), |ui| module_menu(ui, d, &b.id, &mut st.save, p, setter));
+        value::menu(&mut inner, RichText::new("v").size(10.0), |ui| module_menu(ui, d, &b.id, &mut st.save, p, setter));
     }
     if opens {
         let at = Rect::from_min_size(rect.right_top() + vec2(-64.0, 4.0), vec2(40.0, 16.0));
@@ -189,7 +189,7 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
     let (k, stored) = d.lookup(t)?;
     let on = d.macros.iter().position(|m| m.as_ref() == Some(t));
     let v = on.map_or(stored, |m| k.from_unit(p.macros[m].pos.value() as f64));
-    let r = ui.interact(Rect::from_center_size(c, vec2(2.0 * radius + 4.0, 2.0 * radius + 4.0)), ui.id().with(("dial", format!("{t:?}"))), Sense::click_and_drag());
+    let r = ui.interact(Rect::from_center_size(c, vec2(2.0 * radius + 4.0, 2.0 * radius + 4.0)), ui.scope_id().with(("dial", format!("{t:?}"))), Sense::click_and_drag());
     let u = on.map_or(k.to_unit(v), |m| p.macros[m].pos.value() as f64);
     let mut new = None;
     if k.switch {
@@ -208,12 +208,12 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
             None => d.set(t, k.from_unit(u)),
         }
     }
-    r.context_menu(|ui| {
+    value::context_menu(&r, |ui| {
         if let Target::Cable { from, to } = t {
             ui.label(format!("{from} > {to}"));
             if ui.button("Remove cable").clicked() {
                 d.patch.cables.retain(|c| (&c.from, &c.to) != (from, to));
-                ui.close_menu();
+                ui.close();
             }
             ui.separator();
         }

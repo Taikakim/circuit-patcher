@@ -43,8 +43,11 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   through a triple buffer. Moving blocks around never touches the audio side.
 - Automation: right-click a knob, a cable's knob or a block's title: "Automate". The host sees 64 fixed macros (a plugin cannot add parameters while it runs) and the volume; a macro's
   name stays "Macro 7", but its value text says what it turns and how far ("flt cutoff: 220.0000"), and the host accepts typed values in the knob's own unit. Controller pages of eight.
-- Size: the "100 %" menu, 75 to 250 %, remembered for all projects in `scale.txt` in the data folder. Needs two patched copies in `vendor/` (see `Cargo.toml`), because the window layer ignored egui's zoom.
-  The window tests feed egui directly and never see that layer: after touching it run `cargo run --release --example zoom_window` and click the button.
+- Size: the "100 %" menu, 75 to 250 %, remembered for all projects in `scale.txt` in the data folder. 100 % means the same on every screen: the
+  system's own scaling is taken out again. All sizes are in pixels, because the host asks before that scaling is known. The window tests feed egui
+  directly and never see that layer: after touching it, run `tests/window_test.c`.
+- Framework: nice-plug and egui (versions pinned in `Cargo.toml`; Rust 1.95, which rustup fetches by itself). `look` in `editor.rs` holds our own
+  measures and `value::menu` our way of closing menus, because egui changes its defaults between versions.
 - Quality: Normal runs at 176.4 kHz or more inside (4x at 44.1/48 kHz), Draft at half of that, High at double. "Render high" switches to
   High while the host renders to a file and then shows the oversampling really used. The plugin only learns of a render when the host
   restarts it for that; not yet confirmed in Bitwig. Against High, on a held note: Draft 1-3 % off, Normal 0.3-1.2 %, except
@@ -111,7 +114,5 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
 - A key without a pattern is silent. With swing, a pattern with an odd number of steps does not keep the beat.
 - No mod wheel yet. Schematics can be viewed and re-valued, not rewired. The drawn view has no zoom, and blocks cannot be renamed.
 - Editing the patch does not mark the host project as changed; save the project yourself.
-- `clap-validator` 0.4.1, release build: 32 pass, 8 skipped, 4 fail, all inside nih-plug and the same in `boomstar_clap`:
-  `state-invalid-random` (aborts on random bytes as state: it allocates an unchecked length) and three state tests (no rescan
-  request after a state load). In a debug build `process-varying-block-sizes` also aborts: over 512 events in one block makes
-  nih-plug's event queue grow.
+- `clap-validator`, release build: 69 pass, 12 skipped, none fail. `pluginval` on the VST3: level 10 without its window test, level 5 with it.
+- The VST3 of version 0.1 was made in another way and had other identifiers: hosts see this one as a different plugin. CLAP projects are not affected.

@@ -1,6 +1,8 @@
 //! Typing a value: Ctrl-click (Cmd on a Mac) on any knob, slider or cable amount opens a small field on it. Enter or a click elsewhere
 //! takes the value, Escape leaves the old one.
-use nih_plug_egui::egui::{self, Color32, Id, Response, Ui};
+use egui::{Color32, Id, Response, Ui};
+use egui::containers::menu::{is_in_menu, MenuButton, MenuConfig, SubMenuButton};
+use egui::{InnerResponse, IntoAtoms, Popup, PopupCloseBehavior};
 
 #[derive(Clone)]
 struct Typing {
@@ -12,7 +14,7 @@ struct Typing {
 }
 
 fn key() -> Id {
-    Id::new("typing a value")
+    Id::unique("typing a value")
 }
 
 /// "0.5", "0,5", "1.2k", "20m", with a unit behind it if you like: "440 Hz", "3 ms", "-6 dB".
@@ -72,7 +74,7 @@ pub fn typed(ui: &Ui, r: &Response, shown: &str) -> Option<f64> {
         true
     }).inner).inner;
     t.seen = frame;
-    ctx.data_mut(|d| if done { d.remove::<Typing>(key()) } else { d.insert_temp(key(), t) });
+    ctx.data_mut(|d| if done { d.remove::<Typing>(key()) } else { d.insert_temp(key(), t); });
     out
 }
 
@@ -96,4 +98,22 @@ mod tests {
             assert_eq!(super::parse(t), v, "{t}");
         }
     }
+}
+
+fn stays_open() -> MenuConfig {
+    MenuConfig::new().close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+}
+
+/// A menu that closes when what is in it says so (`ui.close()`) or on a click elsewhere: ours hold knobs, folders and several choices.
+pub fn menu<'a, R>(ui: &mut Ui, title: impl IntoAtoms<'a>, add: impl FnOnce(&mut Ui) -> R) -> InnerResponse<Option<R>> {
+    let (button, inside) = if is_in_menu(ui) {
+        SubMenuButton::new(title).config(stays_open()).ui(ui, add)
+    } else {
+        MenuButton::new(title).config(stays_open()).ui(ui, add)
+    };
+    InnerResponse::new(inside.map(|i| i.inner), button)
+}
+
+pub fn context_menu(of: &Response, add: impl FnOnce(&mut Ui)) {
+    Popup::context_menu(of).close_behavior(PopupCloseBehavior::CloseOnClickOutside).show(add);
 }

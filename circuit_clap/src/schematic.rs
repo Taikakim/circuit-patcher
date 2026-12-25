@@ -259,7 +259,7 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, p: &PatcherParams, shared:
         let r = Rect::from_min_size(pos2(x, y) + o, vec2(w, h));
         ui.painter().rect(r.expand(6.0), 5.0, Color32::from_rgb(34, 36, 41), Stroke::new(1.0_f32, Color32::from_rgb(82, 86, 96)), egui::StrokeKind::Inside);
         let id = egui::UiBuilder::new().max_rect(r).id_salt(("inspector", format!("{:?}", st.pick)));
-        ui.allocate_new_ui(id, |ui| match st.pick.clone() {
+        ui.scope_builder(id, |ui| match st.pick.clone() {
             Pick::Part(id) => part_ui(ui, d, st, at, &spec, &id),
             Pick::Node(n) => node_ui(ui, st, &n),
             Pick::Zone(page, z) => zone_ui(ui, d, st, at, &spec, &pages[page].zones[z]),

@@ -1,41 +1,30 @@
 [workspace]
 members = ["xtask"]
-exclude = ["vendor"]
-resolver = "2"
+resolver = "3" # picks versions that fit rust-version
 
 [package]
 name = "circuit_clap"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.95"
 description = "Freely patchable circuit-model synth (CLAP) around circuit_engine"
 
 [lib]
-crate-type = ["cdylib", "rlib", "staticlib"] # staticlib: for the VST3, see ../vst3
+crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 circuit_engine = { path = "../circuit_engine" }
-# without its own VST3 bindings, which are under the GPL
-nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "28b149ec4d62757d0b448809148a0c3ca6e09a95", default-features = false, features = ["assert_process_allocs"] }
-nih_plug_egui = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "28b149ec4d62757d0b448809148a0c3ca6e09a95" }
+# the community's continuation of nih-plug; its VST3 bindings are under MIT or Apache 2.0
+nice-plug = { version = "=0.4.2", features = ["assert_process_allocs"] }
+nice-plug-egui = "=0.6.0"
+egui = { version = "0.37", features = ["default_fonts"] } # nice-plug-egui leaves the fonts out
 triple_buffer = "9"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 directories = "5.0"
 
 [dev-dependencies]
-# The same source as nih_plug's, so the tests share the allocation guard it installs in debug builds.
-assert_no_alloc = { git = "https://github.com/robbert-vdh/rust-assert-no-alloc.git", branch = "feature/nested-permit-forbid" }
-# for examples/zoom_window.rs: a real window without a host
-egui-baseview = { git = "https://github.com/BillyDM/egui-baseview.git", rev = "ec70c3fe6b2f070dcacbc22924431edbe24bd1c0" }
-baseview = { git = "https://github.com/RustAudio/baseview.git", rev = "9a0b42c09d712777b2edb4c5e0cb6baf21e988f0" }
-
-# Two small copies so that the whole window can be scaled while it is open. nih_plug_egui: set_requested_size is public, the size is stored
-# before the host asks for it (both from Spectral Forge), and dragging the corner counts in pixels. egui-baseview: mouse, screen and drawing
-# follow egui's zoom factor. Everything else is as upstream; the changed lines are marked "zoom".
-[patch."https://github.com/robbert-vdh/nih-plug.git"]
-nih_plug_egui = { path = "vendor/nih_plug_egui" }
-[patch."https://github.com/BillyDM/egui-baseview.git"]
-egui-baseview = { path = "vendor/egui-baseview" }
+nice-assert-no-alloc = "1.0" # the same as nice-plug's, so the tests share the allocation guard it installs in debug builds
 
 [profile.release]
 lto = "thin"

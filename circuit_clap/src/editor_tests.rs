@@ -2,18 +2,16 @@
 //! PATCHER_SHOT=/some/dir cargo test --lib   writes the screens there as .ppm
 use super::*;
 use crate::player::Player;
-use nih_plug::prelude::{GuiContext, ParamPtr, PluginApi, PluginState};
-use std::sync::Mutex;
+use nice_plug::context::gui::GuiContextInner;
+use nice_plug::prelude::{ParamPtr, PluginApi, PluginState};
 
 #[derive(Default)]
 struct Host(Mutex<Vec<(ParamPtr, f32)>>);
-impl GuiContext for Host {
+impl GuiContextInner for Host {
     fn plugin_api(&self) -> PluginApi {
         PluginApi::Clap
     }
-    fn request_resize(&self) -> bool {
-        true
-    }
+    fn request_restart(&self) {}
     unsafe fn raw_begin_set_parameter(&self, _: ParamPtr) {}
     unsafe fn raw_set_parameter_normalized(&self, p: ParamPtr, v: f32) {
         self.0.lock().unwrap().push((p, v));
@@ -25,7 +23,7 @@ impl GuiContext for Host {
     fn set_state(&self, _: PluginState) {}
 }
 
-struct Window {
+struct Screen {
     held: egui::Modifiers,
     ctx: egui::Context,
     view: View,
@@ -40,36 +38,36 @@ struct Window {
 
 const SIZE: (usize, usize) = (1000, 660);
 
-impl Window {
-    fn list() -> Window {
-        let mut w = Window::new();
+impl Screen {
+    fn list() -> Screen {
+        let mut w = Screen::new();
         w.view.as_list = true;
         (0..3).for_each(|_| w.step(vec![]));
         w
     }
-    fn new() -> Window {
+    fn new() -> Screen {
         let (player, tx) = Player::new();
         let shared = Shared { sample_rate: 48e3f32.to_bits().into(), troubles: 0.into(), load: 0.43f32.to_bits().into(), rendering: false.into(), rendered: 0.into(), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone() };
-        let mut w = Window { ctx: egui::Context::default(), view: View::default(), p: PatcherParams::default(), shared, host: Host::default(), player,
+        let mut w = Screen { ctx: egui::Context::default(), view: View::default(), p: PatcherParams::default(), shared, host: Host::default(), player,
                              time: 0.0, texture: (0, 0, vec![]), out: Default::default(), held: Default::default() };
+        look(&w.ctx);
         (0..3).for_each(|_| w.step(vec![]));
         w
     }
     fn step(&mut self, events: Vec<egui::Event>) {
         self.time += 0.05;
+        let events = std::iter::once(egui::Event::ModifiersChanged(self.held)).chain(events).collect();
         let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SIZE.0 as f32, SIZE.1 as f32))), // in points: the window grows with the zoom
-                                     time: Some(self.time), events, modifiers: self.held, ..Default::default() };
+                                     time: Some(self.time), events, ..Default::default() };
         let setter = ParamSetter::new(&self.host);
         let (view, p, shared) = (&mut self.view, &self.p, &self.shared);
-        self.out = self.ctx.run(input, |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| frame(ui, view, p, shared, &setter));
+        self.out = self.ctx.run_ui(input, |ui| {
+            egui::CentralPanel::default().show(ui, |ui| frame(ui, view, p, shared, &setter));
         });
-        for (_, d) in &self.out.textures_delta.set {
+        for d in self.out.textures_delta.set.iter().flat_map(|(_, all)| all) {
             let (at, [w, h]) = (d.pos.unwrap_or([0, 0]), d.image.size());
-            let px: Vec<Color32> = match &d.image {
-                egui::ImageData::Font(f) => f.srgba_pixels(None).collect(),
-                egui::ImageData::Color(c) => c.pixels.clone(),
-            };
+            let egui::ImageData::Color(c) = &d.image;
+            let px: Vec<Color32> = c.pixels.clone();
             if d.pos.is_none() {
                 self.texture = (w, h, px);
             } else {
@@ -127,7 +125,7 @@ impl Window {
     }
     fn scroll(&mut self, y: f32) {
         let pos = egui::pos2(400.0, 400.0);
-        self.step(vec![egui::Event::PointerMoved(pos), egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, y), modifiers: Default::default() }]);
+        self.step(vec![egui::Event::PointerMoved(pos), egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, y), phase: egui::TouchPhase::Move, source: egui::MouseWheelSource::Wheel, modifiers: Default::default() }]);
         (0..20).for_each(|_| self.step(vec![]));
     }
     fn shot(&self, name: &str) {
@@ -169,7 +167,7 @@ impl Window {
 
 #[test]
 fn every_block_and_cable_is_on_screen() {
-    let mut w = Window::list();
+    let mut w = Screen::list();
     w.shot("1_top");
     for b in w.doc().patch.blocks {
         assert!(!w.find(&b.id).is_empty(), "{} missing", b.id);
@@ -183,7 +181,7 @@ fn every_block_and_cable_is_on_screen() {
 
 #[test]
 fn clicking_edits_the_patch_and_reaches_the_audio_side() {
-    let mut w = Window::list();
+    let mut w = Screen::list();
     let m = [0.5; MACROS];
     assert!(!w.player.begin_block(&m));
     w.click("+ block", 0);
@@ -202,7 +200,7 @@ fn clicking_edits_the_patch_and_reaches_the_audio_side() {
 
 #[test]
 fn an_untouched_window_changes_nothing() {
-    let mut w = Window::list();
+    let mut w = Screen::list();
     for d in doc::factory() {
         *w.p.doc.lock().unwrap() = d.clone();
         (0..50).for_each(|_| w.step(vec![]));
@@ -230,7 +228,7 @@ fn knobs_and_jacks_say_what_they_belong_to() {
 
 #[test]
 fn a_macro_can_be_moved_off_and_onto_a_knob() {
-    let mut w = Window::list();
+    let mut w = Screen::list();
     let on = |d: &Doc, k: &str| d.macros.iter().position(|m| matches!(m, Some(Target::Knob { knob, .. }) if knob == k));
     assert_eq!(on(&w.doc(), "cutoff"), Some(0));
     w.click("M1", 0);
@@ -246,7 +244,7 @@ fn a_macro_can_be_moved_off_and_onto_a_knob() {
 
 #[test]
 fn factory_patches_open_from_the_menu() {
-    let mut w = Window::list();
+    let mut w = Screen::list();
     w.click("Growler feedback  v", 0);
     w.click("Patches", 0);
     w.click("Cross modulation", 0);
@@ -259,7 +257,7 @@ fn factory_patches_open_from_the_menu() {
 #[test]
 fn every_preset_and_every_block_is_in_a_folder_that_fits() {
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SIZE.0 as f32, SIZE.1 as f32));
-    let seen = |w: &Window, text: &str| w.find(text).iter().any(|p| screen.contains(*p));
+    let seen = |w: &Screen, text: &str| w.find(text).iter().any(|p| screen.contains(*p));
     assert_eq!(doc::FOLDERS.iter().map(|f| doc::factory_folder(f).count()).sum::<usize>(), doc::factory().len(), "a preset is in no folder");
     let mut boxed: Vec<_> = doc::BLOCK_FOLDERS.iter().flat_map(|f| f.1).copied().collect();
     let mut all: Vec<_> = blocks::kinds().filter(|k| *k != "out").collect();
@@ -271,7 +269,7 @@ fn every_preset_and_every_block_is_in_a_folder_that_fits() {
     let mine = |folder: &str, name: String| (folder.to_string(), Doc { name, ..own.clone() });
     let user: Vec<_> = (0..30).map(|n| mine("", format!("Mine {n}"))).chain([mine("Filters", "My squelch".into())]).collect();
     for (n, folder) in doc::FOLDERS.iter().enumerate() {
-        let mut w = Window::new();
+        let mut w = Screen::new();
         w.view.user = user.clone();
         let name = w.doc().name;
         w.click(&format!("{name}  v"), 0);
@@ -281,7 +279,7 @@ fn every_preset_and_every_block_is_in_a_folder_that_fits() {
             assert!(seen(&w, &d.name), "{} is not on screen", d.name);
         }
     }
-    let mut w = Window::new();
+    let mut w = Screen::new();
     w.view.user = user;
     let name = w.doc().name;
     w.click(&format!("{name}  v"), 0);
@@ -293,7 +291,7 @@ fn every_preset_and_every_block_is_in_a_folder_that_fits() {
     assert_eq!(w.doc().name, "My squelch");
 
     for (n, (folder, _)) in doc::BLOCK_FOLDERS.iter().enumerate() {
-        let mut w = Window::new();
+        let mut w = Screen::new();
         let can: Vec<_> = w.doc().addable().filter(|k| doc::BLOCK_FOLDERS[n].1.contains(k)).collect();
         w.click("+ block", 0);
         w.click(folder, 0);
@@ -324,7 +322,7 @@ fn every_module_preset_fits_its_block() {
 /// Switching the pedal's version while a line plays: the other blocks and the cables stay.
 #[test]
 fn a_block_changes_its_version_from_its_menu() {
-    let mut w = Window::new();
+    let mut w = Screen::new();
     let line = doc::factory().into_iter().find(|d| d.name.starts_with("Acid line into the four")).unwrap();
     *w.p.doc.lock().unwrap() = line.clone();
     (0..3).for_each(|_| w.step(vec![]));
@@ -345,7 +343,7 @@ const EMPTY: egui::Pos2 = egui::pos2(960.0, 620.0);
 #[test]
 fn the_drawn_view_shows_every_block_jack_and_cable() {
     for (n, d) in doc::factory().into_iter().enumerate() {
-        let mut w = Window::new();
+        let mut w = Screen::new();
         *w.p.doc.lock().unwrap() = d.clone();
         (0..3).for_each(|_| w.step(vec![]));
         w.shot(&format!("6_patch{n}"));
@@ -361,7 +359,7 @@ fn the_drawn_view_shows_every_block_jack_and_cable() {
 
 #[test]
 fn cables_are_plugged_moved_and_pulled_with_the_mouse() {
-    let mut w = Window::new();
+    let mut w = Screen::new();
     let n = w.doc().patch.cables.len();
     w.drag(w.jack("vco.tri"), w.jack("flt.cv")); // audio into a control input starts low
     assert_eq!(w.amount("vco.tri", "flt.cv"), Some(0.2));
@@ -373,7 +371,7 @@ fn cables_are_plugged_moved_and_pulled_with_the_mouse() {
     w.drag(w.jack("vca.in"), EMPTY); // pull it out: the last one plugged in there
     assert_eq!(w.amount("env.out", "vca.in"), None);
     assert!(w.amount("flt.lp", "vca.in").is_some());
-    let len = |w: &Window| w.doc().patch.cables.len();
+    let len = |w: &Screen| w.doc().patch.cables.len();
     assert_eq!(len(&w), n + 1);
     // the host loads another patch in the middle of a drag
     let (a, b) = (w.jack("vca.cv"), EMPTY);
@@ -394,7 +392,7 @@ fn cables_are_plugged_moved_and_pulled_with_the_mouse() {
 
 #[test]
 fn moving_a_block_stays_out_of_the_audio_and_can_be_undone() {
-    let mut w = Window::new();
+    let mut w = Screen::new();
     let (before, at) = (w.doc(), w.find("flt")[0]);
     w.drag(at, at + egui::vec2(60.0, 200.0));
     let moved = w.doc().layout["flt"];
@@ -406,8 +404,8 @@ fn moving_a_block_stays_out_of_the_audio_and_can_be_undone() {
 
 #[test]
 fn knobs_turn_and_go_on_macros_and_undo_brings_a_block_back() {
-    let mut w = Window::new();
-    let rail = |w: &Window| w.doc().lookup(&Target::Knob { block: "flt".into(), knob: "rail".into() }).unwrap().1;
+    let mut w = Screen::new();
+    let rail = |w: &Screen| w.doc().lookup(&Target::Knob { block: "flt".into(), knob: "rail".into() }).unwrap().1;
     let knob = w.find("rail")[0] - egui::vec2(0.0, 23.0);
     w.drag(knob, knob - egui::vec2(0.0, 40.0));
     assert!(rail(&w) > 10.9, "{}", rail(&w));
@@ -431,7 +429,7 @@ fn knobs_turn_and_go_on_macros_and_undo_brings_a_block_back() {
 
 #[test]
 fn blocks_are_added_where_you_click() {
-    let mut w = Window::new();
+    let mut w = Screen::new();
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SIZE.0 as f32, SIZE.1 as f32));
     for (n, (folder, kinds)) in doc::BLOCK_FOLDERS.iter().enumerate().skip(1) { // also in the corner, where there is no room beside the menu
         w.press(EMPTY, EMPTY, egui::PointerButton::Secondary);
@@ -440,7 +438,7 @@ fn blocks_are_added_where_you_click() {
         assert!(kinds.iter().all(|k| w.find(k).iter().any(|p| screen.contains(*p))), "{folder} does not fit");
         w.press(egui::pos2(560.0, 560.0), egui::pos2(560.0, 560.0), egui::PointerButton::Primary); // closes it
     }
-    let mut w = Window::new();
+    let mut w = Screen::new();
     w.press(EMPTY - egui::vec2(200.0, 120.0), EMPTY - egui::vec2(200.0, 120.0), egui::PointerButton::Secondary);
     w.click("Envelopes and level", 0);
     w.click("env", 1); // after the existing block's title
@@ -533,8 +531,8 @@ fn a_drawing_connects_exactly_what_the_parts_list_connects() {
     }
 }
 
-fn inside() -> Window {
-    let mut w = Window::new();
+fn inside() -> Screen {
+    let mut w = Screen::new();
     *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("Acid Bassline")).unwrap();
     let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
     w.player.install(Some(rig), 48e3);
@@ -543,7 +541,7 @@ fn inside() -> Window {
     w
 }
 
-impl Window {
+impl Screen {
     fn play(&mut self, samples: usize) -> f32 {
         self.player.begin_block(&self.p.positions());
         // effects hear a 110 Hz saw
@@ -603,7 +601,7 @@ fn part_values_can_be_changed_while_it_plays() {
     assert!((after / before - 1.0).abs() > 0.02, "same loudness: {before} {after}");
     // typing: nonsense is refused with a reason and changes nothing
     let kept = w.doc();
-    let field = |w: &mut Window, text: &str| {
+    let field = |w: &mut Screen, text: &str| {
         let at = *w.find("576n").iter().max_by(|a, b| a.y.total_cmp(&b.y)).unwrap();
         w.press(at, at, egui::PointerButton::Primary);
         let all = egui::Modifiers { ctrl: true, command: true, ..Default::default() };
@@ -625,7 +623,7 @@ fn part_values_can_be_changed_while_it_plays() {
 
 #[test]
 fn the_whole_board_opens_page_by_page() {
-    let mut w = Window::new();
+    let mut w = Screen::new();
     *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.contains("whole")).unwrap();
     let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
     w.player.install(Some(rig), 48e3);
@@ -1496,9 +1494,9 @@ fn what_the_chip_vco_hints_promise_is_true() {
 
 #[test]
 fn the_chip_vco_opens_page_by_page() {
-    let mut w = Window::new();
+    let mut w = Screen::new();
     *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("Chip")).unwrap();
-    let set = |w: &Window, id: &str, knob: &str| w.doc().patch.blocks.iter().find(|b| b.id == id).unwrap().knobs.get(knob).copied();
+    let set = |w: &Screen, id: &str, knob: &str| w.doc().patch.blocks.iter().find(|b| b.id == id).unwrap().knobs.get(knob).copied();
     assert_eq!(set(&w, "osc", "fine").unwrap_or(0.5), 0.5);
     let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
     w.player.install(Some(rig), 48e3);
@@ -1516,7 +1514,7 @@ fn the_chip_vco_opens_page_by_page() {
 
 #[test]
 fn the_growler_opens_page_by_page() {
-    let mut w = Window::new();
+    let mut w = Screen::new();
     *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name == "Growler filter, part by part").unwrap();
     let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
     w.player.install(Some(rig), 48e3);
@@ -1575,7 +1573,7 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Effect: op-amp distortion w", "24_filtdist", [("Amplifier", "U1_d1"), ("Clipping and filter", "J1"), ("Amplifier", "C8")]),
         ("Bass++", "21_basspp", [("Impact and mixer", "R14"), ("Shell", "D5"), ("Trigger", "D6")]),
     ] {
-        let mut w = Window::new();
+        let mut w = Screen::new();
         let mut d = doc::factory().into_iter().find(|d| d.name.starts_with(name)).unwrap();
         d.macros.fill(None); // the host of these tests would leave the macros where the last preset had them
         *w.p.doc.lock().unwrap() = d;
@@ -1600,7 +1598,7 @@ fn the_three_newer_filters_open_page_by_page() {
 
 #[test]
 fn the_paired_ladder_opens_page_by_page() {
-    let mut w = Window::new();
+    let mut w = Screen::new();
     *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("Paired Ladder")).unwrap();
     let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
     w.player.install(Some(rig), 48e3);
@@ -1618,7 +1616,7 @@ fn the_paired_ladder_opens_page_by_page() {
 
 #[test]
 fn a_hint_is_read_and_tried_by_clicking() {
-    let mut w = Window::new();
+    let mut w = Screen::new();
     *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.contains("whole")).unwrap();
     let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
     w.player.install(Some(rig), 48e3);
@@ -1634,7 +1632,7 @@ fn a_hint_is_read_and_tried_by_clicking() {
     }
     w.click("Filter envelope: decay", 0);
     assert!(matches!(w.look().pick, schematic::Pick::Zone(2, _)));
-    let bom = |w: &Window| w.doc().patch.blocks.iter().find(|b| b.kind == "acid_bassline").unwrap().bom.clone();
+    let bom = |w: &Screen| w.doc().patch.blocks.iter().find(|b| b.kind == "acid_bassline").unwrap().bom.clone();
     w.click("C62 x2:  decay twice as long", 0);
     assert_eq!(bom(&w)["C62"], "2u");
     w.click("C62 x2:  decay twice as long", 0);
@@ -1645,8 +1643,8 @@ fn a_hint_is_read_and_tried_by_clicking() {
 
 // ---- the control board
 
-fn sequencer() -> Window {
-    let mut w = Window::new();
+fn sequencer() -> Screen {
+    let mut w = Screen::new();
     let mut d = doc::factory().into_iter().find(|d| d.name.contains("sequencer")).unwrap();
     d.macros.fill(None); // the host of these tests notes parameter changes but does not carry them out
     *w.p.doc.lock().unwrap() = d;
@@ -1657,7 +1655,7 @@ fn sequencer() -> Window {
     w
 }
 
-impl Window {
+impl Screen {
     fn steps(&self) -> circuit_engine::blocks::control::Setup {
         self.doc().patch.blocks.iter().find(|b| b.kind == "control").unwrap().setup.clone().unwrap()
     }
@@ -1676,7 +1674,7 @@ impl Window {
 fn patterns_are_drawn_with_the_mouse() {
     let mut w = sequencer();
     w.shot("9_sequencer");
-    let tap = |w: &mut Window, at| w.press(at, at, egui::PointerButton::Primary);
+    let tap = |w: &mut Screen, at| w.press(at, at, egui::PointerButton::Primary);
     let at = w.cell(1, 7);
     tap(&mut w, at);
     let s = w.steps().patterns[0][1];
@@ -1739,7 +1737,7 @@ fn a_module_preset_changes_one_block_only() {
 
 #[test]
 fn an_older_patch_gets_a_control_board_in_place() {
-    let mut w = Window::new();
+    let mut w = Screen::new();
     let cables = w.doc().patch.cables;
     w.press(w.find("keys")[0], w.find("keys")[0], egui::PointerButton::Secondary);
     w.click("Make it a control board", 0);
@@ -1750,7 +1748,7 @@ fn an_older_patch_gets_a_control_board_in_place() {
 
 #[test]
 fn voices_are_chosen_in_the_top_bar() {
-    let mut w = Window::new();
+    let mut w = Screen::new();
     w.click("Mono  v", 0);
     w.shot("20_mono");
     w.click("restarts the envelopes", 0);
@@ -1786,21 +1784,21 @@ fn looking_inside_follows_the_voice_played_last() {
 
 #[test]
 fn ctrl_click_on_any_value_opens_a_field_to_type_it() {
-    fn ctrl_click(w: &mut Window, at: egui::Pos2) {
+    fn ctrl_click(w: &mut Screen, at: egui::Pos2) {
         w.held = egui::Modifiers { ctrl: true, command: true, ..Default::default() };
         w.press(at, at, egui::PointerButton::Primary);
         w.held = Default::default();
         (0..2).for_each(|_| w.step(vec![]));
     }
-    fn keys(w: &mut Window, text: &str, end: egui::Key) {
+    fn keys(w: &mut Screen, text: &str, end: egui::Key) {
         if !text.is_empty() {
             w.step(vec![egui::Event::Text(text.into())]); // the old number is marked, so this replaces it
         }
         w.step(vec![egui::Event::Key { key: end, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }]);
         (0..3).for_each(|_| w.step(vec![]));
     }
-    let get = |w: &Window, b: &str, k: &str| w.doc().lookup(&Target::Knob { block: b.into(), knob: k.into() }).unwrap().1;
-    let mut w = Window::new();
+    let get = |w: &Screen, b: &str, k: &str| w.doc().lookup(&Target::Knob { block: b.into(), knob: k.into() }).unwrap().1;
+    let mut w = Screen::new();
     let rail = w.find("rail")[0] - egui::vec2(0.0, 23.0);
     ctrl_click(&mut w, rail);
     w.shot("33_typing");
@@ -1849,7 +1847,7 @@ fn ctrl_click_on_any_value_opens_a_field_to_type_it() {
     assert!(w.host.0.lock().unwrap().iter().any(|(_, v)| (*v - w.p.volume.preview_normalized(-12.0)).abs() < 1e-4), "volume");
 
     // a slider in the list
-    let mut w = Window::list();
+    let mut w = Screen::list();
     let bar = w.find("rail")[0] - egui::vec2(110.0, 0.0);
     ctrl_click(&mut w, bar);
     assert_eq!(get(&w, "flt", "rail"), 10.5, "Ctrl-click must not move the slider");
@@ -1860,7 +1858,7 @@ fn ctrl_click_on_any_value_opens_a_field_to_type_it() {
 #[test]
 fn the_shared_current_filter_opens_and_sounds() {
     for (n, name) in ["ducking", "growling", "broken"].iter().enumerate() {
-        let mut w = Window::new();
+        let mut w = Screen::new();
         *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.ends_with(name)).unwrap();
         let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
         w.player.install(Some(rig), 48e3);
@@ -1876,8 +1874,8 @@ fn the_shared_current_filter_opens_and_sounds() {
 
 #[test]
 fn everything_can_be_automated_and_the_host_reads_what_it_is() {
-    let mut w = Window::new();
-    let slot = |w: &Window, t: &Target| w.doc().macros.iter().position(|m| m.as_ref() == Some(t));
+    let mut w = Screen::new();
+    let slot = |w: &Screen, t: &Target| w.doc().macros.iter().position(|m| m.as_ref() == Some(t));
     let knob = |k: &str| Target::Knob { block: "flt".into(), knob: k.into() };
     let used = w.doc().macros.iter().flatten().count();
     let at = w.find("rail")[0] - egui::vec2(0.0, 23.0);
@@ -1911,8 +1909,8 @@ fn everything_can_be_automated_and_the_host_reads_what_it_is() {
 
 #[test]
 fn the_window_can_be_drawn_larger_and_smaller() {
-    let mut w = Window::new();
-    let gap = |w: &Window| w.find("vca")[0].x - w.find("keys")[0].x;
+    let mut w = Screen::new();
+    let gap = |w: &Screen| w.find("vca")[0].x - w.find("keys")[0].x;
     let before = gap(&w);
     w.click("100 %  v", 0);
     w.shot("37_size");
@@ -1921,7 +1919,24 @@ fn the_window_can_be_drawn_larger_and_smaller() {
     assert_eq!(w.ctx.zoom_factor(), 1.5);
     assert!((gap(&w) - before).abs() < 1.5, "the drawing itself does not change, only how large a point is");
     let rail = w.find("rail")[0] - egui::vec2(0.0, 23.0);
-    let get = |w: &Window| w.doc().lookup(&Target::Knob { block: "flt".into(), knob: "rail".into() }).unwrap().1;
+    let get = |w: &Screen| w.doc().lookup(&Target::Knob { block: "flt".into(), knob: "rail".into() }).unwrap().1;
     w.drag(rail, rail - egui::vec2(0.0, 40.0));
     assert!(get(&w) > 10.9);
+}
+
+#[test]
+fn a_menu_stays_open_until_something_is_chosen() {
+    let mut w = Screen::new();
+    let folder = doc::FOLDERS[0];
+    let name = doc::factory_folder(folder).last().unwrap().name;
+    w.click(&format!("{}  v", w.doc().name), 0);
+    w.click(folder, 0);
+    w.click(&name, 0);
+    assert_eq!(w.doc().name, name);
+    assert!(w.find(folder).is_empty(), "the menu closes with the choice, not only its folder");
+    w.click("Mono  v", 0);
+    w.click("restarts the envelopes", 0);
+    assert_eq!(w.find("restarts the envelopes").len(), 1);
+    w.press(egui::pos2(500.0, 640.0), egui::pos2(500.0, 640.0), egui::PointerButton::Primary);
+    assert!(w.find("restarts the envelopes").is_empty(), "a click elsewhere closes it");
 }

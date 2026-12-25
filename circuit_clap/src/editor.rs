@@ -11,10 +11,12 @@ use crate::doc::{Quality, self, Doc, Target, MACROS};
 use crate::player::{Parcel, Rig};
 use crate::{value, PatcherParams, Shared};
 use circuit_engine::{block::Knob, blocks};
-use nih_plug::prelude::*;
-use nih_plug_egui::egui::{self, Color32, RichText, Ui};
-use nih_plug_egui::{create_egui_editor, resizable_window::ResizableWindow};
-use std::sync::{atomic::Ordering::Relaxed, Arc};
+use egui::{Color32, RichText, Ui};
+use nice_plug::prelude::*;
+use nice_plug::editor::{dpi::{NativeSize, PhysicalSize}, HostMethods, ParentWindowHandle, SpawnedEditor};
+use nice_plug::context::gui::GuiContext;
+use nice_plug_egui::{baseview, create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorHandle, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier};
+use std::sync::{atomic::{AtomicU64, Ordering::Relaxed}, Arc, Mutex};
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]
@@ -38,23 +40,108 @@ struct View {
     in_gesture: bool, // everything done during one press of the mouse button is one undo step
 }
 
-pub fn create(params: Arc<PatcherParams>, shared: Arc<Shared>) -> Option<Box<dyn Editor>> {
-    let (state, p) = (params.editor.clone(), params.clone());
-    create_egui_editor(
-        state,
-        View::default(),
-        |ctx, view| {
-            ctx.set_visuals(egui::Visuals::dark());
-            view.user = doc::user_patches().0;
-            ctx.options_mut(|o| o.zoom_with_keyboard = false); // the menu does it, and remembers it
-            ctx.set_zoom_factor(doc::scale());
-        },
-        move |ctx, setter, view| {
-            ResizableWindow::new("patcher").min_size(egui::vec2(640.0, 420.0)).show(ctx, &p.editor, |ui| {
-                frame(ui, view, &p, &shared, setter);
-            });
-        },
-    )
+/// What the host opens and closes. The host asks for the size in pixels before the system's scaling is known, so all sizes here are in
+/// pixels and every opening gets a new editor of nice-plug's, made from the saved size.
+pub struct Window {
+    params: Arc<PatcherParams>,
+    shared: Arc<Shared>,
+    view: Arc<Mutex<View>>,
+    system: Arc<AtomicU64>, // the system's scaling when the window was last open, f64 bits
+}
+
+impl Window {
+    pub fn new(params: Arc<PatcherParams>, shared: Arc<Shared>) -> Self {
+        Window { params, shared, view: Arc::default(), system: Arc::new(1f64.to_bits().into()) }
+    }
+    fn pixels(&self) -> PhysicalSize<u32> {
+        let (w, h) = self.params.window.lock().unwrap_or_else(|e| e.into_inner()).size;
+        PhysicalSize::new(w, h)
+    }
+    fn open(&self) -> EguiEditor<App> {
+        let app = App { params: self.params.clone(), shared: self.shared.clone(), view: self.view.clone(), system: self.system.clone(), host: None, first: true };
+        let zoom = doc::scale() as f64 / f64::from_bits(self.system.load(Relaxed));
+        create_egui_editor(EguiEditorState::from_size(self.pixels(), zoom as f32), RepaintNotifier::new(), EguiNiceSettings::new().with_resize_hint(self.resize_hint()), app).unwrap()
+    }
+}
+
+impl Editor for Window {
+    type Handle = EguiEditorHandle;
+    fn spawn(&self, parent: Option<ParentWindowHandle>, wait: bool, scale: Option<f64>, gui: GuiContext, host: Option<HostMethods>) -> Result<SpawnedEditor<Self::Handle>, Box<dyn std::error::Error>> {
+        self.open().spawn(parent, wait, scale, gui, host)
+    }
+    fn size(&self) -> NativeSize<u32> {
+        NativeSize::from_size(self.pixels().into(), f64::from_bits(self.system.load(Relaxed)))
+    }
+    fn resize_hint(&self) -> ResizeHint {
+        ResizeHint::resizable().with_min_physical_size(PhysicalSize::new(480, 315)) // the smallest window at 75 %
+    }
+}
+
+pub struct App {
+    params: Arc<PatcherParams>,
+    shared: Arc<Shared>,
+    view: Arc<Mutex<View>>,
+    system: Arc<AtomicU64>,
+    host: Option<GuiContext>, // while the window is open
+    first: bool,
+}
+
+/// Compact and dark. Written out, because the toolkit's own measures change with its versions and the top bar has no room to spare.
+fn look(ctx: &egui::Context) {
+    ctx.options_mut(|o| {
+        o.zoom_with_keyboard = false; // the menu does it, and remembers it
+        o.theme_preference = egui::ThemePreference::Dark;
+    });
+    ctx.all_styles_mut(|s| {
+        s.visuals = egui::Visuals::dark();
+        for t in [egui::TextStyle::Body, egui::TextStyle::Button, egui::TextStyle::Monospace] {
+            s.text_styles.get_mut(&t).unwrap().size = if t == egui::TextStyle::Monospace { 12.0 } else { 12.5 };
+        }
+        s.spacing.button_padding = egui::vec2(4.0, 1.0);
+        s.spacing.interact_size = egui::vec2(40.0, 18.0);
+        s.visuals.handle_shape = egui::style::HandleShape::Circle;
+        let w = &mut s.visuals.widgets;
+        for (w, round, fill, expand) in [(&mut w.noninteractive, 2, None, 0.0), (&mut w.inactive, 2, Some(60), 0.0), (&mut w.hovered, 3, Some(70), 1.0), (&mut w.active, 2, Some(55), 1.0), (&mut w.open, 2, None, 0.0)] {
+            w.corner_radius = egui::CornerRadius::same(round);
+            w.expansion = expand;
+            if let Some(grey) = fill {
+                w.weak_bg_fill = Color32::from_gray(grey);
+            }
+        }
+        s.visuals.widgets.inactive.fg_stroke.color = Color32::from_gray(180);
+    });
+}
+
+impl NiceEguiApp for App {
+    fn build(&mut self, ctx: egui::Context, host: GuiContext, frame: &mut nice_plug_egui::Frame) -> Result<(), baseview::HandlerError> {
+        look(&ctx);
+        let system = frame.baseview_window().size().scale_factor;
+        self.system.store(system.to_bits(), Relaxed);
+        ctx.set_zoom_factor(doc::scale() / system as f32); // so that 100 % is 100 % on every screen
+        self.view.lock().unwrap_or_else(|e| e.into_inner()).user = doc::user_patches().0;
+        self.host = Some(host);
+        Ok(())
+    }
+    fn ui(&mut self, ui: &mut Ui, _: &mut nice_plug_egui::Frame) {
+        let Some(host) = &self.host else { return };
+        if std::mem::take(&mut self.first) {
+            // the zoom may just have been put right, and the window would follow it
+            let (w, h) = self.params.window.lock().unwrap_or_else(|e| e.into_inner()).size;
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(w as f32, h as f32) / ui.ctx().pixels_per_point()));
+        }
+        let mut view = self.view.lock().unwrap_or_else(|e| e.into_inner());
+        ResizableWindow::new("patcher").min_size(egui::vec2(640.0, 420.0)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(8.0).show(ui, |ui| frame(ui, &mut view, &self.params, &self.shared, &host.param_setter()));
+        });
+        // knobs the host turns repaint by themselves; this is for the CPU meter and the messages
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
+    }
+    fn resized(&mut self, now: baseview::WindowSize) {
+        self.params.window.lock().unwrap_or_else(|e| e.into_inner()).size = (now.physical.width as u32, now.physical.height as u32);
+    }
+    fn editor_closed(&mut self) {
+        self.host = None;
+    }
 }
 
 fn frame(ui: &mut Ui, view: &mut View, p: &PatcherParams, shared: &Shared, setter: &ParamSetter) {
@@ -113,20 +200,18 @@ fn open(d: &mut Doc, new: Doc, p: &PatcherParams, setter: &ParamSetter) {
 }
 
 /// How large everything is drawn. The window grows and shrinks along, so it keeps showing the same part of the patch.
-fn size_menu(ui: &mut Ui, p: &PatcherParams, shared: &Shared) {
-    let now = ui.ctx().zoom_factor();
-    ui.menu_button(format!("{:.0} %  v", 100.0 * now), |ui| {
+fn size_menu(ui: &mut Ui, shared: &Shared) {
+    let now = ui.ctx().pixels_per_point();
+    value::menu(ui, format!("{:.0} %  v", 100.0 * now), |ui| {
         for s in doc::SCALES {
-            if ui.selectable_label(s == now, format!("{:.0} %", 100.0 * s)).clicked() {
-                let (w, h) = p.editor.size();
-                p.editor.set_requested_size(((w as f32 * s / now).round() as u32, (h as f32 * s / now).round() as u32));
-                ui.ctx().set_zoom_factor(s);
+            if ui.selectable_label((s - now).abs() < 0.01, format!("{:.0} %", 100.0 * s)).clicked() {
+                ui.ctx().set_zoom_factor(s / ui.ctx().native_pixels_per_point().unwrap_or(1.0)); // the window follows
                 if !cfg!(test) {
                     if let Err(e) = doc::save_scale(s) {
                         *shared.error.lock().unwrap_or_else(|e| e.into_inner()) = format!("size not remembered: {e}");
                     }
                 }
-                ui.close_menu();
+                ui.close();
             }
         }
     }).response.on_hover_text("Size of the window and everything in it, for all your projects");
@@ -137,11 +222,11 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
     let mut undone = false;
     ui.horizontal(|ui| {
         ui.label(RichText::new("CIRCUIT PATCHER").strong().color(ACCENT));
-        ui.menu_button(format!("{}  v", d.name), |ui| {
+        value::menu(ui, format!("{}  v", d.name), |ui| {
             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend); // a menu is narrow by itself
             let mut chosen = None;
             let mut offer = |ui: &mut Ui, title: &str, list: Vec<Doc>| {
-                ui.menu_button(title, |ui| {
+                value::menu(ui, title, |ui| {
                     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
                     egui::ScrollArea::vertical().max_height(480.0).show(ui, |ui| for new in list {
                         if ui.selectable_label(new.name == d.name, &new.name).clicked() {
@@ -163,7 +248,7 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
             }
             if let Some(new) = chosen {
                 open(d, new, p, setter);
-                ui.close_menu();
+                ui.close();
             }
         });
         if ui.button("Save as...").clicked() {
@@ -179,7 +264,7 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
             }
             undone = true;
         }
-        ui.menu_button("+ block", |ui| add_menu(ui, d, None));
+        value::menu(ui, "+ block", |ui| add_menu(ui, d, None));
         ui.selectable_value(&mut view.as_list, false, "Patch");
         ui.selectable_value(&mut view.as_list, true, "List");
         egui::ComboBox::from_id_salt("quality").width(70.0).selected_text(format!("{:?}", d.quality)).show_ui(ui, |ui| {
@@ -192,7 +277,7 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
         ui.checkbox(&mut d.render_high, if last > 0 { format!("Render high (last {last}x)") } else { "Render high".into() })
             .on_hover_text("Switch to High while the host renders to a file. Afterwards this shows the oversampling the last render really used; if it shows nothing, the host did not say it was rendering.");
         ui.label("Vol");
-        let bar = ui.add(nih_plug_egui::widgets::ParamSlider::for_param(&p.volume, setter).with_width(50.0));
+        let bar = ui.add(nice_plug_egui::widgets::ParamSlider::for_param(&p.volume, setter).with_width(50.0));
         if let Some(v) = value::over(ui, &bar, &format!("{:.1}", p.volume.value())) {
             turn(setter, &p.volume, (v as f32).clamp(-60.0, 24.0));
         }
@@ -201,7 +286,7 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
         ui.label(if load > 90.0 { text.color(WARN) } else { text.weak() })
             .on_hover_text("The slowest block lately: time spent over time it lasts. At 100 % the host starts dropping sound. Choose Draft, use fewer voices, or turn down a filter that whistles very high: that is the most expensive thing to solve.");
         let n = shared.troubles.load(Relaxed);
-        size_menu(ui, p, shared);
+        size_menu(ui, shared);
         if n > 0 {
             ui.label(RichText::new(format!("{n} unsettled")).color(WARN))
                 .on_hover_text("Samples on which the feedback did not settle. High quality usually helps.");
@@ -296,7 +381,7 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
 
 fn voices_menu(ui: &mut Ui, play: &mut doc::Play) {
     let name = |n: usize| if n == 1 { "Mono".into() } else { format!("Poly {n}") };
-    ui.menu_button(format!("{}  v", name(play.voices)), |ui| {
+    value::menu(ui, format!("{}  v", name(play.voices)), |ui| {
         ui.set_min_width(300.0);
         ui.horizontal(|ui| {
             for n in circuit_engine::poly::COUNTS {
@@ -336,10 +421,10 @@ fn add_menu(ui: &mut Ui, d: &mut Doc, at: Option<[f32; 2]>) {
         let what = blocks::spec(kind).map(|s| s.what).unwrap_or_default();
         if ui.button(*kind).on_hover_text(what).clicked() {
             d.add_block(kind, at);
-            ui.close_menu();
+            ui.close();
         }
     };
-    let id = egui::Id::new("open block folder");
+    let id = egui::Id::unique("open block folder");
     let mut open = ui.data(|m| m.get_temp::<usize>(id));
     for (n, (folder, all)) in doc::BLOCK_FOLDERS.iter().enumerate() {
         let here: Vec<&str> = all.iter().filter(|k| kinds.contains(k)).copied().collect();
@@ -347,7 +432,7 @@ fn add_menu(ui: &mut Ui, d: &mut Doc, at: Option<[f32; 2]>) {
             continue;
         }
         if at.is_none() {
-            ui.menu_button(*folder, |ui| {
+            value::menu(ui, *folder, |ui| {
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
                 list(ui, &here);
             });
@@ -361,7 +446,7 @@ fn add_menu(ui: &mut Ui, d: &mut Doc, at: Option<[f32; 2]>) {
         }
     }
     ui.data_mut(|m| match open {
-        Some(n) => m.insert_temp(id, n),
+        Some(n) => { m.insert_temp(id, n); }
         None => m.remove::<usize>(id),
     });
 }
@@ -382,13 +467,13 @@ fn module_menu(ui: &mut Ui, d: &mut Doc, id: &str, save: &mut Option<(String, St
                 new.bake(&p.positions());
                 new.patch.blocks.iter_mut().filter(|b| b.id == id).for_each(|b| m.apply(b));
                 open(d, new, p, setter);
-                ui.close_menu();
+                ui.close();
             }
         }
     }
     if ui.button("Save this module...").clicked() {
         *save = Some((id.into(), b.preset.unwrap_or_default()));
-        ui.close_menu();
+        ui.close();
     }
 }
 
@@ -408,7 +493,7 @@ fn macro_menu(ui: &mut Ui, d: &mut Doc, t: &Target, k: &Knob, v: f64, p: &Patche
             to = Some(Some(*m));
         }
     }
-    ui.menu_button("Choose macro", |ui| {
+    value::menu(ui, "Choose macro", |ui| {
         ui.set_width(330.0);
         ui.horizontal_wrapped(|ui| for m in free {
             if ui.button(format!("Macro {}", m + 1)).clicked() {
@@ -425,7 +510,7 @@ fn macro_menu(ui: &mut Ui, d: &mut Doc, t: &Target, k: &Knob, v: f64, p: &Patche
             turn(setter, &p.macros[m].pos, k.to_unit(v) as f32);
         }
         d.set(t, v);
-        ui.close_menu();
+        ui.close();
     }
 }
 
@@ -492,7 +577,7 @@ fn row(ui: &mut Ui, d: &mut Doc, t: &Target, label: &str, p: &PatcherParams, set
             }
         }
         let name = on.map_or("-".into(), |m| format!("M{}", m + 1));
-        ui.menu_button(RichText::new(name).color(if on.is_some() { ACCENT } else { Color32::GRAY }), |ui| macro_menu(ui, d, t, &k, v, p, setter));
+        value::menu(ui, RichText::new(name).color(if on.is_some() { ACCENT } else { Color32::GRAY }), |ui| macro_menu(ui, d, t, &k, v, p, setter));
     });
 }
 

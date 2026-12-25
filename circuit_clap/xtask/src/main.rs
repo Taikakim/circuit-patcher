@@ -1,3 +1,3 @@
-fn main() {
-    nih_plug_xtask::main().unwrap()
+fn main() -> nice_plug_xtask::Result<()> {
+    nice_plug_xtask::main()
 }
