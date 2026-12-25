@@ -118,6 +118,9 @@ pub struct Knob {
     /// On/off: 0 or 1.
     #[serde(default)]
     pub switch: bool,
+    /// What it does, for the mouse-over text. Knobs of circuits get theirs from the role of their pot.
+    #[serde(default)]
+    pub about: String,
 }
 
 impl Knob {

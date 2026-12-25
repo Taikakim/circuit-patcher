@@ -26,6 +26,7 @@ impl GuiContext for Host {
 }
 
 struct Window {
+    held: egui::Modifiers,
     ctx: egui::Context,
     view: View,
     p: PatcherParams,
@@ -50,14 +51,14 @@ impl Window {
         let (player, tx) = Player::new();
         let shared = Shared { sample_rate: 48e3f32.to_bits().into(), troubles: 0.into(), load: 0.43f32.to_bits().into(), rendering: false.into(), rendered: 0.into(), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone() };
         let mut w = Window { ctx: egui::Context::default(), view: View::default(), p: PatcherParams::default(), shared, host: Host::default(), player,
-                             time: 0.0, texture: (0, 0, vec![]), out: Default::default() };
+                             time: 0.0, texture: (0, 0, vec![]), out: Default::default(), held: Default::default() };
         (0..3).for_each(|_| w.step(vec![]));
         w
     }
     fn step(&mut self, events: Vec<egui::Event>) {
         self.time += 0.05;
         let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SIZE.0 as f32, SIZE.1 as f32))),
-                                     time: Some(self.time), events, ..Default::default() };
+                                     time: Some(self.time), events, modifiers: self.held, ..Default::default() };
         let setter = ParamSetter::new(&self.host);
         let (view, p, shared) = (&mut self.view, &self.p, &self.shared);
         self.out = self.ctx.run(input, |ctx| {
@@ -1327,4 +1328,94 @@ fn looking_inside_follows_the_voice_played_last() {
     assert!(w.play(9600) > 0.001);
     let r = w.shared.probe.read().expect("no readings");
     assert!(r.nodes.iter().any(|n| n[1] - n[0] > 0.01), "the voice shown is still");
+}
+
+#[test]
+fn ctrl_click_on_any_value_opens_a_field_to_type_it() {
+    fn ctrl_click(w: &mut Window, at: egui::Pos2) {
+        w.held = egui::Modifiers { ctrl: true, command: true, ..Default::default() };
+        w.press(at, at, egui::PointerButton::Primary);
+        w.held = Default::default();
+        (0..2).for_each(|_| w.step(vec![]));
+    }
+    fn keys(w: &mut Window, text: &str, end: egui::Key) {
+        if !text.is_empty() {
+            w.step(vec![egui::Event::Text(text.into())]); // the old number is marked, so this replaces it
+        }
+        w.step(vec![egui::Event::Key { key: end, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }]);
+        (0..3).for_each(|_| w.step(vec![]));
+    }
+    let get = |w: &Window, b: &str, k: &str| w.doc().lookup(&Target::Knob { block: b.into(), knob: k.into() }).unwrap().1;
+    let mut w = Window::new();
+    let rail = w.find("rail")[0] - egui::vec2(0.0, 23.0);
+    ctrl_click(&mut w, rail);
+    w.shot("33_typing");
+    assert_eq!(get(&w, "flt", "rail"), 10.5, "opening the field changes nothing");
+    keys(&mut w, "12,25", egui::Key::Enter);
+    assert_eq!(get(&w, "flt", "rail"), 12.25);
+    w.click("Undo", 0);
+    assert_eq!(get(&w, "flt", "rail"), 10.5, "typing is one undo step");
+    ctrl_click(&mut w, rail);
+    keys(&mut w, "14", egui::Key::Escape);
+    assert_eq!(get(&w, "flt", "rail"), 10.5, "Escape keeps the old value");
+    ctrl_click(&mut w, rail);
+    keys(&mut w, "oops", egui::Key::Enter);
+    assert_eq!(get(&w, "flt", "rail"), 10.5);
+    assert_eq!(w.find("oops").len(), 1, "nonsense stays open");
+    w.press(EMPTY, EMPTY, egui::PointerButton::Primary);
+    assert!(w.find("oops").is_empty());
+    ctrl_click(&mut w, rail);
+    keys(&mut w, "99", egui::Key::Enter);
+    assert_eq!(get(&w, "flt", "rail"), 15.0, "too much = the most there is");
+    w.drag(rail, rail + egui::vec2(0.0, 40.0));
+    assert!(get(&w, "flt", "rail") < 14.0, "dragging still works");
+
+    // a small knob on a cable
+    let (t, at) = w.view.canvas.beads.iter().find(|(t, _)| matches!(t, Target::Cable { from, to } if from == "flt.lp" && to == "vca.in")).unwrap().clone();
+    ctrl_click(&mut w, at);
+    keys(&mut w, "-0.3", egui::Key::Enter);
+    assert!((w.doc().lookup(&t).unwrap().1 + 0.3).abs() < 1e-6);
+
+    // a knob on a macro moves the macro
+    let cutoff = w.find("cutoff")[0] - egui::vec2(0.0, 23.0);
+    let k = w.doc().lookup(&Target::Knob { block: "flt".into(), knob: "cutoff".into() }).unwrap().0;
+    w.host.0.lock().unwrap().clear();
+    ctrl_click(&mut w, cutoff);
+    keys(&mut w, "3", egui::Key::Enter);
+    let sent = w.host.0.lock().unwrap().last().unwrap().1;
+    assert!((k.from_unit(sent as f64) - 3.0).abs() < 1e-5, "{sent}");
+
+    // the volume: its own Ctrl-click used to put it back to 6 dB
+    let vol = w.find("Vol")[0] + egui::vec2(40.0, 0.0);
+    w.host.0.lock().unwrap().clear();
+    ctrl_click(&mut w, vol);
+    w.shot("35_volume");
+    assert!(w.host.0.lock().unwrap().is_empty(), "Ctrl-click itself must not touch the volume");
+    keys(&mut w, "-12 dB", egui::Key::Enter);
+    assert!(w.host.0.lock().unwrap().iter().any(|(_, v)| (*v - w.p.volume.preview_normalized(-12.0)).abs() < 1e-4), "volume");
+
+    // a slider in the list
+    let mut w = Window::list();
+    let bar = w.find("rail")[0] - egui::vec2(110.0, 0.0);
+    ctrl_click(&mut w, bar);
+    assert_eq!(get(&w, "flt", "rail"), 10.5, "Ctrl-click must not move the slider");
+    keys(&mut w, "9.5", egui::Key::Enter);
+    assert!((get(&w, "flt", "rail") - 9.5).abs() < 1e-9);
+}
+
+#[test]
+fn the_shared_current_filter_opens_and_sounds() {
+    for (n, name) in ["ducking", "growling", "broken"].iter().enumerate() {
+        let mut w = Window::new();
+        *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.ends_with(name)).unwrap();
+        let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
+        w.player.install(Some(rig), 48e3);
+        (0..3).for_each(|_| w.step(vec![]));
+        w.player.note_on(33, 0.8);
+        let sound = (0..8).map(|_| w.play(1100)).fold(0.0, f32::max);
+        assert!(sound > 0.01 && !w.find("greed").is_empty(), "{name}: {sound}");
+        let greed = w.find("greed")[0] - egui::vec2(0.0, 23.0);
+        (0..30).for_each(|_| w.step(vec![egui::Event::PointerMoved(greed)]));
+        w.shot(&format!("34_shared_{n}"));
+    }
 }

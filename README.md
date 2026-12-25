@@ -15,6 +15,8 @@ Three distortion pedals after well-known circuits, on their 9 V battery: a four-
 a 741 with germanium diodes (https://rdehaggart1.github.io/mxrDistortionPlus.html) and an LM308 with a filter (https://github.com/Cushychicken/ltspice-guitar-pedals).
 Two low-pass filters with the 3320 chip, whose inside is modelled from its data sheet: the Pro-One's (https://www.eddybergman.com/2019/12/synthesizer-build-part-6-prophet-5.html,
 https://electricdruid.net/cem3320-filter-designs/; its cutoff control is borrowed from the other one) and the Digisound 80's (https://www.eddybergman.com/2020/03/synthesizer-build-part-23-digisound-80.html).
+The shared-current filter (block `shared_vcf`; presets "Shared-current filter, ducking / growling / broken") is not a copy of anything: an idea of this project, in equations. The louder it rings, the more
+of its control current moves from the cutoff to the damping, so it keeps the bass, ducks instead of clipping, and at the right settings plays an octave below the note.
 The Metalizer folder after YuSynth (http://yusynth.net/Modular/EN/METALIZER/index.html, https://www.eddybergman.com/2021/03/synthesizer-build-part-41-metalizer-by.html), the precision ADSR envelope
 of Kassutronics (https://kassu2000.blogspot.com/2015/05/precision-adsr.html, https://www.eddybergman.com/2025/04/Kassutronic-precision-adsr.html) and a triangle to sine converter after
 Thomas Henry (https://www.eddybergman.com/2019/11/synthersizer-build-part-3-triangle-to.html).

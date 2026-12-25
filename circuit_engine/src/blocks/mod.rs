@@ -2,6 +2,7 @@
 mod basic;
 pub mod control;
 mod polivoks;
+mod shared;
 
 use crate::block::{Block, BlockSpec};
 use crate::circuit::{Circuit, Spread};
@@ -24,6 +25,7 @@ const TABLE: &[(&str, &str, Make)] = &[
     ("env", include_str!("../../blocks/env.json"), Fast(|| Box::<basic::Env>::default())),
     ("vca", include_str!("../../blocks/vca.json"), Fast(|| Box::new(basic::Vca))),
     ("polivoks", include_str!("../../blocks/polivoks.json"), Fast(|| Box::<polivoks::Polivoks>::default())),
+    ("shared_vcf", include_str!("../../blocks/shared_vcf.json"), Fast(|| Box::<shared::Shared>::default())),
     ("flt303", include_str!("../../circuits/flt303.json"), Parts),
     ("tb303", include_str!("../../circuits/tb303.json"), Parts),
     ("arp4072", include_str!("../../circuits/arp4072.json"), Parts),

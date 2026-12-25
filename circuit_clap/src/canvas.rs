@@ -77,6 +77,9 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, p: &PatcherParams, setter:
 
 /// What a knob does, in the words of the parts list. Nothing for blocks without parts.
 pub(crate) fn about_knob(spec: &BlockSpec, knob: &str) -> Option<String> {
+    if let Some(k) = spec.knobs.iter().find(|k| k.id == knob && !k.about.is_empty()) {
+        return Some(k.about.clone());
+    }
     let part = spec.parts.iter().find(|p| p.knob.as_deref() == Some(knob))?;
     let jack = jack_behind(spec, part).map_or(String::new(), |j| format!(", for the jack \"{j}\""));
     Some(format!("{}{jack} ({})", part.role, part.id))
@@ -175,7 +178,8 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
     Some(rect)
 }
 
-/// A rotary control for any target, or the small one on a cable (no label). Drag up and down, Shift = fine, double-click = default.
+/// A rotary control for any target, or the small one on a cable (no label). Drag up and down, Shift = fine, double-click = default,
+/// Ctrl-click = type the value.
 #[allow(clippy::too_many_arguments)]
 pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: Option<&str>, p: &PatcherParams, setter: &ParamSetter) -> Option<Response> {
     let (k, stored) = d.lookup(t)?;
@@ -186,6 +190,8 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
     let mut new = None;
     if k.switch {
         new = r.clicked().then_some(1.0 - u.round());
+    } else if let Some(v) = value::typed(ui, &r, &number(v)) {
+        new = Some(k.to_unit(v));
     } else if r.double_clicked() {
         new = Some(k.to_unit(k.default));
     } else if r.dragged_by(egui::PointerButton::Primary) && r.drag_delta().y != 0.0 {

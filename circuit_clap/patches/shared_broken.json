@@ -1,0 +1,191 @@
+{
+ "name": "Shared-current filter, broken",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.11,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "vco",
+    "type": "vco"
+   },
+   {
+    "id": "flt",
+    "type": "shared_vcf",
+    "knobs": {
+     "cutoff": 220.0,
+     "resonance": 0.73,
+     "greed": 0.5,
+     "memory": 0.01
+    }
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.18,
+     "sustain": 0.05,
+     "release": 0.06
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.pitch"
+   },
+   {
+    "from": "vco.saw",
+    "to": "flt.in"
+   },
+   {
+    "from": "env.out",
+    "to": "flt.cv",
+    "amount": 0.6
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "flt.lp",
+    "to": "vca.in",
+    "amount": 1.0
+   },
+   {
+    "from": "env.out",
+    "to": "vca.cv"
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "greed"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "memory"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "energy"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "tilt"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "leash"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "drive"
+   }
+  },
+  {
+   "cable": {
+    "from": "env.out",
+    "to": "flt.cv"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   16
+  ],
+  "vco": [
+   212,
+   16
+  ],
+  "env": [
+   212,
+   250
+  ],
+  "flt": [
+   404,
+   16
+  ],
+  "vca": [
+   700,
+   16
+  ],
+  "out": [
+   840,
+   190
+  ]
+ }
+}

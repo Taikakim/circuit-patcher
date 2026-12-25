@@ -1,0 +1,26 @@
+{
+ "type": "shared_vcf",
+ "what": "Shared-current filter: a loud resonance takes current away from the cutoff and gives it to the damping. It ducks, growls below the note, or breaks up. Our own idea, in equations; no such module exists.",
+ "inputs": [
+  {"id": "in", "signal": "audio"},
+  {"id": "cv", "signal": "cv"},
+  {"id": "energy_cv", "signal": "cv"}
+ ],
+ "outputs": [
+  {"id": "lp", "signal": "audio"},
+  {"id": "bp", "signal": "audio"},
+  {"id": "hp", "signal": "audio"},
+  {"id": "share", "signal": "cv"}
+ ],
+ "knobs": [
+  {"id": "cutoff", "min": 20, "max": 12000, "default": 400, "log": true, "about": "Cutoff in Hz, before the cv jack (one octave per volt)"},
+  {"id": "resonance", "min": 0, "max": 1, "default": 0.73, "about": "Sharpness. Whistles by itself from about 0.81"},
+  {"id": "greed", "min": 0.2, "max": 10, "default": 1, "log": true, "about": "How much damping the stolen current makes. 3 and more: clean ducking. Around 1: growls. Below 0.6: breaks up"},
+  {"id": "memory", "min": 0.0001, "max": 0.1, "default": 0.003, "log": true, "about": "How long the filter stays closed after a loud moment, in seconds"},
+  {"id": "energy", "min": -3, "max": 3, "default": 0, "about": "Impossible knob. 0: what is taken from the cutoff goes to the damping. 1: the cutoff loses nothing. 2: loud sound opens the filter. Below 0: more vanishes than was taken"},
+  {"id": "tilt", "min": -2, "max": 2, "default": 0, "about": "Impossible knob. One half of the filter faster, the other slower, in octaves. Same cutoff, but they overload differently"},
+  {"id": "leash", "min": 0, "max": 1, "default": 0.02, "about": "Share of the current that cannot be taken away. Tames the filter"},
+  {"id": "drive", "min": 0.1, "max": 5, "default": 1, "log": true, "about": "How hard the input is driven"},
+  {"id": "steep", "min": 0, "max": 1, "default": 0, "switch": true, "about": "On: a second stage behind the first shares the same current, so the low-pass is twice as steep"}
+ ]
+}
