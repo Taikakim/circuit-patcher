@@ -29,6 +29,8 @@ The low-pass gate follows Thomas White's Resonant Lopass Gate, rev. 3.0 (https:/
 (https://modularsynthesis.com/nrm/lopass/lopass.htm), as shown by Eddy Bergman (https://www.eddybergman.com/2020/10/synthesizer-build-part-35-resonant.html). **Its schematic is marked "Non-Commercial Use Only":
 please keep to that with this circuit.** Its vactrols are fitted to the VTL5C3 data sheet; the way of working is after Najnudel, Müller, Hélie and Roze, DAFx 2023 (CC BY; https://hal.science/hal-04452215).
 Not made or endorsed by Buchla.
+The Wasp filter follows the "EDP Wasp VCF clone" rev. 1.1 by Juergen Haible, drawn by Matthias Herrmann (2006, http://www.modular.fonik.de), after the EDP Wasp by Chris Huggett. **The document is marked "for private use only"**; it is not included. Its CMOS inverters follow Texas Instruments' CD4069UB data sheet, its amplifiers Intersil's CA3080 sheet.
+
 The three resonators follow M. Herrmann's "PS3100 Resonators" v3 (2009, http://www.modular.fonik.de), after the Korg PS-3100. **The documents are marked "for private use only":
 please do not sell this design or boards made from it.** They are not included here; the parts list is our own transcription. One resistor
 per control jack is ours. Checked against G. Richter's simulation (synth-diy list, 2002); vactrols fitted to PerkinElmer's VTL5C3/2 data sheet. Not made or endorsed by Korg.

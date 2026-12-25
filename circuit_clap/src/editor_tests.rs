@@ -452,7 +452,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "korg35", "lowpass_gate", "resonators", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "folder259", "vco555", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "korg35", "lowpass_gate", "resonators", "wasp", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "folder259", "vco555", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -1084,6 +1084,44 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("R30", 2.0, sum_cv(("R30", 2.0)) / sum_cv(none), 1.98, 2.02),
         ("V1_mem V2_mem", 0.33, tail(("V1_mem V2_mem", 0.33)) / tail(none), 0.3, 0.4),
     ]);
+    // the Wasp: a click shows a whole curve (Hz of the top, its height, its sharpness, height at 16 kHz); a sine shows how loud it rings
+    let wasp_curve = |p: (&str, f64), node: &'static str, cut: f64| {
+        let y = run("wasp", p, &[("cv_amount", 0.0), ("gain", 1.0), ("resonance", 0.0), ("cutoff", cut)], &|id: &str, t| if id == "in" && (0.2..0.2 + 1.0 / SR).contains(&t) { 1.0 } else { 0.0 }, node, 0.25);
+        let y: Vec<f64> = y[(0.2 * SR) as usize - 1..].iter().map(|v| v - y[(0.2 * SR) as usize - 2]).collect();
+        let at = |f: f64| { let (mut re, mut im) = (0.0, 0.0); for (i, v) in y.iter().enumerate() { let a = std::f64::consts::TAU * f * i as f64 / SR; re += v * a.cos(); im += v * a.sin(); } re.hypot(im) };
+        let all: Vec<(f64, f64)> = (0..160).map(|i| 100.0 * 160f64.powf(i as f64 / 159.0)).map(|f| (f, at(f))).collect();
+        let top = all.iter().fold((0.0, 0.0), |m: (f64, f64), v| if v.1 > m.1 { *v } else { m });
+        let wide: Vec<f64> = all.iter().filter(|v| v.1 > top.1 / 2f64.sqrt()).map(|v| v.0).collect();
+        (top.0, top.1, top.0 / (wide[wide.len() - 1] - wide[0]), all[159].1)
+    };
+    let wasp_sine = |p: (&str, f64), node: &'static str, hz: f64, volts: f64, k: &[(&str, f64)]| {
+        let y = run("wasp", p, k, &|id: &str, t| if id == "in" { volts * (std::f64::consts::TAU * hz * t).sin() } else { 0.0 }, node, 0.3);
+        let y = &y[(0.2 * SR) as usize..];
+        let part = |n: f64| { let (mut re, mut im) = (0.0, 0.0); for (i, v) in y.iter().enumerate() { let a = std::f64::consts::TAU * hz * n * i as f64 / SR; re += v * a.cos(); im += v * a.sin(); } re.hypot(im) };
+        (y.iter().fold(f64::MIN, |m, v| m.max(*v)) - y.iter().fold(f64::MAX, |m, v| m.min(*v)), part(3.0) / part(1.0), part(21.0) / part(1.0))
+    };
+    let wasp_pin = |p: (&str, f64), cut: f64, jack: f64| *run("wasp", p, &[("cv_amount", 1.0), ("cutoff", cut)], &|id, _| if id == "cv" { jack } else { 0.0 }, "c2", 0.05).last().unwrap();
+    let rings = |p: (&str, f64)| wasp_sine(p, "bp", 850.0, 0.05, &[("cv_amount", 0.0), ("gain", 1.0), ("resonance", 1.0), ("cutoff", 0.6)]).0;
+    let square = |p: (&str, f64)| wasp_sine(p, "out", 110.0, 0.5, &[("cv_amount", 0.0), ("gain", 1.0), ("resonance", 0.0), ("cutoff", 0.9), ("dist", 1.0)]);
+    let (band, high) = (wasp_curve(none, "bp", 0.6), wasp_curve(none, "hp", 0.7));
+    // the knob at the bottom really shuts it, and it never screams for ever: a click dies away with the resonance all the way up
+    assert!(wasp_curve(none, "lp", 0.2).3 < 2e-3 && (1.0..1.25).contains(&band.2), "{band:?}");
+    let click = run("wasp", none, &[("cv_amount", 0.0), ("gain", 1.0), ("resonance", 1.0), ("cutoff", 0.6)], &|id: &str, t| if id == "in" && (0.2..0.2005).contains(&t) { 2.0 } else { 0.0 }, "bp", 1.0);
+    let loud = |a: f64| { let s = &click[(a * SR) as usize..((a + 0.02) * SR) as usize]; s.iter().fold(f64::MIN, |m, v| m.max(*v)) - s.iter().fold(f64::MAX, |m, v| m.min(*v)) };
+    println!("wasp: band {band:?}, high {high:?}, ringing {} V, after a click {:.3} {:.3} {:.4} V", rings(none), loud(0.21), loud(0.4), loud(0.95));
+    assert!(loud(0.95) < 0.1 * loud(0.21));
+    // "and the cutoff half an octave higher"
+    assert!((1.35..1.48).contains(&(wasp_curve(("R2", 2.0), "bp", 0.6).0 / band.0)));
+    test("wasp", &[
+        ("R2", 2.0, wasp_curve(("R2", 2.0), "hp", 0.7).3 / high.3, 1.7, 2.0),
+        ("C4 C5", 2.0, wasp_curve(("C4 C5", 2.0), "bp", 0.6).0 / band.0, 0.48, 0.52),
+        ("R23", 2.0, wasp_curve(("R23", 2.0), "bp", 0.6).2 / band.2, 1.8, 2.2),
+        ("R21 R22", 10.0, rings(("R21 R22", 10.0)) / rings(none), 1.3, 1.6),
+        ("R18", 0.5, wasp_pin(("R18", 0.5), 0.4, 0.0) - wasp_pin(none, 0.4, 0.0), -0.2, -0.05),
+        ("R20", 2.0, (wasp_pin(("R20", 2.0), 0.3, 1.0) - wasp_pin(("R20", 2.0), 0.3, 0.0)) / (wasp_pin(none, 0.3, 1.0) - wasp_pin(none, 0.3, 0.0)), 0.45, 0.65),
+        ("R24", 0.1, square(("R24", 0.1)).1 / square(none).1, 0.7, 0.95),
+        ("C8 C9", 4.0, square(("C8 C9", 4.0)).2 / square(none).2, 0.0, 0.4),
+    ]);
     // the resonators: a click makes a filter ring, and the ring holds its whole curve. (Hz, height, sharpness)
     let bell = |p: (&str, f64)| {
         let y = run("resonators", p, &[("lfo_depth", 0.0), ("freq1", 0.5)], &|id: &str, t| if id == "in" && (0.3..0.3 + 1.0 / SR).contains(&t) { 1.0 } else { 0.0 }, "r1", 0.4);
@@ -1355,6 +1393,7 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Low-pass gate", "45_gate", [("Gate", "S_gain"), ("LED driver", "R17"), ("Control voltages", "R31")]),
         ("Low-pass gate", "46_gate", [("Inside the vactrols", "V2_hold"), ("LED driver", "V1_rs"), ("Gate", "C10")]),
         ("Three resonators", "47_res", [("Filters", "IC1A"), ("Light 1", "V1_mem"), ("LFO and reference", "C22")]),
+        ("Wasp filter", "49_wasp", [("Filter", "U1a"), ("Cutoff", "D3"), ("Output and distortion", "C8")]),
         ("Three resonators", "48_res", [("Light 3", "Q6"), ("LFO and reference", "SW1b"), ("Light 2", "R22")]),
         ("Effect: op-amp distortion w", "24_filtdist", [("Amplifier", "U1_d1"), ("Clipping and filter", "J1"), ("Amplifier", "C8")]),
         ("Bass++", "21_basspp", [("Impact and mixer", "R14"), ("Shell", "D5"), ("Trigger", "D6")]),
