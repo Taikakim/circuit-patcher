@@ -1,0 +1,135 @@
+{
+ "name": "Effect: studio delay with five chips",
+ "patch": {
+  "blocks": [
+   {
+    "id": "in",
+    "type": "input",
+    "knobs": {
+     "volts": 0.3
+    }
+   },
+   {
+    "id": "delay",
+    "type": "rackdelay",
+    "knobs": {
+     "input": 0.8,
+     "range": 4,
+     "time": 0.9,
+     "feedback": 0.5,
+     "mix": 0.5,
+     "rate": 0.3,
+     "depth": 0.05,
+     "jitter": 0.2
+    }
+   },
+   {
+    "id": "out",
+    "type": "out",
+    "knobs": {
+     "level": 1.0
+    }
+   }
+  ],
+  "cables": [
+   {
+    "from": "in.out",
+    "to": "delay.in"
+   },
+   {
+    "from": "delay.out",
+    "to": "out.in",
+    "amount": 14.0
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "delay",
+    "knob": "range"
+   }
+  },
+  {
+   "knob": {
+    "block": "delay",
+    "knob": "time"
+   }
+  },
+  {
+   "knob": {
+    "block": "delay",
+    "knob": "feedback"
+   }
+  },
+  {
+   "knob": {
+    "block": "delay",
+    "knob": "mix"
+   }
+  },
+  {
+   "knob": {
+    "block": "delay",
+    "knob": "rate"
+   }
+  },
+  {
+   "knob": {
+    "block": "delay",
+    "knob": "depth"
+   }
+  },
+  {
+   "knob": {
+    "block": "delay",
+    "knob": "bass"
+   }
+  },
+  {
+   "knob": {
+    "block": "delay",
+    "knob": "treble"
+   }
+  },
+  {
+   "knob": {
+    "block": "delay",
+    "knob": "jitter"
+   }
+  },
+  {
+   "knob": {
+    "block": "delay",
+    "knob": "input"
+   }
+  },
+  {
+   "knob": {
+    "block": "in",
+    "knob": "volts"
+   }
+  },
+  {
+   "knob": {
+    "block": "out",
+    "knob": "level"
+   }
+  }
+ ],
+ "layout": {
+  "in": [
+   60,
+   40
+  ],
+  "delay": [
+   320,
+   40
+  ],
+  "out": [
+   660,
+   40
+  ]
+ },
+ "quality": "draft"
+}

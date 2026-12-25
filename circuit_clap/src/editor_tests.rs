@@ -452,7 +452,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "korg35", "lowpass_gate", "resonators", "wasp", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "folder259", "vco555", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "korg35", "lowpass_gate", "resonators", "wasp", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "folder259", "vco555", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -1166,6 +1166,64 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("C9 C10 C11", 0.4, hiss(("C9 C10 C11", 0.4)) / hiss(none), 1.12, 1.3),
         ("R19", 0.7, repeats(("R19", 0.7), 1.0), 0.0, 0.1),
     ]);
+    // the studio delay, side by side as well
+    let rack = |p: (&str, f64), k: &[(&str, f64)], hz: f64, volts: f64, node: &str| {
+        let k: Vec<_> = [("input", 1.0), ("mix", 1.0), ("rate", 0.0), ("depth", 0.0), ("jitter", 0.0), ("feedback", 0.0), ("time", 1.0), ("range", 1.0)].iter().map(|q| *k.iter().find(|o| o.0 == q.0).unwrap_or(q)).chain(k.iter().copied()).collect();
+        run("rackdelay", p, &k, &|id: &str, t| if id == "in" { volts * (TAU * hz * t).sin() } else { 0.0 }, node, 0.9).split_off((0.6 * SR) as usize)
+    };
+    let heard = |p: (&str, f64), k: &[(&str, f64)], hz: f64, node: &str, at: f64| part(&rack(p, k, hz, 0.0346, node), at);
+    let times = |f: &dyn Fn((&str, f64)) -> f64, p: (&str, f64)| f(p) / f(none);
+    let rough = |p: (&str, f64), k: &[(&str, f64)], hz: f64, volts: f64, node: &str| { let y = rack(p, k, hz, volts, node); (2..8).map(|n| part(&y, hz * n as f64).powi(2)).sum::<f64>().sqrt() / part(&y, hz) };
+    let left = |p: (&str, f64)| { // a burst with all of the echo fed back: what is there two seconds later
+        let k = [("input", 1.0), ("mix", 1.0), ("rate", 0.0), ("depth", 0.0), ("jitter", 0.0), ("feedback", 1.0), ("time", 0.0), ("range", 1.0)];
+        run("rackdelay", p, &k, &|id: &str, t| if id == "in" && t < 0.05 { 0.0346 * (TAU * 500.0 * t).sin() } else { 0.0 }, "out", 2.0).split_off((1.9 * SR) as usize).iter().fold(0.0f64, |m, v| m.max(v.abs()))
+    };
+    let notice = |p: (&str, f64)| {
+        let k = [("input", 1.0), ("rate", 0.0), ("depth", 0.0), ("jitter", 0.0), ("feedback", 0.0), ("range", 0.0)];
+        let y = run("rackdelay", p, &k, &|id: &str, t| if id == "in" { (if t < 0.3 { 0.01 } else { 0.1 }) * (TAU * 1000.0 * t).sin() } else { 0.0 }, "kc", 0.7);
+        let mean = |i: usize| y[i..i + 192].iter().sum::<f64>() / 192.0;
+        let at = (0.3 * SR) as usize; let (low, high) = (mean(at - 400), mean(y.len() - 192));
+        (at..y.len() - 192).find(|i| mean(*i) > low + 0.9 * (high - low)).unwrap() as f64 - at as f64
+    };
+    let sways = |p: (&str, f64)| { // the clock with all the sway: how fast, how far, and its middle
+        let y = run("rackdelay", p, &[("rate", 1.0), ("depth", 1.0), ("time", 1.0)], &|_, _| 0.0, "khz", 1.6).split_off((0.6 * SR) as usize);
+        let (a, b) = y.iter().fold((f64::MAX, f64::MIN), |s, v| (s.0.min(*v), s.1.max(*v)));
+        let ups: Vec<usize> = (1..y.len()).filter(|i| y[i - 1] < (a + b) / 2.0 && y[*i] >= (a + b) / 2.0).collect();
+        ((ups.len() - 1) as f64 * SR / (ups[ups.len() - 1] - ups[0]) as f64, b - a, (a + b) / 2.0)
+    };
+    // What the maker asks for with 24.5 mV in: level, and 50 Hz and 3 kHz against 700 Hz, in all five ranges
+    let asked = |r: usize| { let k = [("range", r as f64)]; let a = [50.0, 700.0, 3000.0].map(|f| part(&rack(none, &k, f, 0.0346, "out"), f)); [20.0 * (a[1] / part(&(0..(0.3 * SR) as usize).map(|i| 0.1095 * (TAU * 700.0 * i as f64 / SR).sin()).collect::<Vec<_>>(), 700.0)).log10(), 20.0 * (a[0] / a[1]).log10(), 20.0 * (a[2] / a[1]).log10()] };
+    let alias = [("time", 1.0)];
+    let jobs: [Box<dyn Fn() -> [f64; 3] + Sync + '_>; 18] = [
+        Box::new(|| [times(&|p| heard(p, &[("mix", 0.0)], 700.0, "out", 700.0), ("R9", 3.0)); 3]), Box::new(|| [times(&|p| heard(p, &[("bass", 1.0)], 300.0, "to", 300.0), ("C8 C9", 0.3)); 3]),
+        Box::new(|| [left(("R17", 2.0)); 3]), Box::new(|| [left(none); 3]), Box::new(|| [times(&notice, ("C27", 10.0)); 3]),
+        Box::new(|| [times(&|p| heard(p, &alias, 9000.0, "out", 18300.0) / heard(p, &alias, 9000.0, "out", 9000.0), ("C40 C41 C42 C43", 0.4)); 3]),
+        Box::new(|| [times(&|p| rough(p, &[("range", 2.0)], 700.0, 0.1, "tap2"), ("R63", 3.0)); 3]), Box::new(|| [times(&|p| heard(p, &[], 700.0, "out", 700.0), ("R105", 20.0)); 3]),
+        Box::new(|| [times(&|p| rough(p, &[], 60.0, 0.0346, "out"), ("C67", 0.1)); 3]), Box::new(|| [times(&|p| heard(p, &[], 3000.0, "out", 3000.0), ("R112", 10.0)); 3]),
+        Box::new(|| [times(&|p| heard(p, &[("range", 4.0)], 3000.0, "out", 3000.0), ("C83 C84", 0.1)); 3]), Box::new(|| { let (a, b, c) = sways(none); [a, b, c] }), Box::new(|| [sways(("C90", 2.0)).0, sways(("R138", 4.0)).1, 0.0]),
+        Box::new(|| asked(0)), Box::new(|| asked(1)), Box::new(|| asked(2)), Box::new(|| asked(3)), Box::new(|| asked(4)),
+    ];
+    let got: Vec<[f64; 3]> = std::thread::scope(|s| { let h: Vec<_> = jobs.iter().map(|f| s.spawn(f)).collect(); h.into_iter().map(|h| h.join().unwrap()).collect() });
+    println!("studio delay: {got:.3?}");
+    for (r, high) in [0.3, -0.3, -2.5, -3.1, -4.0].into_iter().enumerate() {
+        let a = got[13 + r];
+        assert!(a[0].abs() < 3.0 && (a[1] + 0.8).abs() < 2.0 && (a[2] - high).abs() < 2.0, "range {r}: {a:?}");
+    }
+    assert!((14.0..16.0).contains(&got[11][0]) && got[3][0] > 1.0);
+    test("rackdelay", &[
+        ("R9", 3.0, got[0][0], 0.5, 0.58),
+        ("C8 C9", 0.3, got[1][0], 1.9, 2.5),
+        ("R17", 2.0, got[2][0], 0.0, 0.01),
+        ("C27", 10.0, got[4][0], 8.0, 14.0),
+        ("C40 C41 C42 C43", 0.4, got[5][0], 4.0, 12.0),
+        ("R63", 3.0, got[6][0], 10.0, 50.0),
+        ("R105", 20.0, got[7][0], 0.4, 0.52),
+        ("C67", 0.1, got[8][0], 8.0, 20.0),
+        ("R112", 10.0, got[9][0], 2.0, 6.0),
+        ("C83 C84", 0.1, got[10][0], 1.15, 1.35),
+        ("C90", 2.0, got[12][0] / got[11][0], 0.48, 0.52),
+        ("R138", 4.0, got[12][1] / got[11][1], 0.42, 0.53),
+    ]);
     // the big echo, all runs side by side: they are long
     let echo = |p: (&str, f64), k: &[(&str, f64)], hz: f64, long: f64, node: &str| {
         let k: Vec<_> = [("jitter", 0.0), ("sway", 0.0), ("feedback", 0.0)].iter().chain(k).copied().collect();
@@ -1465,6 +1523,9 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Three resonators", "47_res", [("Filters", "IC1A"), ("Light 1", "V1_mem"), ("LFO and reference", "C22")]),
         ("Wasp filter", "49_wasp", [("Filter", "U1a"), ("Cutoff", "D3"), ("Output and distortion", "C8")]),
         ("Three resonators", "48_res", [("Light 3", "Q6"), ("LFO and reference", "SW1b"), ("Light 2", "R22")]),
+        ("Effect: studio", "53_rack", [("Input", "R9"), ("Tone and repeats", "R17"), ("Into the chips", "C27")]),
+        ("Effect: studio", "54_rack", [("Short chip, chip 1", "R60"), ("Chips 2 and 3", "R63"), ("Chip 4 and range", "SW1_2")]),
+        ("Effect: studio", "55_rack", [("Expander", "R112"), ("Mix", "C83"), ("Sway, clock, supply", "R138")]),
         ("Effect: echo with two", "50_echo2", [("Input and mix", "R5"), ("Compressor", "U6A_dG"), ("Two chips", "R25")]),
         ("Effect: echo with two", "51_echo2", [("After the chips", "R34"), ("Sway and supply", "C41"), ("Two chips", "VR8")]),
         ("Effect: echo with one", "52_echo", [("4096 buckets", "R19"), ("Into the chip", "VR1"), ("4096 buckets", "C13")]),

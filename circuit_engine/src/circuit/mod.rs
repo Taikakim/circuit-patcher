@@ -130,12 +130,12 @@ pub mod models {
             "npn" => &["2N3904", "2N5088", "BC547C", "CA3046", "LM13700", "MC1496", "2SC1623"],
             "pnp" => &["2N3906", "BC557C"],
             "diode" => &["1N4148", "1N270", "BAT85", "red LED", "yellow LED", "green LED", "VTL5C3 LED"],
-            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "4558 +-15 V", "4558 0/-15 V", "570 0/-15 V", "1458 +-15 V", "UA741 9 V", "LM308 9 V", "AN6550 5 V", "CA3160 +-6 V"],
+            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "4558 +-15 V", "4558 0/-15 V", "570 0/-15 V", "570 +15 V", "1458 +-15 V", "UA741 9 V", "LM308 9 V", "AN6550 5 V", "CA3160 +-6 V"],
             "norton" => &["LM3900"],
             "ota" => &["LM13700", "CA3080"],
             "inverter" => &["CD4069 5 V"],
             "vco" => &["AS3340"],
-            "bbd" => &["MN3005", "MN3205"],
+            "bbd" => &["MN3004", "MN3005", "MN3205"],
             _ => &[],
         }
     }
@@ -206,6 +206,7 @@ pub mod models {
             "4558 0/-15 V" => Opamp { top: -1.0, low: 14.0, ..opamp("4558 +-15 V")? },
             // inside an NE570 compander: like a 741, 1 MHz and 0.5 V/us (Philips' data sheet)
             "570 0/-15 V" => Opamp { top: -1.0, low: 14.0, ..opamp("UA741")? },
+            "570 +15 V" => Opamp { top: 14.0, low: -1.0, ..opamp("UA741")? },
             "NE5532" => Opamp { gm: 1e-3, imax: 0.144e-3, cc: 16e-12, a0: 1e5, top: 10.5, low: 10.5, flip: NEVER },
             // CMOS output that reaches its supplies: data sheet (Intersil/Harris), 4 MHz, 10 V/us, gain 320000.
             // On +-6 V; 25 mV less here, because the limit of this model gives a little

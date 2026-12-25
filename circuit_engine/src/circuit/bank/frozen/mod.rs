@@ -22,6 +22,7 @@ mod prism;
 mod vco555;
 mod korg35;
 mod echo3005;
+mod rackdelay;
 mod echo3205;
 mod resonators;
 mod lowpass_gate;
@@ -57,7 +58,7 @@ macro_rules! table {
         }
     };
 }
-table!(echo3005 echo3205 vco555 wasp resonators lowpass_gate korg35 ringmod folder259 prism trisine digisound_vcf metalizer precision_adsr proone arp4072 basspp digisound80 filtdist flt303 fuzz4 monotropa moogladder ms20 opdist polivoks_parts steiner tb303 vactrol_vcf wavefolder yamaha_cs);
+table!(rackdelay echo3005 echo3205 vco555 wasp resonators lowpass_gate korg35 ringmod folder259 prism trisine digisound_vcf metalizer precision_adsr proone arp4072 basspp digisound80 filtdist flt303 fuzz4 monotropa moogladder ms20 opdist polivoks_parts steiner tb303 vactrol_vcf wavefolder yamaha_cs);
 
 /// A list of `L`s inside a bank.
 #[derive(Clone, Copy)]
