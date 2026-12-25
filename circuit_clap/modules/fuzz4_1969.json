@@ -1,0 +1,9 @@
+{
+ "name": "1969",
+ "kind": "fuzz4",
+ "knobs": {
+  "sustain": 0.45,
+  "tone": 0.65,
+  "volume": 0.7
+ }
+}

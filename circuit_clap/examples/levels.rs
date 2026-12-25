@@ -1,8 +1,15 @@
 //! cargo run --release --example levels    how loud every factory preset is as saved, over two seconds of notes: peak and average in dB, 0 = full scale. Presets with an audio input hear a 110 Hz saw at -6 dB.
-use circuit_clap::{doc::{factory, MACROS}, player::{Player, Rig}};
+use circuit_clap::{doc::{factory, factory_modules, MACROS}, player::{Player, Rig}};
 
 fn main() {
-    for d in factory() {
+    // every version of a block, in the presets that use the block
+    let versions = factory().into_iter().flat_map(|d| factory_modules().into_iter().filter(|m| !m.bom.is_empty()).filter_map(move |m| {
+        let mut d = d.clone();
+        m.apply(d.patch.blocks.iter_mut().find(|b| b.kind == m.kind)?);
+        d.name = format!("{} [{}]", d.name, m.name);
+        Some(d)
+    }));
+    for d in factory().into_iter().chain(versions) {
         let m: [f32; MACROS] = d.macro_positions().map(|p| p.unwrap_or(0.5));
         let (mut p, _tx) = Player::new();
         p.install(Some(Rig::build(&d, 48e3, false).unwrap()), 48e3);
