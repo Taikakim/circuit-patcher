@@ -25,7 +25,8 @@ const WARN: Color32 = Color32::from_rgb(240, 100, 80);
 
 #[derive(Default)]
 struct View {
-    user: Vec<Doc>,
+    /// The user's patches as (folder, patch).
+    user: Vec<(String, Doc)>,
     save_as: Option<String>,
     from: String,
     to: String,
@@ -140,31 +141,34 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend); // a menu is narrow by itself
             let mut chosen = None;
             let mut offer = |ui: &mut Ui, title: &str, list: Vec<Doc>| {
-                ui.label(RichText::new(title).weak());
-                for new in list {
-                    if ui.button(&new.name).clicked() {
-                        chosen = Some(new);
-                    }
-                }
-            };
-            ui.horizontal_top(|ui| for (n, column) in doc::GROUPS.iter().enumerate() {
-                ui.vertical(|ui| {
-                    for group in *column {
-                        offer(ui, group, doc::factory_group(group).collect());
-                        ui.add_space(6.0);
-                    }
-                    if n == 1 && !view.user.is_empty() {
-                        egui::ScrollArea::vertical().max_height(250.0).show(ui, |ui| offer(ui, "Yours", view.user.clone()));
-                    }
+                ui.menu_button(title, |ui| {
+                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                    egui::ScrollArea::vertical().max_height(480.0).show(ui, |ui| for new in list {
+                        if ui.selectable_label(new.name == d.name, &new.name).clicked() {
+                            chosen = Some(new);
+                        }
+                    });
                 });
-            });
+            };
+            for folder in doc::FOLDERS {
+                offer(ui, folder, doc::factory_folder(folder).collect());
+            }
+            if !view.user.is_empty() {
+                ui.separator();
+                ui.label(RichText::new("Yours").weak());
+                egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| for list in view.user.chunk_by(|a, b| a.0 == b.0) {
+                    let title = if list[0].0.is_empty() { "In no folder" } else { &list[0].0 };
+                    offer(ui, title, list.iter().map(|l| l.1.clone()).collect());
+                });
+            }
             if let Some(new) = chosen {
                 open(d, new, p, setter);
                 ui.close_menu();
             }
         });
         if ui.button("Save as...").clicked() {
-            view.save_as = Some(d.name.clone());
+            let folder = view.user.iter().find(|u| u.1.name == d.name).map_or("", |u| &u.0);
+            view.save_as = Some(if folder.is_empty() { d.name.clone() } else { format!("{folder}/{}", d.name) });
         }
         if ui.add_enabled(!view.undo.is_empty(), egui::Button::new("Undo")).clicked() {
             let old = view.undo.pop().unwrap();
@@ -206,16 +210,17 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
     if let Some(name) = &mut view.save_as {
         let (mut done, mut save) = (false, false);
         ui.horizontal(|ui| {
-            ui.text_edit_singleline(name);
+            ui.text_edit_singleline(name).on_hover_text("Write Folder/Name to put it in a folder");
             let exists = doc::file_for(name).is_some_and(|f| f.exists());
             save = ui.button(if exists { "Replace" } else { "Save" }).clicked();
             done = ui.button("Cancel").clicked();
         });
         if save {
-            d.name = name.trim().to_string();
+            let (folder, new) = doc::split_name(name);
+            d.name = new.to_string();
             let mut file = d.clone();
             file.bake(&p.positions());
-            match doc::save(&file) {
+            match doc::save(folder, &file) {
                 Ok(()) => done = true,
                 Err(e) => *shared.error.lock().unwrap_or_else(|e| e.into_inner()) = format!("not saved: {e}"),
             }
@@ -323,17 +328,41 @@ fn voices_menu(ui: &mut Ui, play: &mut doc::Play) {
     .on_hover_text("One voice or several. Each voice costs CPU; Draft helps most.");
 }
 
+/// `at`: where the background was clicked. Folders then open in place, because next to a menu at the window's edge there is no room.
 fn add_menu(ui: &mut Ui, d: &mut Doc, at: Option<[f32; 2]>) {
     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
     let kinds: Vec<&str> = d.addable().collect();
-    ui.horizontal_top(|ui| for column in kinds.chunks(12) {
-        ui.vertical(|ui| for kind in column {
-            let what = blocks::spec(kind).map(|s| s.what).unwrap_or_default();
-            if ui.button(*kind).on_hover_text(what).clicked() {
-                d.add_block(kind, at);
-                ui.close_menu();
-            }
-        });
+    let mut list = |ui: &mut Ui, here: &[&str]| for kind in here {
+        let what = blocks::spec(kind).map(|s| s.what).unwrap_or_default();
+        if ui.button(*kind).on_hover_text(what).clicked() {
+            d.add_block(kind, at);
+            ui.close_menu();
+        }
+    };
+    let id = egui::Id::new("open block folder");
+    let mut open = ui.data(|m| m.get_temp::<usize>(id));
+    for (n, (folder, all)) in doc::BLOCK_FOLDERS.iter().enumerate() {
+        let here: Vec<&str> = all.iter().filter(|k| kinds.contains(k)).copied().collect();
+        if here.is_empty() {
+            continue;
+        }
+        if at.is_none() {
+            ui.menu_button(*folder, |ui| {
+                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                list(ui, &here);
+            });
+            continue;
+        }
+        if ui.selectable_label(open == Some(n), *folder).clicked() {
+            open = if open == Some(n) { None } else { Some(n) };
+        }
+        if open == Some(n) {
+            ui.indent(n, |ui| list(ui, &here));
+        }
+    }
+    ui.data_mut(|m| match open {
+        Some(n) => m.insert_temp(id, n),
+        None => m.remove::<usize>(id),
     });
 }
 

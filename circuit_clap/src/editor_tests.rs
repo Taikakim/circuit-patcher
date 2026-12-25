@@ -188,6 +188,7 @@ fn clicking_edits_the_patch_and_reaches_the_audio_side() {
     assert!(!w.player.begin_block(&m));
     w.click("+ block", 0);
     w.shot("3_menu");
+    w.click("Oscillators", 0);
     w.click("vco", 2); // after the existing block's name and type
     assert_eq!(w.doc().patch.blocks.last().unwrap().id, "vco1");
     assert!(w.player.begin_block(&m), "the new patch did not arrive");
@@ -247,31 +248,59 @@ fn a_macro_can_be_moved_off_and_onto_a_knob() {
 fn factory_patches_open_from_the_menu() {
     let mut w = Window::list();
     w.click("Polivoks feedback  v", 0);
+    w.click("Patches", 0);
     w.click("Cross modulation", 0);
     assert_eq!(w.doc(), doc::factory().remove(2));
     assert!(w.player.begin_block(&[0.5; MACROS]));
     w.shot("4_cross");
 }
 
-/// The list of presets keeps growing.
+/// The lists keep growing: every folder has to open and show all it holds, and nothing may lie outside the folders.
 #[test]
-fn every_preset_and_every_block_fits_into_its_menu() {
-    let mut w = Window::new();
+fn every_preset_and_every_block_is_in_a_folder_that_fits() {
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SIZE.0 as f32, SIZE.1 as f32));
+    let seen = |w: &Window, text: &str| w.find(text).iter().any(|p| screen.contains(*p));
+    assert_eq!(doc::FOLDERS.iter().map(|f| doc::factory_folder(f).count()).sum::<usize>(), doc::factory().len(), "a preset is in no folder");
+    let mut boxed: Vec<_> = doc::BLOCK_FOLDERS.iter().flat_map(|f| f.1).copied().collect();
+    let mut all: Vec<_> = blocks::kinds().filter(|k| *k != "out").collect();
+    boxed.sort();
+    all.sort();
+    assert_eq!(boxed, all, "every kind of block belongs in one folder");
+
     let own = doc::factory().remove(1);
-    w.view.user = (0..30).map(|n| Doc { name: format!("Mine {n}"), ..own.clone() }).collect();
+    let mine = |folder: &str, name: String| (folder.to_string(), Doc { name, ..own.clone() });
+    let user: Vec<_> = (0..30).map(|n| mine("", format!("Mine {n}"))).chain([mine("Filters", "My squelch".into())]).collect();
+    for (n, folder) in doc::FOLDERS.iter().enumerate() {
+        let mut w = Window::new();
+        w.view.user = user.clone();
+        let name = w.doc().name;
+        w.click(&format!("{name}  v"), 0);
+        w.click(folder, 0);
+        w.shot(&format!("40_presets{n}"));
+        for d in doc::factory_folder(folder) {
+            assert!(seen(&w, &d.name), "{} is not on screen", d.name);
+        }
+    }
+    let mut w = Window::new();
+    w.view.user = user;
     let name = w.doc().name;
     w.click(&format!("{name}  v"), 0);
-    w.shot("40_presets");
-    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SIZE.0 as f32, SIZE.1 as f32));
-    for d in doc::factory() {
-        assert!(w.find(&d.name).iter().any(|p| screen.contains(*p)), "{} is not on screen", d.name);
-    }
-    assert!(!w.find("Mine 0").is_empty());
-    let mut w = Window::new();
-    w.click("+ block", 0);
-    w.shot("41_blocks");
-    for kind in w.doc().addable() {
-        assert!(w.find(kind).iter().any(|p| screen.contains(*p)), "{kind} is not on screen");
+    w.click("In no folder", 0);
+    w.shot("40_presets_own");
+    assert!(seen(&w, "Mine 0"));
+    w.click("Filters", 1); // the user's own, below the factory's
+    w.click("My squelch", 0);
+    assert_eq!(w.doc().name, "My squelch");
+
+    for (n, (folder, _)) in doc::BLOCK_FOLDERS.iter().enumerate() {
+        let mut w = Window::new();
+        let can: Vec<_> = w.doc().addable().filter(|k| doc::BLOCK_FOLDERS[n].1.contains(k)).collect();
+        w.click("+ block", 0);
+        w.click(folder, 0);
+        w.shot(&format!("41_blocks{n}"));
+        for kind in can {
+            assert!(seen(&w, kind), "{kind} is not on screen");
+        }
     }
 }
 
@@ -369,7 +398,17 @@ fn knobs_turn_and_go_on_macros_and_undo_brings_a_block_back() {
 #[test]
 fn blocks_are_added_where_you_click() {
     let mut w = Window::new();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SIZE.0 as f32, SIZE.1 as f32));
+    for (n, (folder, kinds)) in doc::BLOCK_FOLDERS.iter().enumerate().skip(1) { // also in the corner, where there is no room beside the menu
+        w.press(EMPTY, EMPTY, egui::PointerButton::Secondary);
+        w.click(folder, 0);
+        w.shot(&format!("42_corner{n}"));
+        assert!(kinds.iter().all(|k| w.find(k).iter().any(|p| screen.contains(*p))), "{folder} does not fit");
+        w.press(egui::pos2(560.0, 560.0), egui::pos2(560.0, 560.0), egui::PointerButton::Primary); // closes it
+    }
+    let mut w = Window::new();
     w.press(EMPTY - egui::vec2(200.0, 120.0), EMPTY - egui::vec2(200.0, 120.0), egui::PointerButton::Secondary);
+    w.click("Envelopes and level", 0);
     w.click("env", 1); // after the existing block's title
     let at = w.doc().layout["env1"];
     assert!((at[0] - 750.0).abs() < 30.0 && at[1] > 350.0, "{at:?}");

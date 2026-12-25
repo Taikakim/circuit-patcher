@@ -32,6 +32,8 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
     up to the set amounts; another `seed` = other parts. Mono plays the printed values. When no voice is free, the oldest key loses its own.
   - Sequencer in poly: every key held plays its own pattern (or transposition). Set to carry on, all voices share one position: a key
     pressed later joins with the next step. The window shows the voice that started last.
+- Folders: presets and blocks lie in folders in their menus (`FOLDERS`, `BLOCK_FOLDERS` in `src/doc.rs`; a test checks that nothing is
+  left out). Your own patches: "Save as..." with `Folder/Name` puts one in a folder, a real folder inside `~/.local/share/circuit-patcher/patches`.
 - Module presets ("v" on a block): one block's knobs, parts and patterns. Factory `modules/*.json`, yours
   `~/.local/share/circuit-patcher/modules/<kind>/*.json`. A patch file is the master preset: `"load": "<module name>"` on a block fetches
   one (the block's own knobs win). Saved patches and projects hold full copies, so changing a module never changes an old song.

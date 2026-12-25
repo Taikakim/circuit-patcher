@@ -20,8 +20,15 @@ fn a_saved_module_can_be_loaded_by_a_master_preset() {
     let master = r#"{"name":"m","patch":{"blocks":[{"id":"k","type":"control","load":"My: bass / 1"},{"id":"o","type":"out"}],"cables":[]}}"#;
     let got = Doc::parse(master).unwrap();
     assert_eq!((&got.patch.blocks[0].knobs, &got.patch.blocks[0].setup), (&m.knobs, &m.setup));
-    save(&got).unwrap();
+    save("", &got).unwrap();
     std::fs::remove_file(file).unwrap();
-    assert_eq!(user_patches().0, [got], "a saved patch does not need the module any more");
+    assert_eq!(user_patches().0, [(String::new(), got.clone())], "a saved patch does not need the module any more");
+    let (folder, name) = split_name("Acid / 303: wet");
+    let mut filed = got.clone();
+    filed.name = name.into();
+    save(folder, &filed).unwrap();
+    assert!(file_for("Acid/303: wet").unwrap().starts_with(user_dir().unwrap().join("Acid")));
+    assert_eq!(user_patches().0, [(String::new(), got), ("Acid".into(), filed)]);
+    assert!(file_for("../../away").unwrap().starts_with(user_dir().unwrap()), "a name must not lead out of the folder");
     std::fs::remove_dir_all(dir).unwrap();
 }

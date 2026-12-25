@@ -72,8 +72,18 @@ pub enum Target {
     Cable { from: String, to: String },
 }
 
-/// The groups of the preset menu, by column.
-pub const GROUPS: [&[&str]; 3] = [&["Patches", "TB-303", "Distortion"], &["Oscillators", "Folders, ring, drum, envelope"], &["Filters"]];
+/// The folders of the preset menu.
+pub const FOLDERS: [&str; 7] = ["Patches", "TB-303", "Oscillators", "Filters", "Wavefolders and ring modulators", "Distortion", "Drums and envelopes"];
+/// The folders of the block menu. Every kind but "out" is in one of them.
+pub const BLOCK_FOLDERS: [(&str, &[&str]); 7] = [
+    ("Keys and input", &["host", "control", "input"]),
+    ("Whole voices", &["tb303", "basspp"]),
+    ("Oscillators", &["vco", "digisound80", "prism", "trisine"]),
+    ("Filters", &["polivoks", "polivoks_parts", "shared_vcf", "flt303", "arp4072", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "ms20", "proone", "digisound_vcf"]),
+    ("Wavefolders and ring modulators", &["wavefolder", "folder259", "ringmod", "metalizer"]),
+    ("Distortion", &["fuzz4", "opdist", "filtdist", "monotropa"]),
+    ("Envelopes and level", &["env", "precision_adsr", "vca"]),
+];
 const FACTORY: [(&str, &str); 34] = [
     ("Patches", include_str!("../patches/polivoks_feedback.json")),
     ("Patches", include_str!("../patches/polivoks_acid.json")),
@@ -90,16 +100,16 @@ const FACTORY: [(&str, &str); 34] = [
     ("Filters", include_str!("../patches/yamaha_cs.json")),
     ("Filters", include_str!("../patches/vactrol_vcf.json")),
     ("Filters", include_str!("../patches/steiner.json")),
-    ("Folders, ring, drum, envelope", include_str!("../patches/folder259.json")),
-    ("Folders, ring, drum, envelope", include_str!("../patches/wavefolder.json")),
-    ("Folders, ring, drum, envelope", include_str!("../patches/ringmod.json")),
-    ("Folders, ring, drum, envelope", include_str!("../patches/monotropa.json")),
+    ("Wavefolders and ring modulators", include_str!("../patches/folder259.json")),
+    ("Wavefolders and ring modulators", include_str!("../patches/wavefolder.json")),
+    ("Wavefolders and ring modulators", include_str!("../patches/ringmod.json")),
+    ("Distortion", include_str!("../patches/monotropa.json")),
     ("Filters", include_str!("../patches/ms20.json")),
-    ("Folders, ring, drum, envelope", include_str!("../patches/basspp.json")),
+    ("Drums and envelopes", include_str!("../patches/basspp.json")),
     ("Filters", include_str!("../patches/proone.json")),
     ("Filters", include_str!("../patches/digisound_vcf.json")),
-    ("Folders, ring, drum, envelope", include_str!("../patches/metalizer.json")),
-    ("Folders, ring, drum, envelope", include_str!("../patches/precision_adsr.json")),
+    ("Wavefolders and ring modulators", include_str!("../patches/metalizer.json")),
+    ("Drums and envelopes", include_str!("../patches/precision_adsr.json")),
     ("TB-303", include_str!("../patches/tb303_filter.json")),
     ("TB-303", include_str!("../patches/tb303_board.json")),
     ("TB-303", include_str!("../patches/tb303_sequencer.json")),
@@ -179,7 +189,7 @@ pub fn first_effect() -> Doc {
     factory().into_iter().find(Doc::is_effect).expect("factory effect")
 }
 
-pub fn factory_group(name: &str) -> impl Iterator<Item = Doc> + '_ {
+pub fn factory_folder(name: &str) -> impl Iterator<Item = Doc> + '_ {
     FACTORY.iter().filter(move |s| s.0 == name).map(|s| Doc::parse(s.1).expect("factory patch"))
 }
 
@@ -450,8 +460,17 @@ fn safe(name: &str) -> Option<String> {
     (!safe.is_empty()).then_some(safe)
 }
 
-pub fn file_for(name: &str) -> Option<PathBuf> {
-    Some(user_dir()?.join(safe(name)? + ".json"))
+/// "Folder/Name" as typed when saving: the folder is empty if none was given.
+pub fn split_name(typed: &str) -> (&str, &str) {
+    let (folder, name) = typed.split_once('/').unwrap_or(("", typed));
+    (folder.trim(), name.trim())
+}
+
+/// The file of a patch saved as "Name" or "Folder/Name".
+pub fn file_for(typed: &str) -> Option<PathBuf> {
+    let (folder, name) = split_name(typed);
+    let dir = if folder.is_empty() { user_dir()? } else { user_dir()?.join(safe(folder)?) };
+    Some(dir.join(safe(name)? + ".json"))
 }
 
 /// Module presets lie in one folder per kind of block.
@@ -485,19 +504,25 @@ fn write(file: Option<PathBuf>, what: &impl Serialize) -> io::Result<()> {
     fs::rename(tmp, p)
 }
 
-/// Every readable patch in the user's folder, by name; unreadable files come back as (file name, reason).
-pub fn user_patches() -> (Vec<Doc>, Vec<(String, String)>) {
+/// Every readable patch of the user as (folder, patch), sorted; the folder is empty for patches that lie in none. Unreadable
+/// files come back as (file name, reason).
+pub fn user_patches() -> (Vec<(String, Doc)>, Vec<(String, String)>) {
     let (mut good, mut bad) = (Vec::new(), Vec::new());
-    for p in json_files(user_dir()) {
-        match fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|s| Doc::parse(&s)) {
-            Ok(d) => good.push(d),
-            Err(e) => bad.push((p.file_name().unwrap_or_default().to_string_lossy().into(), e)),
+    let name = |p: &PathBuf| p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let inside = user_dir().and_then(|d| fs::read_dir(d).ok()).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_dir());
+    for (folder, dir) in inside.map(|p| (name(&p), Some(p))).chain([(String::new(), user_dir())]) {
+        for p in json_files(dir) {
+            match fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|s| Doc::parse(&s)) {
+                Ok(d) => good.push((folder.clone(), d)),
+                Err(e) => bad.push((name(&p), e)),
+            }
         }
     }
-    good.sort_by(|a, b| a.name.cmp(&b.name));
+    good.sort_by(|a, b| (&a.0, &a.1.name).cmp(&(&b.0, &b.1.name)));
     (good, bad)
 }
 
-pub fn save(doc: &Doc) -> io::Result<()> {
-    write(file_for(&doc.name), doc)
+/// `folder` may be empty.
+pub fn save(folder: &str, doc: &Doc) -> io::Result<()> {
+    write(file_for(&format!("{folder}/{}", doc.name)), doc)
 }
