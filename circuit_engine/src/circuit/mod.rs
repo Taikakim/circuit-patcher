@@ -129,7 +129,7 @@ pub mod models {
             "npn" => &["2N3904", "2N5088", "BC547C", "CA3046", "LM13700", "MC1496", "2SC1623"],
             "pnp" => &["2N3906", "BC557C"],
             "diode" => &["1N4148", "1N270", "BAT85", "red LED", "yellow LED", "green LED", "VTL5C3 LED"],
-            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "4558 +-15 V", "1458 +-15 V", "UA741 9 V", "LM308 9 V", "AN6550 5 V", "CA3160 +-6 V"],
+            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "4558 +-15 V", "4558 0/-15 V", "570 0/-15 V", "1458 +-15 V", "UA741 9 V", "LM308 9 V", "AN6550 5 V", "CA3160 +-6 V"],
             "norton" => &["LM3900"],
             "ota" => &["LM13700"],
             "vco" => &["AS3340"],
@@ -182,6 +182,10 @@ pub mod models {
             "TL074 +-15V" => Opamp { gm: 1e-3, imax: 0.69e-3, cc: 53e-12, a0: 2e5, top: 14.0, low: 13.0, flip: -14.4 },
             // data sheet of the NJM4558: 3 MHz, 1 V/us, +-14 V
             "4558 +-15 V" => Opamp { gm: 1e-3, imax: 53e-6, cc: 53e-12, a0: 1e5, top: 14.0, low: 14.0, flip: NEVER },
+            // the same between ground and -15 V, 1 V short of either end
+            "4558 0/-15 V" => Opamp { top: -1.0, low: 14.0, ..opamp("4558 +-15 V")? },
+            // inside an NE570 compander: like a 741, 1 MHz and 0.5 V/us (Philips' data sheet)
+            "570 0/-15 V" => Opamp { top: -1.0, low: 14.0, ..opamp("UA741")? },
             "NE5532" => Opamp { gm: 1e-3, imax: 0.144e-3, cc: 16e-12, a0: 1e5, top: 10.5, low: 10.5, flip: NEVER },
             // CMOS output that reaches its supplies: data sheet (Intersil/Harris), 4 MHz, 10 V/us, gain 320000.
             // On +-6 V; 25 mV less here, because the limit of this model gives a little
@@ -275,6 +279,7 @@ pub struct Circuit {
     ok: bool,
     turn: Turn,
     tips: Option<usize>, // the unknown its file says tips over
+    patience: f64,  // seconds it may take to settle, 1.5 unless its file says otherwise: big coupling capacitors take longer
     alone: bool,    // its file says that it oscillates by itself
     restless: bool, // so, or it found no rest while it was built
     by_dense: bool, // the last pass went through `dense`, which leaves no pivots
@@ -729,7 +734,7 @@ impl Circuit {
         let (xs, ks): (Vec<f64>, Vec<f64>) = (vec![0.0; spec.inputs.len()], spec.knobs.iter().map(|k| k.default).collect());
         let mut c = Circuit {
             names, refs, devs, chips, n_cap, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
-            turn: Turn { tip, ..Turn::default() }, alone: spec.runs_alone, tips, restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
+            turn: Turn { tip, ..Turn::default() }, alone: spec.runs_alone, patience: spec.settles.unwrap_or(1.5), tips, restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
             lim: vec![0.0; n_lim], args: vec![0.0; n_lim], exps: vec![0.0; n_lim], reach, range, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, tol: TOL, ok: true, failed: 0, passes: 0,
         };
         c.slots();
@@ -789,7 +794,8 @@ impl Circuit {
 
     /// The resting point: turn the supply and all fixed voltages up from zero, then let time run with ever longer steps, knobs
     /// at their defaults. A step that fails is retried smaller. A circuit that oscillates by itself never rests: long steps keep
-    /// failing while short ones go on well. After 1.5 seconds or 600 tries of that (300 if its file names the node that tips) it starts from there.
+    /// failing while short ones go on well. After 1.5 seconds or 600 tries of that (300 if its file names the node that tips; more if the file says that it settles slowly) it
+    /// starts from there.
     fn settle(&mut self, inputs: &[f64]) -> Result<(), String> {
         self.settle_until(inputs, None)
     }
@@ -835,7 +841,7 @@ impl Circuit {
             } else {
                 if power == 1.0 {
                     turned_back += 1;
-                    if turned_back > 20 && (ran > 1.5 || tries > if self.tips.is_some() { 300 } else { 600 }) {
+                    if turned_back > 20 && (ran > self.patience || tries as f64 > f64::min(self.patience / 1.5 * if self.tips.is_some() { 300.0 } else { 600.0 }, 1400.0)) {
                         self.restless = true;
                         break;
                     }

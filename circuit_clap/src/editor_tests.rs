@@ -452,7 +452,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "korg35", "lowpass_gate", "resonators", "echo3205", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "korg35", "lowpass_gate", "resonators", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -1099,6 +1099,55 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("C9 C10 C11", 0.4, hiss(("C9 C10 C11", 0.4)) / hiss(none), 1.12, 1.3),
         ("R19", 0.7, repeats(("R19", 0.7), 1.0), 0.0, 0.1),
     ]);
+    // the big echo, all runs side by side: they are long
+    let echo = |p: (&str, f64), k: &[(&str, f64)], hz: f64, long: f64, node: &str| {
+        let k: Vec<_> = [("jitter", 0.0), ("sway", 0.0), ("feedback", 0.0)].iter().chain(k).copied().collect();
+        run("echo3005", p, &k, &|id: &str, t| if id == "in" && t < long { 0.1 * (TAU * hz * t).sin() } else { 0.0 }, node, 1.0).split_off((0.5 * SR) as usize)
+    };
+    let clock = 1e3 * run("echo3005", none, &[("time", 1.0), ("sway", 0.0)], &|_, _| 0.0, "khz", 0.6).last().unwrap();
+    let ring = |p: (&str, f64)| { // one short burst, and how loud it still is after ten repeats
+        let y = run("echo3005", p, &[("jitter", 0.0), ("sway", 0.0), ("feedback", 1.0), ("time", 0.2)], &|id: &str, t| if id == "in" && t < 0.05 { 0.15 * (TAU * 400.0 * t).sin() } else { 0.0 }, "eff", 1.4);
+        let loud = |i: f64| part(&y[(i * 0.115 * SR) as usize..((i + 1.0) * 0.115 * SR) as usize], 400.0);
+        loud(11.0) / loud(1.0)
+    };
+    let quick = |p: (&str, f64)| { // how long the compressor takes to notice that it got louder
+        let y = run("echo3005", p, &[("jitter", 0.0), ("sway", 0.0), ("feedback", 0.0)], &|id: &str, t| if id == "in" { (if t < 0.1 { 0.02 } else { 0.3 }) * (TAU * 1000.0 * t).sin() } else { 0.0 }, "k1", 0.6);
+        let mean = |i: usize| y[i..i + 192].iter().sum::<f64>() / 192.0;
+        let (low, high) = (mean(18000), mean(y.len() - 192));
+        (19200..y.len() - 192).find(|i| mean(*i) > low + 0.9 * (high - low)).unwrap() as f64 - 19200.0
+    };
+    let sway = |p: (&str, f64)| { // the clock with vibrato: how fast and how far
+        let y = run("echo3005", p, &[("sway", 1.0), ("vibrato", 1.0)], &|_, _| 0.0, "khz", 2.2).split_off((0.8 * SR) as usize);
+        let (a, b) = y.iter().fold((f64::MAX, f64::MIN), |s, v| (s.0.min(*v), s.1.max(*v)));
+        let ups: Vec<usize> = (1..y.len()).filter(|i| y[i - 1] < (a + b) / 2.0 && y[*i] >= (a + b) / 2.0).collect();
+        ((ups.len() - 1) as f64 * SR / (ups[ups.len() - 1] - ups[0]) as f64, (b - a) / (a + b))
+    };
+    let filth = |p: (&str, f64)| { let y = echo(p, &[("time", 0.5)], 60.0, 9.0, "eff"); (2..8).map(|k| part(&y, 60.0 * k as f64).powi(2)).sum::<f64>().sqrt() / part(&y, 60.0) };
+    let at = |p: (&str, f64), k: &[(&str, f64)], hz: f64, heard: f64| part(&echo(p, k, hz, 9.0, "eff"), heard);
+    let slow = [("time", 1.0)];
+    let both = |what: &(dyn Fn((&str, f64)) -> f64 + Sync), p: (&str, f64)| what(p) / what(none);
+    let last: [Box<dyn Fn() -> f64 + Sync + '_>; 12] = [
+        Box::new(|| both(&|p| at(p, &[("level", 0.0)], 400.0, 400.0), ("R3", 2.0))), Box::new(|| ring(("R5", 3.0))), Box::new(|| both(&|p| at(p, &[], 2500.0, 2500.0), ("C19 C20", 0.1))),
+        Box::new(|| both(&quick, ("C6", 5.0))), Box::new(|| both(&|p| at(p, &slow, 7000.0, clock - 7000.0), ("C10 C11 C13", 0.4))), Box::new(|| both(&|p| at(p, &[], 400.0, 400.0), ("R25", 0.5))),
+        Box::new(|| both(&|p| at(p, &slow, 3000.0, clock - 3000.0), ("C31 C32 C27 C28", 0.5))), Box::new(|| both(&filth, ("C23", 0.1))), Box::new(|| both(&|p| at(p, &[], 400.0, 400.0), ("R34", 2.0))),
+        Box::new(|| both(&|p| sway(p).0, ("C39 C40", 2.0))), Box::new(|| both(&|p| sway(p).1, ("C41", 10.0))), Box::new(|| ring(none)),
+    ];
+    let got: Vec<f64> = std::thread::scope(|s| { let h: Vec<_> = last.iter().map(|f| s.spawn(f)).collect(); h.into_iter().map(|h| h.join().unwrap()).collect() });
+    println!("big echo: slowest clock {clock} Hz, hints {got:.3?}");
+    assert!((9.9e3..10.1e3).contains(&clock) && (1.5..20.0).contains(&got[11]));
+    test("echo3005", &[
+        ("R3", 2.0, got[0], 1.95, 2.05),
+        ("R5", 3.0, got[1], 0.0, 0.05),
+        ("C19 C20", 0.1, got[2], 1.25, 1.45),
+        ("C6", 5.0, got[3], 4.4, 5.6),
+        ("C10 C11 C13", 0.4, got[4], 20.0, 60.0),
+        ("R25", 0.5, got[5], 3.5, 4.1),
+        ("C31 C32 C27 C28", 0.5, got[6], 7.0, 18.0),
+        ("C23", 0.1, got[7], 10.0, 30.0),
+        ("R34", 2.0, got[8], 1.2, 1.35),
+        ("C39 C40", 2.0, got[9], 0.48, 0.52),
+        ("C41", 10.0, got[10], 0.15, 0.3),
+    ]);
     test("resonators", &[
         ("R4", 0.5, bell(("R4", 0.5)).1 / first.1, 1.8, 2.1),
         ("C15 C18", 2.0, bell(("C15 C18", 2.0)).0 / first.0, 0.48, 0.52),
@@ -1346,7 +1395,9 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Low-pass gate", "46_gate", [("Inside the vactrols", "V2_hold"), ("LED driver", "V1_rs"), ("Gate", "C10")]),
         ("Three resonators", "47_res", [("Filters", "IC1A"), ("Light 1", "V1_mem"), ("LFO and reference", "C22")]),
         ("Three resonators", "48_res", [("Light 3", "Q6"), ("LFO and reference", "SW1b"), ("Light 2", "R22")]),
-        ("Effect: echo with", "49_echo", [("4096 buckets", "R19"), ("Into the chip", "VR1"), ("4096 buckets", "C13")]),
+        ("Effect: echo with two", "50_echo2", [("Input and mix", "R5"), ("Compressor", "U6A_dG"), ("Two chips", "R25")]),
+        ("Effect: echo with two", "51_echo2", [("After the chips", "R34"), ("Sway and supply", "C41"), ("Two chips", "VR8")]),
+        ("Effect: echo with one", "49_echo", [("4096 buckets", "R19"), ("Into the chip", "VR1"), ("4096 buckets", "C13")]),
         ("Effect: op-amp distortion w", "24_filtdist", [("Amplifier", "U1_d1"), ("Clipping and filter", "J1"), ("Amplifier", "C8")]),
         ("Bass++", "21_basspp", [("Impact and mixer", "R14"), ("Shell", "D5"), ("Trigger", "D6")]),
     ] {
