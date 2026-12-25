@@ -23,6 +23,8 @@ Thomas Henry (https://www.eddybergman.com/2019/11/synthersizer-build-part-3-tria
 The Prism triangle core oscillator is a design by Aidan Taylor (Electric Noodle Box, 2020; https://electricnoodlebox.com/diy-pages/prism-triangle-core-voltage-controlled-oscillator/), open hardware
 under the CERN-OHL-W licence (https://github.com/AidanTek/ElectricNoodleBox, https://ohwr.org/cern_ohl_w_v2.txt). Our parts list `circuit_engine/circuits/prism.json` follows his schematic and stays under
 that licence; changed: the comparator is drawn as what it does, and the two trimmers are knobs.
+The ring modulator follows the YuSynth dual balanced modulator (http://yusynth.net/Modular/EN/RINGMOD/index.html, https://www.eddybergman.com/2020/03/synthesizer-build-part-22-ring.html);
+the inside of its chip is from the MC1496 data sheet (https://www.onsemi.com/pdf/datasheet/mc1496-d.pdf).
 The West Coast folder follows the timbre circuit of the Buchla 259 as simplified, with values, in F. Esqueda, H. Pöntynen, V. Välimäki and J. D. Parker, "Virtual Analog Buchla 259 Wavefolder",
 DAFx-17, 2017 (CC BY; http://www.dafx17.eca.ed.ac.uk/papers/DAFx17_paper_82.pdf); the input stage with its two knobs is ours.
 The VCO-555 is a design by Thomas Henry, (c) 2011, and carries his copyright; built by Eddy Bergman (part 37). It is not published without his or the owner's decision.

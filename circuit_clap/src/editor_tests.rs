@@ -379,7 +379,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "folder259", "vco555", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "folder259", "vco555", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -748,6 +748,7 @@ fn what_the_newer_filters_hints_promise_is_true() {
             o[0]
         }).collect::<Vec<f64>>()
     };
+    let size_of = |y: &[f64]| { let y = &y[y.len() - 9600..]; let m = y.iter().sum::<f64>() / 9600.0; (y.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / 9600.0).sqrt() };
     let push = |id: &str, t: f64| if id == "in" && t < 1e-3 { 1.0 } else { 0.0 };
     let tone = |y: &[f64]| {
         let y = &y[y.len() * 2 / 3..];
@@ -840,6 +841,23 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("C1", 0.1, bright(("C1", 0.1)) / bright(none), 3.4, 3.9),
         ("RS", 0.5, pushed(("RS", 0.5)) / pushed(none), 1.98, 2.02),
         ("RF0", 0.5, size("folder259", ("RF0", 0.5), &[], 1.0, "x") / size("folder259", none, &[], 1.0, "x"), 0.49, 0.51),
+    ]);
+    // the ring modulator: loudness of A times B, and what is heard of one input alone
+    let ring = |p: (&str, f64), a: f64, b: f64| {
+        let y = run("ringmod", p, &[], &|id: &str, t| if id == "in_a" { a * (2.0 * std::f64::consts::PI * 500.0 * t).sin() } else { b * (2.0 * std::f64::consts::PI * 700.0 * t).sin() }, "u1", 1.5);
+        let y = &y[y.len() - 9600..];
+        let m = y.iter().sum::<f64>() / 9600.0;
+        (y.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / 9600.0).sqrt()
+    };
+    let both = ring(none, 1.0, 1.0);
+    let end = |p: (&str, f64)| size_of(&run("ringmod", p, &[], &|id: &str, t| (if id == "in_a" { 1.0 } else { 0.7 }) * (2.0 * std::f64::consts::PI * 500.0 * t).sin(), "v", 1.5));
+    println!("alone, of both: A {:.4}, B {:.4}", ring(none, 1.0, 0.0) / both, ring(none, 0.0, 1.0) / both);
+    assert!(ring(none, 1.0, 0.0) < 0.01 * both && ring(none, 0.0, 1.0) < 0.01 * both);
+    test("ringmod", &[
+        ("R16", 2.0, ring(("R16", 2.0), 1.0, 1.0) / both, 0.85, 1.05),
+        ("R4", 1.1, ring(("R4", 1.1), 0.0, 1.0) / both, 1.0, 99.0),
+        ("R12", 1.05, ring(("R12", 1.05), 1.0, 0.0) / both, 1.0, 99.0),
+        ("R23", 0.5, end(("R23", 0.5)) / end(none), 0.49, 0.51),
     ]);
     // Hz, highest and lowest of a node of the VCO-555, one volt up from its rest
     let osc = |p: (&str, f64), knobs: &[(&str, f64)], volts: f64, sync: f64, node: &str| {
@@ -1173,6 +1191,7 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Digisound 80 filter", "27_digisound", [("Resonance", "R32"), ("Input and output", "RV8"), ("Cutoff control", "R15")]),
         ("Metalizer", "28_metalizer", [("Folds 1 and 2", "Q8"), ("Folds 3 and 4", "RL"), ("How loud it goes in", "R43")]),
         ("West", "42_west", [("Five folds", "R3_3"), ("Into the folder", "SYM"), ("Five folds", "C1")]),
+        ("Ring", "43_ring", [("Inside the chip", "Q9"), ("Inputs and balance", "R12"), ("Output", "U2b")]),
         ("VCO-555", "31_vco555", [("Pitch", "Q3"), ("Triangle", "C4"), ("Ramp", "IC4a")]),
         ("VCO-555", "32_vco555", [("Sine and pulse", "R26b"), ("Pitch", "R52"), ("Triangle", "Q1")]),
         ("Prism", "38_prism", [("Pitch", "R17"), ("Volts into current", "Q2"), ("Triangle", "C1")]),

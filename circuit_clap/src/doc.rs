@@ -73,8 +73,8 @@ pub enum Target {
 }
 
 /// The groups of the preset menu, by column.
-pub const GROUPS: [&[&str]; 3] = [&["Patches", "TB-303", "Distortion"], &["Oscillators", "Folders, drum, envelope"], &["Filters"]];
-const FACTORY: [(&str, &str); 34] = [
+pub const GROUPS: [&[&str]; 3] = [&["Patches", "TB-303", "Distortion"], &["Oscillators", "Folders, ring, drum, envelope"], &["Filters"]];
+const FACTORY: [(&str, &str); 35] = [
     ("Patches", include_str!("../patches/polivoks_feedback.json")),
     ("Patches", include_str!("../patches/polivoks_acid.json")),
     ("Patches", include_str!("../patches/cross_modulation.json")),
@@ -91,15 +91,16 @@ const FACTORY: [(&str, &str); 34] = [
     ("Filters", include_str!("../patches/yamaha_cs.json")),
     ("Filters", include_str!("../patches/vactrol_vcf.json")),
     ("Filters", include_str!("../patches/steiner.json")),
-    ("Folders, drum, envelope", include_str!("../patches/folder259.json")),
-    ("Folders, drum, envelope", include_str!("../patches/wavefolder.json")),
-    ("Folders, drum, envelope", include_str!("../patches/monotropa.json")),
+    ("Folders, ring, drum, envelope", include_str!("../patches/folder259.json")),
+    ("Folders, ring, drum, envelope", include_str!("../patches/wavefolder.json")),
+    ("Folders, ring, drum, envelope", include_str!("../patches/ringmod.json")),
+    ("Folders, ring, drum, envelope", include_str!("../patches/monotropa.json")),
     ("Filters", include_str!("../patches/ms20.json")),
-    ("Folders, drum, envelope", include_str!("../patches/basspp.json")),
+    ("Folders, ring, drum, envelope", include_str!("../patches/basspp.json")),
     ("Filters", include_str!("../patches/proone.json")),
     ("Filters", include_str!("../patches/digisound_vcf.json")),
-    ("Folders, drum, envelope", include_str!("../patches/metalizer.json")),
-    ("Folders, drum, envelope", include_str!("../patches/precision_adsr.json")),
+    ("Folders, ring, drum, envelope", include_str!("../patches/metalizer.json")),
+    ("Folders, ring, drum, envelope", include_str!("../patches/precision_adsr.json")),
     ("TB-303", include_str!("../patches/tb303_filter.json")),
     ("TB-303", include_str!("../patches/tb303_board.json")),
     ("TB-303", include_str!("../patches/tb303_sequencer.json")),
