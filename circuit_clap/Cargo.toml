@@ -1,5 +1,6 @@
 [workspace]
 members = ["xtask"]
+exclude = ["vendor"]
 resolver = "2"
 
 [package]
@@ -23,6 +24,17 @@ directories = "5.0"
 [dev-dependencies]
 # The same source as nih_plug's, so the tests share the allocation guard it installs in debug builds.
 assert_no_alloc = { git = "https://github.com/robbert-vdh/rust-assert-no-alloc.git", branch = "feature/nested-permit-forbid" }
+# for examples/zoom_window.rs: a real window without a host
+egui-baseview = { git = "https://github.com/BillyDM/egui-baseview.git", rev = "ec70c3fe6b2f070dcacbc22924431edbe24bd1c0" }
+baseview = { git = "https://github.com/RustAudio/baseview.git", rev = "9a0b42c09d712777b2edb4c5e0cb6baf21e988f0" }
+
+# Two small copies so that the whole window can be scaled while it is open. nih_plug_egui: set_requested_size is public, the size is stored
+# before the host asks for it (both from Spectral Forge), and dragging the corner counts in pixels. egui-baseview: mouse, screen and drawing
+# follow egui's zoom factor. Everything else is as upstream; the changed lines are marked "zoom".
+[patch."https://github.com/robbert-vdh/nih-plug.git"]
+nih_plug_egui = { path = "vendor/nih_plug_egui" }
+[patch."https://github.com/BillyDM/egui-baseview.git"]
+egui-baseview = { path = "vendor/egui-baseview" }
 
 [profile.release]
 lto = "thin"

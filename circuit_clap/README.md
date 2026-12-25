@@ -18,8 +18,8 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   Enter or a click elsewhere takes it, Escape does not).
 - `schematic.rs`: "open" on a block shows its schematic with live voltages, currents and a waveform, and lets you change parts
   (stored in the patch as `bom`, undoable). Drawn so far: `flt303` (TB-303 filter), `tb303` (the whole TB-303 sound board, four
-  pages), `digisound80` (Digisound-80 oscillator with its AS3340 chip, three pages; factory patch "Digisound oscillator, part by part"), `moogladder` (Moog ladder), `yamaha_cs` (Yamaha CS filter; the inside of its chip is partly guessed), `vactrol_vcf` (light-controlled filter; three pages each), `steiner` (Steiner-Parker filter, three pages), `ms20` (late MS-20 filter with an LM13700, three pages), `basspp` (Bass++ drum voice, four pages), `fuzz4`, `filtdist` (two pages each) and `opdist` (one page; distortion pedals), `wavefolder` and `monotropa` (feedback equalizer; two pages each), `proone` (Pro-One filter, four pages) and `digisound_vcf` (Digisound 80 filter, five pages; both with a 3320 chip), `metalizer` (folder), `precision_adsr` (envelope; three pages each), `trisine` (triangle to sine, two pages), `vco555` (VCO-555 oscillator, four pages; on the branch `vco555-local` only), `arp4072` (ARP 2600 low-pass filter, three pages) and `polivoks_parts` (three pages, the insides of its two op-amps among them; factory patch "Polivoks filter, part by part"). A drawing is a data file (`drawings/<kind>.json`, a list of pages; the same name on two pages is a connection); a test checks
-  that it connects exactly what the parts list connects. `drawings/tb303.py`, `arp4072.py`, `polivoks_parts.py`, `digisound80.py`, `moogladder.py`, `yamaha_cs.py`, `vactrol_vcf.py`, `steiner.py`, `wavefolder.py`, `monotropa.py`, `ms20.py`, `basspp.py`, `fuzz4.py`, `opdist.py`, `filtdist.py`, `proone.py`, `digisound_vcf.py`, `metalizer.py`, `precision_adsr.py`, `trisine.py` and `vco555.py` write the `.json` files
+  pages), `digisound80` (Digisound-80 oscillator with its AS3340 chip, three pages; factory patch "Digisound oscillator, part by part"), `moogladder` (Moog ladder), `yamaha_cs` (Yamaha CS filter; the inside of its chip is partly guessed), `vactrol_vcf` (light-controlled filter; three pages each), `steiner` (Steiner-Parker filter, three pages), `ms20` (late MS-20 filter with an LM13700, three pages), `basspp` (Bass++ drum voice, four pages), `fuzz4`, `filtdist` (two pages each) and `opdist` (one page; distortion pedals), `wavefolder` and `monotropa` (feedback equalizer; two pages each), `proone` (Pro-One filter, four pages) and `digisound_vcf` (Digisound 80 filter, five pages; both with a 3320 chip), `metalizer` (folder), `precision_adsr` (envelope; three pages each), `trisine` (triangle to sine, two pages), `vco555` (VCO-555 oscillator, four pages, NOT PUBLISHED), `prism` (Prism triangle oscillator, four pages; factory patch "Prism oscillator, part by part"), `arp4072` (ARP 2600 low-pass filter, three pages) and `polivoks_parts` (three pages, the insides of its two op-amps among them; factory patch "Polivoks filter, part by part"). A drawing is a data file (`drawings/<kind>.json`, a list of pages; the same name on two pages is a connection); a test checks
+  that it connects exactly what the parts list connects. `drawings/tb303.py`, `arp4072.py`, `polivoks_parts.py`, `digisound80.py`, `moogladder.py`, `yamaha_cs.py`, `vactrol_vcf.py`, `steiner.py`, `wavefolder.py`, `monotropa.py`, `ms20.py`, `basspp.py`, `fuzz4.py`, `opdist.py`, `filtdist.py`, `proone.py`, `digisound_vcf.py`, `metalizer.py`, `precision_adsr.py`, `prism.py`, `vco555.py` and `trisine.py` write the `.json` files
   (shared code in `page.py`, for the 3320 filters also `chip3320.py`): edit the script, not the file.
 - `sequencer.rs`: "open" on a control board. Block `control` (`../circuit_engine/src/blocks/control.rs`) is universal: it turns keys into
   pitch, gate, accent, velocity and a free `lane` value per step. Keys play live, pick a pattern (first key C1 = MIDI 36), or transpose
@@ -38,7 +38,10 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
 - Portamento is on the `keys` block (its description says how `glide`, `shape` and `always` work).
 - `editor.rs`: the window around it, the list view, undo. Every edit goes through `commit`: build a new engine, refuse it if it cannot play, hand it over
   through a triple buffer. Moving blocks around never touches the audio side.
-- The host sees 16 fixed macros and the volume. A macro turns any knob or cable amount.
+- Automation: right-click a knob, a cable's knob or a block's title: "Automate". The host sees 64 fixed macros (a plugin cannot add parameters while it runs) and the volume; a macro's
+  name stays "Macro 7", but its value text says what it turns and how far ("flt cutoff: 220.0000"), and the host accepts typed values in the knob's own unit. Controller pages of eight.
+- Size: the "100 %" menu, 75 to 250 %, remembered for all projects in `scale.txt` in the data folder. Needs two patched copies in `vendor/` (see `Cargo.toml`), because the window layer ignored egui's zoom.
+  The window tests feed egui directly and never see that layer: after touching it run `cargo run --release --example zoom_window` and click the button.
 - Quality: Normal runs at 176.4 kHz or more inside (4x at 44.1/48 kHz), Draft at half of that, High at double. "Render high" switches to
   High while the host renders to a file and then shows the oversampling really used. The plugin only learns of a render when the host
   restarts it for that; not yet confirmed in Bitwig. Against High, on a held note: Draft 1-3 % off, Normal 0.3-1.2 %, except
@@ -60,6 +63,8 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   | TB-303 filter, part by part | 6 % (12) | 11 % (22) | 21 % (43) | 21 % (28) |
   | Polivoks filter, part by part | 6 % (17) | 11 % (32) | 20 % (58) | 13 % (40) |
   | Digisound oscillator, part by part | 9 % (12) | 17 % (22) | 34 % (43) | 35 % (35) |
+  | VCO-555 oscillator, part by part | 19 % | 32 % | 53 % | 57 % |
+  | Prism oscillator, part by part | 16 % | 29 % | 48 % | 48 % |
   | ARP 2600 filter, part by part | 13 % (19) | 25 % (36) | 48 % (69) | 44 % (59) |
   | Moog ladder filter, part by part | 9 % | 18 % | 33 % | 28 % |
   | Yamaha CS filter, part by part | 6 % | 12 % | 22 % | 21 % |
@@ -72,7 +77,6 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   | Digisound 80 filter, part by part | 8 % | 16 % | 30 % | 21 % |
   | Metalizer, part by part | 12 % | 23 % | 40 % | 56 % |
   | Precision ADSR, part by part (with the Digisound filter) | 11 % | 21 % | 40 % | 28 % |
-  | VCO-555 oscillator, part by part | 19 % | 32 % | 53 % | 57 % |
   | Bass++ drum, part by part | 12 % | 22 % | 37 % | 21 % |
   | TB-303 with sequencer | 15 % (24) | 27 % (46) | 49 % (82) | 30 % (54) |
   | TB-303, the whole sound board | 17 % (27) | 30 % (49) | 52 % (86) | 44 % (69) |

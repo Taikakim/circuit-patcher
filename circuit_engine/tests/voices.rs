@@ -59,47 +59,52 @@ fn the_drum_shell_sounds_the_same_from_every_solver() {
     }
 }
 
-/// Its first turn after switching on may land a tenth of a sample apart, and from then on a pulse's edge falls into one sample or the next. So the
-/// notes are compared, not the samples.
+/// A free oscillator's first turn after switching on may land a tenth of a sample apart, and from then on a square's edge falls into one sample or
+/// the next. So the notes are compared, not the samples. Name, which wave is the triangle, and which one a level is taken of.
+const FREE: &[(&str, usize, usize)] = &[("prism", 0, 2), ("vco555", 1, 2)];
+
 #[test]
-fn the_555_plays_the_same_note_from_every_solver() {
-    let spec = blocks::spec("vco555").unwrap();
-    let knobs: Vec<f64> = spec.knobs.iter().map(|k| k.default).collect();
-    let period = |y: &[f64]| {
-        let up: Vec<f64> = (1..y.len()).filter(|i| y[i - 1] < 0.0 && y[*i] >= 0.0).map(|i| i as f64 - y[i] / (y[i] - y[i - 1])).collect();
-        (up[up.len() - 1] - up[0]) / (up.len() - 1) as f64
-    };
-    let input = |v: usize| [v as f64 * 0.7, 0.0, 0.0, 0.0, 0.0];
-    let alone: Vec<(f64, f64)> = std::thread::scope(|s| (0..8).map(|v| { let (knobs, period) = (&knobs, &period); s.spawn(move || {
-        let mut c = voice("vco555", v);
-        let mut o = [0.0; 4];
-        let y: Vec<[f64; 4]> = (0..40_000).map(|_| { c.eval(&input(v), knobs, &mut o); c.commit(); o }).skip(5000).collect();
-        assert_eq!(c.failures(), 0);
-        (period(&y.iter().map(|y| y[1]).collect::<Vec<_>>()), y.iter().map(|y| y[2] * y[2]).sum::<f64>() / y.len() as f64)
-    }) }).collect::<Vec<_>>().into_iter().map(|h| h.join().unwrap()).collect());
-    std::thread::scope(|s| {
-        for (n, level, frozen) in [(8, Level::Avx512, false), (4, Level::Avx2, false), (1, Level::Plain, false), (1, Level::Avx512, true), (2, Level::Avx512, true), (4, Level::Avx512, true)] {
-            let (knobs, period, alone) = (&knobs, &period, &alone);
-            s.spawn(move || {
-                let mut all = bank((0..n).map(|v| voice("vco555", v)).collect());
-                all.set_level(level);
-                if !frozen {
-                    all.thaw();
-                }
-                assert_eq!(all.is_frozen(), frozen && Level::best() >= Level::Avx2);
-                let x: Vec<f64> = (0..n).flat_map(input).collect();
-                let mut o = vec![0.0; 4 * n];
-                let y: Vec<Vec<f64>> = (0..40_000).map(|_| { all.eval(&x, knobs, &mut o); all.commit(); o.clone() }).skip(5000).collect();
-                assert_eq!(all.failures(), 0);
-                for v in 0..n {
-                    let cents = 1200.0 * (period(&y.iter().map(|y| y[4 * v + 1]).collect::<Vec<_>>()) / alone[v].0).log2();
-                    let loud = y.iter().map(|y| y[4 * v + 2].powi(2)).sum::<f64>() / y.len() as f64 / alone[v].1;
-                    println!("vco555 x{n} {level:?} frozen {frozen} voice {v}: {cents:+.3} cents, sine {loud:.4} times as strong");
-                    assert!(cents.abs() < 0.2 && (loud - 1.0).abs() < 0.01, "voice {v} of {n}: {cents:+.3} cents, {loud}");
-                }
-            });
-        }
-    });
+fn a_free_oscillator_plays_the_same_note_from_every_solver() {
+    for &(kind, tri, sine) in FREE {
+        let spec = blocks::spec(kind).unwrap();
+        let (ni, no) = (spec.inputs.len(), spec.outputs.len());
+        let knobs: Vec<f64> = spec.knobs.iter().map(|k| k.default).collect();
+        let period = |y: &[f64]| {
+            let up: Vec<f64> = (1..y.len()).filter(|i| y[i - 1] < 0.0 && y[*i] >= 0.0).map(|i| i as f64 - y[i] / (y[i] - y[i - 1])).collect();
+            (up[up.len() - 1] - up[0]) / (up.len() - 1) as f64
+        };
+        let input = |v: usize| (0..ni).map(move |i| if i == 0 { v as f64 * 0.7 } else { 0.0 });
+        let alone: Vec<(f64, f64)> = std::thread::scope(|s| (0..8).map(|v| { let (knobs, period) = (&knobs, &period); s.spawn(move || {
+            let mut c = voice(kind, v);
+            let (mut o, x) = (vec![0.0; no], input(v).collect::<Vec<_>>());
+            let y: Vec<Vec<f64>> = (0..40_000).map(|_| { c.eval(&x, knobs, &mut o); c.commit(); o.clone() }).skip(5000).collect();
+            assert_eq!(c.failures(), 0);
+            (period(&y.iter().map(|y| y[tri]).collect::<Vec<_>>()), y.iter().map(|y| y[sine] * y[sine]).sum::<f64>() / y.len() as f64)
+        }) }).collect::<Vec<_>>().into_iter().map(|h| h.join().unwrap()).collect());
+        std::thread::scope(|s| {
+            for (n, level, frozen) in [(8, Level::Avx512, false), (4, Level::Avx2, false), (1, Level::Plain, false), (1, Level::Avx512, true), (2, Level::Avx512, true), (4, Level::Avx512, true)] {
+                let (knobs, period, alone) = (&knobs, &period, &alone);
+                s.spawn(move || {
+                    let mut all = bank((0..n).map(|v| voice(kind, v)).collect());
+                    all.set_level(level);
+                    if !frozen {
+                        all.thaw();
+                    }
+                    assert_eq!(all.is_frozen(), frozen && Level::best() >= Level::Avx2);
+                    let x: Vec<f64> = (0..n).flat_map(input).collect();
+                    let mut o = vec![0.0; no * n];
+                    let y: Vec<Vec<f64>> = (0..40_000).map(|_| { all.eval(&x, knobs, &mut o); all.commit(); o.clone() }).skip(5000).collect();
+                    assert_eq!(all.failures(), 0);
+                    for v in 0..n {
+                        let cents = 1200.0 * (period(&y.iter().map(|y| y[no * v + tri]).collect::<Vec<_>>()) / alone[v].0).log2();
+                        let loud = y.iter().map(|y| y[no * v + sine].powi(2)).sum::<f64>() / y.len() as f64 / alone[v].1;
+                        println!("{kind} x{n} {level:?} frozen {frozen} voice {v}: {cents:+.3} cents, sine {loud:.4} times as strong");
+                        assert!(cents.abs() < 0.2 && (loud - 1.0).abs() < 0.01, "{kind} voice {v} of {n}: {cents:+.3} cents, {loud}");
+                    }
+                });
+            }
+        });
+    }
 }
 
 #[test]
@@ -314,10 +319,11 @@ fn frozen_and_general_agree_while_every_knob_moves() {
                 let off = (off / sum).sqrt();
                 println!("{kind}: {off:.1e} apart, passes {} and {}", two[0].passes(), two[1].passes());
                 // the drum's trigger pulse ends a hair sooner in one of them, and the stick is up to 19 mV apart for a moment
-                // The VCO-555 runs freely: see `the_555_plays_the_same_note_from_every_solver`.
-                assert!(off < if kind == "basspp" { 2e-3 } else if kind == "vco555" { f64::INFINITY } else { 1e-4 } && sum > 1.0, "{kind}: {off} apart");
+                assert!(off < if kind == "basspp" { 2e-3 } else if FREE.iter().any(|f| f.0 == kind) { f64::INFINITY } else { 1e-4 } && sum > 1.0, "{kind}: {off} apart");
                 assert!(two.iter().all(|b| b.failures() == 0));
-                assert!((two[0].passes() as f64) < 1.02 * two[1].passes() as f64, "{kind} needs more passes");
+                // two free oscillators run apart, and turns fall differently
+                let more = if FREE.iter().any(|f| f.0 == kind) { 1.05 } else { 1.02 };
+                assert!((two[0].passes() as f64) < more * two[1].passes() as f64, "{kind} needs more passes");
             });
         }
     });

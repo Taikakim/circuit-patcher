@@ -57,7 +57,7 @@ impl Window {
     }
     fn step(&mut self, events: Vec<egui::Event>) {
         self.time += 0.05;
-        let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SIZE.0 as f32, SIZE.1 as f32))),
+        let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SIZE.0 as f32, SIZE.1 as f32))), // in points: the window grows with the zoom
                                      time: Some(self.time), events, modifiers: self.held, ..Default::default() };
         let setter = ParamSetter::new(&self.host);
         let (view, p, shared) = (&mut self.view, &self.p, &self.shared);
@@ -233,9 +233,10 @@ fn a_macro_can_be_moved_off_and_onto_a_knob() {
     let on = |d: &Doc, k: &str| d.macros.iter().position(|m| matches!(m, Some(Target::Knob { knob, .. }) if knob == k));
     assert_eq!(on(&w.doc(), "cutoff"), Some(0));
     w.click("M1", 0);
-    w.click("no macro", 0);
+    w.click("Stop automating", 0);
     assert_eq!(on(&w.doc(), "cutoff"), None);
     w.click("-", 0); // the first knob without a macro: the keys' glide
+    w.click("Choose macro", 0);
     w.click("Macro 1", 0);
     assert_eq!(on(&w.doc(), "glide"), Some(0));
     let sent = w.host.0.lock().unwrap();
@@ -250,6 +251,28 @@ fn factory_patches_open_from_the_menu() {
     assert_eq!(w.doc(), doc::factory().remove(2));
     assert!(w.player.begin_block(&[0.5; MACROS]));
     w.shot("4_cross");
+}
+
+/// The list of presets keeps growing.
+#[test]
+fn every_preset_and_every_block_fits_into_its_menu() {
+    let mut w = Window::new();
+    let own = doc::factory().remove(1);
+    w.view.user = (0..30).map(|n| Doc { name: format!("Mine {n}"), ..own.clone() }).collect();
+    let name = w.doc().name;
+    w.click(&format!("{name}  v"), 0);
+    w.shot("40_presets");
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SIZE.0 as f32, SIZE.1 as f32));
+    for d in doc::factory() {
+        assert!(w.find(&d.name).iter().any(|p| screen.contains(*p)), "{} is not on screen", d.name);
+    }
+    assert!(!w.find("Mine 0").is_empty());
+    let mut w = Window::new();
+    w.click("+ block", 0);
+    w.shot("41_blocks");
+    for kind in w.doc().addable() {
+        assert!(w.find(kind).iter().any(|p| screen.contains(*p)), "{kind} is not on screen");
+    }
 }
 
 // ---- the drawn view
@@ -327,6 +350,7 @@ fn knobs_turn_and_go_on_macros_and_undo_brings_a_block_back() {
     assert!(rail(&w) > 10.9, "{}", rail(&w));
     w.press(knob, knob, egui::PointerButton::Secondary);
     w.shot("7_macro_menu");
+    w.click("Choose macro", 0);
     w.click("Macro 11", 0);
     assert!(matches!(&w.doc().macros[10], Some(Target::Knob { knob, .. }) if knob == "rail"));
     let before = w.doc();
@@ -355,7 +379,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "vco555", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "vco555", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -802,14 +826,6 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("R41", 0.5, size("metalizer", ("R41", 0.5), &[], 5.0, "out") / size("metalizer", none, &[], 5.0, "out"), 0.45, 0.55),
         ("R4", 0.5, size("metalizer", ("R4", 0.5), &[], 1.0, "o1") / size("metalizer", none, &[], 1.0, "o1"), 0.48, 0.55),
     ]);
-    let tri = |id: &str, t: f64| if id == "in" { 20.0 * ((t * 200.0).fract() - 0.5).abs() - 5.0 } else { 0.0 };
-    // (loudness, everything that is not the sine itself, as a share)
-    let pure = |p: (&str, f64), knobs: &[(&str, f64)]| { let y = run("trisine", p, knobs, &tri, "ao", 0.4); let y = &y[y.len() / 2..]; let n = y.len() as f64;
-        let m = y.iter().sum::<f64>() / n; let part = |q: f64| 2.0 / n * y.iter().enumerate().map(|(i, v)| (v - m) * (std::f64::consts::TAU * 200.0 * i as f64 / SR + q).sin()).sum::<f64>();
-        let one = part(0.0).hypot(part(std::f64::consts::FRAC_PI_2)); let all = y.iter().map(|v| (v - m).powi(2)).sum::<f64>() / n; (one, (2.0 * all / one.powi(2) - 1.0).max(0.0).sqrt()) };
-    let clean = pure(none, &[]);
-    println!("sine: {} V, rest {}; triangle too loud {:?}", clean.0, clean.1, pure(none, &[("shape", 0.2)]));
-    assert!(clean.1 < 0.01 && (5.0..5.8).contains(&clean.0));
     // Hz, highest and lowest of a node of the VCO-555, one volt up from its rest
     let osc = |p: (&str, f64), knobs: &[(&str, f64)], volts: f64, sync: f64, node: &str| {
         let y = run("vco555", p, knobs, &|id: &str, t: f64| match id { "voct" => volts, "sync" if (t * sync).fract() < 0.5 && sync > 0.0 => 5.0, _ => 0.0 }, node, 0.6);
@@ -839,6 +855,35 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("R18", 0.5, { let t = osc(("R18", 0.5), &[], 1.0, 0.0, "ramp"); -t.2 / t.1 }, 0.48, 0.52),
         ("R34", 0.5, osc(("R34", 0.5), &[], 1.0, 0.0, "sine").1 / osc(none, &[], 1.0, 0.0, "sine").1, 3.7, 4.1),
     ]);
+    // Hz, highest and lowest of a node of the Prism oscillator at so many volts
+    let prism = |p: (&str, f64), volts: f64, node: &str| {
+        let y = run("prism", p, &[], &|id: &str, _| if id == "voct" { volts } else { 0.0 }, node, 0.3);
+        let y = &y[y.len() / 2..];
+        let (hi, lo) = y.iter().fold((-99.0f64, 99.0f64), |(h, l), v| (h.max(*v), l.min(*v)));
+        let up: Vec<usize> = (1..y.len()).filter(|i| y[i - 1] < 0.5 * (hi + lo) && y[*i] >= 0.5 * (hi + lo)).collect();
+        (if up.len() > 1 { (up.len() - 1) as f64 * SR / (up[up.len() - 1] - up[0]) as f64 } else { 0.0 }, hi - lo)
+    };
+    let p2 = prism(none, 2.0, "tri");
+    test("prism", &[
+        ("R12", 2.0, prism(("R12", 2.0), 3.0, "tri").0 / prism(("R12", 2.0), 1.0, "tri").0, 1.98, 2.02),
+        ("R16", 0.5, prism(("R16", 0.5), 3.0, "tri").0 / prism(("R16", 0.5), 1.0, "tri").0, 1.98, 2.02),
+        ("R18", 2.0, prism(("R18", 2.0), 2.0, "tri").0 / p2.0, 0.49, 0.51),
+        ("R19", 2.0, prism(("R19", 2.0), 9.0, "tri").0 / prism(none, 9.0, "tri").0, 0.45, 0.55),
+        ("C1", 2.0, prism(("C1", 2.0), 2.0, "tri").0 / p2.0, 0.49, 0.51),
+        ("R2", 2.0, { let t = prism(("R2", 2.0), 2.0, "tri"); assert!((t.1 / p2.1 - 0.5).abs() < 0.02); t.0 / p2.0 }, 1.95, 2.05),
+        ("R1", 3.0, prism(("R1", 3.0), 2.0, "tri").1, 0.0, 0.01),
+        ("R25", 0.5, prism(("R25", 0.5), 2.0, "sine").1 / prism(none, 2.0, "sine").1, 0.48, 0.52),
+        ("R8", 2.0, prism(("R8", 2.0), 2.0, "sine").1 / prism(none, 2.0, "sine").1, 0.48, 0.54),
+        ("R7", 0.5, prism(("R7", 0.5), 2.0, "square").1 / prism(none, 2.0, "square").1, 0.4, 0.8),
+    ]);
+    let tri = |id: &str, t: f64| if id == "in" { 20.0 * ((t * 200.0).fract() - 0.5).abs() - 5.0 } else { 0.0 };
+    // (loudness, everything that is not the sine itself, as a share)
+    let pure = |p: (&str, f64), knobs: &[(&str, f64)]| { let y = run("trisine", p, knobs, &tri, "ao", 0.4); let y = &y[y.len() / 2..]; let n = y.len() as f64;
+        let m = y.iter().sum::<f64>() / n; let part = |q: f64| 2.0 / n * y.iter().enumerate().map(|(i, v)| (v - m) * (std::f64::consts::TAU * 200.0 * i as f64 / SR + q).sin()).sum::<f64>();
+        let one = part(0.0).hypot(part(std::f64::consts::FRAC_PI_2)); let all = y.iter().map(|v| (v - m).powi(2)).sum::<f64>() / n; (one, (2.0 * all / one.powi(2) - 1.0).max(0.0).sqrt()) };
+    let clean = pure(none, &[]);
+    println!("sine: {} V, rest {}; triangle too loud {:?}", clean.0, clean.1, pure(none, &[("shape", 0.2)]));
+    assert!(clean.1 < 0.01 && (5.0..5.8).contains(&clean.0));
     test("trisine", &[("R3", 3.0, pure(("R3", 3.0), &[]).1 / clean.1, 5.0, 30.0), ("R7 R8", 2.0, pure(("R7 R8", 2.0), &[]).0 / clean.0, 1.85, 2.05)]);
     let key = |id: &str, t: f64| if id == "gate" && t > 0.01 { 5.0 } else { 0.0 };
     let rise = |p: (&str, f64)| run("precision_adsr", p, &[("attack", 0.1)], &key, "ev", 0.4).iter().position(|v| *v > 7.0).unwrap_or(0) as f64 / SR - 0.01;
@@ -1114,6 +1159,8 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Metalizer", "28_metalizer", [("Folds 1 and 2", "Q8"), ("Folds 3 and 4", "RL"), ("How loud it goes in", "R43")]),
         ("VCO-555", "31_vco555", [("Pitch", "Q3"), ("Triangle", "C4"), ("Ramp", "IC4a")]),
         ("VCO-555", "32_vco555", [("Sine and pulse", "R26b"), ("Pitch", "R52"), ("Triangle", "Q1")]),
+        ("Prism", "38_prism", [("Pitch", "R17"), ("Volts into current", "Q2"), ("Triangle", "C1")]),
+        ("Prism", "39_prism", [("Outputs", "IC1B"), ("Triangle", "IC2A"), ("Pitch", "FREQ")]),
         ("Triangle", "30_sine", [("Corners", "R3"), ("Second output", "IC1d"), ("Corners", "RV2")]),
         ("Precision", "29_adsr", [("Attack, decay, release", "U2c"), ("Timer and sustain", "R14"), ("Gate and second output", "Q3")]),
         ("Effect: four", "22_fuzz4", [("First clipper", "Q2"), ("Second clipper and tone", "R20"), ("First clipper", "C6")]),
@@ -1418,4 +1465,56 @@ fn the_shared_current_filter_opens_and_sounds() {
         (0..30).for_each(|_| w.step(vec![egui::Event::PointerMoved(greed)]));
         w.shot(&format!("34_shared_{n}"));
     }
+}
+
+#[test]
+fn everything_can_be_automated_and_the_host_reads_what_it_is() {
+    let mut w = Window::new();
+    let slot = |w: &Window, t: &Target| w.doc().macros.iter().position(|m| m.as_ref() == Some(t));
+    let knob = |k: &str| Target::Knob { block: "flt".into(), knob: k.into() };
+    let used = w.doc().macros.iter().flatten().count();
+    let at = w.find("rail")[0] - egui::vec2(0.0, 23.0);
+    w.press(at, at, egui::PointerButton::Secondary);
+    w.shot("36_automate");
+    w.click("Automate", 0);
+    let m = slot(&w, &knob("rail")).unwrap();
+    assert_eq!(w.p.macros[m].pos.normalized_value_to_string(0.25, true), "flt rail: 10.5000");
+    assert_eq!(w.p.macros[m].pos.string_to_normalized_value("flt rail: 12.0"), Some(0.5));
+    assert_eq!(w.p.macros[m].pos.string_to_normalized_value("12"), Some(0.5));
+    // a cable
+    let (t, at) = w.view.canvas.beads.iter().find(|(t, _)| matches!(t, Target::Cable { from, to } if from == "flt.lp" && to == "vca.in")).unwrap().clone();
+    w.press(at, at, egui::PointerButton::Secondary);
+    w.click("Automate", 0);
+    let c = slot(&w, &t).unwrap();
+    assert!(w.p.macros[c].pos.normalized_value_to_string(1.0, true).starts_with("flt.lp > vca.in: 1.0"));
+    assert_eq!(w.doc().macros.iter().flatten().count(), used + 2);
+    // a whole block, and back
+    let head = w.find("vco")[0];
+    w.press(head, head, egui::PointerButton::Secondary);
+    w.click("Automate all knobs", 0);
+    for k in ["f0", "semi", "fm_hz_per_v"] {
+        assert!(slot(&w, &Target::Knob { block: "vco".into(), knob: k.into() }).is_some(), "{k}");
+    }
+    w.click("Undo", 0);
+    assert!(slot(&w, &Target::Knob { block: "vco".into(), knob: "f0".into() }).is_none());
+    // a free slot is a plain percentage
+    let free = w.doc().macros.iter().position(Option::is_none).unwrap();
+    assert_eq!(w.p.macros[free].pos.normalized_value_to_string(0.5, true), "50.0 %");
+}
+
+#[test]
+fn the_window_can_be_drawn_larger_and_smaller() {
+    let mut w = Window::new();
+    let gap = |w: &Window| w.find("vca")[0].x - w.find("keys")[0].x;
+    let before = gap(&w);
+    w.click("100 %  v", 0);
+    w.shot("37_size");
+    w.click("150 %", 0);
+    (0..3).for_each(|_| w.step(vec![]));
+    assert_eq!(w.ctx.zoom_factor(), 1.5);
+    assert!((gap(&w) - before).abs() < 1.5, "the drawing itself does not change, only how large a point is");
+    let rail = w.find("rail")[0] - egui::vec2(0.0, 23.0);
+    let get = |w: &Window| w.doc().lookup(&Target::Knob { block: "flt".into(), knob: "rail".into() }).unwrap().1;
+    w.drag(rail, rail - egui::vec2(0.0, 40.0));
+    assert!(get(&w) > 10.9);
 }

@@ -1,0 +1,247 @@
+[
+ {
+  "name": "Pitch",
+  "size": [960, 585],
+  "inspector": [480, 440, 460, 130],
+  "knobs": {"freq": [90, 110], "low_end": [90, 190], "fine": [90, 280], "fm_amount": [90, 365], "scale": [790, 320]},
+  "parts": {
+   "R21": {"at": [170, 50]},
+   "FREQ": {"at": [170, 110]},
+   "R22": {"at": [170, 180]},
+   "FINE": {"at": [170, 280]},
+   "FM": {"at": [170, 365]},
+   "R11": {"at": [250, 110], "turn": true},
+   "R26": {"at": [250, 280], "turn": true},
+   "R13": {"at": [250, 365], "turn": true},
+   "R12": {"at": [250, 420], "turn": true},
+   "IC3C": {"at": [400, 250], "up": true},
+   "R14": {"at": [400, 180], "turn": true},
+   "R15": {"at": [500, 250], "turn": true},
+   "IC3B": {"at": [610, 260], "up": true},
+   "R16": {"at": [610, 190], "turn": true},
+   "R17": {"at": [710, 300]},
+   "R20": {"at": [710, 360]},
+   "PREF1": {"at": [610, 60], "boxed": true},
+   "PREF2": {"at": [800, 60], "boxed": true}
+  },
+  "wires": [
+   {"node": "ft", "path": [[170, 70], [170, 90]]},
+   {"node": "fb", "path": [[170, 130], [170, 160]]},
+   {"node": "refn", "path": [[190, 180], [210, 180], [210, 200], [170, 200]]},
+   {"node": "fw", "path": [[190, 110], [230, 110]]},
+   {"node": "fi", "path": [[190, 280], [230, 280]]},
+   {"node": "xw", "path": [[190, 365], [230, 365]]},
+   {"node": "es", "path": [[270, 110], [300, 110], [300, 420], [270, 420]]},
+   {"node": "es", "path": [[270, 280], [300, 280]]},
+   {"node": "es", "path": [[270, 365], [300, 365]]},
+   {"node": "es", "path": [[300, 240], [370, 240]]},
+   {"node": "es", "path": [[330, 240], [330, 180], [380, 180]]},
+   {"node": "eo", "path": [[420, 180], [450, 180], [450, 250]]},
+   {"node": "eo", "path": [[430, 250], [480, 250]]},
+   {"node": "xs", "path": [[520, 250], [580, 250]]},
+   {"node": "xs", "path": [[550, 250], [550, 190], [590, 190]]},
+   {"node": "xo", "path": [[630, 190], [660, 190], [660, 260]]},
+   {"node": "xo", "path": [[640, 260], [710, 260], [710, 280]]},
+   {"node": "r20", "path": [[710, 320], [710, 340]]},
+   {"node": "bs", "path": [[730, 300], [760, 300]]},
+   {"node": "ref", "path": [[610, 80], [610, 95]]},
+   {"node": "refn", "path": [[800, 80], [800, 95]]}
+  ],
+  "flags": [
+   {"node": "ref", "at": [170, 30], "side": "up"},
+   {"node": "refn", "at": [170, 200], "side": "down"},
+   {"node": "ref", "at": [170, 260], "side": "up"},
+   {"node": "refn", "at": [170, 300], "side": "down"},
+   {"node": "fm", "at": [170, 345], "side": "up"},
+   {"node": "0", "at": [170, 385], "side": "down"},
+   {"node": "voct", "at": [230, 420], "side": "left"},
+   {"node": "0", "at": [370, 260], "side": "down"},
+   {"node": "0", "at": [580, 270], "side": "down"},
+   {"node": "0", "at": [710, 380], "side": "down"},
+   {"node": "bs", "at": [760, 300], "side": "right"},
+   {"node": "ref", "at": [610, 95], "side": "down"},
+   {"node": "refn", "at": [800, 95], "side": "down"}
+  ],
+  "readings": [
+   {"node": "eo", "at": [458, 225], "side": "right"},
+   {"node": "bs", "at": [748, 285], "side": "right"}
+  ],
+  "zones": [
+   {"name": "What sets the pitch", "color": [110, 165, 235], "title": [230, 60], "areas": [[125, 30, 190, 408]], "hint": "Knobs, keyboard and FM are added up here as currents. A smaller resistor counts for more: the big knob moves 17 octaves, the fine one less than one.", "times": [], "tries": [{"parts": ["R12"], "times": 2, "says": "the keyboard plays half as wide: two octaves up the keys are one octave up in sound"}]},
+   {"name": "Exactly one octave per volt", "color": [175, 145, 235], "title": [540, 150], "areas": [[535, 165, 145, 125], [680, 270, 60, 115]], "hint": "Every volt is made 50 times smaller, and the trimmer takes a bit more off: 18 mV double the current of a transistor.", "times": [], "tries": [{"parts": ["R16"], "times": 0.5, "says": "the whole pitch range shrinks to half"}]},
+   {"name": "Steady voltages", "color": [125, 200, 130], "title": [660, 20], "areas": [[530, 32, 350, 90]], "hint": "The knobs hang on plus and minus 10 V from two reference chips, so the pitch does not follow a wobbling supply.", "times": [], "tries": []}
+  ]
+ },
+ {
+  "name": "Volts into current",
+  "size": [960, 585],
+  "inspector": [480, 440, 460, 130],
+  "knobs": {},
+  "parts": {
+   "Q2": {"at": [300, 260], "up": true},
+   "Q1": {"at": [520, 260], "up": true, "flip": true},
+   "D1": {"at": [410, 160]},
+   "R19": {"at": [410, 95]},
+   "IC3A": {"at": [410, 370], "up": true},
+   "C3": {"at": [410, 315], "turn": true},
+   "R18": {"at": [310, 420]}
+  },
+  "wires": [
+   {"node": "ee", "path": [[310, 240], [310, 200], [510, 200], [510, 240]]},
+   {"node": "ctl", "path": [[510, 280], [510, 300], [560, 300]]},
+   {"node": "ee", "path": [[410, 180], [410, 200]]},
+   {"node": "hd", "path": [[410, 115], [410, 140]]},
+   {"node": "cr", "path": [[310, 280], [310, 360], [380, 360]]},
+   {"node": "cr", "path": [[340, 360], [340, 315], [390, 315]]},
+   {"node": "ho", "path": [[430, 315], [470, 315], [470, 370]]},
+   {"node": "ho", "path": [[440, 370], [680, 370], [680, 60], [410, 60], [410, 75]]},
+   {"node": "cr", "path": [[310, 360], [310, 400]]}
+  ],
+  "flags": [
+   {"node": "bs", "at": [280, 260], "side": "left"},
+   {"node": "0", "at": [540, 260], "side": "down"},
+   {"node": "ctl", "at": [560, 300], "side": "right"},
+   {"node": "0", "at": [380, 380], "side": "down"},
+   {"node": "refn", "at": [310, 440], "side": "down"}
+  ],
+  "readings": [
+   {"node": "ho", "at": [600, 355], "side": "right"},
+   {"node": "ee", "at": [322, 190], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Volts into current", "color": [230, 175, 90], "title": [420, 225], "areas": [[270, 232, 285, 56]], "hint": "Two alike transistors. The left one is held at 10 uA; the right one gives twice as much for every 18 mV more at the left one's base. In the real thing they touch each other, so that both get equally warm.", "times": [], "tries": []},
+   {"name": "The current it starts from", "color": [125, 200, 130], "title": [150, 330], "areas": [[285, 295, 200, 145]], "hint": "R18 takes 10 uA, and the amplifier drives the pair until the left transistor gives exactly that.", "times": [], "tries": [{"parts": ["R18"], "times": 2, "says": "an octave lower"}]},
+   {"name": "The highest note", "color": [230, 130, 165], "title": [450, 85], "areas": [[375, 68, 75, 118]], "hint": "All current for the pair comes through here, 0.2 mA at the most. That is where the pitch stops rising, at about 10 kHz. The diode lets it flow one way only.", "times": [], "tries": [{"parts": ["R19"], "times": 2, "says": "it stops an octave earlier"}]}
+  ]
+ },
+ {
+  "name": "Triangle",
+  "size": [960, 585],
+  "inspector": [480, 440, 460, 130],
+  "knobs": {},
+  "parts": {
+   "R4": {"at": [190, 170], "turn": true},
+   "IC1A": {"at": [300, 180], "up": true},
+   "R5": {"at": [240, 230]},
+   "C1": {"at": [390, 230]},
+   "IC2B": {"at": [480, 190]},
+   "R1": {"at": [600, 190], "turn": true},
+   "IC2A_q": {"at": [760, 190], "boxed": true},
+   "R2": {"at": [760, 110], "turn": true},
+   "IC2A": {"at": [760, 340], "boxed": true}
+  },
+  "wires": [
+   {"node": "im", "path": [[210, 170], [270, 170]]},
+   {"node": "im", "path": [[240, 170], [240, 210]]},
+   {"node": "ctl", "path": [[310, 160], [310, 110], [350, 110]]},
+   {"node": "v", "path": [[330, 180], [450, 180]]},
+   {"node": "v", "path": [[390, 180], [390, 210]]},
+   {"node": "tb", "path": [[540, 190], [540, 260], [430, 260], [430, 200], [450, 200]]},
+   {"node": "tb", "path": [[540, 190], [540, 160]]},
+   {"node": "tb", "path": [[510, 190], [580, 190]]},
+   {"node": "ps", "path": [[620, 190], [690, 190]]},
+   {"node": "ps", "path": [[660, 190], [660, 110], [740, 110]]},
+   {"node": "o", "path": [[780, 110], [820, 110]]},
+   {"node": "ctl", "path": [[730, 210], [730, 225]]},
+   {"node": "vn", "path": [[790, 210], [790, 225]]},
+   {"node": "q", "path": [[830, 190], [870, 190], [870, 340], [830, 340]]},
+   {"node": "vp", "path": [[760, 320], [760, 305]]},
+   {"node": "vn", "path": [[760, 360], [760, 375]]},
+   {"node": "o", "path": [[690, 340], [130, 340], [130, 170], [170, 170]]}
+  ],
+  "flags": [
+   {"node": "0", "at": [240, 250], "side": "down"},
+   {"node": "0", "at": [270, 190], "side": "down"},
+   {"node": "ctl", "at": [350, 110], "side": "right"},
+   {"node": "vn", "at": [290, 160], "side": "up"},
+   {"node": "vp", "at": [290, 200], "side": "down"},
+   {"node": "0", "at": [390, 250], "side": "down"},
+   {"node": "tb", "at": [540, 160], "side": "up"},
+   {"node": "o", "at": [820, 110], "side": "right"},
+   {"node": "ctl", "at": [730, 225], "side": "down"},
+   {"node": "vn", "at": [790, 225], "side": "down"},
+   {"node": "vp", "at": [760, 305], "side": "up"},
+   {"node": "vn", "at": [760, 375], "side": "down"},
+   {"node": "o", "at": [600, 340], "side": "up"}
+  ],
+  "readings": [
+   {"node": "v", "at": [355, 168], "side": "right"},
+   {"node": "ps", "at": [668, 140], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Up or down", "color": [110, 165, 235], "title": [170, 84], "areas": [[160, 135, 190, 130]], "hint": "The comparator's output decides which way the pitch current goes: into C1 or out of it. Always the same amount, so the way up is as steep as the way down.", "times": [], "tries": []},
+   {"name": "Triangle", "color": [230, 175, 90], "title": [385, 285], "areas": [[355, 165, 70, 105]], "hint": "The current fills this capacitor evenly and empties it evenly. That is the triangle.", "times": [{"label": "half a period at 110 Hz", "seconds": "0.5/110"}], "tries": [{"parts": ["C1"], "times": 2, "says": "an octave lower"}]},
+   {"name": "Where it turns round", "color": [125, 200, 130], "title": [590, 84], "areas": [[575, 95, 215, 55], [575, 150, 105, 60]], "hint": "The output holds the comparator's input up until the triangle has pulled it down to zero, and the other way round. R1 and R2 set how far that is: about 5 V.", "times": [], "tries": [{"parts": ["R2"], "times": 2, "says": "the triangle gets half as high, and an octave higher in pitch"}, {"parts": ["R1"], "times": 3, "says": "it would have to get higher than the chip can go: it stops, silence"}]},
+   {"name": "Comparator", "color": [230, 130, 165], "title": [620, 282], "areas": [[685, 160, 150, 95], [685, 290, 150, 95]], "hint": "An op-amp that is always driven from one end to the other. Drawn as what it does, not as its 20 transistors. It needs 1.4 millionths of a second to turn, which makes the highest notes a little flat.", "times": [], "tries": []}
+  ]
+ },
+ {
+  "name": "Outputs",
+  "size": [960, 585],
+  "inspector": [480, 440, 460, 130],
+  "knobs": {"sine_shape": [130, 395]},
+  "parts": {
+   "IC2C": {"at": [200, 70]},
+   "R3": {"at": [320, 70], "turn": true},
+   "R6": {"at": [140, 180], "turn": true},
+   "IC2D": {"at": [300, 190]},
+   "R7": {"at": [200, 220]},
+   "R23": {"at": [420, 190], "turn": true},
+   "DIST": {"at": [140, 330], "turn": true},
+   "R9": {"at": [220, 330], "turn": true},
+   "IC1B": {"at": [350, 340]},
+   "R10": {"at": [270, 370]},
+   "R8": {"at": [420, 415], "turn": true, "flip": true},
+   "R25": {"at": [510, 380]},
+   "IC3D": {"at": [610, 350]},
+   "R24": {"at": [730, 350], "turn": true}
+  },
+  "wires": [
+   {"node": "tb", "path": [[110, 60], [170, 60]]},
+   {"node": "t2", "path": [[260, 70], [260, 110], [150, 110], [150, 80], [170, 80]]},
+   {"node": "t2", "path": [[230, 70], [300, 70]]},
+   {"node": "tri", "path": [[340, 70], [390, 70]]},
+   {"node": "sd", "path": [[160, 180], [270, 180]]},
+   {"node": "sd", "path": [[200, 180], [200, 200]]},
+   {"node": "s2", "path": [[360, 190], [360, 240], [245, 240], [245, 200], [270, 200]]},
+   {"node": "s2", "path": [[330, 190], [400, 190]]},
+   {"node": "square", "path": [[440, 190], [490, 190]]},
+   {"node": "tb", "path": [[90, 330], [120, 330]]},
+   {"node": "tb", "path": [[140, 310], [105, 310], [105, 330]]},
+   {"node": "dw", "path": [[160, 330], [200, 330]]},
+   {"node": "sp", "path": [[240, 330], [320, 330]]},
+   {"node": "sp", "path": [[270, 330], [270, 350]]},
+   {"node": "sc", "path": [[360, 360], [360, 415], [400, 415]]},
+   {"node": "so", "path": [[380, 340], [580, 340]]},
+   {"node": "so", "path": [[510, 340], [510, 360]]},
+   {"node": "s3", "path": [[670, 350], [670, 400], [560, 400], [560, 360], [580, 360]]},
+   {"node": "s3", "path": [[640, 350], [710, 350]]},
+   {"node": "sine", "path": [[750, 350], [800, 350]]}
+  ],
+  "flags": [
+   {"node": "tb", "at": [110, 60], "side": "left"},
+   {"node": "tri", "at": [390, 70], "side": "right"},
+   {"node": "o", "at": [120, 180], "side": "left"},
+   {"node": "0", "at": [200, 240], "side": "down"},
+   {"node": "square", "at": [490, 190], "side": "right"},
+   {"node": "tb", "at": [90, 330], "side": "left"},
+   {"node": "0", "at": [270, 390], "side": "down"},
+   {"node": "0", "at": [320, 350], "side": "down"},
+   {"node": "vp", "at": [340, 320], "side": "up"},
+   {"node": "vn", "at": [340, 360], "side": "down"},
+   {"node": "vp", "at": [440, 415], "side": "right"},
+   {"node": "0", "at": [510, 400], "side": "down"},
+   {"node": "sine", "at": [800, 350], "side": "right"}
+  ],
+  "readings": [
+   {"node": "sp", "at": [285, 318], "side": "right"},
+   {"node": "so", "at": [440, 328], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Triangle into sine", "color": [110, 165, 235], "title": [180, 290], "areas": [[200, 305, 200, 90]], "hint": "The chip can only pass so much current: the triangle comes out with its corners pressed round. The knob sets how hard it is pressed. At 0.6 a thirtieth of the sound is not sine; turned down it gets close to a square.", "times": [], "tries": []},
+   {"name": "How loud", "color": [230, 175, 90], "title": [495, 290], "areas": [[395, 360, 145, 70]], "hint": "R8 sets the current of the chip, R25 turns it into volts.", "times": [], "tries": [{"parts": ["R25"], "times": 0.5, "says": "half as loud"}, {"parts": ["R8"], "times": 2, "says": "half as loud too"}]},
+   {"name": "Square", "color": [125, 200, 130], "title": [130, 140], "areas": [[115, 155, 110, 105]], "hint": "The comparator's output, made smaller to fit the other two.", "times": [], "tries": [{"parts": ["R7"], "times": 0.5, "says": "quieter"}]},
+   {"name": "Buffers", "color": [175, 145, 235], "title": [270, 24], "areas": [[165, 45, 75, 50], [265, 165, 75, 50], [575, 325, 75, 50]], "hint": "They pass the wave on without loading what comes before.", "times": [], "tries": []}
+  ]
+ }
+]

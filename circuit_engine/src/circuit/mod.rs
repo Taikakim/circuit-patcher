@@ -122,7 +122,7 @@ pub mod models {
         match kind {
             "npn" => &["2N3904", "2N5088", "BC547C", "CA3046", "LM13700"],
             "pnp" => &["2N3906", "BC557C"],
-            "diode" => &["1N4148", "1N270", "red LED", "yellow LED", "green LED"],
+            "diode" => &["1N4148", "1N270", "BAT85", "red LED", "yellow LED", "green LED"],
             "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "UA741 9 V", "LM308 9 V"],
             "norton" => &["LM3900"],
             "ota" => &["LM13700"],
@@ -136,6 +136,8 @@ pub mod models {
             "1N4148" => (2.52e-9, 1.752, 4e-12),
             // germanium: 0.2 V at 0.1 mA, 0.3 V at 1 mA. Typical figures, no curve of a real one; 0.8 pF from the data sheet
             "1N270" => (1.1e-6, 1.7, 0.8e-12),
+            // Schottky, 0.24 V at 1 mA (card in Bob Cordell's collection)
+            "BAT85" => (0.2e-6, 1.0, 7e-12),
             // 1.70, 1.92 and 2.06 V at 1 mA; red as in the common QTLP690C card, the others moved to typical voltages
             "red LED" => (1e-22, 1.5, 50e-12),
             "yellow LED" => (3e-25, 1.5, 50e-12),
@@ -387,6 +389,16 @@ impl Circuit {
             let want = Self::unplanned(spec, bom, "", 0, &Spread::default())?.notes(jack, charge)?;
             let at = [pitch, scale].map(|p| c.refs.iter().position(|r| *r == p.id).unwrap());
             c.trim(at, want, jack, charge);
+            if let Some([_, _, cap]) = charge {
+                // The current is right now. How far the triangle goes depends on more parts, so listen to it as well: both trimmed ones at 440 Hz or so
+                let (Dev::Res { g, .. }, Dev::Res { g: scale, .. }) = (&c.devs[at[0]], &c.devs[at[1]]) else { unreachable!() };
+                let trimmed = [*g, *scale];
+                let mut plain = Self::unplanned(spec, bom, "", 0, &Spread::default())?;
+                let heard = [&mut plain, &mut c].map(|c| c.settle(&still).and_then(|_| c.plan(order.clone())).ok().and_then(|_| c.period(jack, cap)));
+                let ratio = match heard { [Some(want), Some(is)] if (0.5..2.0).contains(&(is / want)) => is / want, _ => 1.0 };
+                c = Self::unplanned(spec, bom, id, voice, spread)?;
+                at.iter().zip([trimmed[0] * ratio, trimmed[1]]).for_each(|(at, new)| if let Dev::Res { g, .. } = &mut c.devs[*at] { *g = new });
+            }
         }
         c.settle(&still)?;
         c.plan(order)?;
@@ -420,6 +432,20 @@ impl Circuit {
             };
         }
         Ok(out)
+    }
+
+    /// Seconds between two rises of the voltage on this capacitor, at 3 V; None if it stands still.
+    fn period(&mut self, jack: usize, cap: usize) -> Option<f64> {
+        let Dev::Cap { a, b, .. } = self.devs[cap] else { return None };
+        let (mut x, knobs, mut out) = (vec![0.0; self.inputs.len()], self.defaults.clone(), vec![0.0; self.outputs.len()]);
+        x[jack] = 3.0;
+        let h = 1.0 / 96e3;
+        self.prepare(96e3);
+        let y: Vec<f64> = (0..2400).map(|_| { self.eval(&x, &knobs, &mut out); self.commit(); self.s.v[a] - self.s.v[b] }).skip(400).collect();
+        let (lo, hi) = y.iter().fold((f64::MAX, f64::MIN), |(l, h), v| (l.min(*v), h.max(*v)));
+        let mid = 0.5 * (lo + hi);
+        let up: Vec<f64> = (1..y.len()).filter(|i| y[i - 1] < mid && y[*i] >= mid).map(|i| i as f64 - (y[i] - mid) / (y[i] - y[i - 1])).collect();
+        (up.len() > 2 && hi - lo > 0.1).then(|| h * (up[up.len() - 1] - up[0]) / (up.len() - 1) as f64)
     }
 
     /// Newton's method on the two resistors. Parts that cannot be tuned (a changed part that stops the oscillator) stay as they are.

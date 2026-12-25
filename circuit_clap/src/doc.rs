@@ -8,7 +8,8 @@ use circuit_engine::{
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs, io, path::PathBuf};
 
-pub const MACROS: usize = 16;
+/// Slots the host can automate. More can be added at the end; fewer would break saved projects.
+pub const MACROS: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -63,7 +64,7 @@ fn yes() -> bool {
     true
 }
 
-/// Something a macro knob can turn.
+/// Something an automation slot ("macro") can turn.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Target {
@@ -71,39 +72,42 @@ pub enum Target {
     Cable { from: String, to: String },
 }
 
-const FACTORY: [&str; 32] = [
-    include_str!("../patches/polivoks_feedback.json"),
-    include_str!("../patches/polivoks_acid.json"),
-    include_str!("../patches/cross_modulation.json"),
-    include_str!("../patches/shared_duck.json"),
-    include_str!("../patches/shared_growl.json"),
-    include_str!("../patches/shared_broken.json"),
-    include_str!("../patches/polivoks_parts.json"),
-    include_str!("../patches/digisound_vco.json"),
-    include_str!("../patches/trisine.json"),
-    include_str!("../patches/vco555.json"),
-    include_str!("../patches/arp2600_filter.json"),
-    include_str!("../patches/moog_ladder.json"),
-    include_str!("../patches/yamaha_cs.json"),
-    include_str!("../patches/vactrol_vcf.json"),
-    include_str!("../patches/steiner.json"),
-    include_str!("../patches/wavefolder.json"),
-    include_str!("../patches/monotropa.json"),
-    include_str!("../patches/ms20.json"),
-    include_str!("../patches/basspp.json"),
-    include_str!("../patches/proone.json"),
-    include_str!("../patches/digisound_vcf.json"),
-    include_str!("../patches/metalizer.json"),
-    include_str!("../patches/precision_adsr.json"),
-    include_str!("../patches/tb303_filter.json"),
-    include_str!("../patches/tb303_board.json"),
-    include_str!("../patches/tb303_sequencer.json"),
-    include_str!("../patches/acid_fuzz4.json"),
-    include_str!("../patches/acid_opdist.json"),
-    include_str!("../patches/acid_filtdist.json"),
-    include_str!("../patches/effect_fuzz4.json"),
-    include_str!("../patches/effect_opdist.json"),
-    include_str!("../patches/effect_filtdist.json"),
+/// The groups of the preset menu, by column.
+pub const GROUPS: [&[&str]; 3] = [&["Patches", "TB-303", "Distortion"], &["Oscillators", "Folders, drum, envelope"], &["Filters"]];
+const FACTORY: [(&str, &str); 33] = [
+    ("Patches", include_str!("../patches/polivoks_feedback.json")),
+    ("Patches", include_str!("../patches/polivoks_acid.json")),
+    ("Patches", include_str!("../patches/cross_modulation.json")),
+    ("Filters", include_str!("../patches/shared_duck.json")),
+    ("Filters", include_str!("../patches/shared_growl.json")),
+    ("Filters", include_str!("../patches/shared_broken.json")),
+    ("Filters", include_str!("../patches/polivoks_parts.json")),
+    ("Oscillators", include_str!("../patches/digisound_vco.json")),
+    ("Oscillators", include_str!("../patches/vco555.json")),
+    ("Oscillators", include_str!("../patches/prism.json")),
+    ("Oscillators", include_str!("../patches/trisine.json")),
+    ("Filters", include_str!("../patches/arp2600_filter.json")),
+    ("Filters", include_str!("../patches/moog_ladder.json")),
+    ("Filters", include_str!("../patches/yamaha_cs.json")),
+    ("Filters", include_str!("../patches/vactrol_vcf.json")),
+    ("Filters", include_str!("../patches/steiner.json")),
+    ("Folders, drum, envelope", include_str!("../patches/wavefolder.json")),
+    ("Folders, drum, envelope", include_str!("../patches/monotropa.json")),
+    ("Filters", include_str!("../patches/ms20.json")),
+    ("Folders, drum, envelope", include_str!("../patches/basspp.json")),
+    ("Filters", include_str!("../patches/proone.json")),
+    ("Filters", include_str!("../patches/digisound_vcf.json")),
+    ("Folders, drum, envelope", include_str!("../patches/metalizer.json")),
+    ("Folders, drum, envelope", include_str!("../patches/precision_adsr.json")),
+    ("TB-303", include_str!("../patches/tb303_filter.json")),
+    ("TB-303", include_str!("../patches/tb303_board.json")),
+    ("TB-303", include_str!("../patches/tb303_sequencer.json")),
+    ("Distortion", include_str!("../patches/acid_fuzz4.json")),
+    ("Distortion", include_str!("../patches/acid_opdist.json")),
+    ("Distortion", include_str!("../patches/acid_filtdist.json")),
+    ("Distortion", include_str!("../patches/effect_fuzz4.json")),
+    ("Distortion", include_str!("../patches/effect_opdist.json")),
+    ("Distortion", include_str!("../patches/effect_filtdist.json")),
 ];
 
 /// A preset for one block. A patch file can name one for a block ("load"); whatever the file sets itself wins.
@@ -174,8 +178,12 @@ pub fn first_effect() -> Doc {
     factory().into_iter().find(Doc::is_effect).expect("factory effect")
 }
 
+pub fn factory_group(name: &str) -> impl Iterator<Item = Doc> + '_ {
+    FACTORY.iter().filter(move |s| s.0 == name).map(|s| Doc::parse(s.1).expect("factory patch"))
+}
+
 pub fn factory() -> Vec<Doc> {
-    FACTORY.iter().map(|s| Doc::parse(s).expect("factory patch")).collect()
+    FACTORY.iter().map(|s| Doc::parse(s.1).expect("factory patch")).collect()
 }
 
 impl Doc {
@@ -187,7 +195,7 @@ impl Doc {
 
 impl Default for Doc {
     fn default() -> Self {
-        Doc::parse(FACTORY[0]).expect("factory patch")
+        Doc::parse(FACTORY[0].1).expect("factory patch")
     }
 }
 
@@ -246,6 +254,42 @@ impl Doc {
             let (k, v) = self.lookup(self.macros.get(i)?.as_ref()?)?;
             Some(k.to_unit(v) as f32)
         })
+    }
+
+    /// What the host shows for slot `m` at position `u`: the thing it turns and the value there.
+    pub fn slot_text(&self, m: usize, u: f32) -> Option<String> {
+        let t = self.macros.get(m)?.as_ref()?;
+        let k = self.lookup(t)?.0;
+        let v = k.from_unit(u as f64);
+        let what = match t {
+            Target::Knob { block, knob } => format!("{block} {knob}"),
+            Target::Cable { from, to } => format!("{from} > {to}"),
+        };
+        Some(if k.switch { format!("{what}: {}", if v > 0.5 { "on" } else { "off" }) } else { format!("{what}: {v:.4}") })
+    }
+
+    /// The way back, also for a bare number typed into the host.
+    pub fn slot_position(&self, m: usize, text: &str) -> Option<f32> {
+        let k = self.lookup(self.macros.get(m)?.as_ref()?)?.0;
+        let v = match text.rsplit(": ").next()?.trim() {
+            "on" => 1.0,
+            "off" => 0.0,
+            v => crate::value::parse(v)?,
+        };
+        Some(k.to_unit(v) as f32)
+    }
+
+    /// Give every value among `ts` that has no slot yet a free one; returns them with the value they have now.
+    pub fn automate(&mut self, ts: Vec<Target>) -> Vec<(usize, f32)> {
+        self.macros.resize(MACROS, None);
+        let mut new = Vec::new();
+        for t in ts {
+            let (Some((k, v)), false) = (self.lookup(&t), self.macros.contains(&Some(t.clone()))) else { continue };
+            let Some(m) = self.macros.iter().position(Option::is_none) else { break };
+            self.macros[m] = Some(t);
+            new.push((m, k.to_unit(v) as f32));
+        }
+        new
     }
 
     /// Write the macros' current positions into the patch, so a saved file sounds like what is playing.
@@ -380,6 +424,20 @@ impl Doc {
 
 fn data_dir() -> Option<PathBuf> {
     Some(directories::ProjectDirs::from("online", "aavepyora", "circuit-patcher")?.data_dir().into())
+}
+
+/// The size of the window is a matter of the screen, not of the song: one setting for all.
+pub fn scale() -> f32 {
+    let text = data_dir().and_then(|d| fs::read_to_string(d.join("scale.txt")).ok());
+    text.and_then(|t| t.trim().parse().ok()).filter(|s| SCALES.contains(s)).unwrap_or(1.0)
+}
+
+pub const SCALES: [f32; 7] = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5];
+
+pub fn save_scale(s: f32) -> std::io::Result<()> {
+    let dir = data_dir().ok_or_else(|| std::io::Error::other("no data folder"))?;
+    fs::create_dir_all(&dir)?;
+    fs::write(dir.join("scale.txt"), s.to_string())
 }
 
 pub fn user_dir() -> Option<PathBuf> {
