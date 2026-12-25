@@ -1,0 +1,111 @@
+{
+ "name": "Acid Bassline with sequencer",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "control",
+    "load": "Acid sequencer"
+   },
+   {
+    "id": "vco",
+    "type": "vco"
+   },
+   {
+    "id": "board",
+    "type": "acid_bassline",
+    "load": "Acid line"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.pitch"
+   },
+   {
+    "from": "vco.saw",
+    "to": "board.saw"
+   },
+   {
+    "from": "keys.gate",
+    "to": "board.gate"
+   },
+   {
+    "from": "keys.accent",
+    "to": "board.acc"
+   },
+   {
+    "from": "board.out",
+    "to": "out.in",
+    "amount": 2.5
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "board",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "env_mod"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "accent"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "square"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "semi"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "swing"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "length"
+   }
+  }
+ ],
+ "quality": "draft"
+}

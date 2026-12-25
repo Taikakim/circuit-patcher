@@ -4,7 +4,7 @@ use circuit_engine::{block::Block, blocks, circuit::{bank::{bank, Level}, Circui
 use std::time::Instant;
 
 fn main() {
-    let kind = std::env::args().nth(1).unwrap_or("tb303".into());
+    let kind = std::env::args().nth(1).unwrap_or("acid_bassline".into());
     let spec = blocks::spec(&kind).unwrap();
     let set = |name: &str, or: f64| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
     let (k, apart) = (set("SPREAD", 1.0), 1.0 - set("SAME_NOTES", 0.0));

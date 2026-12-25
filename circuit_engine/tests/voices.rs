@@ -61,7 +61,7 @@ fn the_drum_shell_sounds_the_same_from_every_solver() {
 
 /// A free oscillator's first turn after switching on may land a tenth of a sample apart, and from then on a square's edge falls into one sample or
 /// the next. So the notes are compared, not the samples. Name, which wave is the triangle, and which one a level is taken of.
-const FREE: &[(&str, usize, usize)] = &[("prism", 0, 2)];
+const FREE: &[(&str, usize, usize)] = &[("prism", 0, 2), ("vco555", 1, 2)];
 
 #[test]
 fn a_free_oscillator_plays_the_same_note_from_every_solver() {
@@ -111,20 +111,20 @@ fn a_free_oscillator_plays_the_same_note_from_every_solver() {
 fn a_bank_equals_its_voices_one_by_one() {
     std::thread::scope(|s| {
         // the general solver, then the same with the wiring as code
-        for (kind, n, level, frozen) in [("tb303", 8, Level::Avx512, false), ("tb303", 4, Level::Avx2, false), ("tb303", 2, Level::Plain, false), ("tb303", 1, Level::Avx512, false), ("flt303", 8, Level::Avx512, false), ("polivoks_parts", 8, Level::Avx512, false), ("polivoks_parts", 4, Level::Plain, false), ("arp4072", 8, Level::Avx512, false), ("arp4072", 4, Level::Avx2, false), ("arp4072", 1, Level::Plain, false), ("digisound80", 8, Level::Avx512, false), ("digisound80", 4, Level::Avx2, false), ("digisound80", 1, Level::Plain, false),
-            ("tb303", 1, Level::Avx512, true), ("tb303", 2, Level::Avx512, true), ("tb303", 4, Level::Avx512, true), ("flt303", 1, Level::Avx512, true), ("flt303", 2, Level::Avx512, true), ("flt303", 4, Level::Avx512, true), ("polivoks_parts", 1, Level::Avx512, true), ("polivoks_parts", 2, Level::Avx512, true), ("polivoks_parts", 4, Level::Avx512, true), ("arp4072", 1, Level::Avx512, true), ("arp4072", 2, Level::Avx512, true), ("arp4072", 4, Level::Avx512, true), ("digisound80", 1, Level::Avx512, true), ("digisound80", 2, Level::Avx512, true), ("digisound80", 4, Level::Avx512, true),
-            ("moogladder", 8, Level::Avx512, false), ("moogladder", 4, Level::Avx2, false), ("moogladder", 1, Level::Plain, false), ("moogladder", 1, Level::Avx512, true), ("moogladder", 2, Level::Avx512, true), ("moogladder", 4, Level::Avx512, true),
-            ("yamaha_cs", 8, Level::Avx512, false), ("yamaha_cs", 4, Level::Avx2, false), ("yamaha_cs", 1, Level::Plain, false), ("yamaha_cs", 1, Level::Avx512, true), ("yamaha_cs", 2, Level::Avx512, true), ("yamaha_cs", 4, Level::Avx512, true),
+        for (kind, n, level, frozen) in [("acid_bassline", 8, Level::Avx512, false), ("acid_bassline", 4, Level::Avx2, false), ("acid_bassline", 2, Level::Plain, false), ("acid_bassline", 1, Level::Avx512, false), ("acid_filter", 8, Level::Avx512, false), ("growler_parts", 8, Level::Avx512, false), ("growler_parts", 4, Level::Plain, false), ("paired_ladder", 8, Level::Avx512, false), ("paired_ladder", 4, Level::Avx2, false), ("paired_ladder", 1, Level::Plain, false), ("chip_vco", 8, Level::Avx512, false), ("chip_vco", 4, Level::Avx2, false), ("chip_vco", 1, Level::Plain, false),
+            ("acid_bassline", 1, Level::Avx512, true), ("acid_bassline", 2, Level::Avx512, true), ("acid_bassline", 4, Level::Avx512, true), ("acid_filter", 1, Level::Avx512, true), ("acid_filter", 2, Level::Avx512, true), ("acid_filter", 4, Level::Avx512, true), ("growler_parts", 1, Level::Avx512, true), ("growler_parts", 2, Level::Avx512, true), ("growler_parts", 4, Level::Avx512, true), ("paired_ladder", 1, Level::Avx512, true), ("paired_ladder", 2, Level::Avx512, true), ("paired_ladder", 4, Level::Avx512, true), ("chip_vco", 1, Level::Avx512, true), ("chip_vco", 2, Level::Avx512, true), ("chip_vco", 4, Level::Avx512, true),
+            ("ladder", 8, Level::Avx512, false), ("ladder", 4, Level::Avx2, false), ("ladder", 1, Level::Plain, false), ("ladder", 1, Level::Avx512, true), ("ladder", 2, Level::Avx512, true), ("ladder", 4, Level::Avx512, true),
+            ("brass_filter", 8, Level::Avx512, false), ("brass_filter", 4, Level::Avx2, false), ("brass_filter", 1, Level::Plain, false), ("brass_filter", 1, Level::Avx512, true), ("brass_filter", 2, Level::Avx512, true), ("brass_filter", 4, Level::Avx512, true),
             ("vactrol_vcf", 8, Level::Avx512, false), ("vactrol_vcf", 4, Level::Avx2, false), ("vactrol_vcf", 1, Level::Plain, false), ("vactrol_vcf", 1, Level::Avx512, true), ("vactrol_vcf", 2, Level::Avx512, true), ("vactrol_vcf", 4, Level::Avx512, true),
-            ("steiner", 8, Level::Avx512, false), ("steiner", 4, Level::Avx2, false), ("steiner", 1, Level::Plain, false), ("steiner", 1, Level::Avx512, true), ("steiner", 2, Level::Avx512, true), ("steiner", 4, Level::Avx512, true),
-            ("wavefolder", 8, Level::Avx512, false), ("folder259", 8, Level::Avx512, false), ("folder259", 4, Level::Avx2, false), ("folder259", 1, Level::Plain, false), ("rackdelay", 8, Level::Avx512, false), ("rackdelay", 4, Level::Avx2, false), ("rackdelay", 1, Level::Plain, false), ("echo3005", 8, Level::Avx512, false), ("echo3005", 4, Level::Avx2, false), ("echo3005", 1, Level::Plain, false), ("echo3205", 8, Level::Avx512, false), ("echo3205", 4, Level::Avx2, false), ("echo3205", 1, Level::Plain, false), ("resonators", 8, Level::Avx512, false), ("resonators", 4, Level::Avx2, false), ("resonators", 1, Level::Plain, false), ("lowpass_gate", 8, Level::Avx512, false), ("lowpass_gate", 4, Level::Avx2, false), ("lowpass_gate", 1, Level::Plain, false), ("korg35", 8, Level::Avx512, false), ("korg35", 4, Level::Avx2, false), ("korg35", 1, Level::Plain, false), ("ringmod", 8, Level::Avx512, false), ("ringmod", 4, Level::Avx2, false), ("ringmod", 1, Level::Plain, false), ("wavefolder", 4, Level::Avx2, false), ("wavefolder", 1, Level::Plain, false), ("wavefolder", 1, Level::Avx512, true), ("wavefolder", 2, Level::Avx512, true), ("wavefolder", 4, Level::Avx512, true),
+            ("diode_chain", 8, Level::Avx512, false), ("diode_chain", 4, Level::Avx2, false), ("diode_chain", 1, Level::Plain, false), ("diode_chain", 1, Level::Avx512, true), ("diode_chain", 2, Level::Avx512, true), ("diode_chain", 4, Level::Avx512, true),
+            ("wavefolder", 8, Level::Avx512, false), ("west_folder", 8, Level::Avx512, false), ("west_folder", 4, Level::Avx2, false), ("west_folder", 1, Level::Plain, false), ("echo3005", 8, Level::Avx512, false), ("echo3005", 4, Level::Avx2, false), ("echo3005", 1, Level::Plain, false), ("echo3205", 8, Level::Avx512, false), ("echo3205", 4, Level::Avx2, false), ("echo3205", 1, Level::Plain, false), ("rackdelay", 8, Level::Avx512, false), ("rackdelay", 4, Level::Avx2, false), ("rackdelay", 1, Level::Plain, false), ("buzzy_filter", 8, Level::Avx512, false), ("buzzy_filter", 4, Level::Avx2, false), ("buzzy_filter", 1, Level::Plain, false), ("resonators", 8, Level::Avx512, false), ("resonators", 4, Level::Avx2, false), ("resonators", 1, Level::Plain, false), ("lowpass_gate", 8, Level::Avx512, false), ("lowpass_gate", 4, Level::Avx2, false), ("lowpass_gate", 1, Level::Plain, false), ("gritty_twin", 8, Level::Avx512, false), ("gritty_twin", 4, Level::Avx2, false), ("gritty_twin", 1, Level::Plain, false), ("ringmod", 8, Level::Avx512, false), ("ringmod", 4, Level::Avx2, false), ("ringmod", 1, Level::Plain, false), ("wavefolder", 4, Level::Avx2, false), ("wavefolder", 1, Level::Plain, false), ("wavefolder", 1, Level::Avx512, true), ("wavefolder", 2, Level::Avx512, true), ("wavefolder", 4, Level::Avx512, true),
             ("monotropa", 8, Level::Avx512, false), ("monotropa", 4, Level::Avx2, false), ("monotropa", 1, Level::Plain, false), ("monotropa", 1, Level::Avx512, true), ("monotropa", 2, Level::Avx512, true), ("monotropa", 4, Level::Avx512, true),
-            ("ms20", 8, Level::Avx512, false), ("ms20", 4, Level::Avx2, false), ("ms20", 1, Level::Plain, false), ("ms20", 1, Level::Avx512, true), ("ms20", 2, Level::Avx512, true), ("ms20", 4, Level::Avx512, true),
+            ("gritty_multi", 8, Level::Avx512, false), ("gritty_multi", 4, Level::Avx2, false), ("gritty_multi", 1, Level::Plain, false), ("gritty_multi", 1, Level::Avx512, true), ("gritty_multi", 2, Level::Avx512, true), ("gritty_multi", 4, Level::Avx512, true),
             ("basspp", 8, Level::Avx512, false), ("basspp", 4, Level::Avx2, false), ("basspp", 1, Level::Plain, false), ("basspp", 1, Level::Avx512, true), ("basspp", 2, Level::Avx512, true), ("basspp", 4, Level::Avx512, true),
             ("trisine", 8, Level::Avx512, false), ("trisine", 4, Level::Avx2, false), ("trisine", 1, Level::Plain, false), ("trisine", 1, Level::Avx512, true), ("trisine", 2, Level::Avx512, true), ("trisine", 4, Level::Avx512, true),
             ("metalizer", 8, Level::Avx512, false), ("metalizer", 4, Level::Avx2, false), ("metalizer", 1, Level::Plain, false), ("metalizer", 1, Level::Avx512, true), ("metalizer", 2, Level::Avx512, true), ("metalizer", 4, Level::Avx512, true),
-            ("proone", 8, Level::Avx512, false), ("proone", 4, Level::Avx2, false), ("proone", 1, Level::Plain, false), ("proone", 1, Level::Avx512, true), ("proone", 2, Level::Avx512, true), ("proone", 4, Level::Avx512, true),
-            ("digisound_vcf", 8, Level::Avx512, false), ("digisound_vcf", 4, Level::Avx2, false), ("digisound_vcf", 1, Level::Plain, false), ("digisound_vcf", 1, Level::Avx512, true), ("digisound_vcf", 2, Level::Avx512, true), ("digisound_vcf", 4, Level::Avx512, true),
+            ("punchy_filter", 8, Level::Avx512, false), ("punchy_filter", 4, Level::Avx2, false), ("punchy_filter", 1, Level::Plain, false), ("punchy_filter", 1, Level::Avx512, true), ("punchy_filter", 2, Level::Avx512, true), ("punchy_filter", 4, Level::Avx512, true),
+            ("chip_vcf", 8, Level::Avx512, false), ("chip_vcf", 4, Level::Avx2, false), ("chip_vcf", 1, Level::Plain, false), ("chip_vcf", 1, Level::Avx512, true), ("chip_vcf", 2, Level::Avx512, true), ("chip_vcf", 4, Level::Avx512, true),
             ("precision_adsr", 8, Level::Avx512, false), ("precision_adsr", 4, Level::Avx2, false), ("precision_adsr", 1, Level::Plain, false), ("precision_adsr", 1, Level::Avx512, true), ("precision_adsr", 2, Level::Avx512, true), ("precision_adsr", 4, Level::Avx512, true),
             ("fuzz4", 8, Level::Avx512, false), ("fuzz4", 4, Level::Avx2, false), ("fuzz4", 1, Level::Plain, false), ("fuzz4", 1, Level::Avx512, true), ("fuzz4", 2, Level::Avx512, true), ("fuzz4", 4, Level::Avx512, true), ("opdist", 8, Level::Avx512, false), ("opdist", 4, Level::Avx2, false), ("opdist", 1, Level::Plain, false), ("opdist", 1, Level::Avx512, true), ("opdist", 2, Level::Avx512, true), ("opdist", 4, Level::Avx512, true), ("filtdist", 8, Level::Avx512, false), ("filtdist", 4, Level::Avx2, false), ("filtdist", 1, Level::Plain, false), ("filtdist", 1, Level::Avx512, true), ("filtdist", 2, Level::Avx512, true), ("filtdist", 4, Level::Avx512, true)] {
             s.spawn(move || {
@@ -202,11 +202,11 @@ fn a_spread_moves_parts_within_its_limits_and_stays_the_same() {
     assert!(WIDE.draw(3, "b", "R1") != other.draw(3, "b", "R1") && WIDE.draw(3, "b", "R1") != WIDE.draw(4, "b", "R1"));
 }
 
-/// The ARP filter whistling far above hearing with its output amplifier hitting the stops used to cost 25 passes a sample, many of them
+/// The paired ladder whistling far above hearing with its output amplifier hitting the stops used to cost 25 passes a sample, many of them
 /// in vain, and the host dropped the sound.
 #[test]
 fn a_loud_high_whistle_stays_solvable() {
-    let spec = blocks::spec("arp4072").unwrap();
+    let spec = blocks::spec("paired_ladder").unwrap();
     for (cut, res, most) in [(0.7, 1.0, 7.0), (0.9, 0.95, 10.0), (1.0, 1.0, 16.0)] {
         let mut c = Circuit::build(&spec, &Default::default()).unwrap();
         c.prepare(96e3);
@@ -225,10 +225,10 @@ fn a_loud_high_whistle_stays_solvable() {
     }
 }
 
-/// With the original 3.9k for R18 the Steiner-Parker's whistle ran up to 28 kHz at full resonance and cost 40 passes a sample.
+/// With the original 3.9k for R18 the diode chain's whistle ran up to 28 kHz at full resonance and cost 40 passes a sample.
 #[test]
-fn the_steiner_whistle_stays_affordable() {
-    let spec = blocks::spec("steiner").unwrap();
+fn the_diode_chain_whistle_stays_affordable() {
+    let spec = blocks::spec("diode_chain").unwrap();
     for cut in [0.35, 0.5, 0.7, 0.85, 1.0] {
         let mut c = Circuit::build(&spec, &Default::default()).unwrap();
         c.prepare(96e3);
@@ -267,7 +267,7 @@ fn values_stay_free_and_wiring_does_not() {
         c.prepare(SR);
         bank(vec![c]).is_frozen()
     };
-    let spec = blocks::spec("tb303").unwrap();
+    let spec = blocks::spec("acid_bassline").unwrap();
     let first = |kind: &str| spec.parts.iter().find(|p| p.kind == kind).unwrap().id.clone();
     assert!(frozen(&spec, &[(&first("res"), "12k"), (&first("cap"), "47n"), ("C18", "10n")]));
     let mut other = spec.clone();

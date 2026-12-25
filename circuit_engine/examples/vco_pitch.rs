@@ -1,8 +1,8 @@
-//! cargo run --release --example vco_pitch [name=value ...] [rate=96000]    pitch of the Digisound-80 against 1 V per octave, in cents, and its levels
+//! cargo run --release --example vco_pitch [name=value ...] [rate=96000]    pitch of the Chip-80 against 1 V per octave, in cents, and its levels
 use circuit_engine::{block::Block, blocks, circuit::Circuit};
 fn main() {
     let set: Vec<(String, f64)> = std::env::args().skip(1).filter_map(|a| a.split_once('=').map(|(k, v)| (k.to_string(), v.parse().unwrap()))).collect();
-    let spec = blocks::spec("digisound80").unwrap();
+    let spec = blocks::spec("chip_vco").unwrap();
     let sr = set.iter().find(|s| s.0 == "rate").map_or(192e3, |s| s.1);
     let k: Vec<f64> = spec.knobs.iter().map(|k| set.iter().find(|s| s.0 == k.id).map_or(k.default, |s| s.1)).collect();
     let mut c = Circuit::build(&spec, &Default::default()).unwrap();

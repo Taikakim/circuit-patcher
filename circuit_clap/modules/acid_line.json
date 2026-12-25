@@ -1,0 +1,12 @@
+{
+ "name": "Acid line",
+ "kind": "acid_bassline",
+ "knobs": {
+  "cutoff": 0.45,
+  "resonance": 0.8,
+  "env_mod": 0.5,
+  "decay": 0.4,
+  "accent": 0.7,
+  "square": 0.0
+ }
+}

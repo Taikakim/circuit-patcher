@@ -1,9 +1,9 @@
-//! cargo run --release --example bench_whistle -- [arp4072, ms20, ...] [REF:value ...]    what a filter costs where it whistles: the hard corner
+//! cargo run --release --example bench_whistle -- [paired_ladder, gritty_multi, ...] [REF:value ...]    what a filter costs where it whistles: the hard corner
 use circuit_engine::{block::Block, blocks, circuit::{bank::bank, Circuit}};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let spec = blocks::spec(args.first().map_or("arp4072", |a| a)).unwrap();
+    let spec = blocks::spec(args.first().map_or("paired_ladder", |a| a)).unwrap();
     let bom: std::collections::BTreeMap<_, _> = args.iter().skip(1).map(|a| a.split_once(':').expect("REF:value")).map(|(a, b)| (a.to_string(), b.to_string())).collect();
     for (sr, cut, res) in [(96e3, 0.5, 0.4), (96e3, 0.5, 1.0), (96e3, 0.7, 1.0), (96e3, 0.9, 0.95), (96e3, 1.0, 1.0), (192e3, 0.7, 1.0), (192e3, 0.9, 1.0), (192e3, 1.0, 0.95)] {
         let mut c = Circuit::build(&spec, &bom).unwrap();

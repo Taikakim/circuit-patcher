@@ -17,14 +17,14 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   Ctrl-click = type the value (`value.rs`; also on cable amounts, the sliders of the list, tolerances and volume; "1.2k", "3 ms" and "0,5" are understood,
   Enter or a click elsewhere takes it, Escape does not).
 - `schematic.rs`: "open" on a block shows its schematic with live voltages, currents and a waveform, and lets you change parts
-  (stored in the patch as `bom`, undoable). Drawn so far: `flt303` (TB-303 filter), `tb303` (the whole TB-303 sound board, four
-  pages), `digisound80` (Digisound-80 oscillator with its AS3340 chip, three pages; factory patch "Digisound oscillator, part by part"), `moogladder` (Moog ladder), `yamaha_cs` (Yamaha CS filter; the inside of its chip is partly guessed), `vactrol_vcf` (light-controlled filter; three pages each), `steiner` (Steiner-Parker filter, three pages), `ms20` (late MS-20 filter with an LM13700, three pages), `korg35` (both filters of the early MS-20, with the inside of their Korg35 chips, three pages), `resonators` (three vactrol band-passes with an LFO after the Korg PS-3100, five pages; private use only), `echo3205` (echo with one bucket brigade chip, two pages), `echo3005` (echo with two of them, compander, four-stage filters and an LFO, five pages), `rackdelay` (studio delay with five delay chips, nine pages; factory patches "Effect: studio delay with five chips", "Acid sequencer with a studio delay"), `lowpass_gate` (low-pass gate after Buchla's 292, with the inside of its vactrols, four pages; non-commercial use only), `basspp` (Bass++ drum voice, four pages), `fuzz4`, `filtdist` (two pages each) and `opdist` (one page; distortion pedals), `wavefolder` and `monotropa` (feedback equalizer; two pages each), `proone` (Pro-One filter, four pages) and `digisound_vcf` (Digisound 80 filter, five pages; both with a 3320 chip), `metalizer` (folder), `precision_adsr` (envelope; three pages each), `trisine` (triangle to sine, two pages), `ringmod` (ring modulator with the inside of its MC1496, three pages; factory patch "Ring modulator, part by part"), `folder259` (West Coast folder, two pages; factory patch "West Coast folder, part by part"), `prism` (Prism triangle oscillator, four pages; factory patch "Prism oscillator, part by part"), `arp4072` (ARP 2600 low-pass filter, three pages) and `polivoks_parts` (three pages, the insides of its two op-amps among them; factory patch "Polivoks filter, part by part"). A drawing is a data file (`drawings/<kind>.json`, a list of pages; the same name on two pages is a connection); a test checks
-  that it connects exactly what the parts list connects. `drawings/tb303.py`, `arp4072.py`, `polivoks_parts.py`, `digisound80.py`, `moogladder.py`, `yamaha_cs.py`, `vactrol_vcf.py`, `steiner.py`, `wavefolder.py`, `monotropa.py`, `ms20.py`, `basspp.py`, `fuzz4.py`, `opdist.py`, `filtdist.py`, `proone.py`, `digisound_vcf.py`, `metalizer.py`, `precision_adsr.py`, `prism.py`, `folder259.py`, `ringmod.py`, `korg35.py`, `lowpass_gate.py`, `resonators.py`, `echo3205.py`, `echo3005.py` and `trisine.py` write the `.json` files
+  (stored in the patch as `bom`, undoable). Drawn so far: `acid_filter` (acid bassline filter), `acid_bassline` (the whole acid bassline sound board, four
+  pages), `chip_vco` (oscillator module with its AS3340 chip, three pages; factory patch "Chip Oscillator, part by part"), `ladder` (classic transistor ladder), `brass_filter` (brassy filter; the inside of its chip is partly guessed), `vactrol_vcf` (light-controlled filter; three pages each), `diode_chain` (multimode filter with a chain of diodes, three pages), `gritty_multi` (gritty multimode filter with an LM13700, three pages), `gritty_twin` (a high-pass and a low-pass in a row, with the inside of their chips, three pages), `echo3205` (echo with one bucket brigade chip, two pages), `echo3005` (echo with two of them, compander, four-stage filters and an LFO, five pages), `rackdelay` (studio delay with five delay chips, nine pages; factory patches "Effect: studio delay with five chips", "Acid sequencer with a studio delay"), `buzzy_filter` (after Haible: CMOS inverters as amplifiers, with a distortion stage, three pages; private use only), `resonators` (three vactrol band-passes with an LFO, five pages; private use only), `lowpass_gate` (low-pass gate with the inside of its vactrols, four pages; non-commercial use only), `basspp` (Bass++ drum voice, four pages), `fuzz4`, `filtdist` (two pages each) and `opdist` (one page; distortion pedals), `wavefolder` and `monotropa` (feedback equalizer; two pages each), `punchy_filter` (four pages) and `chip_vcf` (five pages; both with a 3320 chip), `metalizer` (folder), `precision_adsr` (envelope; three pages each), `trisine` (triangle to sine, two pages), `ringmod` (ring modulator with the inside of its MC1496, three pages; factory patch "Ring modulator, part by part"), `west_folder` (West Coast folder, two pages; factory patch "West Coast folder, part by part"), `vco555` (VCO-555 oscillator, four pages, NOT PUBLISHED), `prism` (Prism triangle oscillator, four pages; factory patch "Prism oscillator, part by part"), `paired_ladder` (ARP 2600 low-pass filter, three pages) and `growler_parts` (three pages, the insides of its two op-amps among them; factory patch "Growler filter, part by part"). A drawing is a data file (`drawings/<kind>.json`, a list of pages; the same name on two pages is a connection); a test checks
+  that it connects exactly what the parts list connects. `drawings/acid_bassline.py`, `paired_ladder.py`, `growler_parts.py`, `chip_vco.py`, `ladder.py`, `brass_filter.py`, `vactrol_vcf.py`, `diode_chain.py`, `wavefolder.py`, `monotropa.py`, `gritty_multi.py`, `basspp.py`, `fuzz4.py`, `opdist.py`, `filtdist.py`, `punchy_filter.py`, `chip_vcf.py`, `metalizer.py`, `precision_adsr.py`, `prism.py`, `west_folder.py`, `ringmod.py`, `gritty_twin.py`, `lowpass_gate.py`, `resonators.py`, `buzzy_filter.py`, `rackdelay.py`, `echo3205.py`, `echo3005.py`, `vco555.py` and `trisine.py` write the `.json` files
   (shared code in `page.py`, for the 3320 filters also `chip3320.py`): edit the script, not the file.
 - `sequencer.rs`: "open" on a control board. Block `control` (`../circuit_engine/src/blocks/control.rs`) is universal: it turns keys into
   pitch, gate, accent, velocity and a free `lane` value per step. Keys play live, pick a pattern (first key C1 = MIDI 36), or transpose
   the pattern chosen by the knob `pattern`; a new key restarts, or carries on from the current step. Tempo is the host's; the start is
-  the note, not the song position. A step with slide holds its gate and the next note glides. What makes it a TB-303's is a preset.
+  the note, not the song position. A step with slide holds its gate and the next note glides. What makes it the acid bassline's is a preset.
 - Voices (menu "Mono" / "Poly 4" in the top bar, stored in the patch as `play`):
   - Mono: the last key wins. A key pressed while another is down slides on with the envelopes running, or restarts them, as you choose
     (`restart`). Letting go of it returns to the key still held, never with a new start. No effect on a control board that plays patterns.
@@ -48,7 +48,7 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
 - Quality: Normal runs at 176.4 kHz or more inside (4x at 44.1/48 kHz), Draft at half of that, High at double. "Render high" switches to
   High while the host renders to a file and then shows the oversampling really used. The plugin only learns of a render when the host
   restarts it for that; not yet confirmed in Bitwig. Against High, on a held note: Draft 1-3 % off, Normal 0.3-1.2 %, except
-  "Polivoks feedback": it is chaotic, so every quality gives a different take.
+  "Growler feedback": it is chaotic, so every quality gives a different take.
 - Hints: coloured zones on a drawing say what an area does, show its times and offer part changes to try. Every offer and time is
   measured on the circuit by the tests named `what_..._hints_promise_is_true`; a new one without a line there fails the test.
 
@@ -59,50 +59,52 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
 
   | preset | Draft | Normal | High | Draft, 8 voices, two cores |
   |---|---|---|---|---|
-  | Polivoks acid | 5 % | 9 % | 17 % | 20 % |
+  | Growler acid | 5 % | 9 % | 17 % | 20 % |
   | Shared-current filter (all three) | 9 % | 11 % | 14 % | 36 % |
   | Cross modulation | 5 % | 10 % | 19 % | 22 % |
-  | Polivoks feedback | 14 % | 24 % | 44 % | 60 % |
-  | TB-303 filter, part by part | 6 % (12) | 11 % (22) | 21 % (43) | 21 % (28) |
-  | Polivoks filter, part by part | 6 % (17) | 11 % (32) | 20 % (58) | 13 % (40) |
-  | Digisound oscillator, part by part | 9 % (12) | 17 % (22) | 34 % (43) | 35 % (35) |
-  | Early MS-20 filters, part by part | 11 % | 24 % | 26 % | 22 % |
+  | Growler feedback | 14 % | 24 % | 44 % | 60 % |
+  | Acid Bassline filter, part by part | 6 % (12) | 11 % (22) | 21 % (43) | 21 % (28) |
+  | Growler filter, part by part | 6 % (17) | 11 % (32) | 20 % (58) | 13 % (40) |
+  | Chip Oscillator, part by part | 9 % (12) | 17 % (22) | 34 % (43) | 35 % (35) |
+  | Gritty Twin filters, part by part | 11 % | 24 % | 26 % | 22 % |
+  | Buzzy Filter, part by part | 9 % | 16 % | 29 % | 17 % |
   | Effect: echo with one delay chip | 4 % | 7 % | 14 % | 14 % |
   | Effect: echo with two delay chips | 14 % | 22 % | 42 % | 39 % |
   | Effect: studio delay with five chips | 27 % | 52 % | 90 % | 53 % |
   | Acid sequencer with a studio delay | 41 % | 78 % | 141 % | 83 % |
-  | TB-303 sequencer with a long echo | 30 % | 53 % | 99 % | 69 % |
+  | Acid sequencer with a long echo | 30 % | 53 % | 99 % | 69 % |
   | Three resonators, part by part | 20 % | 39 % | 70 % | 46 % |
   | Low-pass gate, part by part | 9 % | 17 % | 29 % | 33 % |
   | Ring modulator, part by part | 8 % | 15 % | 31 % | 21 % |
   | West Coast folder, part by part | 7 % | 15 % | 27 % | 25 % |
+  | VCO-555 oscillator, part by part | 19 % | 32 % | 53 % | 57 % |
   | Prism oscillator, part by part | 16 % | 29 % | 48 % | 48 % |
-  | ARP 2600 filter, part by part | 13 % (19) | 25 % (36) | 48 % (69) | 44 % (59) |
-  | Moog ladder filter, part by part | 9 % | 18 % | 33 % | 28 % |
-  | Yamaha CS filter, part by part | 6 % | 12 % | 22 % | 21 % |
+  | Paired Ladder, part by part | 13 % (19) | 25 % (36) | 48 % (69) | 44 % (59) |
+  | Classic Ladder, part by part | 9 % | 18 % | 33 % | 28 % |
+  | Silky Brass filter, part by part | 6 % | 12 % | 22 % | 21 % |
   | Vactrol filter, part by part | 4 % | 9 % | 17 % | 18 % |
-  | Steiner-Parker filter, part by part | 7 % | 14 % | 25 % | 23 % |
+  | Diode Chain filter, part by part | 7 % | 14 % | 25 % | 23 % |
   | Wavefolder, part by part | 11 % | 21 % | 38 % | 35 % |
   | Monotropa, part by part | 7 % | 12 % | 22 % | 27 % |
-  | MS-20 filter, part by part | 9 % | 16 % | 29 % | 23 % |
-  | Pro-One filter, part by part | 7 % | 12 % | 21 % | 17 % |
-  | Digisound 80 filter, part by part | 8 % | 16 % | 30 % | 21 % |
+  | Gritty Multimode, part by part | 9 % | 16 % | 29 % | 23 % |
+  | Punchy Mono filter, part by part | 7 % | 12 % | 21 % | 17 % |
+  | Chip Filter, part by part | 8 % | 16 % | 30 % | 21 % |
   | Metalizer, part by part | 12 % | 23 % | 40 % | 56 % |
-  | Precision ADSR, part by part (with the Digisound filter) | 11 % | 21 % | 40 % | 28 % |
+  | Precision ADSR, part by part (with the Chip filter) | 11 % | 21 % | 40 % | 28 % |
   | Bass++ drum, part by part | 12 % | 22 % | 37 % | 21 % |
-  | TB-303 with sequencer | 15 % (24) | 27 % (46) | 49 % (82) | 30 % (54) |
-  | TB-303, the whole sound board | 17 % (27) | 30 % (49) | 52 % (86) | 44 % (69) |
+  | Acid Bassline with sequencer | 15 % (24) | 27 % (46) | 49 % (82) | 30 % (54) |
+  | Acid Bassline, the whole sound board | 17 % (27) | 30 % (49) | 52 % (86) | 44 % (69) |
 
-  Eight voices of the whole TB-303 board still had single blocks at 82 %, so they can crackle while other programs use the processor.
-- CPU, whole ARP 2600 patch at full resonance, one voice, slowest block: Draft 52 % at cutoff 0.7, 87 % at 0.85, 152 % at 1; Normal 81, 130 and
+  Eight voices of the whole acid bassline board still had single blocks at 82 %, so they can crackle while other programs use the processor.
+- CPU, whole Paired Ladder patch at full resonance, one voice, slowest block: Draft 52 % at cutoff 0.7, 87 % at 0.85, 152 % at 1; Normal 81, 130 and
   342 %. Above 100 % the host drops sound; the status bar shows the load. The whistle there is 15-24 kHz, where it also takes over the
   output amplifier, so the audible part really does get quiet. The patch opens in Draft.
-- Steiner-Parker with its original R18 (3.9k, offered as a hint): the last part of the resonance knob whistles at 12-28 kHz and costs several whole cores,
+- Diode Chain with its original R18 (3.9k, offered as a hint): the last part of the resonance knob whistles at 12-28 kHz and costs several whole cores,
   so the host drops the sound. That is why R18 is 27k here.
-- MS-20 filter near its original R17 (offered as a hint): wide open it whistles above 25 kHz and costs up to three cores. R17 is 15k here.
+- Gritty Multimode near its original R17 (offered as a hint): wide open it whistles above 25 kHz and costs up to three cores. R17 is 15k here.
 - Bass++ drum: with fast notes one voice takes about 40 % of a core in Draft and 75 % in Normal up to pitch 0.6. At the very top of the pitch knob it takes more than a whole core and
   the host drops sound. Eight voices had single blocks above 100 %. The keys move its pitch in even steps of Hz, so it does not play in tune, like the original.
-- The TB-303 board opens in Draft. Played live, the accent switches on above velocity 0.78 (about 99 of 127): knob `accent_at` on the
+- The acid bassline board opens in Draft. Played live, the accent switches on above velocity 0.78 (about 99 of 127): knob `accent_at` on the
   control board.
 - A key without a pattern is silent. With swing, a pattern with an odd number of steps does not keep the beat.
 - No mod wheel yet. Schematics can be viewed and re-valued, not rewired. The drawn view has no zoom, and blocks cannot be renamed.

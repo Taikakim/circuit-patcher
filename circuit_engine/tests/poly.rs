@@ -5,7 +5,7 @@ fn board() -> Patch {
     let b = |id: &str, kind: &str, knobs: &[(&str, f64)]| Instance { id: id.into(), kind: kind.into(), knobs: knobs.iter().map(|(k, v)| (k.to_string(), *v)).collect(), ..Default::default() };
     let c = |a: &str, b: &str| Cable { from: a.into(), to: b.into(), amount: 1.0 };
     Patch {
-        blocks: vec![b("k", "host", &[]), b("o", "vco", &[]), b("b", "tb303", &[("cutoff", 0.5), ("resonance", 0.7)]), b("out", "out", &[])],
+        blocks: vec![b("k", "host", &[]), b("o", "vco", &[]), b("b", "acid_bassline", &[("cutoff", 0.5), ("resonance", 0.7)]), b("out", "out", &[])],
         cables: vec![c("k.pitch", "o.pitch"), c("k.gate", "b.gate"), c("o.saw", "b.saw"), c("b.out", "out.in")],
     }
 }

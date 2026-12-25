@@ -1,36 +1,38 @@
 //! Circuits whose wiring is code (`freeze` writes it), and what that code is made of.
 use super::*;
 
-mod arp4072;
+mod paired_ladder;
 mod basspp;
-mod digisound80;
-mod digisound_vcf;
-mod flt303;
+mod chip_vco;
+mod chip_vcf;
+mod acid_filter;
 mod filtdist;
 mod fuzz4;
 mod monotropa;
 mod opdist;
-mod ms20;
+mod gritty_multi;
 mod metalizer;
-mod moogladder;
-mod polivoks_parts;
+mod ladder;
+mod growler_parts;
 mod precision_adsr;
-mod proone;
-mod tb303;
-mod folder259;
+mod punchy_filter;
+mod acid_bassline;
+mod west_folder;
 mod prism;
-mod korg35;
+mod vco555;
+mod gritty_twin;
 mod echo3005;
 mod rackdelay;
 mod echo3205;
 mod resonators;
 mod lowpass_gate;
+mod buzzy_filter;
 mod ringmod;
 mod trisine;
-mod steiner;
+mod diode_chain;
 mod vactrol_vcf;
 mod wavefolder;
-mod yamaha_cs;
+mod brass_filter;
 
 pub(super) use lanes::{F64x2, F64x4, Lanes};
 use crate::circuit::lu::Order;
@@ -56,7 +58,7 @@ macro_rules! table {
         }
     };
 }
-table!(rackdelay echo3005 echo3205 resonators lowpass_gate korg35 ringmod folder259 prism trisine digisound_vcf metalizer precision_adsr proone arp4072 basspp digisound80 filtdist flt303 fuzz4 monotropa moogladder ms20 opdist polivoks_parts steiner tb303 vactrol_vcf wavefolder yamaha_cs);
+table!(rackdelay echo3005 echo3205 vco555 buzzy_filter resonators lowpass_gate gritty_twin ringmod west_folder prism trisine chip_vcf metalizer precision_adsr punchy_filter paired_ladder basspp chip_vco filtdist acid_filter fuzz4 monotropa ladder gritty_multi opdist growler_parts diode_chain acid_bassline vactrol_vcf wavefolder brass_filter);
 
 /// A list of `L`s inside a bank.
 #[derive(Clone, Copy)]

@@ -1,0 +1,188 @@
+{
+ "name": "Gritty Twin filters, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.05,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "vco",
+    "type": "vco"
+   },
+   {
+    "id": "flt",
+    "type": "gritty_twin",
+    "knobs": {
+     "hp_cutoff": 0.15,
+     "hp_peak": 0.5,
+     "lp_cutoff": 0.42,
+     "lp_peak": 0.68,
+     "lp_depth": 0.75,
+     "lp_mod": 0.8
+    }
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.003,
+     "decay": 0.5,
+     "sustain": 0.25,
+     "release": 0.2
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.pitch"
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "keys.pitch",
+    "to": "flt.mod",
+    "amount": 0.5
+   },
+   {
+    "from": "vco.saw",
+    "to": "flt.in",
+    "amount": 1.0
+   },
+   {
+    "from": "env.out",
+    "to": "flt.lp_cv",
+    "amount": 1.0
+   },
+   {
+    "from": "flt.lp",
+    "to": "vca.in",
+    "amount": 7.0
+   },
+   {
+    "from": "env.out",
+    "to": "vca.cv"
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "lp_cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "lp_peak"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "hp_cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "hp_peak"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "lp_depth"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "semi"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "shape"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "vco": [
+   215,
+   20
+  ],
+  "env": [
+   215,
+   210
+  ],
+  "vca": [
+   705,
+   20
+  ],
+  "out": [
+   845,
+   20
+  ],
+  "flt": [
+   420,
+   20
+  ]
+ },
+ "quality": "normal"
+}

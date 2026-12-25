@@ -220,7 +220,7 @@ fn an_untouched_window_changes_nothing() {
 
 #[test]
 fn knobs_and_jacks_say_what_they_belong_to() {
-    let s = circuit_engine::blocks::spec("moogladder").unwrap();
+    let s = circuit_engine::blocks::spec("ladder").unwrap();
     let jack = |id: &str| super::canvas::about_input(&s, s.inputs.iter().find(|i| i.id == id).unwrap());
     let knob = |id: &str| super::canvas::about_knob(&s, id).unwrap();
     assert!(knob("level2").contains("\"in2\"") && jack("in2").contains("\"level2\""), "{} / {}", knob("level2"), jack("in2"));
@@ -247,7 +247,7 @@ fn a_macro_can_be_moved_off_and_onto_a_knob() {
 #[test]
 fn factory_patches_open_from_the_menu() {
     let mut w = Window::list();
-    w.click("Polivoks feedback  v", 0);
+    w.click("Growler feedback  v", 0);
     w.click("Patches", 0);
     w.click("Cross modulation", 0);
     assert_eq!(w.doc(), doc::factory().remove(2));
@@ -452,7 +452,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "korg35", "lowpass_gate", "resonators", "echo3205", "echo3005", "rackdelay", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
+    for kind in ["acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -535,7 +535,7 @@ fn a_drawing_connects_exactly_what_the_parts_list_connects() {
 
 fn inside() -> Window {
     let mut w = Window::new();
-    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("TB-303")).unwrap();
+    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("Acid Bassline")).unwrap();
     let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
     w.player.install(Some(rig), 48e3);
     (0..3).for_each(|_| w.step(vec![]));
@@ -580,7 +580,7 @@ fn looking_inside_shows_the_live_circuit() {
     w.shot("7_part");
     // the ladder shares the cutoff current: what flows down through both sides is what the current source draws
     let refs = ["Q13", "Q15", "IT"].map(|r| {
-        let c = circuit_engine::circuit::Circuit::build(&blocks::spec("flt303").unwrap(), &Default::default()).unwrap();
+        let c = circuit_engine::circuit::Circuit::build(&blocks::spec("acid_filter").unwrap(), &Default::default()).unwrap();
         c.part_refs().iter().position(|p| p == r).unwrap()
     });
     let [a, b, t] = refs.map(|i| w.look().current[i]);
@@ -596,7 +596,7 @@ fn part_values_can_be_changed_while_it_plays() {
     let before = w.play(20_000);
     w.click("C18", 0);
     (0..5).for_each(|_| w.click("x2", 0));
-    assert_eq!(w.doc().patch.blocks.iter().find(|b| b.kind == "flt303").unwrap().bom["C18"], "576n");
+    assert_eq!(w.doc().patch.blocks.iter().find(|b| b.kind == "acid_filter").unwrap().bom["C18"], "576n");
     w.play(4000);
     assert!(!w.find("576n").is_empty());
     let after = w.play(20_000);
@@ -616,9 +616,9 @@ fn part_values_can_be_changed_while_it_plays() {
     assert_eq!(w.doc(), kept);
     assert!(w.shared.error.lock().unwrap().contains("C18"), "{}", w.shared.error.lock().unwrap());
     field(&mut w, "33n");
-    assert_eq!(w.doc().patch.blocks.iter().find(|b| b.kind == "flt303").unwrap().bom["C18"], "33n");
+    assert_eq!(w.doc().patch.blocks.iter().find(|b| b.kind == "acid_filter").unwrap().bom["C18"], "33n");
     w.click("Undo", 0);
-    assert_eq!(w.doc().patch.blocks.iter().find(|b| b.kind == "flt303").unwrap().bom["C18"], "576n");
+    assert_eq!(w.doc().patch.blocks.iter().find(|b| b.kind == "acid_filter").unwrap().bom["C18"], "576n");
     w.click("Original", 0);
     assert!(w.doc().patch.blocks.iter().all(|b| b.bom.is_empty()));
 }
@@ -643,7 +643,7 @@ fn the_whole_board_opens_page_by_page() {
     // the last nodes of the list are measured too: the sound comes out
     w.look();
     let s = w.look().seen.clone().expect("no readings");
-    let c = circuit_engine::circuit::Circuit::build(&blocks::spec("tb303").unwrap(), &Default::default()).unwrap();
+    let c = circuit_engine::circuit::Circuit::build(&blocks::spec("acid_bassline").unwrap(), &Default::default()).unwrap();
     let out = s.nodes[c.nodes().iter().position(|n| n == "out").unwrap()];
     assert!(out[1] - out[0] > 0.01, "{out:?}");
 }
@@ -653,7 +653,7 @@ fn the_whole_board_opens_page_by_page() {
 struct Effect { decay: f64, attack: f64, release: f64, start: f64, rest: f64, volume: f64, half: f64, kick: f64, rms: f64, bass: f64, highs: f64, ring: f64, square: f64, wide: f64 }
 
 fn effect(change: &[(&str, f64)], accent: f64, long: bool, set: &[(&str, f64)]) -> Effect {
-    let mut spec = blocks::spec("tb303").unwrap();
+    let mut spec = blocks::spec("acid_bassline").unwrap();
     let bom = change.iter().map(|(r, k)| (r.to_string(), format!("{:e}", k * circuit_engine::circuit::expr::value(&spec.parts.iter().find(|p| p.id == *r).unwrap().value).unwrap()))).collect();
     for (k, v) in [("cutoff", 0.45), ("resonance", 0.6), ("env_mod", 0.5), ("decay", 0.4), ("accent", 0.7)].iter().chain(set) {
         spec.knobs.iter_mut().find(|o| o.id == *k).unwrap().default = *v;
@@ -727,7 +727,7 @@ fn what_the_hints_promise_is_true() {
         ("C22", 4.7, 0.0, false, &[], &[("bass", |e| e.bass, 1.2, 2.0), ("rms", |e| e.rms, 1.15, 2.0)]),
     ];
     let more: [Claim; 1] = [("R121", 0.5, 0.0, false, &[], &[("rms", |e| e.rms, 1.15, 1.6), ("highs", |e| e.highs, 1.05, 1.5)])];
-    let zones = || schematic::drawings("tb303").iter().flat_map(|p| &p.zones);
+    let zones = || schematic::drawings("acid_bassline").iter().flat_map(|p| &p.zones);
     let offered: Vec<(String, f64)> = zones().flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
     let checked: Vec<(String, f64)> = claims.iter().chain(&more).map(|c| (c.0.to_string(), c.1)).collect();
     assert!(offered.iter().all(|o| checked.contains(o)) && offered.len() == checked.len(), "offered {offered:?}, checked {checked:?}");
@@ -743,7 +743,7 @@ fn what_the_hints_promise_is_true() {
     }).collect::<Vec<_>>())).collect::<Vec<_>>().into_iter().flat_map(|t| t.join().unwrap()).collect());
     assert!(wrong.is_empty(), "{wrong:#?}");
     // the times
-    let spec = blocks::spec("tb303").unwrap();
+    let spec = blocks::spec("acid_bassline").unwrap();
     let time = |label: &str, decay: f64| {
         let knobs: Vec<f64> = spec.knobs.iter().map(|k| if k.id == "decay" { decay } else { k.default }).collect();
         zones().flat_map(|z| &z.times).find(|t| t.label.starts_with(label)).unwrap().work_out(&spec, &Default::default(), &knobs).unwrap()
@@ -763,7 +763,7 @@ fn what_the_hints_promise_is_true() {
 #[test]
 fn what_the_arp_hints_promise_is_true() {
     use circuit_engine::{block::Block, circuit::expr};
-    let spec = blocks::spec("arp4072").unwrap();
+    let spec = blocks::spec("paired_ladder").unwrap();
     let run = |parts: &str, k: f64, knobs: &[(&str, f64)], cv: f64, seconds: f64, input: &dyn Fn(f64) -> f64| {
         let bom = parts.split_whitespace().map(|r| (r.to_string(), format!("{:e}", expr::value(&spec.parts.iter().find(|p| p.id == r).unwrap().value).unwrap() * k))).collect();
         let mut c = circuit_engine::circuit::Circuit::build(&spec, &bom).unwrap();
@@ -793,14 +793,14 @@ fn what_the_arp_hints_promise_is_true() {
         ("R43", 4.7, (bass("R43", 4.7, 0.8) / bass("R43", 4.7, 0.0)) / (bass("", 1.0, 0.8) / bass("", 1.0, 0.0)), 0.2, 0.7),
         ("R31", 2.0, (whistle("R31", 2.0, 1.0).0 / whistle("R31", 2.0, 0.0).0).log2() / (up.0 / plain.0).log2(), 0.45, 0.55),
     ];
-    let offered: Vec<(String, f64)> = schematic::drawings("arp4072").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+    let offered: Vec<(String, f64)> = schematic::drawings("paired_ladder").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
     println!("whistle {plain:?}, with 1 V into CV 1 {up:?}; {measured:?}");
     assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
     assert!((0.8..1.2).contains(&(up.0 / plain.0).log2()), "one volt is about an octave");
     assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
 }
 
-/// The Moog, Yamaha and vactrol filters.
+/// The ladder, brassy and vactrol filters.
 #[test]
 fn what_the_newer_filters_hints_promise_is_true() {
     use circuit_engine::{block::{Block, Port}, circuit::expr};
@@ -832,20 +832,20 @@ fn what_the_newer_filters_hints_promise_is_true() {
     let (none, r1) = (("", 1.0), ("resonance", 1.0));
     let sine = |hz: f64, volts: f64| move |id: &str, t: f64| if id == "in" { volts * (2.0 * std::f64::consts::PI * hz * t).sin() } else { 0.0 };
 
-    let moog = |p: (&str, f64), volt: f64| tone(&run("moogladder", p, &[r1], &|id, t| if id == "voct" { volt } else { push(id, t) }, "out", 0.3));
-    let bass = |p: (&str, f64), volts: f64| tone(&run("moogladder", p, &[("resonance", 0.0), ("cutoff", 0.7)], &sine(100.0, volts), "out", 0.15)).1;
-    let bus = |p: (&str, f64)| { let at = |v: f64| *run("moogladder", p, &[], &|id, _| if id == "voct" { v } else { 0.0 }, "bus", 0.002).last().unwrap(); at(1.0) - at(0.0) };
+    let ladder = |p: (&str, f64), volt: f64| tone(&run("ladder", p, &[r1], &|id, t| if id == "voct" { volt } else { push(id, t) }, "out", 0.3));
+    let bass = |p: (&str, f64), volts: f64| tone(&run("ladder", p, &[("resonance", 0.0), ("cutoff", 0.7)], &sine(100.0, volts), "out", 0.15)).1;
+    let bus = |p: (&str, f64)| { let at = |v: f64| *run("ladder", p, &[], &|id, _| if id == "voct" { v } else { 0.0 }, "bus", 0.002).last().unwrap(); at(1.0) - at(0.0) };
     // frequency and height of the resonance: what a click leaves ringing, and the most any steady tone gets
-    let yamaha = |p: (&str, f64), cutoff: f64| {
+    let brass = |p: (&str, f64), cutoff: f64| {
         let k = [r1, ("cutoff", cutoff), ("level", 0.02)];
-        let ring = run("yamaha_cs", p, &k, &|id, t| if t < 0.2 { 0.0 } else { 20.0 * push(id, t - 0.2) }, "lp", 0.215);
+        let ring = run("brass_filter", p, &k, &|id, t| if t < 0.2 { 0.0 } else { 20.0 * push(id, t - 0.2) }, "lp", 0.215);
         let y = &ring[(0.2015 * SR) as usize..];
         let ups: Vec<f64> = (1..y.len()).filter(|i| y[i - 1] < 0.0 && y[*i] >= 0.0).map(|i| i as f64 - y[i] / (y[i] - y[i - 1])).collect();
         let hz = SR * (ups.len() - 1) as f64 / (ups[ups.len() - 1] - ups[0]);
-        (hz, tone(&run("yamaha_cs", p, &k, &sine(hz, 1.0), "lp", 0.15)).1)
+        (hz, tone(&run("brass_filter", p, &k, &sine(hz, 1.0), "lp", 0.15)).1)
     };
-    let pin = |p: (&str, f64)| { let at = |v: f64| *run("yamaha_cs", p, &[("cutoff", v)], &|_, _| 0.0, "vf", 0.002).last().unwrap(); at(0.8) - at(0.2) };
-    let quiet = |p: (&str, f64)| tone(&run("yamaha_cs", p, &[("resonance", 0.3)], &sine(100.0, 1.0), "out", 0.3)).1;
+    let pin = |p: (&str, f64)| { let at = |v: f64| *run("brass_filter", p, &[("cutoff", v)], &|_, _| 0.0, "vf", 0.002).last().unwrap(); at(0.8) - at(0.2) };
+    let quiet = |p: (&str, f64)| tone(&run("brass_filter", p, &[("resonance", 0.3)], &sine(100.0, 1.0), "out", 0.3)).1;
     // the kick comes when the LEDs have been on for a while: in the dark nothing gets in
     let light_at = |cutoff: f64, p: (&str, f64)| tone(&run("vactrol_vcf", p, &[r1, ("cutoff", cutoff)], &|id, t| if t < 0.3 { 0.0 } else { push(id, t - 0.3) }, "out", 0.9));
     let light = |p: (&str, f64)| light_at(0.05, p);
@@ -855,7 +855,7 @@ fn what_the_newer_filters_hints_promise_is_true() {
         let (top, end) = (y[(0.3 * SR) as usize - 1], y[y.len() - 1]);
         y[(0.3 * SR) as usize..].iter().position(|v| *v < end + (top - end) / std::f64::consts::E).unwrap() as f64 / SR
     };
-    let (m0, y0, high) = (moog(none, 0.0), yamaha(none, 0.5), yamaha(none, 0.9));
+    let (m0, y0, high) = (ladder(none, 0.0), brass(none, 0.5), brass(none, 0.9));
     // the checks that a part stops the whistle mean nothing unless there is one
     assert!(m0.1 > 0.5 && light(none).1 > 0.5, "{m0:?} {:?}", light(none));
     // it stops at about 3 kHz, unless the gain is set by smaller resistors
@@ -867,32 +867,32 @@ fn what_the_newer_filters_hints_promise_is_true() {
         assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
         assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
     };
-    println!("whistles: Moog {m0:?}, vactrol {:?}; Yamaha rings {y0:?}, {high:?}; light fades in {} s", light(none), fade(none));
-    test("moogladder", &[
-        ("C4 C5 C6 C7", 2.0, moog(("C4 C5 C6 C7", 2.0), 0.0).0 / m0.0, 0.47, 0.53),
-        ("R18", 0.5, moog(("R18", 0.5), 0.0).1, 0.0, 0.05),
+    println!("whistles: ladder {m0:?}, vactrol {:?}; brassy rings {y0:?}, {high:?}; light fades in {} s", light(none), fade(none));
+    test("ladder", &[
+        ("C4 C5 C6 C7", 2.0, ladder(("C4 C5 C6 C7", 2.0), 0.0).0 / m0.0, 0.47, 0.53),
+        ("R18", 0.5, ladder(("R18", 0.5), 0.0).1, 0.0, 0.05),
         ("R5", 2.0, bass(("R5", 2.0), 5.0) / bass(none, 5.0) / 2.0, 0.4, 0.9),
         ("R32", 0.5, bass(("R32", 0.5), 1.0) / bass(none, 1.0), 0.48, 0.52),
-        ("R8", 2.0, (moog(("R8", 2.0), 1.0).0 / moog(("R8", 2.0), 0.0).0).log2() / (moog(none, 1.0).0 / m0.0).log2(), 0.45, 0.55),
+        ("R8", 2.0, (ladder(("R8", 2.0), 1.0).0 / ladder(("R8", 2.0), 0.0).0).log2() / (ladder(none, 1.0).0 / m0.0).log2(), 0.45, 0.55),
         ("R11", 0.5, bus(("R11", 0.5)) / bus(none), 0.45, 0.62),
     ]);
     let kick = |id: &str, t: f64| if id == "in" && t < 1e-3 { 1.0 } else { 0.0 };
     let sings = |kind: &str, p: (&str, f64), volt: f64| tone(&run(kind, p, &[("resonance", 1.0)], &|id, t| if id == "voct" { volt } else { kick(id, t) }, "out", 0.4));
-    let (one, digi) = (sings("proone", none, 0.0), sings("digisound_vcf", none, 0.0));
+    let (one, digi) = (sings("punchy_filter", none, 0.0), sings("chip_vcf", none, 0.0));
     let track = |kind: &str, p: (&str, f64)| (sings(kind, p, 1.0).0 / sings(kind, p, 0.0).0).log2();
     let size = |kind: &str, p: (&str, f64), knobs: &[(&str, f64)], volts: f64, node: &str| { let y = run(kind, p, knobs, &sine(100.0, volts), node, 0.2); let y = &y[y.len() / 2..]; let m = y.iter().sum::<f64>() / y.len() as f64; (y.iter().map(|v| (v - m).powi(2)).sum::<f64>() / y.len() as f64).sqrt() };
     let open: [(&str, f64); 2] = [("resonance", 0.0), ("cutoff", 0.8)];
-    test("proone", &[
-        ("C1 C2 C3 C4", 2.0, sings("proone", ("C1 C2 C3 C4", 2.0), 0.0).0 / one.0, 0.48, 0.52),
-        ("R3k", 0.3, sings("proone", ("R3k", 0.3), 0.0).1, 0.0, 0.05),
-        ("R240", 0.5, size("proone", ("R240", 0.5), &open, 1.0, "out") / size("proone", none, &open, 1.0, "out"), 0.5, 0.75),
-        ("R11", 2.0, track("proone", ("R11", 2.0)) / track("proone", none), 0.45, 0.55),
+    test("punchy_filter", &[
+        ("C1 C2 C3 C4", 2.0, sings("punchy_filter", ("C1 C2 C3 C4", 2.0), 0.0).0 / one.0, 0.48, 0.52),
+        ("R3k", 0.3, sings("punchy_filter", ("R3k", 0.3), 0.0).1, 0.0, 0.05),
+        ("R240", 0.5, size("punchy_filter", ("R240", 0.5), &open, 1.0, "out") / size("punchy_filter", none, &open, 1.0, "out"), 0.5, 0.75),
+        ("R11", 2.0, track("punchy_filter", ("R11", 2.0)) / track("punchy_filter", none), 0.45, 0.55),
     ]);
-    test("digisound_vcf", &[
-        ("C8 C9 C10 C11", 2.0, sings("digisound_vcf", ("C8 C9 C10 C11", 2.0), 0.0).0 / digi.0, 0.48, 0.52),
-        ("R32", 2.0, sings("digisound_vcf", ("R32", 2.0), 0.0).1, 0.0, 0.05),
-        ("R5", 2.0, size("digisound_vcf", ("R5", 2.0), &open, 1.0, "out") / size("digisound_vcf", none, &open, 1.0, "out"), 1.8, 2.05),
-        ("R11", 2.0, track("digisound_vcf", ("R11", 2.0)) / track("digisound_vcf", none), 0.45, 0.55),
+    test("chip_vcf", &[
+        ("C8 C9 C10 C11", 2.0, sings("chip_vcf", ("C8 C9 C10 C11", 2.0), 0.0).0 / digi.0, 0.48, 0.52),
+        ("R32", 2.0, sings("chip_vcf", ("R32", 2.0), 0.0).1, 0.0, 0.05),
+        ("R5", 2.0, size("chip_vcf", ("R5", 2.0), &open, 1.0, "out") / size("chip_vcf", none, &open, 1.0, "out"), 1.8, 2.05),
+        ("R11", 2.0, track("chip_vcf", ("R11", 2.0)) / track("chip_vcf", none), 0.45, 0.55),
     ]);
     let first = |p: (&str, f64)| run("metalizer", p, &[("shape", 0.8)], &sine(100.0, 1.0), "f1b", 0.2).iter().skip(19200).fold(0.0f64, |m, v| m.max(v.abs()));
     test("metalizer", &[
@@ -902,18 +902,18 @@ fn what_the_newer_filters_hints_promise_is_true() {
     ]);
     // the West Coast folder: where its first fold starts, in volts at the jack, and how strong it gets
     let fold = |p: (&str, f64)| {
-        let y = run("folder259", p, &[("fold", 1.0)], &|id: &str, t| if id == "in" { 50.0 * t } else { 0.0 }, "v1", 0.1);
+        let y = run("west_folder", p, &[("fold", 1.0)], &|id: &str, t| if id == "in" { 50.0 * t } else { 0.0 }, "v1", 0.1);
         (y.iter().position(|v| v.abs() > 0.02).unwrap_or(0) as f64 / SR * 50.0, y.iter().fold(0.0f64, |m, v| m.max(v.abs())))
     };
-    let pushed = |p: (&str, f64)| { let at = |v: f64| *run("folder259", p, &[], &|id: &str, _| if id == "sym_cv" { v } else { 0.0 }, "x", 0.02).last().unwrap(); at(1.0) - at(0.0) };
-    let bright = |p: (&str, f64)| tone(&run("folder259", p, &[("fold", 1.0)], &sine(5000.0, 0.1), "out", 0.03)).1;
+    let pushed = |p: (&str, f64)| { let at = |v: f64| *run("west_folder", p, &[], &|id: &str, _| if id == "sym_cv" { v } else { 0.0 }, "x", 0.02).last().unwrap(); at(1.0) - at(0.0) };
+    let bright = |p: (&str, f64)| tone(&run("west_folder", p, &[("fold", 1.0)], &sine(5000.0, 0.1), "out", 0.03)).1;
     let f1 = fold(none).0;
-    test("folder259", &[
+    test("west_folder", &[
         ("R1_1", 2.0, fold(("R1_1", 2.0)).0 / f1, 1.9, 2.1),
         ("R1_1", 100.0, fold(("R1_1", 100.0)).1, 0.0, 0.01),
         ("C1", 0.1, bright(("C1", 0.1)) / bright(none), 3.4, 3.9),
         ("RS", 0.5, pushed(("RS", 0.5)) / pushed(none), 1.98, 2.02),
-        ("RF0", 0.5, size("folder259", ("RF0", 0.5), &[], 1.0, "x") / size("folder259", none, &[], 1.0, "x"), 0.49, 0.51),
+        ("RF0", 0.5, size("west_folder", ("RF0", 0.5), &[], 1.0, "x") / size("west_folder", none, &[], 1.0, "x"), 0.49, 0.51),
     ]);
     // the ring modulator: loudness of A times B, and what is heard of one input alone
     let ring = |p: (&str, f64), a: f64, b: f64| {
@@ -931,6 +931,35 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("R4", 1.1, ring(("R4", 1.1), 0.0, 1.0) / both, 1.0, 99.0),
         ("R12", 1.05, ring(("R12", 1.05), 1.0, 0.0) / both, 1.0, 99.0),
         ("R23", 0.5, end(("R23", 0.5)) / end(none), 0.49, 0.51),
+    ]);
+    // Hz, highest and lowest of a node of the VCO-555, one volt up from its rest
+    let osc = |p: (&str, f64), knobs: &[(&str, f64)], volts: f64, sync: f64, node: &str| {
+        let y = run("vco555", p, knobs, &|id: &str, t: f64| match id { "voct" => volts, "sync" if (t * sync).fract() < 0.5 && sync > 0.0 => 5.0, _ => 0.0 }, node, 0.6);
+        let y = &y[y.len() / 2..];
+        let (hi, lo) = y.iter().fold((-99.0f64, 99.0f64), |(h, l), v| (h.max(*v), l.min(*v)));
+        let up: Vec<usize> = (1..y.len()).filter(|i| y[i - 1] < 0.5 * (hi + lo) && y[*i] >= 0.5 * (hi + lo)).collect();
+        (if up.len() > 1 { (up.len() - 1) as f64 * SR / (up[up.len() - 1] - up[0]) as f64 } else { 0.0 }, hi, lo)
+    };
+    let tri = |p, volts| osc(p, &[], volts, 0.0, "tri");
+    let plain = tri(none, 1.0);
+    // how much of the VCO-555's sine is not the sine itself, as a share
+    let rest = |p: (&str, f64)| { let y = run("vco555", p, &[], &|id: &str, _| if id == "voct" { 1.0 } else { 0.0 }, "sine", 0.6); let y = &y[y.len() / 2..]; let n = y.len() as f64;
+        let hz = osc(p, &[], 1.0, 0.0, "sine").0; let m = y.iter().sum::<f64>() / n; let window = |i: usize| 1.0 - (std::f64::consts::TAU * i as f64 / n).cos();
+        let part = |k: f64| { let (a, b) = y.iter().enumerate().fold((0.0, 0.0), |(a, b), (i, v)| { let w = std::f64::consts::TAU * k * hz * i as f64 / SR; (a + (v - m) * window(i) * w.sin(), b + (v - m) * window(i) * w.cos()) }); a.hypot(b) };
+        (2..12).map(|k| part(k as f64).powi(2)).sum::<f64>().sqrt() / part(1.0) };
+    println!("555: {plain:?}, not sine {:.5}, R34 {:.4}; sync {:?}", rest(none), rest(("R34", 0.5)), osc(none, &[], 1.0, 170.0, "tri"));
+    assert!(rest(none) < 1e-3 && (plain.0 - 110.0).abs() < 0.05 && rest(("R34", 0.5)) > 0.03);
+    assert!((osc(none, &[], 1.0, 170.0, "tri").0 - 110.0).abs() > 5.0); // every second pulse gets it
+    test("vco555", &[
+        ("R30", 2.0, tri(("R30", 2.0), 3.0).0 / tri(("R30", 2.0), 1.0).0, 1.98, 2.02),
+        ("R11", 0.5, tri(("R11", 0.5), 3.0).0 / tri(("R11", 0.5), 1.0).0, 1.98, 2.02),
+        ("R52", 2.0, tri(("R52", 2.0), 1.0).0 / plain.0, 0.49, 0.51),
+        ("R7", 0.01, { let t = tri(("R7", 0.01), 1.0); t.1 - t.2 }, 0.0, 1e-3),
+        ("C4", 2.0, tri(("C4", 2.0), 1.0).0 / plain.0, 0.49, 0.51),
+        ("C2", 0.02, osc(("C2", 0.02), &[], 1.0, 170.0, "tri").0 / plain.0, 0.999, 1.001),
+        ("R22", 2.0, tri(("R22", 2.0), 1.0).2, -5.0, -4.9),
+        ("R18", 0.5, { let t = osc(("R18", 0.5), &[], 1.0, 0.0, "ramp"); -t.2 / t.1 }, 0.48, 0.52),
+        ("R34", 0.5, osc(("R34", 0.5), &[], 1.0, 0.0, "sine").1 / osc(none, &[], 1.0, 0.0, "sine").1, 3.7, 4.1),
     ]);
     // Hz, highest and lowest of a node of the Prism oscillator at so many volts
     let prism = |p: (&str, f64), volts: f64, node: &str| {
@@ -967,10 +996,10 @@ fn what_the_newer_filters_hints_promise_is_true() {
     let held = |p: (&str, f64)| *run("precision_adsr", p, &[("attack", 0.0), ("decay", 0.0), ("sustain", 1.0)], &key, "out", 0.2).last().unwrap();
     println!("envelope: 7 V after {} s, full sustain {} V", rise(none), held(none));
     test("precision_adsr", &[("C3", 10.0, rise(("C3", 10.0)) / rise(none), 9.0, 10.5), ("R15", 3.0, held(("R15", 3.0)), 4.8, 5.2)]);
-    test("yamaha_cs", &[
-        ("C3 C4", 2.0, yamaha(("C3 C4", 2.0), 0.5).0 / y0.0, 0.48, 0.52),
-        ("R3", 2.0, yamaha(("R3", 2.0), 0.5).1 / y0.1, 1.6, 2.0),
-        ("C2", 0.1, yamaha(("C2", 0.1), 0.9).1 / high.1, 1.5, 4.0),
+    test("brass_filter", &[
+        ("C3 C4", 2.0, brass(("C3 C4", 2.0), 0.5).0 / y0.0, 0.48, 0.52),
+        ("R3", 2.0, brass(("R3", 2.0), 0.5).1 / y0.1, 1.6, 2.0),
+        ("C2", 0.1, brass(("C2", 0.1), 0.9).1 / high.1, 1.5, 4.0),
         ("R12", 0.5, pin(("R12", 0.5)) / pin(none), 0.48, 0.6),
         ("R22", 2.0, quiet(("R22", 2.0)) / quiet(none), 0.74, 0.76),
     ]);
@@ -981,31 +1010,31 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("R16", 2.0, led(("R16", 2.0)) / led(none), 0.48, 0.52),
         ("U3_mem U4_mem", 0.1, fade(("U3_mem U4_mem", 0.1)) / fade(none), 0.08, 0.12),
     ]);
-    let (sing, folds) = (|p: (&str, f64), cutoff: f64| tone(&run("steiner", p, &[r1, ("cutoff", cutoff)], &push, "out", 0.3)).1, |p: (&str, f64)| {
+    let (sing, folds) = (|p: (&str, f64), cutoff: f64| tone(&run("diode_chain", p, &[r1, ("cutoff", cutoff)], &push, "out", 0.3)).1, |p: (&str, f64)| {
         let y = run("wavefolder", p, &[("range", 0.2), ("shape", 0.0)], &sine(220.0, 5.0), "out", 0.03);
         let y = &y[y.len() / 2..];
         (2..y.len()).filter(|i| (y[*i] - y[i - 1]) * (y[i - 1] - y[i - 2]) < 0.0).count() as f64
     });
     // pitch of the ring a small click leaves, below the point where it whistles
-    let steiner = |p: (&str, f64), cutoff: f64| {
-        let y = run("steiner", p, &[("resonance", 0.93), ("cutoff", cutoff)], &|id, t| if t < 0.3 { 0.0 } else { 0.02 * push(id, t - 0.3) }, "mid", 0.32);
+    let diode_chain = |p: (&str, f64), cutoff: f64| {
+        let y = run("diode_chain", p, &[("resonance", 0.93), ("cutoff", cutoff)], &|id, t| if t < 0.3 { 0.0 } else { 0.02 * push(id, t - 0.3) }, "mid", 0.32);
         let ups: Vec<f64> = { let y: Vec<f64> = y[(0.3015 * SR) as usize..].iter().map(|v| v - y[(0.299 * SR) as usize]).collect(); (1..y.len()).filter(|i| y[i - 1] < 0.0 && y[*i] >= 0.0).map(|i| i as f64 - y[i] / (y[i] - y[i - 1])).take(5).collect() };
         SR * (ups.len() - 1) as f64 / (ups[ups.len() - 1] - ups[0])
     };
     let loud = |kind: &str, p: (&str, f64), k: &[(&str, f64)], volts: f64| tone(&run(kind, p, k, &sine(100.0, volts), "out", 0.15)).1;
     let howl = |p: (&str, f64), band: &'static str| tone(&run("monotropa", p, &[(band, 1.0)], &push, "out", 0.6));
-    let far = |p: (&str, f64)| { let at = |v: f64| *run("steiner", p, &[("cutoff", v)], &|_, _| 0.0, "bus", 0.002).last().unwrap(); at(0.7) - at(0.2) };
+    let far = |p: (&str, f64)| { let at = |v: f64| *run("diode_chain", p, &[("cutoff", v)], &|_, _| 0.0, "bus", 0.002).last().unwrap(); at(0.7) - at(0.2) };
     let (back, quiet_fold) = (|p: (&str, f64)| loud("monotropa", p, &[("feedback", 0.4)], 0.5), [("range", 0.3), ("shape", 0.0)]);
     // what goes round once: the part of the loudness that feedback adds
     let round = |p: (&str, f64)| { let none = loud("monotropa", p, &[("feedback", 0.0)], 0.5); 1.0 - none / back(p) };
     assert!(sing(none, 0.6) > 5.0 && howl(none, "highmid").1 > 5.0 && folds(none) > 0.0, "{} {:?} {}", sing(none, 0.6), howl(none, "highmid"), folds(none));
-    println!("newest: Steiner rings at {}, howl {:?}, folds {}", steiner(none, 0.6), howl(none, "low"), folds(none));
-    test("steiner", &[
-        ("C9 C10 C11", 2.0, steiner(("C9 C10 C11", 2.0), 0.6) / steiner(none, 0.6), 0.47, 0.53),
-        ("R20", 0.5, loud("steiner", ("R20", 0.5), &[("resonance", 0.0), ("cutoff", 0.7)], 1.0) / loud("steiner", none, &[("resonance", 0.0), ("cutoff", 0.7)], 1.0), 0.48, 0.52),
+    println!("newest: diode chain rings at {}, howl {:?}, folds {}", diode_chain(none, 0.6), howl(none, "low"), folds(none));
+    test("diode_chain", &[
+        ("C9 C10 C11", 2.0, diode_chain(("C9 C10 C11", 2.0), 0.6) / diode_chain(none, 0.6), 0.47, 0.53),
+        ("R20", 0.5, loud("diode_chain", ("R20", 0.5), &[("resonance", 0.0), ("cutoff", 0.7)], 1.0) / loud("diode_chain", none, &[("resonance", 0.0), ("cutoff", 0.7)], 1.0), 0.48, 0.52),
         ("R17", 0.5, [0.3, 0.6, 1.0].into_iter().map(|c| sing(("R17", 0.5), c)).fold(0.0, f64::max), 0.0, 0.05),
         ("R27", 2.0, far(("R27", 2.0)) / far(none), 0.48, 0.56),
-        ("R18", 0.144, tone(&run("steiner", ("R18", 0.144), &[r1, ("cutoff", 0.7)], &push, "out", 0.1)).0 / 20e3, 1.0, 2.0),
+        ("R18", 0.144, tone(&run("diode_chain", ("R18", 0.144), &[r1, ("cutoff", 0.7)], &push, "out", 0.1)).0 / 20e3, 1.0, 2.0),
     ]);
     test("wavefolder", &[
         ("R28", 2.0, loud("wavefolder", ("R28", 2.0), &quiet_fold, 5.0) / loud("wavefolder", none, &quiet_fold, 5.0), 1.95, 2.05),
@@ -1016,21 +1045,21 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("R8", 0.5, howl(("R8", 0.5), "highmid").1, 0.0, 0.05),
         ("C1 C1g", 2.0, howl(("C1 C1g", 2.0), "low").0 / howl(none, "low").0, 0.48, 0.52),
     ]);
-    // the MS-20 filter: pitch and volts of the whistle, and what the control wire makes of a knob, a volt and a wave
-    let korg = |p: (&str, f64), cutoff: f64| tone(&run("ms20", p, &[r1, ("cutoff", cutoff)], &push, "out", 0.06));
-    let wire = |p: (&str, f64), k: f64, volt: f64| *run("ms20", p, &[("cutoff", k)], &|id, _| if id == "voct" { volt } else { 0.0 }, "bus", 0.002).last().unwrap();
+    // the gritty multimode filter: pitch and volts of the whistle, and what the control wire makes of a knob, a volt and a wave
+    let twin = |p: (&str, f64), cutoff: f64| tone(&run("gritty_multi", p, &[r1, ("cutoff", cutoff)], &push, "out", 0.06));
+    let wire = |p: (&str, f64), k: f64, volt: f64| *run("gritty_multi", p, &[("cutoff", k)], &|id, _| if id == "voct" { volt } else { 0.0 }, "bus", 0.002).last().unwrap();
     // far above the cutoff, one stage lets through as much as the cutoff is high; a small wave, as the chip bends large ones
-    let small = |p: (&str, f64)| tone(&run("ms20", p, &[("resonance", 0.0), ("cutoff", 0.5)], &sine(8000.0, 0.2), "out_6db", 0.02)).1;
-    println!("MS-20: {:?}, wide open {:?}, 4.7k {:?}; a volt {} mV; starts at {:?}", korg(none, 0.5), korg(none, 1.0), korg(("R17", 1.0 / 3.0), 1.0), 1e3 * (wire(none, 0.5, 1.0) - wire(none, 0.5, 0.0)),
-        [0.7, 0.72, 0.74, 0.76, 0.78, 0.8].map(|r| tone(&run("ms20", none, &[("resonance", r), ("cutoff", 0.5)], &push, "out", 0.2)).1));
-    assert!(korg(none, 0.5).1 > 3.0 && (16e3..19e3).contains(&korg(none, 1.0).0));
-    test("ms20", &[
-        ("C1 C2", 2.0, korg(("C1 C2", 2.0), 0.5).0 / korg(none, 0.5).0, 0.48, 0.52),
+    let small = |p: (&str, f64)| tone(&run("gritty_multi", p, &[("resonance", 0.0), ("cutoff", 0.5)], &sine(8000.0, 0.2), "out_6db", 0.02)).1;
+    println!("gritty: {:?}, wide open {:?}, 4.7k {:?}; a volt {} mV; starts at {:?}", twin(none, 0.5), twin(none, 1.0), twin(("R17", 1.0 / 3.0), 1.0), 1e3 * (wire(none, 0.5, 1.0) - wire(none, 0.5, 0.0)),
+        [0.7, 0.72, 0.74, 0.76, 0.78, 0.8].map(|r| tone(&run("gritty_multi", none, &[("resonance", r), ("cutoff", 0.5)], &push, "out", 0.2)).1));
+    assert!(twin(none, 0.5).1 > 3.0 && (16e3..19e3).contains(&twin(none, 1.0).0));
+    test("gritty_multi", &[
+        ("C1 C2", 2.0, twin(("C1 C2", 2.0), 0.5).0 / twin(none, 0.5).0, 0.48, 0.52),
         ("R2 R3 R6 R7", 2.0, small(("R2 R3 R6 R7", 2.0)) / small(none), 1.75, 2.05),
-        ("R10", 10.0, [0.3, 0.6, 1.0].into_iter().map(|c| korg(("R10", 10.0), c).1).fold(0.0, f64::max), 0.0, 0.05),
+        ("R10", 10.0, [0.3, 0.6, 1.0].into_iter().map(|c| twin(("R10", 10.0), c).1).fold(0.0, f64::max), 0.0, 0.05),
         ("R14", 2.0, (wire(("R14", 2.0), 0.7, 0.0) - wire(("R14", 2.0), 0.3, 0.0)) / (wire(none, 0.7, 0.0) - wire(none, 0.3, 0.0)), 0.48, 0.56),
         ("R15", 0.5, (wire(("R15", 0.5), 0.7, 1.0) - wire(("R15", 0.5), 0.3, 0.0)) / (wire(none, 0.7, 1.0) - wire(none, 0.3, 0.0)), 0.48, 0.54),
-        ("R17", 1.0 / 3.0, korg(("R17", 1.0 / 3.0), 1.0).0, 25e3, 60e3),
+        ("R17", 1.0 / 3.0, twin(("R17", 1.0 / 3.0), 1.0).0, 25e3, 60e3),
     ]);
     // the low-pass gate: its whistle, and what a 20 ms tap of 5 V leaves
     let tap = |id: &str, t: f64| match id { "in" => 5.0 * (std::f64::consts::TAU * 220.0 * t).sin(), "cv1" if (0.05..0.07).contains(&t) => 5.0, _ => 0.0 };
@@ -1054,6 +1083,44 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("R28", 2.0, sum_cv(("R28", 2.0)) / sum_cv(none), 0.49, 0.51),
         ("R30", 2.0, sum_cv(("R30", 2.0)) / sum_cv(none), 1.98, 2.02),
         ("V1_mem V2_mem", 0.33, tail(("V1_mem V2_mem", 0.33)) / tail(none), 0.3, 0.4),
+    ]);
+    // the Buzzy Filter: a click shows a whole curve (Hz of the top, its height, its sharpness, height at 16 kHz); a sine shows how loud it rings
+    let buzzy_curve = |p: (&str, f64), node: &'static str, cut: f64| {
+        let y = run("buzzy_filter", p, &[("cv_amount", 0.0), ("gain", 1.0), ("resonance", 0.0), ("cutoff", cut)], &|id: &str, t| if id == "in" && (0.2..0.2 + 1.0 / SR).contains(&t) { 1.0 } else { 0.0 }, node, 0.25);
+        let y: Vec<f64> = y[(0.2 * SR) as usize - 1..].iter().map(|v| v - y[(0.2 * SR) as usize - 2]).collect();
+        let at = |f: f64| { let (mut re, mut im) = (0.0, 0.0); for (i, v) in y.iter().enumerate() { let a = std::f64::consts::TAU * f * i as f64 / SR; re += v * a.cos(); im += v * a.sin(); } re.hypot(im) };
+        let all: Vec<(f64, f64)> = (0..160).map(|i| 100.0 * 160f64.powf(i as f64 / 159.0)).map(|f| (f, at(f))).collect();
+        let top = all.iter().fold((0.0, 0.0), |m: (f64, f64), v| if v.1 > m.1 { *v } else { m });
+        let wide: Vec<f64> = all.iter().filter(|v| v.1 > top.1 / 2f64.sqrt()).map(|v| v.0).collect();
+        (top.0, top.1, top.0 / (wide[wide.len() - 1] - wide[0]), all[159].1)
+    };
+    let buzzy_sine = |p: (&str, f64), node: &'static str, hz: f64, volts: f64, k: &[(&str, f64)]| {
+        let y = run("buzzy_filter", p, k, &|id: &str, t| if id == "in" { volts * (std::f64::consts::TAU * hz * t).sin() } else { 0.0 }, node, 0.3);
+        let y = &y[(0.2 * SR) as usize..];
+        let part = |n: f64| { let (mut re, mut im) = (0.0, 0.0); for (i, v) in y.iter().enumerate() { let a = std::f64::consts::TAU * hz * n * i as f64 / SR; re += v * a.cos(); im += v * a.sin(); } re.hypot(im) };
+        (y.iter().fold(f64::MIN, |m, v| m.max(*v)) - y.iter().fold(f64::MAX, |m, v| m.min(*v)), part(3.0) / part(1.0), part(21.0) / part(1.0))
+    };
+    let buzzy_pin = |p: (&str, f64), cut: f64, jack: f64| *run("buzzy_filter", p, &[("cv_amount", 1.0), ("cutoff", cut)], &|id, _| if id == "cv" { jack } else { 0.0 }, "c2", 0.05).last().unwrap();
+    let rings = |p: (&str, f64)| buzzy_sine(p, "bp", 850.0, 0.05, &[("cv_amount", 0.0), ("gain", 1.0), ("resonance", 1.0), ("cutoff", 0.6)]).0;
+    let square = |p: (&str, f64)| buzzy_sine(p, "out", 110.0, 0.5, &[("cv_amount", 0.0), ("gain", 1.0), ("resonance", 0.0), ("cutoff", 0.9), ("dist", 1.0)]);
+    let (band, high) = (buzzy_curve(none, "bp", 0.6), buzzy_curve(none, "hp", 0.7));
+    // the knob at the bottom really shuts it, and it never screams for ever: a click dies away with the resonance all the way up
+    assert!(buzzy_curve(none, "lp", 0.2).3 < 2e-3 && (1.0..1.25).contains(&band.2), "{band:?}");
+    let click = run("buzzy_filter", none, &[("cv_amount", 0.0), ("gain", 1.0), ("resonance", 1.0), ("cutoff", 0.6)], &|id: &str, t| if id == "in" && (0.2..0.2005).contains(&t) { 2.0 } else { 0.0 }, "bp", 1.0);
+    let loud = |a: f64| { let s = &click[(a * SR) as usize..((a + 0.02) * SR) as usize]; s.iter().fold(f64::MIN, |m, v| m.max(*v)) - s.iter().fold(f64::MAX, |m, v| m.min(*v)) };
+    println!("buzzy_filter: band {band:?}, high {high:?}, ringing {} V, after a click {:.3} {:.3} {:.4} V", rings(none), loud(0.21), loud(0.4), loud(0.95));
+    assert!(loud(0.95) < 0.1 * loud(0.21));
+    // "and the cutoff half an octave higher"
+    assert!((1.35..1.48).contains(&(buzzy_curve(("R2", 2.0), "bp", 0.6).0 / band.0)));
+    test("buzzy_filter", &[
+        ("R2", 2.0, buzzy_curve(("R2", 2.0), "hp", 0.7).3 / high.3, 1.7, 2.0),
+        ("C4 C5", 2.0, buzzy_curve(("C4 C5", 2.0), "bp", 0.6).0 / band.0, 0.48, 0.52),
+        ("R23", 2.0, buzzy_curve(("R23", 2.0), "bp", 0.6).2 / band.2, 1.8, 2.2),
+        ("R21 R22", 10.0, rings(("R21 R22", 10.0)) / rings(none), 1.3, 1.6),
+        ("R18", 0.5, buzzy_pin(("R18", 0.5), 0.4, 0.0) - buzzy_pin(none, 0.4, 0.0), -0.2, -0.05),
+        ("R20", 2.0, (buzzy_pin(("R20", 2.0), 0.3, 1.0) - buzzy_pin(("R20", 2.0), 0.3, 0.0)) / (buzzy_pin(none, 0.3, 1.0) - buzzy_pin(none, 0.3, 0.0)), 0.45, 0.65),
+        ("R24", 0.1, square(("R24", 0.1)).1 / square(none).1, 0.7, 0.95),
+        ("C8 C9", 4.0, square(("C8 C9", 4.0)).2 / square(none).2, 0.0, 0.4),
     ]);
     // the resonators: a click makes a filter ring, and the ring holds its whole curve. (Hz, height, sharpness)
     let bell = |p: (&str, f64)| {
@@ -1214,18 +1281,18 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("C22", 0.1, period(none) / period(("C22", 0.1)), 9.8, 10.2),
         ("R37", 0.5, swing(("R37", 0.5)) / swing(none), 0.48, 0.52),
     ]);
-    // the early MS-20 filters: pitch and volts of either whistle, and how many octaves the knob covers
+    // the gritty twin filters: pitch and volts of either whistle, and how many octaves the knob covers
     let mut early_ms = vec![];
     for (side, r1, r3, caps, early, late, knob, r_in, small) in [("hp", "IC9_R1", "IC9_R3", "C26 C15", "R101", "R106", "R91", "R100", "hi"), ("lp", "IC10_R1", "IC10_R3", "C29 C28", "R116", "R113", "R129", "R108", "li")] {
         let sing = |p: (&str, f64), cut: f64, peak: f64| {
             let (c, k) = (format!("{side}_cutoff"), format!("{side}_peak"));
             let open = if side == "hp" { [("lp_cutoff", 1.0), ("lp_peak", 0.0)] } else { [("hp_cutoff", 0.0), ("hp_peak", 0.0)] };
-            tone(&run("korg35", p, &[open[0], open[1], (&c, cut), (&k, peak)], &push, side, 0.3))
+            tone(&run("gritty_twin", p, &[open[0], open[1], (&c, cut), (&k, peak)], &push, side, 0.3))
         };
         let octaves = |p: (&str, f64)| (sing(p, 0.6, 1.0).0 / sing(p, 0.4, 1.0).0).log2();
-        let level = |p: (&str, f64)| size("korg35", p, &[], 1.0, small);
-        println!("early MS-20 {side}: {:?} at 5, {} octaves from 4 to 6, volts by peak {:?}", sing(none, 0.5, 1.0), octaves(none), [0.6, 0.7, 0.75, 0.8].map(|q| sing(none, 0.5, q).1));
-        assert!((495.0..505.0).contains(&sing(none, 0.5, 1.0).0), "Korg's adjustment");
+        let level = |p: (&str, f64)| size("gritty_twin", p, &[], 1.0, small);
+        println!("gritty twin {side}: {:?} at 5, {} octaves from 4 to 6, volts by peak {:?}", sing(none, 0.5, 1.0), octaves(none), [0.6, 0.7, 0.75, 0.8].map(|q| sing(none, 0.5, q).1));
+        assert!((495.0..505.0).contains(&sing(none, 0.5, 1.0).0), "the service manual's adjustment");
         assert!(sing(none, 0.5, 0.7).1 < 0.01 && sing(none, 0.5, 0.8).1 > 0.05);
         early_ms.extend([
             (r1, 2.0, octaves((r1, 2.0)) / octaves(none), 0.48, 0.56),
@@ -1237,7 +1304,7 @@ fn what_the_newer_filters_hints_promise_is_true() {
             (r_in, 0.5, level((r_in, 0.5)) / level(none), 1.8, 2.05),
         ]);
     }
-    test("korg35", &early_ms);
+    test("gritty_twin", &early_ms);
     // the Bass++ drum: one hit; pitch between hits, how fast the envelope falls, and the loudest moment of shell or stick
     let hit = |p: (&str, f64), knobs: &[(&str, f64)], node: &str| run("basspp", p, knobs, &|id, t| if id == "trig" && t > 0.02 { 5.0 } else { 0.0 }, node, 0.25);
     let hum = |p: (&str, f64)| tone(&run("basspp", p, &[("pitch", 0.1), ("sweep", 0.0)], &|_, _| 0.0, "vco", 0.12)).0;
@@ -1283,14 +1350,14 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("C11", 2.0, part("filtdist", ("C11", 2.0), &down, 2e3, 0.01, "t"), 0.48, 0.52),
     ]);
     // it rings but never whistles by itself
-    let left = |from: f64| { let y = run("yamaha_cs", none, &[r1, ("cutoff", 0.7)], &push, "lp", 0.4); y[(from * SR) as usize..][..4000].iter().fold(0.0f64, |m, v| m.max(v.abs())) };
+    let left = |from: f64| { let y = run("brass_filter", none, &[r1, ("cutoff", 0.7)], &push, "lp", 0.4); y[(from * SR) as usize..][..4000].iter().fold(0.0f64, |m, v| m.max(v.abs())) };
     assert!(left(0.3) < 0.01 * left(0.0), "{} {}", left(0.0), left(0.3));
 }
 
 #[test]
-fn what_the_polivoks_hints_promise_is_true() {
+fn what_the_growler_hints_promise_is_true() {
     use circuit_engine::{block::Block, circuit::expr};
-    let spec = blocks::spec("polivoks_parts").unwrap();
+    let spec = blocks::spec("growler_parts").unwrap();
     const SR: f64 = 192e3;
     // level that comes through at one frequency
     let level = |parts: &str, k: f64, knobs: &[(&str, f64)], hz: f64, volts: f64| {
@@ -1320,7 +1387,7 @@ fn what_the_polivoks_hints_promise_is_true() {
         ("R13", 2.0, plain - corner("R13", 2.0), 0.3, 1.0),
         ("C6", 0.02, level("C6", 0.02, &[], 40.0, 0.1) / level("", 1.0, &[], 40.0, 0.1), 0.3, 0.6),
     ];
-    let offered: Vec<(String, f64)> = schematic::drawings("polivoks_parts").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+    let offered: Vec<(String, f64)> = schematic::drawings("growler_parts").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
     println!("corner {plain:.2} octaves above 50 Hz; {measured:?}");
     assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
     assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
@@ -1337,11 +1404,11 @@ fn what_the_polivoks_hints_promise_is_true() {
 }
 
 #[test]
-fn what_the_digisound_hints_promise_is_true() {
+fn what_the_chip_vco_hints_promise_is_true() {
     use circuit_engine::{block::Block, circuit::expr};
     const SR: f64 = 192e3;
     const JACKS: usize = 8;
-    let spec = blocks::spec("digisound80").unwrap();
+    let spec = blocks::spec("chip_vco").unwrap();
     // `x`: volts in [voct, .., fm, pwm_in]; the first 0.25 s, in which the waves find their middle, are left out
     let run = |parts: &str, k: f64, x: &dyn Fn(f64) -> [f64; JACKS]| {
         let bom = parts.split_whitespace().map(|r| (r.to_string(), format!("{:e}", expr::value(&spec.parts.iter().find(|p| p.id == r).unwrap().value).unwrap() * k))).collect();
@@ -1381,84 +1448,87 @@ fn what_the_digisound_hints_promise_is_true() {
         ("R32", 0.5, size("R32", 0.5, 2) / size("", 1.0, 2), 0.48, 0.52),
         ("R27", 2.0, (width("R27", 2.0, 2.0) - width("", 1.0, 0.0)) / (width("", 1.0, 2.0) - width("", 1.0, 0.0)), 0.47, 0.53),
     ];
-    let offered: Vec<(String, f64)> = schematic::drawings("digisound80").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+    let offered: Vec<(String, f64)> = schematic::drawings("chip_vco").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
     println!("{measured:?}");
     assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
     assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
 }
 
 #[test]
-fn the_digisound_opens_page_by_page() {
+fn the_chip_vco_opens_page_by_page() {
     let mut w = Window::new();
-    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("Digisound")).unwrap();
+    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("Chip")).unwrap();
     let set = |w: &Window, id: &str, knob: &str| w.doc().patch.blocks.iter().find(|b| b.id == id).unwrap().knobs.get(knob).copied();
     assert_eq!(set(&w, "osc", "fine").unwrap_or(0.5), 0.5);
     let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
     w.player.install(Some(rig), 48e3);
     (0..3).for_each(|_| w.step(vec![]));
-    w.shot("12_digisound_patch");
+    w.shot("12_chip_vco_patch");
     w.click("open", 0);
     w.player.note_on(33, 0.5);
     for (n, page, sign) in [(0, "Pitch", "AS3340"), (1, "Waves", "U2D"), (2, "Sync and pulse width", "R27")] {
         w.click(page, 0);
         let sound = (0..8).map(|_| w.play(1100)).fold(0.0, f32::max);
         assert!(sound > 0.01 && !w.find(sign).is_empty(), "{page}: {sound}");
-        w.shot(&format!("12_digisound_{n}"));
+        w.shot(&format!("12_chip_vco_{n}"));
     }
 }
 
 #[test]
-fn the_polivoks_opens_page_by_page() {
+fn the_growler_opens_page_by_page() {
     let mut w = Window::new();
-    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name == "Polivoks filter, part by part").unwrap();
+    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name == "Growler filter, part by part").unwrap();
     let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
     w.player.install(Some(rig), 48e3);
     (0..3).for_each(|_| w.step(vec![]));
-    w.shot("11_polivoks_patch");
+    w.shot("11_growler_patch");
     w.click("open", 0);
     w.player.note_on(33, 0.5);
     for (n, page, sign) in [(0, "Filter", "R25"), (1, "Inside the two op-amps", "U3_out"), (2, "Cutoff control", "IS")] {
         w.click(page, 0);
         let sound = (0..8).map(|_| w.play(1100)).fold(0.0, f32::max);
         assert!(sound > 0.01 && !w.find(sign).is_empty(), "{page}: {sound}");
-        w.shot(&format!("11_polivoks_{n}"));
+        w.shot(&format!("11_growler_{n}"));
     }
 }
 
 #[test]
 fn the_three_newer_filters_open_page_by_page() {
     for (name, shot, pages) in [
-        ("Moog", "13_moog", [("Ladder", "Q4"), ("Input and output", "R29"), ("Cutoff control", "U1c")]),
-        ("Yamaha", "14_yamaha", [("Filter", "R3"), ("Cutoff and resonance", "R12"), ("Input and output", "R24")]),
+        ("Classic Ladder", "13_ladder", [("Ladder", "Q4"), ("Input and output", "R29"), ("Cutoff control", "U1c")]),
+        ("Silky Brass", "14_brass", [("Filter", "R3"), ("Cutoff and resonance", "R12"), ("Input and output", "R24")]),
         ("Vactrol", "15_vactrol", [("Filter", "RV_res"), ("Control", "RV2"), ("Inside the vactrols", "U4_mem")]),
-        ("Steiner", "16_steiner", [("Filter", "D7"), ("Input and output", "RP5"), ("Cutoff control", "Q1")]),
+        ("Diode Chain", "16_diode_chain", [("Filter", "D7"), ("Input and output", "RP5"), ("Cutoff control", "Q1")]),
         ("Wavefolder", "17_folder", [("Folds", "D18"), ("How far it folds", "Q3"), ("Folds", "R27")]),
         ("Monotropa", "18_monotropa", [("Loop", "IC1d"), ("Bands", "IC2d"), ("Loop", "RL")]),
-        ("MS-20", "19_ms20", [("Filter", "O2"), ("Resonance", "D1"), ("Cutoff control", "R17")]),
+        ("Gritty Multimode", "19_gritty_multi", [("Filter", "O2"), ("Resonance", "D1"), ("Cutoff control", "R17")]),
         ("Bass++", "20_basspp", [("Trigger", "Q1"), ("Shell", "C2"), ("Loudness", "R22")]),
-        ("Pro-One", "25_proone", [("Stages 1 and 2", "IC_in2"), ("Stages 3 and 4", "C4"), ("Resonance and output", "R3k")]),
-        ("Pro-One", "26_proone", [("Cutoff control", "IC2b"), ("Resonance and output", "R240"), ("Stages 1 and 2", "RN2")]),
-        ("Digisound 80 filter", "27_digisound", [("Resonance", "R32"), ("Input and output", "RV8"), ("Cutoff control", "R15")]),
+        ("Punchy Mono", "25_punchy", [("Stages 1 and 2", "IC_in2"), ("Stages 3 and 4", "C4"), ("Resonance and output", "R3k")]),
+        ("Punchy Mono", "26_punchy", [("Cutoff control", "IC2b"), ("Resonance and output", "R240"), ("Stages 1 and 2", "RN2")]),
+        ("Chip Filter", "27_chip_vcf", [("Resonance", "R32"), ("Input and output", "RV8"), ("Cutoff control", "R15")]),
         ("Metalizer", "28_metalizer", [("Folds 1 and 2", "Q8"), ("Folds 3 and 4", "RL"), ("How loud it goes in", "R43")]),
         ("West", "42_west", [("Five folds", "R3_3"), ("Into the folder", "SYM"), ("Five folds", "C1")]),
         ("Ring", "43_ring", [("Inside the chip", "Q9"), ("Inputs and balance", "R12"), ("Output", "U2b")]),
+        ("VCO-555", "31_vco555", [("Pitch", "Q3"), ("Triangle", "C4"), ("Ramp", "IC4a")]),
+        ("VCO-555", "32_vco555", [("Sine and pulse", "R26b"), ("Pitch", "R52"), ("Triangle", "Q1")]),
         ("Prism", "38_prism", [("Pitch", "R17"), ("Volts into current", "Q2"), ("Triangle", "C1")]),
         ("Prism", "39_prism", [("Outputs", "IC1B"), ("Triangle", "IC2A"), ("Pitch", "FREQ")]),
         ("Triangle", "30_sine", [("Corners", "R3"), ("Second output", "IC1d"), ("Corners", "RV2")]),
         ("Precision", "29_adsr", [("Attack, decay, release", "U2c"), ("Timer and sustain", "R14"), ("Gate and second output", "Q3")]),
         ("Effect: four", "22_fuzz4", [("First clipper", "Q2"), ("Second clipper and tone", "R20"), ("First clipper", "C6")]),
         ("Effect: op-amp distortion, g", "23_opdist", [("Distortion", "D1"), ("Distortion", "IC1"), ("Distortion", "R10")]),
-        ("Early MS-20 filters", "44_korg35", [("High-pass", "IC9_Q2"), ("Low-pass", "D20"), ("Cutoff controls", "R129")]),
+        ("Gritty Twin filters", "44_gritty_twin", [("High-pass", "IC9_Q2"), ("Low-pass", "D20"), ("Cutoff controls", "R129")]),
         ("Low-pass gate", "45_gate", [("Gate", "S_gain"), ("LED driver", "R17"), ("Control voltages", "R31")]),
         ("Low-pass gate", "46_gate", [("Inside the vactrols", "V2_hold"), ("LED driver", "V1_rs"), ("Gate", "C10")]),
         ("Three resonators", "47_res", [("Filters", "IC1A"), ("Light 1", "V1_mem"), ("LFO and reference", "C22")]),
+        ("Buzzy Filter", "49_buzzy", [("Filter", "U1a"), ("Cutoff", "D3"), ("Output and distortion", "C8")]),
         ("Three resonators", "48_res", [("Light 3", "Q6"), ("LFO and reference", "SW1b"), ("Light 2", "R22")]),
         ("Effect: studio", "53_rack", [("Input", "R9"), ("Tone and repeats", "R17"), ("Into the chips", "C27")]),
         ("Effect: studio", "54_rack", [("Short chip, chip 1", "R60"), ("Chips 2 and 3", "R63"), ("Chip 4 and range", "SW1_2")]),
         ("Effect: studio", "55_rack", [("Expander", "R112"), ("Mix", "C83"), ("Sway, clock, supply", "R138")]),
         ("Effect: echo with two", "50_echo2", [("Input and mix", "R5"), ("Compressor", "U6A_dG"), ("Two chips", "R25")]),
         ("Effect: echo with two", "51_echo2", [("After the chips", "R34"), ("Sway and supply", "C41"), ("Two chips", "VR8")]),
-        ("Effect: echo with one", "49_echo", [("4096 buckets", "R19"), ("Into the chip", "VR1"), ("4096 buckets", "C13")]),
+        ("Effect: echo with one", "52_echo", [("4096 buckets", "R19"), ("Into the chip", "VR1"), ("4096 buckets", "C13")]),
         ("Effect: op-amp distortion w", "24_filtdist", [("Amplifier", "U1_d1"), ("Clipping and filter", "J1"), ("Amplifier", "C8")]),
         ("Bass++", "21_basspp", [("Impact and mixer", "R14"), ("Shell", "D5"), ("Trigger", "D6")]),
     ] {
@@ -1486,9 +1556,9 @@ fn the_three_newer_filters_open_page_by_page() {
 }
 
 #[test]
-fn the_arp_filter_opens_page_by_page() {
+fn the_paired_ladder_opens_page_by_page() {
     let mut w = Window::new();
-    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("ARP")).unwrap();
+    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("Paired Ladder")).unwrap();
     let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
     w.player.install(Some(rig), 48e3);
     (0..3).for_each(|_| w.step(vec![]));
@@ -1514,14 +1584,14 @@ fn a_hint_is_read_and_tried_by_clicking() {
     w.player.note_on(33, 0.5);
     for (n, page) in ["Waveform and filter", "Cutoff and resonance", "Accent and volume", "Envelopes"].iter().enumerate() {
         w.click(page, 0);
-        let z = &schematic::drawings("tb303").iter().find(|p| p.name == *page).unwrap().zones.last().unwrap().name;
+        let z = &schematic::drawings("acid_bassline").iter().find(|p| p.name == *page).unwrap().zones.last().unwrap().name;
         w.click(z, 0);
         (0..4).for_each(|_| { w.play(1100); });
         w.shot(&format!("9_hints_{n}"));
     }
     w.click("Filter envelope: decay", 0);
     assert!(matches!(w.look().pick, schematic::Pick::Zone(2, _)));
-    let bom = |w: &Window| w.doc().patch.blocks.iter().find(|b| b.kind == "tb303").unwrap().bom.clone();
+    let bom = |w: &Window| w.doc().patch.blocks.iter().find(|b| b.kind == "acid_bassline").unwrap().bom.clone();
     w.click("C62 x2:  decay twice as long", 0);
     assert_eq!(bom(&w)["C62"], "2u");
     w.click("C62 x2:  decay twice as long", 0);
@@ -1614,11 +1684,11 @@ fn a_module_preset_changes_one_block_only() {
     let before = w.doc();
     w.click("v", 0); // the first panel is the control board
     w.shot("9_modules");
-    w.click("TB-303, played by keys", 0);
+    w.click("Acid Bassline, played by keys", 0);
     let after = w.doc();
     assert_eq!(after.patch.cables, before.patch.cables);
     assert_eq!(after.patch.blocks[1..], before.patch.blocks[1..]);
-    assert_eq!(after.patch.blocks[0].preset.as_deref(), Some("TB-303, played by keys"));
+    assert_eq!(after.patch.blocks[0].preset.as_deref(), Some("Acid Bassline, played by keys"));
     assert_eq!(w.steps().keys, circuit_engine::blocks::control::Keys::Live);
     w.click("Undo", 0);
     assert_eq!(w.doc().patch, before.patch);

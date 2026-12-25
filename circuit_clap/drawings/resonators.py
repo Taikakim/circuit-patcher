@@ -25,7 +25,7 @@ for n, y in ((1, 110), (2, 250), (3, 390)):
 p.wire("mx", (170, 330), (170, 430)); p.put("IC3A", 270, 390, "u"); p.wire("mx", (170, 380), "IC3A.1"); p.ground("IC3A.0"); p.put("R9", 270, 330, "t"); p.wire("mx", (170, 330), "R9.0"); p.wire("mo", "R9.1", (320, 330), (320, 390))
 p.put("R10", 360, 390, "t"); p.wire("mo", "IC3A.2", "R10.0"); p.wire("out", "R10.1", (400, 390)); p.name("out", (400, 390), "right")
 p.zone("Less bass", "green", [90, 60], [[85, 70, 270, 155]], "Cuts below 120 Hz: the resonators get louder the darker their vactrols are, and would boom.")
-p.zone("Made small", "amber", [372, 105], [[365, 142, 90, 90]], "33 times smaller, because each filter then makes its own note 50 times larger. In the real Korg this is 1k and 27 ohm.", tries=[("R4", 0.5, "twice as loud")])
+p.zone("Made small", "amber", [372, 105], [[365, 142, 90, 90]], "33 times smaller, because each filter then makes its own note 50 times larger. In the original this is 1k and 27 ohm.", tries=[("R4", 0.5, "twice as loud")])
 p.zone("Three band-pass filters", "blue", [700, 38], [[462, 50, 390, 100], [462, 190, 390, 100], [462, 330, 390, 100]], "Each lets through one narrow band, like a vowel. The two capacitors differ a hundred times: half the square root of that, 5, is how sharp the peak is, at every pitch. "
        "Both boxes are resistors that see the same light: more light, a higher note.", tries=[("C15 C18", 2, "the first filter an octave lower"), ("C15", 0.25, "the first filter an octave higher, half as sharp, and quieter")])
 p.zone("Mixer", "violet", [200, 292], [[90, 312, 300, 132]], "Adds the three together. The outputs r1, r2 and r3 of the block give each by itself, for panning them apart.")

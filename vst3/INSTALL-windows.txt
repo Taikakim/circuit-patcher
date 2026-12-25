@@ -1,0 +1,20 @@
+CIRCUIT PATCHER 0.1 for Windows 10 and 11, 64 bit
+
+INSTALL
+  VST3: copy the whole folder  circuit_clap.vst3  to  C:\Program Files\Common Files\VST3
+  CLAP: copy the file  circuit_clap.clap  to  C:\Program Files\Common Files\CLAP
+  One of the two is enough. Then let your program look for plugins again. You get "Circuit Patcher" (instrument) and "Circuit Patcher FX" (effect).
+  The files are not signed, so Windows may warn about them.
+  Tested under Wine so far, not on a real Windows.
+
+GOOD TO KNOW
+  This is a first version: patches made with it may not sound the same in the next one.
+  It works circuits out part by part while you play, which can take a lot of processor. If it crackles, choose "Draft" at the top, or fewer voices.
+  Start quietly: some patches are loud and distorted on purpose.
+  Your own patches are kept in %APPDATA%\aavepyora\circuit-patcher\data
+  Trouble? https://github.com/Taikakim/circuit-patcher/issues - please say which program you use it in.
+
+CREDITS
+  Whose circuits these are, and where they come from: https://github.com/Taikakim/circuit-patcher#readme
+  The parts list of "Prism" follows a design by Aidan Taylor and stays under the CERN-OHL-W licence, version 2. It is in the source at that address.
+  Libraries: THIRD-PARTY.txt. VST is a trademark of Steinberg Media Technologies GmbH.

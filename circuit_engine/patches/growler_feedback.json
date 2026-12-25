@@ -1,0 +1,70 @@
+{
+ "blocks": [
+  {
+   "id": "keys",
+   "type": "host"
+  },
+  {
+   "id": "vco",
+   "type": "vco"
+  },
+  {
+   "id": "flt",
+   "type": "growler",
+   "knobs": {
+    "cutoff": 0.5,
+    "resonance": 1.0,
+    "drive": 0.2
+   }
+  },
+  {
+   "id": "env",
+   "type": "env"
+  },
+  {
+   "id": "vca",
+   "type": "vca"
+  },
+  {
+   "id": "out",
+   "type": "out"
+  }
+ ],
+ "cables": [
+  {
+   "from": "keys.pitch",
+   "to": "vco.pitch"
+  },
+  {
+   "from": "vco.saw",
+   "to": "flt.in"
+  },
+  {
+   "from": "flt.lp",
+   "to": "flt.cv",
+   "amount": 0.2
+  },
+  {
+   "from": "env.out",
+   "to": "flt.cv",
+   "amount": 0.4
+  },
+  {
+   "from": "keys.gate",
+   "to": "env.gate"
+  },
+  {
+   "from": "flt.lp",
+   "to": "vca.in",
+   "amount": 0.4
+  },
+  {
+   "from": "env.out",
+   "to": "vca.cv"
+  },
+  {
+   "from": "vca.out",
+   "to": "out.in"
+  }
+ ]
+}

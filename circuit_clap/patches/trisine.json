@@ -16,7 +16,7 @@
    },
    {
     "id": "osc",
-    "type": "digisound80"
+    "type": "chip_vco"
    },
    {
     "id": "env",

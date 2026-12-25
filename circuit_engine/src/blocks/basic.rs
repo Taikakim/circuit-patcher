@@ -2,7 +2,7 @@
 use crate::block::Block;
 
 /// The host's notes, with portamento. A glide takes the same time whatever the interval. Its shape bends the straight line:
-/// -1 exponential (starts slowly, speeds up), 0 linear, +1 logarithmic (fast, then settles). +1 at 0.11 s is the TB-303's slide
+/// -1 exponential (starts slowly, speeds up), 0 linear, +1 logarithmic (fast, then settles). +1 at 0.11 s is the acid bassline's slide
 /// (RC, tau 22 ms). Unless `always` is on, only tied notes glide: the gate must have stayed high since the previous note.
 #[derive(Default)]
 pub struct Host {
@@ -36,7 +36,7 @@ impl Glide {
     }
 }
 pub(super) const NO_GLIDE: f64 = 0.001; // the knob's lowest setting switches it off
-/// How long the gate drops between two notes that touch. The TB-303's trigger circuit needs about 1 ms to notice.
+/// How long the gate drops between two notes that touch. The acid bassline's trigger circuit needs about 1 ms to notice.
 pub const GAP_S: f64 = 0.002;
 const BEND: f64 = 5.0; // at +-1 the curve spans five time constants
 

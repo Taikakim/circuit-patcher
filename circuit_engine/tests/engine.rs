@@ -25,15 +25,15 @@ fn cable(from: &str, to: &str, amount: f64) -> Cable {
     Cable { from: from.into(), to: to.into(), amount }
 }
 fn demo() -> Patch {
-    serde_json::from_str(include_str!("../patches/polivoks_feedback.json")).unwrap()
+    serde_json::from_str(include_str!("../patches/growler_feedback.json")).unwrap()
 }
 
 #[test]
-fn polivoks_equals_the_python_model() {
+fn growler_equals_the_python_model() {
     let cases: serde_json::Value = serde_json::from_str(include_str!("polivoks_v3_fixture.json")).unwrap();
     for c in cases.as_array().unwrap() {
         let g = |k: &str| c[k].as_f64().unwrap();
-        let mut b = circuit_engine::blocks::create("polivoks", &Default::default()).unwrap();
+        let mut b = circuit_engine::blocks::create("growler", &Default::default()).unwrap();
         b.prepare(g("sr"));
         b.reset();
         let (knobs, want) = ([g("cv"), g("res"), 1.0, g("rail"), g("limiter")], c["lp"].as_array().unwrap());
@@ -96,7 +96,7 @@ fn feedback_loop_is_solved_without_a_delay() {
 }
 
 #[test]
-fn polivoks_solver_survives_abuse() {
+fn growler_solver_survives_abuse() {
     // full-scale steps on the input and the cutoff CV, every sample, over its whole knob range
     let mut seed = 1u64;
     let mut rnd = |a: f64, b: f64| {
@@ -105,7 +105,7 @@ fn polivoks_solver_survives_abuse() {
     };
     for sr in [48e3, 192e3, 1536e3] {
         for lim in [0.0, 1.0] {
-            let mut b = circuit_engine::blocks::create("polivoks", &Default::default()).unwrap();
+            let mut b = circuit_engine::blocks::create("growler", &Default::default()).unwrap();
             b.prepare(sr);
             b.reset();
             let (mut o, mut k) = ([0.0; 3], [0.0, 0.5, 1.0, 10.5, lim]);
@@ -168,6 +168,6 @@ fn bad_patches_are_refused_with_a_reason() {
     assert!(err(base(), vec![cable("v.sine", "out.in", 1.0)]).contains("v.sine"));
     assert!(err(base(), vec![cable("v.saw", "v.tri", 1.0)]).contains("v.tri"));
     assert!(err(vec![block("v", "vco", &[])], vec![]).contains("out"));
-    assert!(err(vec![block("v", "moog", &[]), block("out", "out", &[])], vec![]).contains("moog"));
+    assert!(err(vec![block("v", "nonsense", &[]), block("out", "out", &[])], vec![]).contains("nonsense"));
     assert!(err(vec![block("v", "vco", &[("f0", 1e6)]), block("out", "out", &[])], vec![]).contains("f0"));
 }

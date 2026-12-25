@@ -1,9 +1,9 @@
-//! cargo run --release --example bench_poly    cost of a whole TB-303 patch per number of voices, in blocks as a host asks for them
+//! cargo run --release --example bench_poly    cost of a whole acid bassline patch per number of voices, in blocks as a host asks for them
 use circuit_engine::{circuit::Spread, Cable, Instance, Patch, Poly};
 fn main() {
     let b = |id: &str, kind: &str| Instance { id: id.into(), kind: kind.into(), ..Default::default() };
     let c = |a: &str, b: &str| Cable { from: a.into(), to: b.into(), amount: 1.0 };
-    let p = Patch { blocks: vec![b("k", "host"), b("o", "vco"), b("b", "tb303"), b("out", "out")],
+    let p = Patch { blocks: vec![b("k", "host"), b("o", "vco"), b("b", "acid_bassline"), b("out", "out")],
         cables: vec![c("k.pitch", "o.pitch"), c("k.gate", "b.gate"), c("o.saw", "b.saw"), c("b.out", "out.in")] };
     let spread = Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: 1 };
     for voices in circuit_engine::poly::COUNTS {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""All mistakes of a drawing at once, before the slow window test finds them one by one: python3 check_pins.py wasp
+"""All mistakes of a drawing at once, before the slow window test finds them one by one: python3 check_pins.py buzzy_filter
 Reports pins on a wire or name of another node, pins that nothing reaches, and wires of two nodes that touch."""
 import json, pathlib, sys
 from page import PINS

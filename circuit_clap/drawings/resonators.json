@@ -135,7 +135,7 @@
   ],
   "zones": [
    {"name": "Less bass", "color": [125, 200, 130], "title": [90, 60], "areas": [[85, 70, 270, 155]], "hint": "Cuts below 120 Hz: the resonators get louder the darker their vactrols are, and would boom.", "times": [], "tries": []},
-   {"name": "Made small", "color": [230, 175, 90], "title": [372, 105], "areas": [[365, 142, 90, 90]], "hint": "33 times smaller, because each filter then makes its own note 50 times larger. In the real Korg this is 1k and 27 ohm.", "times": [], "tries": [{"parts": ["R4"], "times": 0.5, "says": "twice as loud"}]},
+   {"name": "Made small", "color": [230, 175, 90], "title": [372, 105], "areas": [[365, 142, 90, 90]], "hint": "33 times smaller, because each filter then makes its own note 50 times larger. In the original this is 1k and 27 ohm.", "times": [], "tries": [{"parts": ["R4"], "times": 0.5, "says": "twice as loud"}]},
    {"name": "Three band-pass filters", "color": [110, 165, 235], "title": [700, 38], "areas": [[462, 50, 390, 100], [462, 190, 390, 100], [462, 330, 390, 100]], "hint": "Each lets through one narrow band, like a vowel. The two capacitors differ a hundred times: half the square root of that, 5, is how sharp the peak is, at every pitch. Both boxes are resistors that see the same light: more light, a higher note.", "times": [], "tries": [{"parts": ["C15", "C18"], "times": 2, "says": "the first filter an octave lower"}, {"parts": ["C15"], "times": 0.25, "says": "the first filter an octave higher, half as sharp, and quieter"}]},
    {"name": "Mixer", "color": [175, 145, 235], "title": [200, 292], "areas": [[90, 312, 300, 132]], "hint": "Adds the three together. The outputs r1, r2 and r3 of the block give each by itself, for panning them apart.", "times": [], "tries": []}
   ]

@@ -10,11 +10,12 @@ edition = "2021"
 description = "Freely patchable circuit-model synth (CLAP) around circuit_engine"
 
 [lib]
-crate-type = ["cdylib", "rlib"]
+crate-type = ["cdylib", "rlib", "staticlib"] # staticlib: for the VST3, see ../vst3
 
 [dependencies]
 circuit_engine = { path = "../circuit_engine" }
-nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "28b149ec4d62757d0b448809148a0c3ca6e09a95", features = ["assert_process_allocs"] }
+# without its own VST3 bindings, which are under the GPL
+nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "28b149ec4d62757d0b448809148a0c3ca6e09a95", default-features = false, features = ["assert_process_allocs"] }
 nih_plug_egui = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "28b149ec4d62757d0b448809148a0c3ca6e09a95" }
 triple_buffer = "9"
 serde = { version = "1", features = ["derive"] }
