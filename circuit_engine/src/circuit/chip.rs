@@ -1,0 +1,40 @@
+//! Chips that are described by what they do instead of by their parts: a few ordinary resistors at their pins, and currents out of the pins worked
+//! out once per sample from the voltages of the sample before, so there is nothing for the solver to iterate on. Outputs with edges are a
+//! weighted mean over two samples (weights rise over the first and fall over the second), which softens the edges just enough for the sample rate.
+use super::{bbd::Bbd, vco3340};
+
+/// Numbers remembered between samples. They are taken back if a sample is worked out again; anything else a chip keeps must come out the same then.
+pub(super) const STATE: usize = 7;
+/// Current into each pin's node, and what to remember.
+pub(super) type Out = ([f64; 16], [f64; STATE]);
+
+pub(super) enum What {
+    Vco { c: f64 }, // farads on pin 11
+    Bbd(Bbd),
+}
+pub(super) struct Chip {
+    pub n: [usize; 16], // nodes; pins that do not exist are at ground
+    pub dev: usize,     // its first entry among the devices
+    pub what: What,
+    pub src: [f64; 16],
+    pub next: [f64; STATE],
+}
+impl Chip {
+    pub fn new(nodes: &[usize], dev: usize, what: What) -> Chip {
+        Chip { n: std::array::from_fn(|i| nodes.get(i).copied().unwrap_or(0)), dev, what, src: [0.0; 16], next: [0.0; STATE] }
+    }
+    /// Take the voltages and the memory of the last sample; set `src` and `next`. `h` = seconds, 0 = find the resting point: stand still,
+    /// and give out mean values. `power` = how far the supplies are up.
+    pub fn run(&mut self, v: [f64; 16], s: [f64; STATE], h: f64, power: f64) {
+        (self.src, self.next) = match &mut self.what {
+            What::Vco { c } => vco3340::run(*c, &v, s, h, power),
+            What::Bbd(b) => b.run(&v, s, h, power),
+        };
+    }
+    /// The memory now comes from another chip of this kind. A delay line does not get what was under way in it: it starts empty.
+    pub fn taken_over(&self, s: &mut f64) {
+        if let What::Bbd(_) = self.what {
+            *s = 0.0;
+        }
+    }
+}

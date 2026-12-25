@@ -1,0 +1,185 @@
+{
+ "name": "TB-303 sequencer with a long echo",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "control",
+    "load": "TB-303 sequencer"
+   },
+   {
+    "id": "vco",
+    "type": "vco"
+   },
+   {
+    "id": "board",
+    "type": "tb303",
+    "load": "TB-303 acid"
+   },
+   {
+    "id": "echo",
+    "type": "echo3005",
+    "knobs": {
+     "time": 0.9,
+     "feedback": 0.84,
+     "blend": 0.4,
+     "sway": 0.25,
+     "jitter": 0.2
+    }
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.pitch"
+   },
+   {
+    "from": "vco.saw",
+    "to": "board.saw"
+   },
+   {
+    "from": "keys.gate",
+    "to": "board.gate"
+   },
+   {
+    "from": "keys.accent",
+    "to": "board.acc"
+   },
+   {
+    "from": "board.out",
+    "to": "echo.in",
+    "amount": 0.3
+   },
+   {
+    "from": "echo.out",
+    "to": "out.in",
+    "amount": 12.0
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "board",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "env_mod"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "accent"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "square"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "time"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "feedback"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "blend"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "sway"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "vibrato"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "jitter"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "semi"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "swing"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "length"
+   }
+  }
+ ],
+ "quality": "draft",
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "vco": [
+   20,
+   330
+  ],
+  "board": [
+   300,
+   20
+  ],
+  "echo": [
+   300,
+   270
+  ],
+  "out": [
+   680,
+   270
+  ]
+ }
+}

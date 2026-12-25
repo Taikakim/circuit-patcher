@@ -4,7 +4,7 @@
 //! Only the ordinary case lives here. A lane that does not settle is handed to its own `Circuit`, which cuts the sample into slices;
 //! that is also what defines the right answer (`tests/voices.rs` compares the two).
 use super::*;
-use super::vco3340::STATE;
+use super::chip::STATE;
 mod freeze;
 #[cfg(target_arch = "x86_64")]
 pub(super) mod frozen;
@@ -267,8 +267,8 @@ pub struct Bank<const W: usize> {
     opamps: Vec<OpampV>,
     flips: Vec<(usize, usize, f64)>, // op-amps which jump up when their in+ gets too low: which, node of in+, voltage
     push: List<W>,                   // what that adds between their inputs in this sample
-    vcos: Vec<([usize; 16], [usize; 16])>, // oscillator chips: nodes and rows of their pins
-    vco_src: List<W>,                      // currents out of those pins
+    chips: Vec<([usize; 16], [usize; 16])>, // chips: nodes and rows of their pins
+    chip_src: List<W>,                      // currents out of those pins
     sources: Vec<Source<W>>,
     lu: Sparse,
     inv: List<W>,
@@ -438,8 +438,8 @@ impl<const W: usize> Bank<W> {
         let range = core.iter().map(|c| first.range[c.0]).collect();
         let (n, nn, used) = (first.unknown.len(), first.names.len(), lu.used);
         let (n_lim, n_exp) = (2 * n_bjt + diodes.len(), 3 * n_bjt + diodes.len());
-        let vcos: Vec<_> = first.vcos.iter().map(|o| (o.n, o.n.map(|n| first.row[n].min(none)))).collect();
-        let n_vco = vcos.len();
+        let chips: Vec<_> = first.chips.iter().map(|o| (o.n, o.n.map(|n| first.row[n].min(none)))).collect();
+        let n_chip = chips.len();
         let n_ic = first.s.ic.len();
         let (n_in, k_was) = (first.inputs.len(), first.defaults.clone());
         let z = List::<W>::new;
@@ -457,7 +457,7 @@ impl<const W: usize> Bank<W> {
             n_bjt, flips, push: z(n_amp), amps: vec![], amp_in: std::array::from_fn(|_| z(n_amp)), amp_out: std::array::from_fn(|_| z(n_amp)),
             norton_in: std::array::from_fn(|_| z(nortons.len())), norton_out: std::array::from_fn(|_| z(nortons.len())),
             diode_is, diode_per, crit, vt, new: z(n_lim), di: z(n_diode), dg: z(n_diode), sides: vec![], k: z(0), frozen: None,
-            v: z(nn), old: z(nn), t: z(nn), ic: z(n_ic), ic_t: z(n_ic), vcos, vco_src: z(16 * n_vco), links, pots, caps, stray, edge, edge_stray, core, range, bjts, flat, nortons, diodes, opamps, sources, lu, inv: z(n),
+            v: z(nn), old: z(nn), t: z(nn), ic: z(n_ic), ic_t: z(n_ic), chips, chip_src: z(16 * n_chip), links, pots, caps, stray, edge, edge_stray, core, range, bjts, flat, nortons, diodes, opamps, sources, lu, inv: z(n),
             knobs: vec![f64::NAN; k_was.len()], base: z(used + 1), jac: z(used + 1), f0: z(n + 1), f: z(n + 1), x: z(n), room: z(n), moved: z(n),
             lim: z(n_lim), lim_amp: z(n_amp), args: z(n_exp), exps: z(n_exp), scratch: vec![(V::ZERO, [V::ZERO; MAX_DEPS]); expr::STACK],
             x_was: vec![0.0; W * n_in], x_now: vec![0.0; W * n_in], k_was, per_last: V::ZERO, by_hand: [false; W], level: Level::best(), handed_over: 0, passes: 0, lane,
@@ -581,7 +581,7 @@ impl<const W: usize> Bank<W> {
             f0[rows[0]] += i;
             f0[rows[1]] -= i;
         }
-        for ((_, rows), src) in self.vcos.iter().zip(self.vco_src.chunks_exact(16)) {
+        for ((_, rows), src) in self.chips.iter().zip(self.chip_src.chunks_exact(16)) {
             rows.iter().zip(src).for_each(|(r, i)| f0[*r] += *i);
         }
         for s in &self.stray {
@@ -869,11 +869,11 @@ impl<const W: usize> Voices for Bank<W> {
     fn eval(&mut self, inputs: &[f64], knobs: &[f64], outputs: &mut [f64]) {
         self.x_now.copy_from_slice(inputs);
         let n_cap = self.caps.len();
-        for (k, (nodes, _)) in self.vcos.iter().enumerate() {
+        for (k, (nodes, _)) in self.chips.iter().enumerate() {
             for (l, c) in self.lane.iter_mut().enumerate() {
-                let (h, o) = (c.h, &mut c.vcos[k]);
+                let (h, o) = (c.h, &mut c.chips[k]);
                 o.run(nodes.map(|n| self.v[n].0[l]), std::array::from_fn(|i| self.ic[n_cap + k * STATE + i].0[l]), h, 1.0);
-                o.src.iter().enumerate().for_each(|(i, x)| self.vco_src[16 * k + i].0[l] = *x);
+                o.src.iter().enumerate().for_each(|(i, x)| self.chip_src[16 * k + i].0[l] = *x);
             }
         }
         // a voice about to turn round goes straight to its own circuit
@@ -912,7 +912,7 @@ impl<const W: usize> Voices for Bank<W> {
             self.ic_t.iter_mut().zip(&c.t.ic).for_each(|(a, b)| a.0[l] = *b);
         }
         for (l, c) in self.lane.iter().enumerate() {
-            for (k, o) in c.vcos.iter().enumerate() {
+            for (k, o) in c.chips.iter().enumerate() {
                 o.next.iter().enumerate().for_each(|(i, x)| self.ic_t[n_cap + k * STATE + i].0[l] = *x);
             }
         }
@@ -982,6 +982,8 @@ impl<const W: usize> Voices for Bank<W> {
                 a.0[l] = self.lane[l].start.v[i] + (v[i] - was[i]); // see `Block::take_state`
             }
             self.ic.iter_mut().zip(ic).for_each(|(a, b)| a.0[l] = *b);
+            let n_cap = self.caps.len();
+            self.lane[l].chips.iter().enumerate().for_each(|(k, o)| o.taken_over(&mut self.ic[n_cap + k * STATE].0[l]));
             self.lane[l].turn.forget();
         }
         self.old.copy_from_slice(&self.v);

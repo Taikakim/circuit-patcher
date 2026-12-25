@@ -94,8 +94,10 @@ struct Opamp {
     flip: f64, // with in+ below this voltage the output jumps up instead of following
 }
 
+mod bbd;
+mod chip;
 mod vco3340;
-use vco3340::Vco;
+use chip::{Chip, What};
 
 pub mod models {
     use super::{Bjt, Opamp};
@@ -128,11 +130,12 @@ pub mod models {
             "npn" => &["2N3904", "2N5088", "BC547C", "CA3046", "LM13700", "MC1496", "2SC1623"],
             "pnp" => &["2N3906", "BC557C"],
             "diode" => &["1N4148", "1N270", "BAT85", "red LED", "yellow LED", "green LED", "VTL5C3 LED"],
-            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "4558 +-15 V", "1458 +-15 V", "UA741 9 V", "LM308 9 V", "CA3160 +-6 V"],
+            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "4558 +-15 V", "4558 0/-15 V", "570 0/-15 V", "1458 +-15 V", "UA741 9 V", "LM308 9 V", "AN6550 5 V", "CA3160 +-6 V"],
             "norton" => &["LM3900"],
             "ota" => &["LM13700", "CA3080"],
             "inverter" => &["CD4069 5 V"],
             "vco" => &["AS3340"],
+            "bbd" => &["MN3005", "MN3205"],
             _ => &[],
         }
     }
@@ -199,6 +202,10 @@ pub mod models {
             "TL074 +-15V" => Opamp { gm: 1e-3, imax: 0.69e-3, cc: 53e-12, a0: 2e5, top: 14.0, low: 13.0, flip: -14.4 },
             // data sheet of the NJM4558: 3 MHz, 1 V/us, +-14 V
             "4558 +-15 V" => Opamp { gm: 1e-3, imax: 53e-6, cc: 53e-12, a0: 1e5, top: 14.0, low: 14.0, flip: NEVER },
+            // the same between ground and -15 V, 1 V short of either end
+            "4558 0/-15 V" => Opamp { top: -1.0, low: 14.0, ..opamp("4558 +-15 V")? },
+            // inside an NE570 compander: like a 741, 1 MHz and 0.5 V/us (Philips' data sheet)
+            "570 0/-15 V" => Opamp { top: -1.0, low: 14.0, ..opamp("UA741")? },
             "NE5532" => Opamp { gm: 1e-3, imax: 0.144e-3, cc: 16e-12, a0: 1e5, top: 10.5, low: 10.5, flip: NEVER },
             // CMOS output that reaches its supplies: data sheet (Intersil/Harris), 4 MHz, 10 V/us, gain 320000.
             // On +-6 V; 25 mV less here, because the limit of this model gives a little
@@ -210,6 +217,8 @@ pub mod models {
             // On one 9 V battery, 1 V short of either end, as both do on +-15 V (data sheets). LM308: 0.3 V/us and 1 MHz with the usual
             // 30 pF (National's graphs); left out: the diodes between its inputs, and that it gives no more than 6 mA
             "UA741 9 V" => Opamp { top: 8.0, low: -1.0, ..opamp("UA741")? },
+            // Matsushita's 4558 for low supplies, on 5 V. No data sheet found: speed of the 4558, 0.8 V short of either end taken as typical
+            "AN6550 5 V" => Opamp { top: 4.2, low: -0.8, ..opamp("4558 +-15 V")? },
             "LM308 9 V" => Opamp { gm: 0.19e-3, imax: 9e-6, cc: 30e-12, a0: 3e5, top: 8.0, low: -1.0, flip: NEVER },
             _ => return None,
         })
@@ -245,7 +254,7 @@ pub struct Circuit {
     names: Vec<String>,
     refs: Vec<String>, // part of each device
     devs: Vec<Dev>,
-    vcos: Vec<Vco>,
+    chips: Vec<Chip>,
     n_cap: usize,
     fixed: Vec<(usize, Expr)>, // nodes that follow inputs and knobs only
     inputs: Vec<usize>,
@@ -290,6 +299,7 @@ pub struct Circuit {
     ok: bool,
     turn: Turn,
     tips: Option<usize>, // the unknown its file says tips over
+    patience: f64,  // seconds it may take to settle, 1.5 unless its file says otherwise: big coupling capacitors take longer
     alone: bool,    // its file says that it oscillates by itself
     restless: bool, // so, or it found no rest while it was built
     by_dense: bool, // the last pass went through `dense`, which leaves no pivots
@@ -459,8 +469,8 @@ impl Circuit {
                     (self.s.v[pin] - self.s.v[low]) / (2.0 * VT * std::f64::consts::LN_2) - c.log2()
                 }
                 None => {
-                    let o = &self.vcos[0];
-                    (vco3340::current(&o.n.map(|n| self.s.v[n])) / o.c).log2()
+                    let Some((n, c)) = self.chips.iter().find_map(|o| if let What::Vco { c } = o.what { Some((o.n, c)) } else { None }) else { return Err("no oscillator chip to tune".into()) };
+                    (vco3340::current(&n.map(|n| self.s.v[n])) / c).log2()
                 }
             };
         }
@@ -558,7 +568,7 @@ impl Circuit {
             }
         }
 
-        let (mut devs, mut refs, mut n_cap, mut n_lim, mut vcos) = (Vec::new(), Vec::new(), 0, 0, Vec::<Vco>::new());
+        let (mut devs, mut refs, mut n_cap, mut n_lim, mut chips) = (Vec::new(), Vec::new(), 0, 0, Vec::<Chip>::new());
         for (_, p) in spec.parts.iter().enumerate().filter(|(i, _)| !is_fixed[*i]) {
             let n: Vec<usize> = p.nodes.iter().map(|n| node(n, &names)).collect();
             let text = val(p);
@@ -647,13 +657,23 @@ impl Circuit {
                     if !models::names("vco").contains(&text.as_str()) {
                         return Err(unknown());
                     }
-                    vcos.push(Vco { n: std::array::from_fn(|i| n[i]), dev: devs.len(), c: 0.0, src: [0.0; 16], next: [0.0; vco3340::STATE] });
+                    chips.push(Chip::new(&n, devs.len(), What::Vco { c: 0.0 }));
                     for (a, b, ohms) in vco3340::INSIDE {
                         devs.push(Dev::Res { a: n[a], b: n[b], g: 1.0 / ohms, j: [0; 4] });
                         refs.push(p.id.clone());
                     }
                     let (a, b, ohms) = vco3340::CAP;
                     Dev::Res { a: n[a], b: n[b], g: 1.0 / ohms, j: [0; 4] }
+                }
+                "bbd" => {
+                    want(bbd::PINS)?;
+                    let kind = bbd::kind(&text).ok_or_else(unknown)?;
+                    let seed = |what: &str| spread.draw(voice, id, what).to_bits();
+                    chips.push(Chip::new(&n, devs.len(), What::Bbd(bbd::Bbd::new(kind, seed(&format!("{} clock", p.nodes[4])), seed(&format!("{} noise", p.id))))));
+                    let out = |pin: usize| Dev::Res { a: n[pin], b: n[3], g: 1.0 / bbd::INSIDE, j: [0; 4] };
+                    devs.push(out(1));
+                    refs.push(p.id.clone());
+                    out(2)
                 }
                 "volts" => Dev::Volts { node: n[0], f: formula(p, &names)?, line: None, jn: 0, j: vec![] },
                 "amps" | "switch" => { want(2)?; Dev::Amps { a: n[0], b: n[1], f: formula(p, &names)?, line: None, j: vec![] } }
@@ -663,8 +683,8 @@ impl Circuit {
         }
         let off = |percent: f64, part: &str, what: &str| 1.0 + percent / 100.0 * spread.draw(voice, id, &format!("{part}{what}"));
         // transistors on one chip are alike
-        let chips: Vec<&String> = spec.parts.iter().filter(|p| ["norton", "ota", "inverter", "vco"].contains(&p.kind.as_str())).map(|p| &p.id).collect();
-        for (d, r) in devs.iter_mut().zip(&refs).filter(|(_, r)| !chips.contains(r)) {
+        let alike: Vec<&String> = spec.parts.iter().filter(|p| ["norton", "ota", "inverter", "vco", "bbd"].contains(&p.kind.as_str())).map(|p| &p.id).collect();
+        for (d, r) in devs.iter_mut().zip(&refs).filter(|(_, r)| !alike.contains(r)) {
             match d {
                 Dev::Res { g, .. } => *g /= off(spread.resistors, r, ""),
                 Dev::Pot { r: track, .. } => *track *= off(spread.resistors, r, ""),
@@ -681,11 +701,12 @@ impl Circuit {
                 _ => {}
             }
         }
-        for (o, r) in vcos.iter_mut().map(|o| { let r = refs[o.dev].clone(); (o, r) }) {
+        for o in &mut chips {
+            let What::Vco { c: farads } = &mut o.what else { continue };
             // the chip works out this capacitor's voltage by itself, so it has to know what is there
-            o.c = devs.iter().filter_map(|d| if let Dev::Cap { a, b, c, .. } = d { (*a == o.n[10] || *b == o.n[10]).then_some(*c) } else { None }).sum();
-            if o.c <= 0.0 {
-                return Err(format!("{r}: no capacitor at pin 11"));
+            *farads = devs.iter().filter_map(|d| if let Dev::Cap { a, b, c, .. } = d { (*a == o.n[10] || *b == o.n[10]).then_some(*c) } else { None }).sum();
+            if *farads <= 0.0 {
+                return Err(format!("{}: no capacitor at pin 11", refs[o.dev]));
             }
         }
         let unknown: Vec<usize> = (0..names.len()).filter(|n| !known[*n]).collect();
@@ -738,11 +759,11 @@ impl Circuit {
                 range[row[x]] = (ground - 1.0, top + 1.0);
             }
         }
-        let zero = State { v: vec![0.0; nn], ic: vec![0.0; n_cap + vco3340::STATE * vcos.len()] };
+        let zero = State { v: vec![0.0; nn], ic: vec![0.0; n_cap + chip::STATE * chips.len()] };
         let (xs, ks): (Vec<f64>, Vec<f64>) = (vec![0.0; spec.inputs.len()], spec.knobs.iter().map(|k| k.default).collect());
         let mut c = Circuit {
-            names, refs, devs, vcos, n_cap, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
-            turn: Turn { tip, ..Turn::default() }, alone: spec.runs_alone, tips, restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
+            names, refs, devs, chips, n_cap, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
+            turn: Turn { tip, ..Turn::default() }, alone: spec.runs_alone, patience: spec.settles.unwrap_or(1.5), tips, restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
             lim: vec![0.0; n_lim], args: vec![0.0; n_lim], exps: vec![0.0; n_lim], reach, range, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, tol: TOL, ok: true, failed: 0, passes: 0,
         };
         c.slots();
@@ -802,7 +823,8 @@ impl Circuit {
 
     /// The resting point: turn the supply and all fixed voltages up from zero, then let time run with ever longer steps, knobs
     /// at their defaults. A step that fails is retried smaller. A circuit that oscillates by itself never rests: long steps keep
-    /// failing while short ones go on well. After 1.5 seconds or 600 tries of that (300 if its file names the node that tips) it starts from there.
+    /// failing while short ones go on well. After 1.5 seconds or 600 tries of that (300 if its file names the node that tips; more if the file says that it settles slowly) it
+    /// starts from there.
     fn settle(&mut self, inputs: &[f64]) -> Result<(), String> {
         self.settle_until(inputs, None)
     }
@@ -848,7 +870,7 @@ impl Circuit {
             } else {
                 if power == 1.0 {
                     turned_back += 1;
-                    if turned_back > 20 && (ran > 1.5 || tries > if self.tips.is_some() { 300 } else { 600 }) {
+                    if turned_back > 20 && (ran > self.patience || tries as f64 > f64::min(self.patience / 1.5 * if self.tips.is_some() { 300.0 } else { 600.0 }, 1400.0)) {
                         self.restless = true;
                         break;
                     }
@@ -1049,12 +1071,12 @@ impl Circuit {
 
     /// What the oscillator chips do in the next `h` seconds, from the last sample's voltages. 0 = the resting point.
     fn chips(&mut self, h: f64) {
-        for (k, o) in self.vcos.iter_mut().enumerate() {
-            let at = self.n_cap + k * vco3340::STATE;
+        for (k, o) in self.chips.iter_mut().enumerate() {
+            let at = self.n_cap + k * chip::STATE;
             let state = std::array::from_fn(|i| self.s.ic[at + i]);
             o.run(o.n.map(|n| self.s.v[n]), state, h, self.power);
             if h == 0.0 {
-                self.s.ic[at..at + vco3340::STATE].copy_from_slice(&o.next);
+                self.s.ic[at..at + chip::STATE].copy_from_slice(&o.next);
             }
         }
         if h == 0.0 {
@@ -1062,8 +1084,8 @@ impl Circuit {
         }
     }
     fn remember(&mut self) {
-        for (k, o) in self.vcos.iter().enumerate() {
-            self.t.ic[self.n_cap + k * vco3340::STATE..][..vco3340::STATE].copy_from_slice(&o.next);
+        for (k, o) in self.chips.iter().enumerate() {
+            self.t.ic[self.n_cap + k * chip::STATE..][..chip::STATE].copy_from_slice(&o.next);
         }
     }
 
@@ -1280,7 +1302,7 @@ impl Circuit {
         self.f0.fill(0.0);
         let last = self.f0.len() - 1;
         let r = |n: usize| row[n].min(last);
-        for o in &self.vcos {
+        for o in &self.chips {
             o.n.iter().zip(o.src).for_each(|(n, i)| self.f0[r(*n)] -= i);
         }
         let v = &self.t.v;
@@ -1442,7 +1464,7 @@ impl Circuit {
             Dev::Cap { .. } | Dev::Volts { .. } => None,
         };
         let mut all: Vec<_> = self.refs.iter().map(String::as_str).zip(self.devs.iter().map(i)).collect();
-        for o in &self.vcos {
+        for o in self.chips.iter().filter(|o| matches!(o.what, What::Vco { .. })) {
             all[o.dev].1 = Some(vco3340::current(&o.n.map(|n| v[n]))); // what charges its capacitor
         }
         all
@@ -1722,6 +1744,7 @@ impl Block for Circuit {
         self.old_v.copy_from_slice(&self.s.v);
         self.turn.forget();
         self.s.ic.copy_from_slice(ic);
+        self.chips.iter().enumerate().for_each(|(k, o)| o.taken_over(&mut self.s.ic[self.n_cap + k * chip::STATE]));
         true
     }
 }
