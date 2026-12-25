@@ -79,12 +79,12 @@ pub const BLOCK_FOLDERS: [(&str, &[&str]); 7] = [
     ("Keys and input", &["host", "control", "input"]),
     ("Whole voices", &["tb303", "basspp"]),
     ("Oscillators", &["vco", "digisound80", "vco555", "prism", "trisine"]),
-    ("Filters", &["polivoks", "polivoks_parts", "shared_vcf", "flt303", "arp4072", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "ms20", "korg35", "lowpass_gate", "proone", "digisound_vcf"]),
+    ("Filters", &["polivoks", "polivoks_parts", "shared_vcf", "flt303", "arp4072", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "ms20", "korg35", "lowpass_gate", "resonators", "proone", "digisound_vcf"]),
     ("Wavefolders and ring modulators", &["wavefolder", "folder259", "ringmod", "metalizer"]),
     ("Distortion", &["fuzz4", "opdist", "filtdist", "monotropa"]),
     ("Envelopes and level", &["env", "precision_adsr", "vca"]),
 ];
-const FACTORY: [(&str, &str); 37] = [
+const FACTORY: [(&str, &str); 39] = [
     ("Patches", include_str!("../patches/polivoks_feedback.json")),
     ("Patches", include_str!("../patches/polivoks_acid.json")),
     ("Patches", include_str!("../patches/cross_modulation.json")),
@@ -108,6 +108,7 @@ const FACTORY: [(&str, &str); 37] = [
     ("Filters", include_str!("../patches/ms20.json")),
     ("Filters", include_str!("../patches/korg35.json")),
     ("Filters", include_str!("../patches/lowpass_gate.json")),
+    ("Filters", include_str!("../patches/resonators.json")),
     ("Drums and envelopes", include_str!("../patches/basspp.json")),
     ("Filters", include_str!("../patches/proone.json")),
     ("Filters", include_str!("../patches/digisound_vcf.json")),
@@ -122,6 +123,7 @@ const FACTORY: [(&str, &str); 37] = [
     ("Distortion", include_str!("../patches/effect_fuzz4.json")),
     ("Distortion", include_str!("../patches/effect_opdist.json")),
     ("Distortion", include_str!("../patches/effect_filtdist.json")),
+    ("Distortion", include_str!("../patches/effect_resonators.json")),
 ];
 
 /// A preset for one block. A patch file can name one for a block ("load"); whatever the file sets itself wins.
@@ -138,7 +140,7 @@ pub struct Module {
     pub setup: Option<Setup>,
 }
 
-const MODULES: [&str; 7] = [
+const MODULES: [&str; 9] = [
     include_str!("../modules/tb303_sequencer.json"),
     include_str!("../modules/tb303_live.json"),
     include_str!("../modules/tb303_acid.json"),
@@ -146,6 +148,8 @@ const MODULES: [&str; 7] = [
     include_str!("../modules/fuzz4_1973.json"),
     include_str!("../modules/fuzz4_1973_lead.json"),
     include_str!("../modules/fuzz4_1991.json"),
+    include_str!("../modules/resonators_korg.json"),
+    include_str!("../modules/resonators_fast.json"),
 ];
 
 pub fn factory_modules() -> Vec<Module> {

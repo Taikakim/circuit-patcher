@@ -1,4 +1,4 @@
-//! cargo run --release --example bench_presets    what each factory preset costs at 48 kHz in 256-sample blocks, as shares of the time available
+//! cargo run --release --example bench_presets [part of a name]    what each factory preset costs at 48 kHz in 256-sample blocks, as shares of the time available
 //! Knobs as saved. Mono: short notes over two octaves. 8 voices: chords of eight, two threads. The best of three runs, since the machine is shared.
 use circuit_clap::{doc::{factory, Quality, MACROS}, player::{Player, Rig}};
 use std::time::Instant;
@@ -6,7 +6,8 @@ use std::time::Instant;
 fn main() {
     let real = 256.0 / 48e3;
     println!("average / 99 % of blocks below / slowest block");
-    for d in factory() {
+    let want = std::env::args().nth(1).unwrap_or_default().to_lowercase();
+    for d in factory().into_iter().filter(|d| d.name.to_lowercase().contains(&want)) {
         println!("{} (opens in {:?}, {} voice)", d.name, d.quality, d.play.voices);
         for (quality, voices) in [(Quality::Draft, 1), (Quality::Normal, 1), (Quality::High, 1), (Quality::Draft, 8)] {
             let mut d = d.clone();

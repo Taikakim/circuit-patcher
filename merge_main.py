@@ -2,7 +2,7 @@
 import subprocess,re
 show=lambda ref,f: subprocess.run(["git","show",f"{ref}:{f}"],capture_output=True,text=True,check=True).stdout
 def put(f,*ab):
-    s=show("main",f)
+    s=show("resonators",f)
     for a,b in ab:
         assert a in s,(f,a); s=s.replace(a,b)
     open(f,"w").write(s)
@@ -11,10 +11,10 @@ line=lambda s,k: next(l for l in s.split("\n") if k in l)+"\n"
 kinds=lambda s: ('"folder259", "prism"','"folder259", "vco555", "prism"')
 put("README.md",("The Bass++ drum is a design",line(old("README.md"),"The VCO-555 is a design")+"The Bass++ drum is a design"))
 o=old("circuit_clap/README.md")
-put("circuit_clap/README.md",("  | Prism oscillator",line(o,"| VCO-555 oscillator")+"  | Prism oscillator"),("`lowpass_gate.py` and","`lowpass_gate.py`, `vco555.py` and"),("`prism` (Prism","`vco555` (VCO-555 oscillator, four pages, NOT PUBLISHED), `prism` (Prism"))
-s=show("main","circuit_clap/src/schematic.rs"); n=int(re.search(r"const DRAWINGS: \[\(&str, &str\); (\d+)\]",s)[1])
+put("circuit_clap/README.md",("  | Prism oscillator",line(o,"| VCO-555 oscillator")+"  | Prism oscillator"),("`resonators.py` and","`resonators.py`, `vco555.py` and"),("`prism` (Prism","`vco555` (VCO-555 oscillator, four pages, NOT PUBLISHED), `prism` (Prism"))
+s=show("resonators","circuit_clap/src/schematic.rs"); n=int(re.search(r"const DRAWINGS: \[\(&str, &str\); (\d+)\]",s)[1])
 put("circuit_clap/src/schematic.rs",(f"&str); {n}] = [",f'&str); {n+1}] = [("vco555", include_str!("../drawings/vco555.json")), '))
-s=show("main","circuit_clap/src/doc.rs"); n=int(re.search(r"const FACTORY: \[\(&str, &str\); (\d+)\]",s)[1])
+s=show("resonators","circuit_clap/src/doc.rs"); n=int(re.search(r"const FACTORY: \[\(&str, &str\); (\d+)\]",s)[1])
 put("circuit_clap/src/doc.rs",(f"FACTORY: [(&str, &str); {n}]",f"FACTORY: [(&str, &str); {n+1}]"),('    ("Oscillators", include_str!("../patches/prism.json")),\n','    ("Oscillators", include_str!("../patches/vco555.json")),\n    ("Oscillators", include_str!("../patches/prism.json")),\n'),('"digisound80", "prism", "trisine"]','"digisound80", "vco555", "prism", "trisine"]'))
 put("circuit_engine/src/blocks/mod.rs",('    ("prism", ','    ("vco555", include_str!("../../circuits/vco555.json"), Parts),\n    ("prism", '))
 put("circuit_engine/src/circuit/bank/frozen/mod.rs",("mod prism;","mod prism;\nmod vco555;"),("table!(","table!(vco555 "))

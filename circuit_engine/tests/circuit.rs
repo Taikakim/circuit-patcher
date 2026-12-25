@@ -183,6 +183,19 @@ fn op_amps_keep_to_their_data_sheets() {
     }
 }
 
+/// A slow op-amp in a high-pass, hit by a saw: its output races one way at full speed, and the solver must not guess to and fro.
+#[test]
+fn a_slow_op_amp_follows_a_saw_cheaply() {
+    let mut c = build("", r#"
+        {"ref":"C1","kind":"cap","value":"33n","nodes":["in","a"]}, {"ref":"C2","kind":"cap","value":"33n","nodes":["a","b"]},
+        {"ref":"R1","kind":"res","value":"68k","nodes":["b","0"]}, {"ref":"R2","kind":"res","value":"150k","nodes":["a","o"]},
+        {"ref":"IC1","kind":"opamp","value":"UA741","nodes":["b","o","o"]}"#).unwrap();
+    run(&mut c, 96e3, &[], 96_000, |t| 5.0 - 10.0 * (440.0 * t).fract());
+    let passes = c.passes as f64 / 96e3;
+    println!("{passes:.2} passes per sample, {} cut up", c.cut);
+    assert!(passes < 2.5 && c.cut == 0 && c.failures() == 0, "{passes} passes, {} cut up", c.cut);
+}
+
 #[test]
 fn an_oscillator_starts_although_it_never_rests() {
     // the Bass++ drum's shell runs freely; at pitch 0 it stands still until a hit
@@ -277,7 +290,7 @@ fn a_hit_during_a_turn_keeps_its_height() {
 #[test]
 fn circuits_survive_full_scale_jumps_on_every_control() {
     let mut bad = 0;
-    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "korg35", "lowpass_gate", "folder259", "vco555", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
+    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "korg35", "lowpass_gate", "resonators", "folder259", "vco555", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
         let s = blocks::spec(kind).unwrap();
         for sr in [176.4e3, 384e3] {
             let mut c = Circuit::build(&s, &Default::default()).unwrap();
@@ -300,7 +313,7 @@ fn circuits_survive_full_scale_jumps_on_every_control() {
                 assert!(o[0].is_finite());
             }
             println!("{kind} at {sr}: {} of 10000 unsolved, {} cut up, {:.1} passes, peak {worst:.2} V", c.failures(), c.cut, c.passes as f64 / 1e4);
-            bad += c.failures() + (worst > if ["arp4072", "moogladder", "steiner", "wavefolder", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "korg35", "lowpass_gate", "folder259", "vco555", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"].contains(&kind) { 14.2 } else { 11.2 } + if kind == "ringmod" { 2.0 } else { 0.0 }) as u64; // its output capacitor's own voltage comes on top
+            bad += c.failures() + (worst > if ["arp4072", "moogladder", "steiner", "wavefolder", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "korg35", "lowpass_gate", "resonators", "folder259", "vco555", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"].contains(&kind) { 14.2 } else { 11.2 } + if kind == "ringmod" { 2.0 } else { 0.0 }) as u64; // its output capacitor's own voltage comes on top
         }
     }
     assert_eq!(bad, 0);
@@ -345,7 +358,7 @@ fn bad_circuits_are_refused_with_a_reason() {
 
 #[test]
 fn every_knob_corner_and_swapped_part_has_a_resting_point() {
-    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "korg35", "lowpass_gate", "folder259", "vco555", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
+    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "korg35", "lowpass_gate", "resonators", "folder259", "vco555", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
         let s = blocks::spec(kind).unwrap();
         // an oscillator takes a tenth of a second to start, hence side by side
         std::thread::scope(|threads| for t in 0..8 {

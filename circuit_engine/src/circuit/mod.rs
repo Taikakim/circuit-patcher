@@ -127,7 +127,7 @@ pub mod models {
             "npn" => &["2N3904", "2N5088", "BC547C", "CA3046", "LM13700", "MC1496", "2SC1623"],
             "pnp" => &["2N3906", "BC557C"],
             "diode" => &["1N4148", "1N270", "BAT85", "red LED", "yellow LED", "green LED", "VTL5C3 LED"],
-            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "4558 +-15 V", "UA741 9 V", "LM308 9 V", "CA3160 +-6 V"],
+            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "4558 +-15 V", "1458 +-15 V", "UA741 9 V", "LM308 9 V", "CA3160 +-6 V"],
             "norton" => &["LM3900"],
             "ota" => &["LM13700"],
             "vco" => &["AS3340"],
@@ -185,6 +185,8 @@ pub mod models {
             "CA3160 +-6 V" => Opamp { gm: 0.754e-3, imax: 0.3e-3, cc: 30e-12, a0: 3.2e5, top: 5.975, low: 5.975, flip: NEVER },
             "LM358" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 1e5, top: 10.5, low: 10.5, flip: NEVER },
             "UA741" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 2e5, top: 10.5, low: 10.5, flip: NEVER },
+            // two of the 741 in one case; +-14 V is typical in its data sheet
+            "1458 +-15 V" => Opamp { top: 14.0, low: 14.0, ..opamp("UA741")? },
             // On one 9 V battery, 1 V short of either end, as both do on +-15 V (data sheets). LM308: 0.3 V/us and 1 MHz with the usual
             // 30 pF (National's graphs); left out: the diodes between its inputs, and that it gives no more than 6 mA
             "UA741 9 V" => Opamp { top: 8.0, low: -1.0, ..opamp("UA741")? },
@@ -1556,7 +1558,15 @@ fn aim(k: &Opamp, h: f64, keep: f64, last: f64, new: f64) -> (f64, f64) {
         let t = (i / k.imax).clamp(-0.96, 0.96);
         0.5 * ((1.0 + t) / (1.0 - t)).ln()
     };
-    let new = if last.abs() < 2.0 && new.abs() > 2.0 { 2.0 * new.signum() } else { new };
+    // Across the middle from further out than 1 (Newton's method on tanh overshoots from 1.09 on): look at the middle first. From there it cannot
+    // overshoot; otherwise the guess may jump to and fro for ever, as with an op-amp that races at full speed.
+    let new = if last.abs() > 1.0 && last * new < 0.0 {
+        0.0
+    } else if last.abs() < 2.0 && new.abs() > 2.0 {
+        2.0 * new.signum()
+    } else {
+        new
+    };
     let (from, to) = (stop(last), stop(new));
     if from * to < 0.0 {
         let middle = if low < 0.0 { 0.5 * (top - low) } else { 0.0 };
