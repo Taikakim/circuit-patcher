@@ -11,7 +11,7 @@ its chip is partly guessed; https://www.eddybergman.com/2025/02/Yamaha%20CS%20VC
 (https://www.eddybergman.com/2020/04/synthesizer-build-part-28-wavefolder.html), the Monotropa feedback equalizer of
 reverselandfill.org (https://www.eddybergman.com/2023/03/Feedbackequalizer.html) and the late MS-20 filter after René Schmitz (https://www.schmitzbits.de/ms20.html,
 https://www.eddybergman.com/2019/12/synthesizer-build-part-12-korg-ms20.html; one resistor of the cutoff control is ours).
-Three distortion pedals after well-known circuits, on their 9 V battery: a four-transistor fuzz (values from https://generalguitargadgets.com/effects-projects/distortion/big-muff-pi),
+Three distortion pedals after well-known circuits, on their 9 V battery: a four-transistor fuzz (values from https://generalguitargadgets.com/effects-projects/distortion/big-muff-pi; its later versions from Aion FX's Halo documents, https://aionfx.com),
 a 741 with germanium diodes (https://rdehaggart1.github.io/mxrDistortionPlus.html) and an LM308 with a filter (https://github.com/Cushychicken/ltspice-guitar-pedals).
 Two low-pass filters with the 3320 chip, whose inside is modelled from its data sheet: the Pro-One's (https://www.eddybergman.com/2019/12/synthesizer-build-part-6-prophet-5.html,
 https://electricdruid.net/cem3320-filter-designs/; its cutoff control is borrowed from the other one) and the Digisound 80's (https://www.eddybergman.com/2020/03/synthesizer-build-part-23-digisound-80.html).

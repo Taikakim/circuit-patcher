@@ -304,6 +304,40 @@ fn every_preset_and_every_block_is_in_a_folder_that_fits() {
     }
 }
 
+/// A preset may change parts: they have to exist, differ from the block's own and give a circuit that still runs on its frozen code.
+#[test]
+fn every_module_preset_fits_its_block() {
+    for m in doc::factory_modules() {
+        let spec = blocks::spec(&m.kind).unwrap();
+        assert!(m.knobs.keys().all(|k| spec.knobs.iter().any(|s| &s.id == k)), "{}: unknown knob", m.name);
+        for (part, value) in &m.bom {
+            let own = spec.parts.iter().find(|p| &p.id == part).unwrap_or_else(|| panic!("{}: no part {part}", m.name));
+            assert_ne!(&own.value, value, "{}: {part} is no change", m.name);
+        }
+        if !spec.parts.is_empty() {
+            let c = circuit_engine::circuit::Circuit::build(&spec, &m.bom).unwrap_or_else(|e| panic!("{}: {e}", m.name));
+            assert!(circuit_engine::circuit::bank::bank(vec![c]).is_frozen(), "{}", m.name);
+        }
+    }
+}
+
+/// Switching the pedal's version while a line plays: the other blocks and the cables stay.
+#[test]
+fn a_block_changes_its_version_from_its_menu() {
+    let mut w = Window::new();
+    let line = doc::factory().into_iter().find(|d| d.name.starts_with("Acid line into the four")).unwrap();
+    *w.p.doc.lock().unwrap() = line.clone();
+    (0..3).for_each(|_| w.step(vec![]));
+    let title = w.find("pedal")[0];
+    let v = *w.find("v").iter().filter(|p| (p.y - title.y).abs() < 6.0 && p.x > title.x).min_by(|a, b| a.x.total_cmp(&b.x)).unwrap();
+    w.press(v, v, egui::PointerButton::Primary);
+    w.shot("43_versions");
+    w.click("1991", 0);
+    let (now, pedal) = (w.doc(), |d: &Doc| d.patch.blocks.iter().find(|b| b.id == "pedal").unwrap().clone());
+    assert_eq!((pedal(&now).preset.as_deref(), pedal(&now).bom.get("R18").map(String::as_str)), (Some("1991"), Some("22k")));
+    assert_eq!(now.patch.cables, line.patch.cables);
+}
+
 // ---- the drawn view
 
 const EMPTY: egui::Pos2 = egui::pos2(960.0, 620.0);

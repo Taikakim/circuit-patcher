@@ -135,10 +135,14 @@ pub struct Module {
     pub setup: Option<Setup>,
 }
 
-const MODULES: [&str; 3] = [
+const MODULES: [&str; 7] = [
     include_str!("../modules/tb303_sequencer.json"),
     include_str!("../modules/tb303_live.json"),
     include_str!("../modules/tb303_acid.json"),
+    include_str!("../modules/fuzz4_1969.json"),
+    include_str!("../modules/fuzz4_1973.json"),
+    include_str!("../modules/fuzz4_1973_lead.json"),
+    include_str!("../modules/fuzz4_1991.json"),
 ];
 
 pub fn factory_modules() -> Vec<Module> {
