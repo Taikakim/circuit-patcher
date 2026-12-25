@@ -29,6 +29,8 @@ The low-pass gate follows Thomas White's Resonant Lopass Gate, rev. 3.0 (https:/
 (https://modularsynthesis.com/nrm/lopass/lopass.htm), as shown by Eddy Bergman (https://www.eddybergman.com/2020/10/synthesizer-build-part-35-resonant.html). **Its schematic is marked "Non-Commercial Use Only":
 please keep to that with this circuit.** Its vactrols are fitted to the VTL5C3 data sheet; the way of working is after Najnudel, Müller, Hélie and Roze, DAFx 2023 (CC BY; https://hal.science/hal-04452215).
 Not made or endorsed by Buchla.
+The echo with one delay chip is the application circuit in CoolAudio's data sheet of the V3205 (the same chip as Panasonic's MN3205), plus a knob for time and one for the mix. The delay chips follow that data sheet and
+Panasonic's of the MN3005; the way of modelling draws on C. Raffel and J. Smith, "Practical Modeling of Bucket-Brigade Device Circuits", DAFx 2010, and on L. Gabrielli and others, DAFx 2025 (CC BY 4.0). How unsteady the clock is, is our guess.
 The three resonators follow M. Herrmann's "PS3100 Resonators" v3 (2009, http://www.modular.fonik.de), after the Korg PS-3100. **The documents are marked "for private use only":
 please do not sell this design or boards made from it.** They are not included here; the parts list is our own transcription. One resistor
 per control jack is ours. Checked against G. Richter's simulation (synth-diy list, 2002); vactrols fitted to PerkinElmer's VTL5C3/2 data sheet. Not made or endorsed by Korg.

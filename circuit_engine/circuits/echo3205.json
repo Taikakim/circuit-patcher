@@ -1,0 +1,104 @@
+{
+ "type": "echo3205",
+ "what": "Echo with a single bucket brigade chip on 5 V, part by part: the circuit from the chip's data sheet, as in karaoke machines and radio recorders. 25 to 300 ms, dark and a bit rough. Feed it some tenths of a volt.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  },
+  {
+   "id": "mod",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  },
+  {
+   "id": "wet",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "time",
+   "min": 0,
+   "max": 1,
+   "default": 0.75
+  },
+  {
+   "id": "echo",
+   "min": 0,
+   "max": 1,
+   "default": 0.55
+  },
+  {
+   "id": "mix",
+   "min": 0,
+   "max": 1,
+   "default": 0.45
+  },
+  {
+   "id": "jitter",
+   "min": 0,
+   "max": 1,
+   "default": 0.3
+  },
+  {
+   "id": "bias",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  }
+ ],
+ "parts": [
+  {"ref": "VCC", "kind": "volts", "value": "5", "nodes": ["vcc"], "role": "5 V supply", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "IDEAL"},
+  {"ref": "C1", "kind": "cap", "value": "3.3u", "nodes": ["in", "x"], "role": "input", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "R1", "kind": "res", "value": "120k", "nodes": ["x", "a"], "role": "input", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "C2", "kind": "cap", "value": "3300p", "nodes": ["a", "0"], "role": "first low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "R2", "kind": "res", "value": "120k", "nodes": ["a", "o1"], "role": "first low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "R3", "kind": "res", "value": "43k", "nodes": ["a", "m1"], "role": "first low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "C3", "kind": "cap", "value": "220p", "nodes": ["m1", "o1"], "role": "first low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "IC1A", "kind": "opamp", "value": "AN6550 5 V", "nodes": ["vb", "m1", "o1"], "role": "first low-pass, mixes in the repeats", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "GENERIC"},
+  {"ref": "R4", "kind": "res", "value": "56k", "nodes": ["o1", "b"], "role": "second low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "C4", "kind": "cap", "value": "3300p", "nodes": ["b", "0"], "role": "second low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "56k", "nodes": ["b", "c"], "role": "second low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "C5", "kind": "cap", "value": "3300p", "nodes": ["c", "0"], "role": "second low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "R6", "kind": "res", "value": "120k", "nodes": ["c", "o2"], "role": "second low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "R7", "kind": "res", "value": "33k", "nodes": ["c", "m2"], "role": "second low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "C6", "kind": "cap", "value": "220p", "nodes": ["m2", "o2"], "role": "second low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "IC1B", "kind": "opamp", "value": "AN6550 5 V", "nodes": ["vb", "m2", "o2"], "role": "second low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "GENERIC"},
+  {"ref": "R8", "kind": "res", "value": "100k", "nodes": ["vcc", "vb"], "role": "where the chip's input rests", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "VR1", "kind": "pot", "value": "200k", "nodes": ["vb", "vb", "0"], "role": "trimmer: least distortion", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205; 100k is where it ends up, the size is ours", "status": "TRIMMED", "knob": "bias"},
+  {"ref": "C7", "kind": "cap", "value": "3.3u", "nodes": ["vb", "0"], "role": "keeps that still", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "IC4_f", "kind": "volts", "value": "2048/(25*exp2(3.585*time))*exp2(mod)", "nodes": ["khz"], "role": "clock, 1 V = 1 kHz", "source": "ours: the MN3102 clock chip (33k, 220p) as what it does, and made variable", "status": "IDEAL"},
+  {"ref": "IC4_j", "kind": "volts", "value": "2*jitter*jitter", "nodes": ["unst"], "role": "its unsteadiness, percent", "source": "ours: how unsteady such a clock is, nobody seems to have published", "status": "OURS"},
+  {"ref": "IC3", "kind": "bbd", "value": "MN3205", "nodes": ["o2", "q1", "q2", "0", "khz", "unst"], "role": "4096 buckets in a chain", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "GENERIC"},
+  {"ref": "R9", "kind": "res", "value": "100k", "nodes": ["q1", "0"], "role": "load", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "R10", "kind": "res", "value": "100k", "nodes": ["q2", "0"], "role": "load", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "R11", "kind": "res", "value": "5.6k", "nodes": ["q1", "mx"], "role": "joins the two outputs", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "R12", "kind": "res", "value": "5.6k", "nodes": ["q2", "mx"], "role": "joins the two outputs", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "C8", "kind": "cap", "value": "3.3u", "nodes": ["mx", "y"], "role": "to the output filter", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "R13", "kind": "res", "value": "43k", "nodes": ["y", "d"], "role": "third low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "C9", "kind": "cap", "value": "1800p", "nodes": ["d", "0"], "role": "third low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "R14", "kind": "res", "value": "39k", "nodes": ["d", "e"], "role": "third low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "C10", "kind": "cap", "value": "2200p", "nodes": ["e", "0"], "role": "third low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "R15", "kind": "res", "value": "39k", "nodes": ["e", "f"], "role": "third low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "C11", "kind": "cap", "value": "2700p", "nodes": ["f", "0"], "role": "third low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "R16", "kind": "res", "value": "120k", "nodes": ["f", "o3"], "role": "third low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "R17", "kind": "res", "value": "33k", "nodes": ["f", "m3"], "role": "third low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "C12", "kind": "cap", "value": "220p", "nodes": ["m3", "o3"], "role": "third low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "IC2A", "kind": "opamp", "value": "AN6550 5 V", "nodes": ["vb", "m3", "o3"], "role": "third low-pass", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "GENERIC"},
+  {"ref": "C13", "kind": "cap", "value": "3.3u", "nodes": ["o3", "wet"], "role": "output", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "VR2", "kind": "pot", "value": "20k", "nodes": ["wet", "w", "0"], "role": "repeats", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK", "knob": "echo"},
+  {"ref": "C14", "kind": "cap", "value": "3.3u", "nodes": ["w", "g"], "role": "repeats", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "R18", "kind": "res", "value": "120k", "nodes": ["g", "m4"], "role": "repeats", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "R19", "kind": "res", "value": "220k", "nodes": ["m4", "o4"], "role": "repeats", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "IC2B", "kind": "opamp", "value": "AN6550 5 V", "nodes": ["vb", "m4", "o4"], "role": "brings the repeats back", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "GENERIC"},
+  {"ref": "C15", "kind": "cap", "value": "3.3u", "nodes": ["o4", "h"], "role": "repeats", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "R20", "kind": "res", "value": "220k", "nodes": ["h", "a"], "role": "repeats", "source": "application circuit in the data sheet of the V3205 (CoolAudio), the same chip as Panasonic's MN3205", "status": "OK"},
+  {"ref": "VR3", "kind": "pot", "value": "10k", "nodes": ["wet", "out", "in"], "role": "mix of dry and echo", "source": "ours: the original gives the echo alone", "status": "OURS", "knob": "mix"}
+ ]
+}

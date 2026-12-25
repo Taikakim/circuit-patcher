@@ -290,7 +290,7 @@ fn a_hit_during_a_turn_keeps_its_height() {
 #[test]
 fn circuits_survive_full_scale_jumps_on_every_control() {
     let mut bad = 0;
-    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "korg35", "lowpass_gate", "resonators", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
+    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "korg35", "lowpass_gate", "resonators", "echo3205", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
         let s = blocks::spec(kind).unwrap();
         for sr in [176.4e3, 384e3] {
             let mut c = Circuit::build(&s, &Default::default()).unwrap();
@@ -313,7 +313,7 @@ fn circuits_survive_full_scale_jumps_on_every_control() {
                 assert!(o[0].is_finite());
             }
             println!("{kind} at {sr}: {} of 10000 unsolved, {} cut up, {:.1} passes, peak {worst:.2} V", c.failures(), c.cut, c.passes as f64 / 1e4);
-            bad += c.failures() + (worst > if ["arp4072", "moogladder", "steiner", "wavefolder", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "korg35", "lowpass_gate", "resonators", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"].contains(&kind) { 14.2 } else { 11.2 } + if kind == "ringmod" { 2.0 } else { 0.0 }) as u64; // its output capacitor's own voltage comes on top
+            bad += c.failures() + (worst > if ["arp4072", "moogladder", "steiner", "wavefolder", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "korg35", "lowpass_gate", "resonators", "echo3205", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"].contains(&kind) { 14.2 } else { 11.2 } + if kind == "ringmod" { 2.0 } else { 0.0 }) as u64; // its output capacitor's own voltage comes on top
         }
     }
     assert_eq!(bad, 0);
@@ -358,7 +358,7 @@ fn bad_circuits_are_refused_with_a_reason() {
 
 #[test]
 fn every_knob_corner_and_swapped_part_has_a_resting_point() {
-    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "korg35", "lowpass_gate", "resonators", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
+    for kind in ["flt303", "polivoks_parts", "tb303", "arp4072", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "korg35", "lowpass_gate", "resonators", "echo3205", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
         let s = blocks::spec(kind).unwrap();
         // an oscillator takes a tenth of a second to start, hence side by side
         std::thread::scope(|threads| for t in 0..8 {
@@ -377,5 +377,70 @@ fn every_knob_corner_and_swapped_part_has_a_resting_point() {
                 }
             });
         });
+    }
+}
+
+/// A delay chip in its data sheet's test circuit, 100k at both outputs, mixed evenly.
+fn delay_chip(value: &str, supply: f64, bias: f64, khz: f64, shake: f64) -> Circuit {
+    build("", &format!(r#"{{"ref": "B", "kind": "volts", "value": "{bias}+in", "nodes": ["i"]}}, {{"ref": "T", "kind": "volts", "value": "{supply}", "nodes": ["g"]}},
+        {{"ref": "K", "kind": "volts", "value": "{khz}", "nodes": ["ck"]}}, {{"ref": "J", "kind": "volts", "value": "{shake}", "nodes": ["jit"]}},
+        {{"ref": "IC1", "kind": "bbd", "value": "{value}", "nodes": ["i", "o1", "o2", "g", "ck", "jit"]}},
+        {{"ref": "R1", "kind": "res", "value": "100k", "nodes": ["o1", "g"]}}, {{"ref": "R2", "kind": "res", "value": "100k", "nodes": ["o2", "g"]}},
+        {{"ref": "M", "kind": "volts", "value": "0.5*(o1+o2)-g", "nodes": ["o"]}}"#)).unwrap()
+}
+/// Strength of the harmonics of `f` in `y` (whole periods of it), as peak volts
+fn harmonic(y: &[f64], sr: f64, f: f64) -> f64 {
+    let (mut a, mut b) = (0.0, 0.0);
+    for (i, y) in y.iter().enumerate() {
+        let (s, c) = (std::f64::consts::TAU * f * i as f64 / sr).sin_cos();
+        a += y * s;
+        b += y * c;
+    }
+    2.0 * a.hypot(b) / y.len() as f64
+}
+
+#[test]
+fn delay_chips_keep_to_their_data_sheets() {
+    let sr = 768e3; // far above the chip, to see the chip alone
+    let tone = |c: &mut Circuit, f: f64, rms: f64| {
+        let n = (0.3 * sr) as usize;
+        run(c, sr, &[], 2 * n, |t| rms * 2f64.sqrt() * (std::f64::consts::TAU * f * t).sin())[n..].to_vec()
+    };
+    let gain = |y: &[f64], f: f64, rms: f64| 20.0 * (harmonic(y, sr, f) / (rms * 2f64.sqrt())).log10();
+    let thd = |y: &[f64], f: f64| (2..6).map(|k| harmonic(y, sr, k as f64 * f).powi(2)).sum::<f64>().sqrt() / harmonic(y, sr, f);
+    // MN3005: gain against frequency at three clocks
+    for (khz, f, want) in [(10.0, 100.0, 1.15), (10.0, 1000.0, 0.85), (10.0, 2000.0, 0.0), (10.0, 4500.0, -2.9), (40.0, 1000.0, 1.15), (40.0, 10e3, -0.9), (100.0, 10e3, 0.8), (100.0, 40e3, -2.5)] {
+        let y = tone(&mut delay_chip("MN3005", 0.0, -8.1, khz, 0.0), f, 0.775);
+        let g = gain(&y, f, 0.775);
+        eprintln!("MN3005 {khz} kHz, {f} Hz: {g:.2} dB, curve {want}");
+        assert!((g - want).abs() < 0.7);
+    }
+    for (value, bias, rms, lo, hi) in [("MN3005", -8.1, 0.45, 0.001, 0.003), ("MN3005", -8.1, 1.0, 0.0025, 0.005), ("MN3005", -8.1, 1.5, 0.004, 0.012), ("MN3005", -9.5, 0.775, 0.006, 0.025),
+        ("MN3205", 2.5, 0.25, 0.006, 0.01), ("MN3205", 2.5, 0.36, 0.008, 0.025)] {
+        let d = thd(&tone(&mut delay_chip(value, 0.0, bias, 40.0, 0.0), 1000.0, rms), 1000.0);
+        eprintln!("{value} at {bias} V, {rms} V: {:.2} %", 100.0 * d);
+        assert!(d > lo && d < hi);
+    }
+    // a step arrives after 2048 clock periods, whatever the sample rate
+    for (rate, khz) in [(48e3, 10.0), (48e3, 100.0), (192e3, 23.0)] {
+        let mut c = delay_chip("MN3005", 0.0, -8.1, khz, 0.0);
+        let y = run(&mut c, rate, &[], (0.4 * rate) as usize, |t| if t >= 0.05 { 1.0 } else { 0.0 });
+        let half = 0.5 * (y[0] + y[y.len() - 1]);
+        let at = y.iter().position(|y| *y > half).unwrap() as f64 / rate - 0.05;
+        eprintln!("{khz} kHz: {:.3} ms", 1e3 * at);
+        assert!((at - 2.048 / khz).abs() < 1e-3 / khz + 2.0 / rate);
+    }
+    // silence: S/N at 100 kHz through roughly the ear's bandwidth
+    for (value, bias, full, want) in [("MN3005", -8.1, 1.0, 75.0), ("MN3205", 2.5, 0.36, 60.0)] {
+        let y = run(&mut delay_chip(value, 0.0, bias, 100.0, 0.0), sr, &[], 400_000, |_| 0.0);
+        let (mean, k) = (y.iter().sum::<f64>() / y.len() as f64, 1.0 - (-std::f64::consts::TAU * 9e3 / sr).exp());
+        let (mut low, mut e) = (0.0, 0.0);
+        for y in &y {
+            low += k * (y - mean - low);
+            e += low * low;
+        }
+        let snr = 20.0 * (full / (e / y.len() as f64).sqrt()).log10();
+        eprintln!("{value}: S/N {snr:.1} dB, data sheet {want}");
+        assert!((snr - want).abs() < 3.0);
     }
 }

@@ -73,18 +73,19 @@ pub enum Target {
 }
 
 /// The folders of the preset menu.
-pub const FOLDERS: [&str; 7] = ["Patches", "TB-303", "Oscillators", "Filters", "Wavefolders and ring modulators", "Distortion", "Drums and envelopes"];
+pub const FOLDERS: [&str; 8] = ["Patches", "TB-303", "Oscillators", "Filters", "Wavefolders and ring modulators", "Distortion", "Echo", "Drums and envelopes"];
 /// The folders of the block menu. Every kind but "out" is in one of them.
-pub const BLOCK_FOLDERS: [(&str, &[&str]); 7] = [
+pub const BLOCK_FOLDERS: [(&str, &[&str]); 8] = [
     ("Keys and input", &["host", "control", "input"]),
     ("Whole voices", &["tb303", "basspp"]),
     ("Oscillators", &["vco", "digisound80", "prism", "trisine"]),
     ("Filters", &["polivoks", "polivoks_parts", "shared_vcf", "flt303", "arp4072", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "ms20", "korg35", "lowpass_gate", "resonators", "proone", "digisound_vcf"]),
     ("Wavefolders and ring modulators", &["wavefolder", "folder259", "ringmod", "metalizer"]),
     ("Distortion", &["fuzz4", "opdist", "filtdist", "monotropa"]),
+    ("Echo", &["echo3205"]),
     ("Envelopes and level", &["env", "precision_adsr", "vca"]),
 ];
-const FACTORY: [(&str, &str); 38] = [
+const FACTORY: [(&str, &str); 40] = [
     ("Patches", include_str!("../patches/polivoks_feedback.json")),
     ("Patches", include_str!("../patches/polivoks_acid.json")),
     ("Patches", include_str!("../patches/cross_modulation.json")),
@@ -123,6 +124,8 @@ const FACTORY: [(&str, &str); 38] = [
     ("Distortion", include_str!("../patches/effect_opdist.json")),
     ("Distortion", include_str!("../patches/effect_filtdist.json")),
     ("Distortion", include_str!("../patches/effect_resonators.json")),
+    ("Echo", include_str!("../patches/moog_echo.json")),
+    ("Echo", include_str!("../patches/effect_echo3205.json")),
 ];
 
 /// A preset for one block. A patch file can name one for a block ("load"); whatever the file sets itself wins.

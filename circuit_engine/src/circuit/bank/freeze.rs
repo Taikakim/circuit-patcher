@@ -286,7 +286,7 @@ impl<const W: usize> Bank<W> {
             into(&mut t, &mut f0, to(*a), &i, false);
             into(&mut t, &mut f0, to(*b), &i, true);
         }
-        for (n, (_, rows)) in self.vcos.iter().enumerate() {
+        for (n, (_, rows)) in self.chips.iter().enumerate() {
             for (i, r) in rows.iter().enumerate().filter(|(_, r)| **r != none) {
                 let src = t.get("chip", 16 * n + i);
                 into(&mut t, &mut f0, *r, &src, false);

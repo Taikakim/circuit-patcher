@@ -452,7 +452,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "korg35", "lowpass_gate", "resonators", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "korg35", "lowpass_gate", "resonators", "echo3205", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "folder259", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -1078,6 +1078,27 @@ fn what_the_newer_filters_hints_promise_is_true() {
     let (first, blunt) = (bell(none), bell(("C15", 0.25)));
     println!("resonator 1: {first:?}, with a quarter of C15 {blunt:?}, LFO {} V", swing(none));
     assert!((4.0..5.3).contains(&first.2) && (1.8..2.1).contains(&(blunt.0 / first.0)) && blunt.1 < first.1 && (13.0..14.0).contains(&swing(none)));
+    // the cheap echo: 30 ms of 400 Hz and how loud the repeats are, how clean a steady tone is, and the hiss
+    const TAU: f64 = std::f64::consts::TAU;
+    let repeats = |p: (&str, f64), echo: f64| {
+        let y = run("echo3205", p, &[("echo", echo), ("time", 0.3), ("jitter", 0.0)], &|id: &str, t| if id == "in" && t < 0.03 { 0.1 * (TAU * 400.0 * t).sin() } else { 0.0 }, "wet", 1.1);
+        let loud = |a: f64| { let s = &y[(a * SR) as usize..((a + 0.0525) * SR) as usize]; (s.iter().map(|v| v * v).sum::<f64>() / s.len() as f64).sqrt() };
+        loud(0.0525 * 17.0) / loud(0.0525)
+    };
+    let steady = |p: (&str, f64), hz: f64, volts: f64, time: f64| run("echo3205", p, &[("echo", 0.0), ("time", time), ("jitter", 0.0)], &|id: &str, t| if id == "in" { volts * (TAU * hz * t).sin() } else { 0.0 }, "wet", 1.0).split_off((0.5 * SR) as usize);
+    let part = |y: &[f64], hz: f64| { let (a, b) = y.iter().enumerate().fold((0.0f64, 0.0f64), |s, (i, v)| { let (x, c) = (TAU * hz * i as f64 / SR).sin_cos(); (s.0 + x * v, s.1 + c * v) }); a.hypot(b) };
+    let dirt = |p: (&str, f64)| { let y = steady(p, 200.0, 0.3, 0.5); (2..8).map(|k| part(&y, 200.0 * k as f64).powi(2)).sum::<f64>().sqrt() / part(&y, 200.0) };
+    let ghost = |p: (&str, f64)| part(&steady(p, 4500.0, 0.1, 1.0), 2048e3 / 25.0 / 3.585f64.exp2() - 4500.0); // the clock less the tone
+    let hiss = |p: (&str, f64)| { let y = steady(p, 200.0, 0.0, 0.75); let m = y.iter().sum::<f64>() / y.len() as f64; y.iter().map(|v| (v - m).powi(2)).sum::<f64>().sqrt() };
+    println!("echo: after 16 repeats x{} at 0.85, x{} at full; dirt {}", repeats(none, 0.85), repeats(none, 1.0), dirt(none));
+    assert!(repeats(none, 0.85) < 0.3 && (1.0..1.5).contains(&repeats(none, 1.0)));
+    test("echo3205", &[
+        ("R20", 0.8, repeats(("R20", 0.8), 0.85), 1.05, 4.0),
+        ("C4 C5", 0.4, ghost(("C4 C5", 0.4)) / ghost(none), 2.0, 4.0),
+        ("R8", 1.7, dirt(("R8", 1.7)) / dirt(none), 5.0, 12.0),
+        ("C9 C10 C11", 0.4, hiss(("C9 C10 C11", 0.4)) / hiss(none), 1.12, 1.3),
+        ("R19", 0.7, repeats(("R19", 0.7), 1.0), 0.0, 0.1),
+    ]);
     test("resonators", &[
         ("R4", 0.5, bell(("R4", 0.5)).1 / first.1, 1.8, 2.1),
         ("C15 C18", 2.0, bell(("C15 C18", 2.0)).0 / first.0, 0.48, 0.52),
@@ -1325,6 +1346,7 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Low-pass gate", "46_gate", [("Inside the vactrols", "V2_hold"), ("LED driver", "V1_rs"), ("Gate", "C10")]),
         ("Three resonators", "47_res", [("Filters", "IC1A"), ("Light 1", "V1_mem"), ("LFO and reference", "C22")]),
         ("Three resonators", "48_res", [("Light 3", "Q6"), ("LFO and reference", "SW1b"), ("Light 2", "R22")]),
+        ("Effect: echo with", "49_echo", [("4096 buckets", "R19"), ("Into the chip", "VR1"), ("4096 buckets", "C13")]),
         ("Effect: op-amp distortion w", "24_filtdist", [("Amplifier", "U1_d1"), ("Clipping and filter", "J1"), ("Amplifier", "C8")]),
         ("Bass++", "21_basspp", [("Impact and mixer", "R14"), ("Shell", "D5"), ("Trigger", "D6")]),
     ] {
