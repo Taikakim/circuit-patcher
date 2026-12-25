@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Lays out the tape echo on seven pages and writes tapeecho.json next to this file; see page.py."""
+from page import Page, save, start
+
+start("tapeecho")
+INSPECTOR = [480, 470, 460, 107]
+
+
+def names(p, side, *list_):
+    """(node, body x, body y): a short wire off a box, with the node's name at its end"""
+    dx, dy = dict(up=(0, -15), down=(0, 15), left=(-15, 0), right=(15, 0))[side]
+    for node, x, y in list_:
+        p.wire(node, (x, y), (x + dx, y + dy)); p.name(node, (x + dx, y + dy), side)
+
+
+def trap(p, x, y, a, b, k, m, r1, r2, c1, c2, c3, r3):
+    """The bias trap from node a at (x, y) to node b at (x + 160, y); k, m = its middle nodes"""
+    p.put(r1, x + 40, y, "t"); p.put(r2, x + 120, y, "t"); p.wire(a, (x, y), (x + 20, y)); p.wire(k, (x + 60, y), (x + 100, y)); p.wire(b, (x + 140, y), (x + 160, y)); p.put(c1, x + 80, y + 40); p.wire(k, (x + 80, y), (x + 80, y + 20)); p.ground(c1 + ".1")
+    p.put(c2, x + 40, y - 92, "t"); p.put(c3, x + 120, y - 92, "t"); p.wire(a, (x, y), (x, y - 92), (x + 20, y - 92)); p.wire(m, (x + 60, y - 92), (x + 100, y - 92)); p.wire(b, (x + 140, y - 92), (x + 160, y - 92), (x + 160, y)); p.put(r3, x + 80, y - 50); p.wire(m, (x + 80, y - 92), (x + 80, y - 70)); p.ground(r3 + ".1")
+
+
+p = Page("Input", INSPECTOR, sens=[205, 45], input=[480, 185])
+p.name("in", (30, 100), "left"); p.wire("in", (30, 100), (80, 100)); p.put("R301", 100, 100, "t"); p.put("SW2a", 100, 52, "t"); p.wire("in", (60, 100), (60, 52), (80, 52)); p.wire("i1", (120, 52), (140, 52), (140, 100)); p.wire("i1", (120, 100), (180, 100))
+p.put("SW2b", 140, 130); p.wire("i1", (140, 100), (140, 110)); p.put("R302", 140, 180); p.wire("i2", (140, 150), (140, 160)); p.ground("R302.1")
+p.put("R305", 200, 100, "t"); p.put("C301", 250, 100, "t"); p.wire("i3", (220, 100), (230, 100)); p.wire("i4", (270, 100), (370, 100)); p.put("R306", 285, 140); p.put("C306", 332, 140); p.wire("i4", (285, 100), (285, 120)); p.wire("i4", (332, 100), (332, 120)); p.ground("R306.1", "C306.1")
+p.put("IC301", 400, 110); p.wire("im", (370, 120), (370, 228)); p.put("R308", 400, 170, "t"); p.put("C308", 400, 218, "t"); p.wire("im", (370, 170), (380, 170)); p.wire("im", (370, 218), (380, 218)); p.wire("io", (420, 170), (440, 170)); p.wire("io", (420, 218), (440, 218), (440, 110)); p.wire("io", (430, 110), (460, 110))
+p.put("C302", 370, 248); p.put("R307", 370, 298); p.wire("i5", (370, 268), (370, 278)); p.put("R304", 370, 348); p.wire("i6", (370, 318), (370, 328)); p.ground("R304.1")
+p.put("C305", 480, 110, "t"); p.put("VR401", 530, 150); p.wire("i7", (500, 110), (530, 110), (530, 130)); p.ground("VR401.2"); p.put("R309", 590, 150, "t"); p.wire("i8", (550, 150), (570, 150)); p.put("C1", 640, 150, "t"); p.wire("i9", (610, 150), (620, 150))
+p.wire("b1", (660, 150), (700, 150)); p.put("R1", 680, 190); p.wire("b1", (680, 150), (680, 170)); p.ground("R1.1"); p.put("Q1", 720, 150); p.name("pos", "Q1.0"); p.wire("e1", (730, 170), (730, 200)); p.put("R3", 730, 220); p.name("neg", "R3.1", "down"); p.put("C3", 800, 180, "t"); p.wire("e1", (730, 180), (780, 180)); p.wire("bs", (820, 180), (860, 180)); p.name("bs", (860, 180), "right")
+p.name("bs", (450, 335), "left"); p.wire("bs", (450, 335), (470, 335)); p.put("R4", 490, 335, "t"); p.wire("dm", (510, 335), (560, 335)); p.put("IC1b", 590, 345, "u"); p.ground("IC1b.0"); p.put("R5", 590, 280, "t"); p.put("C4", 590, 236, "t"); p.wire("dm", (540, 335), (540, 236), (570, 236)); p.wire("dm", (540, 280), (570, 280)); p.wire("do", (610, 236), (640, 236), (640, 345)); p.wire("do", (610, 280), (640, 280)); p.wire("do", (620, 345), (660, 345))
+p.put("C2", 680, 345, "t"); p.wire("d1", (700, 345), (770, 345)); p.name("d1", (770, 345), "right"); p.put("R2", 735, 385); p.wire("d1", (735, 345), (735, 365)); p.ground("R2.1")
+p.name("bs", (40, 440), "left"); p.wire("bs", (40, 440), (60, 440)); p.put("R8", 80, 440, "t"); p.wire("q2", (100, 440), (130, 440)); p.put("Q2", 150, 440, "t"); p.wire("tm", (170, 440), (240, 440)); p.put("IC1a", 270, 450, "u"); p.ground("IC1a.0"); p.put("R9", 270, 400, "t"); p.put("C5", 270, 354, "t"); p.wire("tm", (210, 440), (210, 354), (250, 354)); p.wire("tm", (210, 400), (250, 400)); p.wire("tpo", (290, 354), (320, 354), (320, 450)); p.wire("tpo", (290, 400), (320, 400)); p.wire("tpo", (300, 450), (340, 450))
+p.put("C7", 360, 450, "t"); p.wire("tp", (380, 450), (410, 450)); p.name("tp", (410, 450), "right")
+p.read("io", 445, 72); p.read("e1", 775, 145); p.read("tpo", 325, 415)
+p.zone("Input level", "blue", [250, 35], [[355, 85, 95, 295], [55, 37, 100, 158]], "The switch chooses between line level and a microphone or guitar. The amplifier after it is always four times louder.", tries=[("R304", 3, "about half as loud")])
+p.zone("Volume and buffer", "green", [560, 80], [[505, 120, 340, 88]], "The volume knob, and a transistor that keeps what follows from loading it. The knob also sets how hard the tape is driven.")
+p.zone("Direct sound", "amber", [665, 285], [[470, 212, 180, 160], [650, 312, 120, 60]], "The dry signal goes its own way from here and never touches the tape.")
+p.zone("To the tape", "violet", [60, 340], [[60, 330, 270, 150], [330, 425, 55, 50]], "Five and a half times louder, then on to the compressor. The transistor switch would cut the send.")
+
+p = Page("Compressor", INSPECTOR)
+p.name("tp", (30, 130), "left"); p.wire("tp", (30, 130), (50, 130)); p.put("R118", 70, 130, "t"); p.name("rp", (30, 190), "left"); p.wire("rp", (30, 190), (50, 190)); p.put("R119", 70, 190, "t"); p.wire("cs", (90, 130), (140, 130)); p.wire("cs", (90, 190), (115, 190), (115, 130))
+p.put("C34", 160, 130, "t"); p.wire("ci", (180, 130), (340, 130)); p.put("IC14a_R4", 215, 170); p.wire("ci", (215, 130), (215, 150)); p.ground("IC14a_R4.1"); p.put("IC14a", 370, 140, "u"); p.name("vr", "IC14a.0", "down")
+p.put("IC14a_dG", 370, 70, "b"); p.wire("ci", (270, 130), (270, 70), (300, 70)); names(p, "up", ("vr", 330, 50), ("cc", 370, 50), ("ck", 410, 50))
+p.put("R122", 330, 230, "tf"); p.put("R121", 400, 230, "tf"); p.wire("ci", (290, 130), (290, 230), (310, 230)); p.wire("ct", (350, 230), (380, 230)); p.put("C40", 365, 270); p.wire("ct", (365, 230), (365, 250)); p.ground("C40.1")
+p.wire("co", (400, 140), (480, 140)); p.name("co", (480, 140), "right"); p.wire("co", (420, 230), (450, 230), (450, 140)); p.wire("co", (450, 140), (450, 70), (480, 70)); p.wire("co", (450, 230), (480, 230)); p.put("C37", 500, 230, "t"); p.wire("cc", (520, 230), (580, 230)); p.name("cc", (580, 230), "right"); p.put("IC14a_R2", 550, 270); p.wire("cc", (550, 230), (550, 250)); p.name("vr", "IC14a_R2.1", "down")
+p.put("C36", 500, 70, "t"); p.wire("cr", (520, 70), (600, 70)); p.put("IC14a_R1", 560, 110); p.wire("cr", (560, 70), (560, 90)); p.name("vr", "IC14a_R1.1", "down"); p.put("IC14a_rect", 670, 70, "b"); names(p, "up", ("vr", 670, 50))
+p.wire("ck", (670, 90), (670, 160)); p.wire("ck", (640, 160), (740, 160)); p.name("ck", (640, 160), "left"); p.put("IC14a_R5", 665, 200); p.wire("ck", (665, 160), (665, 180)); p.put("C35", 727, 200); p.wire("ck", (727, 160), (727, 180)); p.ground("IC14a_R5.1", "C35.1")
+p.put("R120", 760, 160, "tf"); p.wire("cw", (780, 160), (880, 160)); p.put("VR8a", 820, 120); p.name("pos", "VR8a.0"); p.wire("cw", (820, 140), (820, 160)); p.wire("cw", (820, 160), (820, 180)); p.put("VR8b", 820, 200); p.put("C113", 880, 200); p.wire("cw", (880, 160), (880, 180)); p.ground("VR8b.1", "C113.1")
+p.read("co", 455, 125)
+p.zone("Compressor", "blue", [90, 60], [[195, 45, 260, 130]], "Half of the NE570 chip. Twice as loud in is only 1.4 times as loud out, so quiet notes go onto the tape well above its hiss.")
+p.zone("How loud is it?", "amber", [700, 25], [[540, 45, 215, 195]], "Measures the compressor's own output and remembers it on C35 for some hundredths of a second.", tries=[("C35", 5, "takes five times as long to react")])
+p.zone("Resting voltage", "pink", [190, 300], [[305, 212, 125, 82]], "Keeps the amplifier in the middle of its range. C40 stops the sound from taking this way too.")
+p.zone("Repeats come back", "green", [30, 235], [[25, 172, 100, 36]], "The echo joins the new sound here and goes onto the tape once more. So every repeat is recorded again, and gets duller and rougher each time.")
+p.zone("Whisper trimmer", "violet", [790, 60], [[757, 95, 160, 130]], "A little constant push, so that the gain does not go wild when nothing is played.")
+
+p = Page("Tape", INSPECTOR, rate=[110, 460], wobble=[560, 415], bias=[720, 415], wear=[880, 415])
+p.name("co", (30, 120), "left"); p.wire("co", (30, 120), (50, 120)); p.put("C38", 70, 120, "t"); p.put("R123", 130, 120, "t"); p.wire("r1", (90, 120), (110, 120)); p.wire("rm", (150, 120), (200, 120)); p.put("IC10b", 230, 130, "u"); p.ground("IC10b.0")
+p.put("R124", 200, 73, "t"); p.wire("rm", (170, 120), (170, 73), (180, 73)); p.wire("rt", (220, 73), (260, 73)); p.put("R125", 280, 73, "t"); p.put("C41", 280, 28, "t"); p.wire("rt", (240, 73), (240, 28)); p.wire("rt", (240, 28), (260, 28)); p.name("rt", (240, 28), "left"); p.wire("ro", (300, 28), (330, 28), (330, 130)); p.wire("ro", (300, 73), (330, 73)); p.wire("ro", (260, 130), (400, 130))
+p.put("C42", 420, 130, "t"); p.put("R218", 500, 130, "t"); p.wire("r6", (440, 130), (480, 130)); p.wire("rh", (520, 130), (580, 130)); p.put("TAPE", 690, 130)
+names(p, "right", ("h1", 800, 100), ("h2", 800, 130), ("h3", 800, 160)); p.ground("TAPE.4")
+for n, x in (("spd", 610), ("unst", 650), ("bdb", 730), ("far", 770)):
+    p.name(n, (x, 190), "down")
+p.name("rt", (30, 240), "left"); p.wire("rt", (30, 240), (50, 240)); p.put("C43", 70, 240, "t"); p.put("R126", 130, 240, "t"); p.wire("r2", (90, 240), (110, 240)); p.wire("r3", (150, 240), (230, 240)); p.put("R127", 180, 280); p.wire("r3", (180, 240), (180, 260)); p.ground("R127.1")
+p.put("IC11", 260, 230); p.put("R128", 190, 200, "u"); p.wire("r4", (190, 220), (230, 220)); p.name("0", "R128.1", "up"); p.name("pos", "IC11.4"); p.name("neg", "IC11.5", "down"); p.wire("rt", (290, 230), (330, 230)); p.name("rt", (330, 230), "right")
+p.wire("rc", (270, 250), (270, 310), (300, 310)); p.put("R171", 320, 310, "tf"); p.put("VR10", 400, 310, "tf"); p.wire("r5", (340, 310), (380, 310)); p.wire("eq", (420, 310), (440, 310)); p.name("eq", (440, 310), "right")
+p.put("MOTOR", 110, 400, "b"); names(p, "down", ("mod", 160, 420)); p.wire("tgt", (180, 400), (210, 400)); p.put("FLYWHEEL", 230, 400, "t"); p.wire("spd", (250, 400), (340, 400)); p.name("spd", (340, 400), "right"); p.put("INERTIA", 290, 440); p.wire("spd", (290, 400), (290, 420)); p.ground("INERTIA.1")
+p.put("IC100a", 310, 530, "b"); names(p, "up", ("spd", 270, 510), ("eq", 350, 510)); p.put("WOBBLE", 560, 350, "b"); names(p, "up", ("unst", 560, 330)); p.put("BIAS", 720, 350, "b"); names(p, "up", ("bdb", 720, 330)); p.put("WEAR", 880, 350, "b"); names(p, "up", ("far", 880, 330))
+p.read("ro", 340, 95); p.read("spd", 300, 385)
+p.zone("Record amplifier", "blue", [350, 40], [[115, 8, 225, 147]], "Drives the record head, twice as loud as the compressor gave it. High notes get more, from the chip below. Played too loud, the tape gives in long before this amplifier does.")
+p.zone("More treble on slow tape", "violet", [30, 185], [[50, 180, 245, 135]], "The slower the tape, the shorter the waves of a high note on it, and the more of it is lost. So this chip records the treble louder, the slower the motor turns.", tries=[("C43", 0.2, "duller echoes, most of all at slow speed")])
+p.zone("The tape", "amber", [590, 50], [[588, 78, 205, 104]], "Not a part to solder but a model of one, worked out from a tape's data sheet: magnetic particles that turn over or do not, five layers deep. The three playback heads sit 22, 51 and 83 mm behind the record head. Loud notes round off, high notes first.")
+p.zone("The motor", "green", [210, 340], [[38, 378, 270, 95]], "The knob sets the motor's speed, 11 to 34 cm a second. A motor is heavy: turn the knob and the pitch of what is on the tape glides after it for a second or two. How heavy is our guess.", tries=[("INERTIA", 0.1, "the pitch follows ten times faster")])
+p.zone("What time does to a machine", "pink", [500, 283], [[488, 328, 464, 44]], "Three knobs the real one does not have. Unsteady: the motor and the rubber roller. Bias: too little is loud and gritty, too much is dull. Wear: worn or dirty heads touch the tape less well, and the treble goes.")
+
+p = Page("Three heads", INSPECTOR, mode=[890, 60])
+for n, y, q, rl, rs, cl, c1, vr, rb, tr, re, c2, r1, r2, s in ((1, 80, "Q17", "R79", "R80", "C68", "C67", "VR6", "R85", "Q13", "R89", "C69", "R95", "R96", "Q21"), (2, 220, "Q16", "R77", "R78", "C65", "C64", "VR5", "R84", "Q12", "R88", "C66", "R93", "R94", "Q20"), (3, 360, "Q15", "R75", "R76", "C62", "C61", "VR4", "R83", "Q11", "R87", "C63", "R91", "R92", "Q19")):
+    p.put(q, 130, y, "b"); names(p, "left", (f"h{n}", 60, y)); p.put(rs, 130, y + 45); p.wire(f"s{n}", (130, y + 20), (130, y + 25)); p.ground(rs + ".1")
+    p.wire(f"a{n}", (200, y), (300, y)); p.put(rl, 230, y - 30); p.wire(f"a{n}", (230, y - 10), (230, y)); p.wire(f"a{n}", (230, y), (230, y + 10)); p.name("vh", rl + ".0"); p.put(cl, 230, y + 30); p.ground(cl + ".1"); p.put(c1, 320, y, "t"); p.put(vr, 380, y, "t"); p.wire(f"t{n}", (340, y), (360, y)); p.wire(f"j{n}", (400, y), (460, y)); p.put(rb, 420, y + 40); p.wire(f"j{n}", (420, y), (420, y + 20)); p.ground(rb + ".1")
+    p.put(tr, 480, y); p.name("vh", tr + ".0"); p.wire(f"k{n}", (490, y + 20), (490, y + 35)); p.put(re, 490, y + 55); p.name("neg", re + ".1", "down"); p.wire(f"k{n}", (490, y + 27), (540, y + 27)); p.put(c2, 560, y + 27, "t"); p.put(r1, 620, y + 27, "t"); p.wire(f"l{n}", (580, y + 27), (600, y + 27)); p.wire(f"n{n}", (640, y + 27), (720, y + 27)); p.put(r2, 670, y + 60); p.wire(f"n{n}", (670, y + 27), (670, y + 40)); p.ground(r2 + ".1")
+    p.put(s, 740, y + 27, "t"); p.wire("bus", (760, y + 27), (830, y + 27)); p.read(f"k{n}", 545, y + 60)
+p.wire("bus", (830, 107), (830, 247)); p.wire("bus", (830, 247), (830, 387)); p.wire("bus", (830, 247), (860, 247)); p.name("bus", (860, 247), "right")
+p.name("pos", (120, 520), "left"); p.wire("pos", (120, 520), (130, 520)); p.put("R184", 150, 520, "t"); p.wire("vh", (170, 520), (250, 520)); p.name("vh", (250, 520), "right"); p.put("C60", 210, 545); p.wire("vh", (210, 520), (210, 525)); p.ground("C60.1")
+p.zone("Quiet amplifier", "blue", [300, 20], [[58, 58, 195, 72]], "A playback head gives a few thousandths of a volt. A field-effect transistor makes that several times louder. Each head has its own, with a trimmer to make all three equally loud.", tries=[("C65", 10, "duller echo from head 2")])
+p.zone("Which heads", "green", [770, 160], [[715, 88, 50, 40], [715, 228, 50, 40], [715, 368, 50, 40]], "The selector: 1, 2 or 3 is one head alone, 4 is the first two, 5 the last two, 6 all of them. Together they give a rhythm: the second echo comes 2.3 times as late as the first, the third 3.8 times.")
+
+p = Page("Playback amplifier", INSPECTOR)
+p.name("bus", (30, 150), "left"); p.wire("bus", (30, 150), (90, 150)); p.put("R105", 55, 190); p.wire("bus", (55, 150), (55, 170)); p.ground("R105.1"); p.put("C79", 110, 150, "t"); p.wire("p1", (130, 150), (190, 150)); p.put("R106", 155, 190); p.wire("p1", (155, 150), (155, 170)); p.ground("R106.1")
+p.put("Q24", 210, 150); p.name("pos", "Q24.0"); p.wire("pe", (220, 170), (220, 210)); p.put("R107", 220, 230); p.name("neg", "R107.1", "down"); p.wire("pe", (220, 185), (290, 185)); trap(p, 290, 185, "pe", "pp", "pex", "pey", "R108", "R110", "C80", "C81", "C82", "R109")
+p.wire("pp", (450, 185), (510, 185)); p.put("IC12b", 540, 195); p.wire("pm", (510, 205), (480, 205), (480, 310)); p.put("R113", 550, 260, "t"); p.wire("pm", (480, 260), (530, 260)); p.put("R112", 520, 310, "t"); p.wire("pm", (480, 310), (500, 310)); p.put("C84", 580, 310, "t"); p.wire("p3", (540, 310), (560, 310)); p.wire("po", (600, 310), (620, 310), (620, 195)); p.wire("po", (570, 260), (620, 260)); p.wire("po", (570, 195), (660, 195))
+p.wire("pm", (480, 310), (480, 330)); p.put("C83", 480, 350, "u"); p.wire("p2", (480, 370), (480, 380)); p.put("R111", 480, 400); p.ground("R111.1")
+p.put("C85", 680, 195, "t"); p.wire("x1", (700, 195), (760, 195)); p.put("R114", 725, 235); p.wire("x1", (725, 195), (725, 215)); p.ground("R114.1"); p.put("Q23", 780, 195, "t"); p.wire("x2", (800, 195), (870, 195)); p.name("x2", (870, 195), "right"); p.put("R115", 830, 235); p.wire("x2", (830, 195), (830, 215)); p.ground("R115.1")
+p.read("pe", 232, 128); p.read("po", 625, 155)
+p.zone("Keeps the bias out", "violet", [300, 50], [[305, 68, 135, 177]], "Recording needs a strong tone near 60 kHz, far above hearing, and some of it reaches the playback heads. This filter cuts out just that. The tone itself is not in this model, but the filter also takes a little of the highest treble.")
+p.zone("Bass back up", "amber", [640, 300], [[465, 165, 165, 260]], "A head hears how fast the magnetism changes, so low notes come out weak. This amplifier lifts the deepest notes some hundred times, the highest only three. The hiss of tape is heard here.", tries=[("R112", 3, "brighter echoes and more hiss, the bass stays as it was")])
+
+p = Page("Expander and repeats", INSPECTOR, intensity=[80, 415])
+p.name("x2", (30, 125), "left"); p.wire("x2", (30, 125), (70, 125)); p.wire("x2", (70, 125), (70, 75), (90, 75)); p.wire("x2", (70, 125), (70, 175), (90, 175)); p.put("C86", 110, 75, "t"); p.put("C87", 110, 175, "t")
+p.wire("xr", (130, 75), (220, 75)); p.put("IC14b_R1", 170, 105); p.wire("xr", (170, 75), (170, 85)); p.name("vr", "IC14b_R1.1", "down"); p.wire("xc", (130, 175), (200, 175)); p.name("xc", (200, 175), "right"); p.put("IC14b_R2", 170, 215); p.wire("xc", (170, 175), (170, 195)); p.name("vr", "IC14b_R2.1", "down")
+p.put("IC14b_rect", 290, 75, "b"); names(p, "up", ("vr", 290, 55)); p.wire("xk", (360, 75), (500, 75)); p.name("xk", (478, 75)); p.put("IC14b_R5", 390, 105); p.wire("xk", (390, 75), (390, 85)); p.put("C88", 452, 105); p.wire("xk", (452, 75), (452, 85)); p.ground("IC14b_R5.1", "C88.1")
+p.put("R116", 520, 75, "tf"); p.wire("xw", (540, 75), (680, 75)); p.put("VR9a", 700, 75, "tf"); p.name("pos", "VR9a.0", "right"); p.put("VR9b", 590, 105); p.wire("xw", (590, 75), (590, 85)); p.put("C112", 640, 105); p.wire("xw", (640, 75), (640, 85)); p.ground("VR9b.1", "C112.1")
+p.put("IC14b_dG", 330, 215, "b"); names(p, "up", ("vr", 290, 195), ("xc", 330, 195), ("xk", 370, 195)); p.wire("xi", (400, 215), (550, 215)); p.put("IC14b_R4", 435, 255); p.wire("xi", (435, 215), (435, 235)); p.ground("IC14b_R4.1"); p.put("IC14b", 580, 225, "u"); p.name("vr", "IC14b.0", "down"); p.put("R117", 580, 166, "t"); p.wire("xi", (520, 215), (520, 166), (560, 166)); p.wire("xo", (600, 166), (640, 166), (640, 225)); p.wire("xo", (610, 225), (680, 225)); p.put("C90", 700, 225, "t"); p.wire("ec", (720, 225), (770, 225)); p.name("ec", (770, 225), "right")
+p.put("VR203", 80, 340); p.name("ec", "VR203.0"); p.ground("VR203.2"); p.wire("v1", (100, 340), (120, 340)); p.put("R134", 140, 340, "t"); p.wire("v2", (160, 340), (180, 340)); p.put("VR11", 200, 340, "t"); p.wire("v3", (220, 340), (280, 340)); p.put("R129", 250, 380); p.wire("v3", (250, 340), (250, 360)); p.ground("R129.1"); p.put("Q25", 300, 340, "t"); p.wire("v4", (320, 340), (370, 340)); p.put("R130", 345, 380); p.wire("v4", (345, 340), (345, 360)); p.ground("R130.1")
+p.put("C44", 390, 340, "t"); p.wire("v5", (410, 340), (480, 340)); p.put("R131", 440, 380); p.wire("v5", (440, 340), (440, 360)); p.ground("R131.1"); p.put("IC13a", 510, 350); p.wire("v6", (480, 360), (480, 400)); p.put("R132", 480, 420); p.ground("R132.1"); p.put("R133", 540, 400, "t"); p.wire("v6", (480, 400), (520, 400)); p.wire("rp", (560, 400), (590, 400), (590, 350)); p.wire("rp", (540, 350), (640, 350)); p.name("rp", (640, 350), "right")
+p.read("xo", 650, 190); p.read("rp", 600, 335)
+p.zone("How loud is it?", "amber", [560, 30], [[150, 45, 340, 100]], "The other half of the NE570, listening to its input this time.", tries=[("C88", 0.1, "grittier low notes: it follows every single wave")])
+p.zone("Expander", "blue", [660, 158], [[255, 152, 390, 128]], "Undoes the compressor: twice as loud in becomes four times as loud out. In the pauses it closes, and the hiss of the tape is gone.")
+p.zone("Repeats", "green", [130, 300], [[55, 305, 545, 135]], "Sends the echo back onto the tape. At the last mark of the knob each repeat comes back louder, and it howls until the tape is full. Just below it, they take very long to die.", tries=[("VR11", 2, "never howls")])
+
+p = Page("Tone and mix", INSPECTOR, echo=[60, 155], bass=[790, 35], treble=[705, 330], dry=[160, 480])
+p.put("VR202", 60, 90); p.name("ec", "VR202.0"); p.ground("VR202.2"); p.wire("w1", (80, 90), (100, 90)); p.put("R68", 120, 90, "t"); p.wire("w2", (140, 90), (270, 90)); p.put("C59", 160, 130); p.put("R67", 205, 130); p.wire("w2", (160, 90), (160, 110)); p.wire("w2", (205, 90), (205, 110)); p.ground("C59.1", "R67.1")
+p.put("R66", 250, 160); p.wire("w2", (250, 90), (250, 140)); p.put("R62", 250, 215); p.wire("w3", (250, 180), (250, 195)); p.put("R63", 250, 270); p.wire("w4", (250, 235), (250, 250)); p.ground("R63.1"); p.put("Q10", 290, 90); p.name("pos", "Q10.0"); p.wire("w5", (300, 110), (300, 150)); p.put("R65", 300, 170); p.name("neg", "R65.1", "down"); p.put("C58", 350, 125, "t"); p.wire("w5", (300, 125), (330, 125)); p.wire("n", (370, 125), (400, 125))
+trap(p, 400, 125, "n", "z", "nx", "ny", "R407", "R409", "C407", "C408", "C409", "R408")
+p.wire("z", (560, 125), (600, 125)); p.wire("z", (600, 125), (600, 80), (615, 80)); p.wire("z", (600, 125), (600, 270), (685, 270)); p.put("R410", 635, 80, "t"); p.put("VR204", 705, 80, "tu"); p.wire("b9", (655, 80), (685, 80)); p.put("C411", 680, 120, "t"); p.wire("b9", (657, 80), (657, 120), (660, 120)); p.put("C412", 730, 120, "t"); p.wire("bw", (700, 120), (705, 120)); p.wire("bw", (705, 120), (710, 120)); p.wire("bw", (705, 100), (705, 120)); p.wire("bw", (705, 120), (705, 140)); p.put("R412", 775, 80, "t"); p.wire("bf", (725, 80), (755, 80)); p.wire("bf", (750, 120), (753, 120), (753, 80)); p.put("R411", 705, 160)
+p.wire("zm", (705, 180), (705, 195)); p.wire("zm", (705, 195), (705, 206)); p.put("C410", 705, 226, "u"); p.wire("zt", (705, 246), (705, 250)); p.put("VR205", 705, 270, "t"); p.wire("zf", (725, 270), (840, 270)); p.wire("zf", (795, 80), (800, 80), (800, 270)); p.wire("zm", (705, 195), (840, 195)); p.put("IC201a", 870, 205, "u"); p.ground("IC201a.0"); p.put("C414", 870, 146, "t"); p.wire("zm", (820, 195), (820, 146), (850, 146)); p.wire("zo", (890, 146), (915, 146), (915, 205)); p.wire("zo", (900, 205), (925, 205)); p.name("zo", (925, 205), "right"); p.put("R422", 860, 270, "t"); p.wire("zo", (880, 270), (915, 270), (915, 205))
+p.name("zo", (40, 365), "left"); p.wire("zo", (40, 365), (60, 365)); p.put("R139", 80, 365, "t"); p.wire("mm", (100, 365), (320, 365)); p.name("d1", (40, 425), "left"); p.wire("d1", (40, 425), (60, 425)); p.put("SW3", 80, 425, "t"); p.wire("m1", (100, 425), (130, 425)); p.put("R142", 150, 425, "t"); p.wire("m2", (170, 425), (200, 425)); p.put("R140", 220, 425, "t"); p.wire("mm", (240, 425), (265, 425), (265, 365))
+p.put("IC15b", 350, 375, "u"); p.ground("IC15b.0"); p.put("R136", 350, 317, "t"); p.put("C91", 350, 272, "t"); p.wire("mm", (300, 365), (300, 272), (330, 272)); p.wire("mm", (300, 317), (330, 317)); p.wire("mo", (370, 272), (395, 272), (395, 375)); p.wire("mo", (370, 317), (395, 317)); p.wire("mo", (380, 375), (420, 375)); p.put("C92", 440, 375, "t"); p.put("R_out", 500, 375, "t"); p.wire("m3", (460, 375), (480, 375)); p.wire("out", (520, 375), (590, 375)); p.name("out", (590, 375), "right"); p.put("R_load", 555, 415); p.wire("out", (555, 375), (555, 395)); p.ground("R_load.1")
+for r, n, x in (("PS1", "neg", 80), ("PS2", "pos", 240), ("IC14_ref", "vr", 400)):
+    p.put(r, x, 545, "b"); names(p, "up", (n, x, 525))
+p.read("zo", 850, 235); p.read("mo", 400, 345)
+p.zone("Bias trap again", "violet", [420, 200], [[415, 10, 135, 172]], "The same filter once more, in front of the tone control.")
+p.zone("Bass and treble", "green", [590, 30], [[610, 45, 190, 245]], "Works on the echo you hear, not on what goes back to the tape: repeats do not get duller or brighter with it.", tries=[("C411 C412", 0.3, "the bass knob reaches further up")])
+p.zone("Reverb was here", "pink", [100, 215], [[235, 195, 40, 95]], "The way to a spring reverb, which is not built. The resistors stay because they load the echo.")
+p.zone("Mixer", "blue", [410, 285], [[60, 335, 340, 110], [290, 250, 110, 85]], "The echo is turned up here about four and a half times. The direct sound got its gain earlier and passes nearly as it is. The switch leaves only the echo.", tries=[("R139", 3, "the echo a third as loud")])
+save("tapeecho")

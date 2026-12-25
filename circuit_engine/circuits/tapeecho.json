@@ -167,7 +167,7 @@
   {"ref": "C42", "kind": "cap", "value": "1u", "nodes": ["ro", "r6"], "role": "to the record head", "source": "service notes of a tape echo machine of 1980", "status": "OK"},
   {"ref": "R218", "kind": "res", "value": "6.8k", "nodes": ["r6", "rh"], "role": "to the record head", "source": "service notes of a tape echo machine of 1980", "status": "OK"},
   {"ref": "MOTOR", "kind": "volts", "value": "min(max(11*exp2(1.628*rate+mod),7),50)", "nodes": ["tgt"], "role": "wanted speed, 1 V = 1 cm/s", "source": "the notes give 71 ms per turn of the motor at the slowest and 23 at the fastest", "status": "INFERRED"},
-  {"ref": "FLYWHEEL", "kind": "res", "value": "1meg", "nodes": ["tgt", "spd"], "role": "the motor needs time", "source": "ours: 1.5 s, between the 1.9 and 1.1 s measured on a similar machine (DAFx 2010s paper)", "status": "ASSUMED"},
+  {"ref": "FLYWHEEL", "kind": "res", "value": "1meg", "nodes": ["tgt", "spd"], "role": "the motor needs time", "source": "ours: 1.5 s, between the 1.9 and 1.1 s measured on a similar machine (J. Downing, C. Terjesen, University of Rochester, 2016)", "status": "ASSUMED"},
   {"ref": "INERTIA", "kind": "cap", "value": "1.5u", "nodes": ["spd", "0"], "role": "the motor needs time", "source": "ours, with FLYWHEEL", "status": "ASSUMED"},
   {"ref": "WOBBLE", "kind": "volts", "value": "2*wobble*wobble", "nodes": ["unst"], "role": "its unsteadiness, percent", "source": "ours: recordings of a real one wander less than 0.3 %", "status": "OURS"},
   {"ref": "BIAS", "kind": "volts", "value": "18*bias-9", "nodes": ["bdb"], "role": "bias, dB over right", "source": "ours: at the middle as adjusted in the works", "status": "OURS"},

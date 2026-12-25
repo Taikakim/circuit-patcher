@@ -82,10 +82,10 @@ pub const BLOCK_FOLDERS: [(&str, &[&str]); 8] = [
     ("Filters", &["growler", "growler_parts", "shared_vcf", "acid_filter", "paired_ladder", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "punchy_filter", "chip_vcf"]),
     ("Wavefolders and ring modulators", &["wavefolder", "west_folder", "ringmod", "metalizer"]),
     ("Distortion", &["fuzz4", "opdist", "filtdist", "monotropa"]),
-    ("Echo", &["rackdelay", "echo3005", "echo3205"]),
+    ("Echo", &["tapeecho", "rackdelay", "echo3005", "echo3205"]),
     ("Envelopes and level", &["env", "precision_adsr", "vca"]),
 ];
-const FACTORY: [(&str, &str); 46] = [
+const FACTORY: [(&str, &str); 48] = [
     ("Patches", include_str!("../patches/growler_feedback.json")),
     ("Patches", include_str!("../patches/growler_acid.json")),
     ("Patches", include_str!("../patches/cross_modulation.json")),
@@ -132,6 +132,8 @@ const FACTORY: [(&str, &str); 46] = [
     ("Echo", include_str!("../patches/effect_echo3005.json")),
     ("Echo", include_str!("../patches/effect_rackdelay.json")),
     ("Echo", include_str!("../patches/acid_rackdelay.json")),
+    ("Echo", include_str!("../patches/effect_tapeecho.json")),
+    ("Echo", include_str!("../patches/acid_tapeecho.json")),
 ];
 
 /// A preset for one block. A patch file can name one for a block ("load"); whatever the file sets itself wins.

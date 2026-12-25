@@ -452,7 +452,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
+    for kind in ["acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -1224,6 +1224,46 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("C90", 2.0, got[12][0] / got[11][0], 0.48, 0.52),
         ("R138", 4.0, got[12][1] / got[11][1], 0.42, 0.53),
     ]);
+    // the tape echo
+    let tape = |p: (&str, f64), k: &[(&str, f64)], input: &(dyn Fn(&str, f64) -> f64 + Sync), node: &str, long: f64| {
+        let k: Vec<_> = [("sens", 1.0), ("input", 0.5), ("rate", 0.5), ("wobble", 0.0), ("dry", 0.0), ("echo", 1.0), ("intensity", 0.0)].iter().map(|q| *k.iter().find(|o| o.0 == q.0).unwrap_or(q)).chain(k.iter().copied()).collect();
+        run("tapeecho", p, &k, input, node, long)
+    };
+    let tape_tone = |p: (&str, f64), k: &[(&str, f64)], hz: f64, node: &str| tape(p, k, &|id: &str, t| if id == "in" { 0.03 * (TAU * hz * t).sin() } else { 0.0 }, node, 0.9).split_off((0.6 * SR) as usize);
+    let tape_loud = |p: (&str, f64), k: &[(&str, f64)], hz: f64, node: &str| part(&tape_tone(p, k, hz, node), hz) / part(&tape_tone(none, k, hz, node), hz);
+    let tape_react = |p: (&str, f64)| {
+        let y = tape(p, &[], &|id: &str, t| if id == "in" { (if t < 0.4 { 0.005 } else { 0.05 }) * (TAU * 1000.0 * t).sin() } else { 0.0 }, "ck", 1.2);
+        let mean = |i: usize| y[i..i + 192].iter().sum::<f64>() / 192.0;
+        let at = (0.4 * SR) as usize; let (low, high) = (mean(at - 400), mean(y.len() - 192));
+        (at..y.len() - 192).find(|i| mean(*i) > low + 0.9 * (high - low)).unwrap() as f64 - at as f64
+    };
+    let tape_glide = |p: (&str, f64)| { // an octave faster: when is most of the way done? It starts at the default rate, for a motor just switched on elsewhere would still be turning up
+        let y = tape(p, &[("rate", 0.4)], &|id: &str, t| if id == "mod" && t > 0.1 { 1.0 } else { 0.0 }, "spd", 1.9);
+        (y.iter().position(|v| *v > 1.6 * y[(0.05 * SR) as usize]).unwrap() as f64 / SR - 0.1).max(1e-3)
+    };
+    let tape_left = |p: (&str, f64)| part(&tape(p, &[("intensity", 1.0)], &|id: &str, t| if id == "in" && t < 0.05 { 0.03 * (TAU * 700.0 * t).sin() } else { 0.0 }, "out", 2.2).split_off((1.8 * SR) as usize), 700.0);
+    let tape_grit = |p: (&str, f64)| { let y = tape_tone(p, &[], 60.0, "out"); (2..9).map(|n| part(&y, 60.0 * n as f64).powi(2)).sum::<f64>().sqrt() / part(&y, 60.0) };
+    let tape_jobs: [Box<dyn Fn() -> f64 + Sync + '_>; 12] = [
+        Box::new(|| tape_loud(("R304", 3.0), &[], 700.0, "io")), Box::new(|| tape_react(("C35", 5.0)) / tape_react(none)), Box::new(|| tape_loud(("C43", 0.2), &[("rate", 0.0)], 5000.0, "ro")), Box::new(|| tape_loud(("C43", 0.2), &[("rate", 1.0)], 5000.0, "ro")),
+        Box::new(|| tape_glide(("INERTIA", 0.1)) / tape_glide(none)), Box::new(|| tape_loud(("C65", 10.0), &[("mode", 2.0)], 5000.0, "po")), Box::new(|| tape_loud(("R112", 3.0), &[], 5000.0, "po")), Box::new(|| tape_loud(("R112", 3.0), &[], 100.0, "po")),
+        Box::new(|| tape_grit(("C88", 0.1)) / tape_grit(none)), Box::new(|| tape_left(("VR11", 2.0)) / tape_left(none)), Box::new(|| tape_loud(("C411 C412", 0.3), &[("bass", 1.0)], 300.0, "zo")), Box::new(|| tape_loud(("R139", 3.0), &[], 700.0, "out")),
+    ];
+    let taped: Vec<f64> = std::thread::scope(|s| { let h: Vec<_> = tape_jobs.iter().map(|f| s.spawn(f)).collect(); h.into_iter().map(|h| h.join().unwrap()).collect() });
+    println!("tape echo: {taped:.3?}");
+    // the motor is only part of the way to either speed by then; settled, it is 0.45 against 0.73
+    assert!(taped[2] < 0.9 * taped[3] && (taped[7] - 1.0).abs() < 0.05);
+    test("tapeecho", &[
+        ("R304", 3.0, taped[0], 0.48, 0.54),
+        ("C35", 5.0, taped[1], 4.0, 6.0),
+        ("C43", 0.2, taped[2], 0.3, 0.6),
+        ("INERTIA", 0.1, taped[4], 0.08, 0.12),
+        ("C65", 10.0, taped[5], 0.2, 0.5),
+        ("R112", 3.0, taped[6], 1.5, 2.2),
+        ("C88", 0.1, taped[8], 2.0, 4.0),
+        ("VR11", 2.0, taped[9], 0.0, 0.05),
+        ("C411 C412", 0.3, taped[10], 1.8, 2.5),
+        ("R139", 3.0, taped[11], 0.3, 0.36),
+    ]);
     // the big echo, all runs side by side: they are long
     let echo = |p: (&str, f64), k: &[(&str, f64)], hz: f64, long: f64, node: &str| {
         let k: Vec<_> = [("jitter", 0.0), ("sway", 0.0), ("feedback", 0.0)].iter().chain(k).copied().collect();
@@ -1523,6 +1563,9 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Three resonators", "47_res", [("Filters", "IC1A"), ("Light 1", "V1_mem"), ("LFO and reference", "C22")]),
         ("Buzzy Filter", "49_buzzy", [("Filter", "U1a"), ("Cutoff", "D3"), ("Output and distortion", "C8")]),
         ("Three resonators", "48_res", [("Light 3", "Q6"), ("LFO and reference", "SW1b"), ("Light 2", "R22")]),
+        ("Effect: tape", "56_tape", [("Input", "R304"), ("Compressor", "C35"), ("Tape", "TAPE")]),
+        ("Effect: tape", "57_tape", [("Three heads", "C65"), ("Playback amplifier", "R112"), ("Expander and repeats", "VR11")]),
+        ("Effect: tape", "58_tape", [("Tone and mix", "R139"), ("Tape", "INERTIA"), ("Input", "Q1")]),
         ("Effect: studio", "53_rack", [("Input", "R9"), ("Tone and repeats", "R17"), ("Into the chips", "C27")]),
         ("Effect: studio", "54_rack", [("Short chip, chip 1", "R60"), ("Chips 2 and 3", "R63"), ("Chip 4 and range", "SW1_2")]),
         ("Effect: studio", "55_rack", [("Expander", "R112"), ("Mix", "C83"), ("Sway, clock, supply", "R138")]),

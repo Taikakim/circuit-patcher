@@ -1,0 +1,189 @@
+{
+ "name": "Acid sequencer with a tape echo",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "control",
+    "load": "Acid sequencer"
+   },
+   {
+    "id": "vco",
+    "type": "vco"
+   },
+   {
+    "id": "board",
+    "type": "acid_bassline",
+    "load": "Acid line"
+   },
+   {
+    "id": "echo",
+    "type": "tapeecho",
+    "knobs": {
+     "input": 0.5,
+     "sens": 0,
+     "mode": 5,
+     "rate": 0.55,
+     "intensity": 0.45,
+     "echo": 0.5,
+     "treble": 0.5,
+     "wobble": 0.35,
+     "wear": 0.2
+    }
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.pitch"
+   },
+   {
+    "from": "vco.saw",
+    "to": "board.saw"
+   },
+   {
+    "from": "keys.gate",
+    "to": "board.gate"
+   },
+   {
+    "from": "keys.accent",
+    "to": "board.acc"
+   },
+   {
+    "from": "board.out",
+    "to": "echo.in",
+    "amount": 0.1
+   },
+   {
+    "from": "echo.out",
+    "to": "out.in",
+    "amount": 75.0
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "board",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "env_mod"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "accent"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "square"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "mode"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "rate"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "intensity"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "echo"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "bass"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "treble"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "input"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "wear"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "semi"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  }
+ ],
+ "quality": "draft",
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "vco": [
+   20,
+   330
+  ],
+  "board": [
+   300,
+   20
+  ],
+  "out": [
+   680,
+   270
+  ],
+  "echo": [
+   300,
+   270
+  ]
+ }
+}
