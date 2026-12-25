@@ -137,14 +137,30 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
     ui.horizontal(|ui| {
         ui.label(RichText::new("CIRCUIT PATCHER").strong().color(ACCENT));
         ui.menu_button(format!("{}  v", d.name), |ui| {
-            for (title, list) in [("Factory", doc::factory()), ("Yours", view.user.clone())] {
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend); // a menu is narrow by itself
+            let mut chosen = None;
+            let mut offer = |ui: &mut Ui, title: &str, list: Vec<Doc>| {
                 ui.label(RichText::new(title).weak());
                 for new in list {
                     if ui.button(&new.name).clicked() {
-                        open(d, new, p, setter);
-                        ui.close_menu();
+                        chosen = Some(new);
                     }
                 }
+            };
+            ui.horizontal_top(|ui| for (n, column) in doc::GROUPS.iter().enumerate() {
+                ui.vertical(|ui| {
+                    for group in *column {
+                        offer(ui, group, doc::factory_group(group).collect());
+                        ui.add_space(6.0);
+                    }
+                    if n == 1 && !view.user.is_empty() {
+                        egui::ScrollArea::vertical().max_height(250.0).show(ui, |ui| offer(ui, "Yours", view.user.clone()));
+                    }
+                });
+            });
+            if let Some(new) = chosen {
+                open(d, new, p, setter);
+                ui.close_menu();
             }
         });
         if ui.button("Save as...").clicked() {
@@ -308,13 +324,17 @@ fn voices_menu(ui: &mut Ui, play: &mut doc::Play) {
 }
 
 fn add_menu(ui: &mut Ui, d: &mut Doc, at: Option<[f32; 2]>) {
-    for kind in d.addable().collect::<Vec<_>>() {
-        let what = blocks::spec(kind).map(|s| s.what).unwrap_or_default();
-        if ui.button(kind).on_hover_text(what).clicked() {
-            d.add_block(kind, at);
-            ui.close_menu();
-        }
-    }
+    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+    let kinds: Vec<&str> = d.addable().collect();
+    ui.horizontal_top(|ui| for column in kinds.chunks(12) {
+        ui.vertical(|ui| for kind in column {
+            let what = blocks::spec(kind).map(|s| s.what).unwrap_or_default();
+            if ui.button(*kind).on_hover_text(what).clicked() {
+                d.add_block(kind, at);
+                ui.close_menu();
+            }
+        });
+    });
 }
 
 /// Presets for one block. Loading one leaves the cables and the other blocks alone.

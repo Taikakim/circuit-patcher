@@ -72,39 +72,41 @@ pub enum Target {
     Cable { from: String, to: String },
 }
 
-const FACTORY: [&str; 32] = [
-    include_str!("../patches/polivoks_feedback.json"),
-    include_str!("../patches/polivoks_acid.json"),
-    include_str!("../patches/cross_modulation.json"),
-    include_str!("../patches/shared_duck.json"),
-    include_str!("../patches/shared_growl.json"),
-    include_str!("../patches/shared_broken.json"),
-    include_str!("../patches/polivoks_parts.json"),
-    include_str!("../patches/digisound_vco.json"),
-    include_str!("../patches/prism.json"),
-    include_str!("../patches/trisine.json"),
-    include_str!("../patches/arp2600_filter.json"),
-    include_str!("../patches/moog_ladder.json"),
-    include_str!("../patches/yamaha_cs.json"),
-    include_str!("../patches/vactrol_vcf.json"),
-    include_str!("../patches/steiner.json"),
-    include_str!("../patches/wavefolder.json"),
-    include_str!("../patches/monotropa.json"),
-    include_str!("../patches/ms20.json"),
-    include_str!("../patches/basspp.json"),
-    include_str!("../patches/proone.json"),
-    include_str!("../patches/digisound_vcf.json"),
-    include_str!("../patches/metalizer.json"),
-    include_str!("../patches/precision_adsr.json"),
-    include_str!("../patches/tb303_filter.json"),
-    include_str!("../patches/tb303_board.json"),
-    include_str!("../patches/tb303_sequencer.json"),
-    include_str!("../patches/acid_fuzz4.json"),
-    include_str!("../patches/acid_opdist.json"),
-    include_str!("../patches/acid_filtdist.json"),
-    include_str!("../patches/effect_fuzz4.json"),
-    include_str!("../patches/effect_opdist.json"),
-    include_str!("../patches/effect_filtdist.json"),
+/// The groups of the preset menu, by column.
+pub const GROUPS: [&[&str]; 3] = [&["Patches", "TB-303", "Distortion"], &["Oscillators", "Folders, drum, envelope"], &["Filters"]];
+const FACTORY: [(&str, &str); 32] = [
+    ("Patches", include_str!("../patches/polivoks_feedback.json")),
+    ("Patches", include_str!("../patches/polivoks_acid.json")),
+    ("Patches", include_str!("../patches/cross_modulation.json")),
+    ("Filters", include_str!("../patches/shared_duck.json")),
+    ("Filters", include_str!("../patches/shared_growl.json")),
+    ("Filters", include_str!("../patches/shared_broken.json")),
+    ("Filters", include_str!("../patches/polivoks_parts.json")),
+    ("Oscillators", include_str!("../patches/digisound_vco.json")),
+    ("Oscillators", include_str!("../patches/prism.json")),
+    ("Oscillators", include_str!("../patches/trisine.json")),
+    ("Filters", include_str!("../patches/arp2600_filter.json")),
+    ("Filters", include_str!("../patches/moog_ladder.json")),
+    ("Filters", include_str!("../patches/yamaha_cs.json")),
+    ("Filters", include_str!("../patches/vactrol_vcf.json")),
+    ("Filters", include_str!("../patches/steiner.json")),
+    ("Folders, drum, envelope", include_str!("../patches/wavefolder.json")),
+    ("Folders, drum, envelope", include_str!("../patches/monotropa.json")),
+    ("Filters", include_str!("../patches/ms20.json")),
+    ("Folders, drum, envelope", include_str!("../patches/basspp.json")),
+    ("Filters", include_str!("../patches/proone.json")),
+    ("Filters", include_str!("../patches/digisound_vcf.json")),
+    ("Folders, drum, envelope", include_str!("../patches/metalizer.json")),
+    ("Folders, drum, envelope", include_str!("../patches/precision_adsr.json")),
+    ("TB-303", include_str!("../patches/tb303_filter.json")),
+    ("TB-303", include_str!("../patches/tb303_board.json")),
+    ("TB-303", include_str!("../patches/tb303_sequencer.json")),
+    ("Distortion", include_str!("../patches/acid_fuzz4.json")),
+    ("Distortion", include_str!("../patches/acid_opdist.json")),
+    ("Distortion", include_str!("../patches/acid_filtdist.json")),
+    ("Distortion", include_str!("../patches/effect_fuzz4.json")),
+    ("Distortion", include_str!("../patches/effect_opdist.json")),
+    ("Distortion", include_str!("../patches/effect_filtdist.json")),
 ];
 
 /// A preset for one block. A patch file can name one for a block ("load"); whatever the file sets itself wins.
@@ -175,8 +177,12 @@ pub fn first_effect() -> Doc {
     factory().into_iter().find(Doc::is_effect).expect("factory effect")
 }
 
+pub fn factory_group(name: &str) -> impl Iterator<Item = Doc> + '_ {
+    FACTORY.iter().filter(move |s| s.0 == name).map(|s| Doc::parse(s.1).expect("factory patch"))
+}
+
 pub fn factory() -> Vec<Doc> {
-    FACTORY.iter().map(|s| Doc::parse(s).expect("factory patch")).collect()
+    FACTORY.iter().map(|s| Doc::parse(s.1).expect("factory patch")).collect()
 }
 
 impl Doc {
@@ -188,7 +194,7 @@ impl Doc {
 
 impl Default for Doc {
     fn default() -> Self {
-        Doc::parse(FACTORY[0]).expect("factory patch")
+        Doc::parse(FACTORY[0].1).expect("factory patch")
     }
 }
 

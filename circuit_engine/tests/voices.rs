@@ -321,7 +321,9 @@ fn frozen_and_general_agree_while_every_knob_moves() {
                 // the drum's trigger pulse ends a hair sooner in one of them, and the stick is up to 19 mV apart for a moment
                 assert!(off < if kind == "basspp" { 2e-3 } else if FREE.iter().any(|f| f.0 == kind) { f64::INFINITY } else { 1e-4 } && sum > 1.0, "{kind}: {off} apart");
                 assert!(two.iter().all(|b| b.failures() == 0));
-                assert!((two[0].passes() as f64) < 1.02 * two[1].passes() as f64, "{kind} needs more passes");
+                // two free oscillators run apart, and turns fall differently
+                let more = if FREE.iter().any(|f| f.0 == kind) { 1.05 } else { 1.02 };
+                assert!((two[0].passes() as f64) < more * two[1].passes() as f64, "{kind} needs more passes");
             });
         }
     });

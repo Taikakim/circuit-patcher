@@ -253,6 +253,28 @@ fn factory_patches_open_from_the_menu() {
     w.shot("4_cross");
 }
 
+/// The list of presets keeps growing.
+#[test]
+fn every_preset_and_every_block_fits_into_its_menu() {
+    let mut w = Window::new();
+    let own = doc::factory().remove(1);
+    w.view.user = (0..30).map(|n| Doc { name: format!("Mine {n}"), ..own.clone() }).collect();
+    let name = w.doc().name;
+    w.click(&format!("{name}  v"), 0);
+    w.shot("40_presets");
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SIZE.0 as f32, SIZE.1 as f32));
+    for d in doc::factory() {
+        assert!(w.find(&d.name).iter().any(|p| screen.contains(*p)), "{} is not on screen", d.name);
+    }
+    assert!(!w.find("Mine 0").is_empty());
+    let mut w = Window::new();
+    w.click("+ block", 0);
+    w.shot("41_blocks");
+    for kind in w.doc().addable() {
+        assert!(w.find(kind).iter().any(|p| screen.contains(*p)), "{kind} is not on screen");
+    }
+}
+
 // ---- the drawn view
 
 const EMPTY: egui::Pos2 = egui::pos2(960.0, 620.0);
