@@ -1,0 +1,118 @@
+{
+ "type": "prism",
+ "what": "Prism oscillator, part by part: a triangle core round one LM13700, with sine and square. By Aidan Taylor (Electric Noodle Box), open hardware. 0 V at 1 V/octave is A1 (55 Hz).",
+ "runs_alone": true,
+ "tips": "q",
+ "inputs": [
+  {
+   "id": "voct",
+   "signal": "cv"
+  },
+  {
+   "id": "fm",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "tri",
+   "signal": "audio"
+  },
+  {
+   "id": "square",
+   "signal": "audio"
+  },
+  {
+   "id": "sine",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "freq",
+   "min": 0,
+   "max": 1,
+   "default": 0.2504
+  },
+  {
+   "id": "fine",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "fm_amount",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  {
+   "id": "sine_shape",
+   "min": 0,
+   "max": 1,
+   "default": 0.6
+  },
+  {
+   "id": "scale",
+   "min": 0,
+   "max": 1,
+   "default": 0.8608
+  },
+  {
+   "id": "low_end",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  }
+ ],
+ "parts": [
+  {"ref": "PREF1", "kind": "volts", "value": "10", "nodes": ["ref"], "role": "steady 10 V", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "IDEAL"},
+  {"ref": "PREF2", "kind": "volts", "value": "0-10", "nodes": ["refn"], "role": "steady -10 V", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "IDEAL"},
+  {"ref": "R21", "kind": "res", "value": "10k", "nodes": ["ref", "ft"], "role": "highest pitch of the big knob", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "FREQ", "kind": "pot", "value": "100k", "nodes": ["ft", "fw", "fb"], "role": "pitch, about 19 octaves", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK", "knob": "freq"},
+  {"ref": "R22", "kind": "pot", "value": "10k", "nodes": ["fb", "refn", "refn"], "role": "trimmer: lowest pitch of the big knob", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK", "knob": "low_end"},
+  {"ref": "R11", "kind": "res", "value": "100k", "nodes": ["fw", "es"], "role": "pitch", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "FINE", "kind": "pot", "value": "100k", "nodes": ["ref", "fi", "refn"], "role": "fine tuning", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK", "knob": "fine"},
+  {"ref": "R26", "kind": "res", "value": "2.2meg", "nodes": ["fi", "es"], "role": "fine tuning, half an octave each way", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "R12", "kind": "res", "value": "100k", "nodes": ["voct", "es"], "role": "1 V per octave", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "FM", "kind": "pot", "value": "10k", "nodes": ["fm", "xw", "0"], "role": "how much of the FM", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK", "knob": "fm_amount"},
+  {"ref": "R13", "kind": "res", "value": "100k", "nodes": ["xw", "es"], "role": "FM", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "R14", "kind": "res", "value": "100k", "nodes": ["es", "eo"], "role": "adds up everything that moves the pitch", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "IC3C", "kind": "opamp", "value": "TL072", "nodes": ["0", "es", "eo"], "role": "adds up everything that moves the pitch", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "R15", "kind": "res", "value": "100k", "nodes": ["eo", "xs"], "role": "makes it 50 times smaller and turns it over", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "R16", "kind": "res", "value": "2k", "nodes": ["xs", "xo"], "role": "20 mV for every volt (a thermistor in the real one)", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK", "trim": "scale"},
+  {"ref": "IC3B", "kind": "opamp", "value": "TL072", "nodes": ["0", "xs", "xo"], "role": "makes it 50 times smaller", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "R17", "kind": "pot", "value": "100", "nodes": ["xo", "bs", "r20"], "role": "trimmer: exactly one octave per volt", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK", "knob": "scale"},
+  {"ref": "R20", "kind": "res", "value": "47", "nodes": ["r20", "0"], "role": "one octave per volt", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "Q2", "kind": "pnp", "value": "2N3906", "nodes": ["cr", "bs", "ee"], "role": "keeps the reference current", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "Q1", "kind": "pnp", "value": "2N3906", "nodes": ["ctl", "0", "ee"], "role": "turns volts into a current that doubles with every octave", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "R18", "kind": "res", "value": "1meg", "nodes": ["cr", "refn"], "role": "the reference current, 10 uA", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK", "trim": "pitch"},
+  {"ref": "IC3A", "kind": "opamp", "value": "TL072", "nodes": ["0", "cr", "ho"], "role": "holds Q2 at the reference current", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "C3", "kind": "cap", "value": "22p", "nodes": ["cr", "ho"], "role": "keeps the loop calm", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "R19", "kind": "res", "value": "47k", "nodes": ["ho", "hd"], "role": "current for the pair: no more than 0.2 mA, which is the highest note", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "D1", "kind": "diode", "value": "BAT85", "nodes": ["hd", "ee"], "role": "lets current flow one way only", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "IC1A", "kind": "ota", "value": "LM13700", "nodes": ["0", "im", "v", "ctl", "vp", "vn"], "role": "charges C1 up or down with the pitch current", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK", "trim": "current"},
+  {"ref": "R4", "kind": "res", "value": "150k", "nodes": ["o", "im"], "role": "up or down", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "10k", "nodes": ["im", "0"], "role": "up or down", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "C1", "kind": "cap", "value": "1n", "nodes": ["v", "0"], "role": "its voltage is the triangle", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK", "trim": "charge"},
+  {"ref": "IC2B", "kind": "opamp", "value": "TL072", "nodes": ["v", "tb", "tb"], "role": "reads C1 without loading it", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "R1", "kind": "res", "value": "10k", "nodes": ["tb", "ps"], "role": "where the triangle turns round", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "R2", "kind": "res", "value": "22k", "nodes": ["ps", "o"], "role": "where the triangle turns round", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "IC2A_q", "kind": "amps", "value": "1m*(q*(max(q,0-q)-2)-ps+tanh(8*q)*(1-960*4.67e-16*exp((ctl-vn)/51.73m)))", "nodes": ["q", "0"], "role": "comparator: which way", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "IDEAL"},
+  {"ref": "IC2A", "kind": "amps", "value": "(o-0.5*(vp+vn+1)-0.5*(vp-vn-3)*tanh(8*q))/50", "nodes": ["o", "0"], "role": "comparator: output", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "IDEAL"},
+  {"ref": "IC2C", "kind": "opamp", "value": "TL072", "nodes": ["tb", "t2", "t2"], "role": "triangle output", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "R3", "kind": "res", "value": "100", "nodes": ["t2", "tri"], "role": "triangle output", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "R6", "kind": "res", "value": "100k", "nodes": ["o", "sd"], "role": "square, made smaller", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "R7", "kind": "res", "value": "75k", "nodes": ["sd", "0"], "role": "square, made smaller", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "IC2D", "kind": "opamp", "value": "TL072", "nodes": ["sd", "s2", "s2"], "role": "square output", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "R23", "kind": "res", "value": "100", "nodes": ["s2", "square"], "role": "square output", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "DIST", "kind": "pot", "value": "100k", "nodes": ["tb", "tb", "dw"], "role": "how hard the triangle is pressed into a sine", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK", "knob": "sine_shape"},
+  {"ref": "R9", "kind": "res", "value": "4.7k", "nodes": ["dw", "sp"], "role": "triangle, made small", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "R10", "kind": "res", "value": "1k", "nodes": ["sp", "0"], "role": "triangle, made small", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "680k", "nodes": ["vp", "sc"], "role": "how loud the sine is", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "IC1B", "kind": "ota", "value": "LM13700", "nodes": ["sp", "0", "so", "sc", "vp", "vn"], "role": "bends the triangle into a sine", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "R25", "kind": "res", "value": "150k", "nodes": ["so", "0"], "role": "turns the current into volts", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "IC3D", "kind": "opamp", "value": "TL072", "nodes": ["so", "s3", "s3"], "role": "sine output", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"},
+  {"ref": "R24", "kind": "res", "value": "100", "nodes": ["s3", "sine"], "role": "sine output", "source": "Prism triangle core VCO by Aidan Taylor (Electric Noodle Box) 2020, schematic and page, CERN-OHL-W", "status": "OK"}
+ ]
+}

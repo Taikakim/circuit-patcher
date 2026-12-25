@@ -65,6 +65,9 @@ pub struct BlockSpec {
     /// nudge when it is switched on.
     #[serde(default)]
     pub runs_alone: bool,
+    /// the node that tips over when such an oscillator turns round, if the solver does not find it by itself
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tips: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -91,6 +94,7 @@ pub struct Part {
     #[serde(default)]
     pub end: Option<f64>,
     /// "pitch" or "scale": the resistor whose value stands for this voice's own trimmer when an oscillator's parts have tolerances.
+    /// "current" and "charge": the OTA and the capacitor that set such an oscillator's pitch, if no chip does.
     #[serde(default)]
     pub trim: Option<String>,
 }

@@ -20,6 +20,9 @@ of its control current moves from the cutoff to the damping, so it keeps the bas
 The Metalizer folder after YuSynth (http://yusynth.net/Modular/EN/METALIZER/index.html, https://www.eddybergman.com/2021/03/synthesizer-build-part-41-metalizer-by.html), the precision ADSR envelope
 of Kassutronics (https://kassu2000.blogspot.com/2015/05/precision-adsr.html, https://www.eddybergman.com/2025/04/Kassutronic-precision-adsr.html) and a triangle to sine converter after
 Thomas Henry (https://www.eddybergman.com/2019/11/synthersizer-build-part-3-triangle-to.html).
+The Prism triangle core oscillator is a design by Aidan Taylor (Electric Noodle Box, 2020; https://electricnoodlebox.com/diy-pages/prism-triangle-core-voltage-controlled-oscillator/), open hardware
+under the CERN-OHL-W licence (https://github.com/AidanTek/ElectricNoodleBox, https://ohwr.org/cern_ohl_w_v2.txt). Our parts list `circuit_engine/circuits/prism.json` follows his schematic and stays under
+that licence; changed: the comparator is drawn as what it does, and the two trimmers are knobs.
 The Bass++ drum is a design by Thomas Henry and carries his copyright; built by Eddy Bergman (part 59, https://www.eddybergman.com/). Mono, or up to eight voices whose parts differ like those of real units.
 
 - `circuit_engine/`: the sound, no plugin code. Patches, circuit solver, blocks, parts lists (`circuits/*.json`), control board.

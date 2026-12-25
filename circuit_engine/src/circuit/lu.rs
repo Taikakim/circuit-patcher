@@ -13,6 +13,7 @@ pub struct Sparse {
     pub(super) below: Vec<[u32; 2]>,      // (row, slot in the pivot column)
     pub(super) targets: Vec<u32>,         // for each row below, one target per column to the right
     pub(super) right: Vec<[u32; 2]>,      // (slot, column)
+    pub(super) watch: usize, // how many of the last pivots `per_last` looks at
     inv: Vec<f64>,
 }
 
@@ -36,8 +37,9 @@ struct Pivot {
 impl Sparse {
     /// `a` = the matrix at a typical working point (row-major), `pattern` = which entries can ever be non-zero.
     /// `moving` = the entries that change from pass to pass. Rows and columns without any are eliminated first: see `reduce`.
+    /// `tips` = the row and column to leave for the very last: a node whose state can cease to exist, see `Turn`.
     /// `order` = the one to use, if it works for these values too.
-    pub fn plan(n: usize, a: &[f64], pattern: &[bool], moving: &[bool], order: Option<Order>) -> Result<Sparse, usize> {
+    pub fn plan(n: usize, a: &[f64], pattern: &[bool], moving: &[bool], order: Option<Order>, tips: Option<usize>) -> Result<Sparse, usize> {
         let (mut a, mut fill) = (a.to_vec(), pattern.to_vec());
         let (mut rows, mut cols): (Vec<usize>, Vec<usize>) = ((0..n).collect(), (0..n).collect());
         let told = order.filter(|o| o.pivots.len() == n);
@@ -60,13 +62,14 @@ impl Sparse {
             if let Some([r, c]) = told.map(|o| o.pivots[order.len()].map(usize::from)) {
                 let big = cols.iter().map(|&j| a[r * n + j].abs()).fold(0.0, f64::max);
                 if !(a[r * n + c].abs() >= 1e-3 * big && big > 0.0) || ahead.is_none() && !(still_row[r] && still_col[c]) {
-                    return Self::plan(n, &whole, pattern, moving, None);
+                    return Self::plan(n, &whole, pattern, moving, None, tips);
                 }
                 best = Some(((0, 0), 0.0, r, c));
             }
-            for &r in rows.iter().filter(|_| told.is_none()) {
+            let kept = |i: usize| Some(i) == tips && rows.len() > 1;
+            for &r in rows.iter().filter(|r| told.is_none() && !kept(**r)) {
                 let big = cols.iter().map(|&j| a[r * n + j].abs()).fold(0.0, f64::max);
-                for &c in cols.iter().filter(|c| ahead.is_some() || still_row[r] && still_col[**c]) {
+                for &c in cols.iter().filter(|c| !kept(**c) && (ahead.is_some() || still_row[r] && still_col[**c])) {
                     let x = a[r * n + c].abs();
                     if big == 0.0 || x < 1e-2 * big {
                         continue;
@@ -135,7 +138,7 @@ impl Sparse {
         let below = pivots.iter().flat_map(|p| p.below.iter().map(|b| [u(b.0), u(b.1)])).collect();
         let targets = pivots.iter().flat_map(|p| p.below.iter().flat_map(|b| b.2.iter().map(|t| u(t.0)))).collect();
         let right = pivots.iter().flat_map(|p| p.right.iter().map(|r| [u(r.0), u(r.1)])).collect();
-        Ok(Sparse { tail, ahead: ahead.unwrap_or(order.len()), n, slot, used, skip, heads, below, targets, right, inv: vec![0.0; n] })
+        Ok(Sparse { tail, ahead: ahead.unwrap_or(order.len()), n, slot, used, skip, heads, below, targets, right, watch: if tips.is_some() { 1 } else { LAST }, inv: vec![0.0; n] })
     }
 
     pub fn at(&self, row: usize, col: usize) -> usize {
@@ -180,9 +183,9 @@ impl Sparse {
         true
     }
 
-    /// One over the product of the last `LAST` pivots of the latest `solve`.
+    /// One over the product of the last `watch` pivots of the latest `solve`.
     pub fn per_last(&self) -> f64 {
-        self.inv[self.n.saturating_sub(LAST)..].iter().product()
+        self.inv[self.n.saturating_sub(self.watch)..].iter().product()
     }
 
     /// Solves a x = b for an `a` that went through `reduce`; `a` and `b` are used up. False if a pivot vanished: the caller then

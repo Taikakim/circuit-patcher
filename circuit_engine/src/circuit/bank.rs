@@ -783,7 +783,7 @@ impl<const W: usize> Bank<W> {
                 break;
             }
         }
-        self.per_last = self.inv[self.lu.n.saturating_sub(lu::LAST)..].iter().fold(V::all(1.0), |d, i| d * *i);
+        self.per_last = self.inv[self.lu.n.saturating_sub(self.lu.watch)..].iter().fold(V::all(1.0), |d, i| d * *i);
         // the other nodes follow from these
         let c = &self.lane[0];
         let v = &mut self.t;
@@ -893,6 +893,9 @@ impl<const W: usize> Voices for Bank<W> {
             let turn = &mut self.lane[l].turn;
             turn.now = self.per_last.0[l];
             *good &= !(turn.now * turn.sign < 0.0);
+            if let Some(q) = turn.tip {
+                *good &= self.t[q].0[l] * self.v[q].0[l] > 0.0; // only its own circuit lets it turn
+            }
         }
         let n_in = inputs.len() / W;
         for l in (0..W).filter(|l| !good[*l]) {

@@ -357,7 +357,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
+    for kind in ["flt303", "tb303", "arp4072", "polivoks_parts", "digisound80", "moogladder", "yamaha_cs", "vactrol_vcf", "steiner", "wavefolder", "monotropa", "ms20", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "prism", "metalizer", "proone", "digisound_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -804,6 +804,27 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("R41", 0.5, size("metalizer", ("R41", 0.5), &[], 5.0, "out") / size("metalizer", none, &[], 5.0, "out"), 0.45, 0.55),
         ("R4", 0.5, size("metalizer", ("R4", 0.5), &[], 1.0, "o1") / size("metalizer", none, &[], 1.0, "o1"), 0.48, 0.55),
     ]);
+    // Hz, highest and lowest of a node of the Prism oscillator at so many volts
+    let prism = |p: (&str, f64), volts: f64, node: &str| {
+        let y = run("prism", p, &[], &|id: &str, _| if id == "voct" { volts } else { 0.0 }, node, 0.3);
+        let y = &y[y.len() / 2..];
+        let (hi, lo) = y.iter().fold((-99.0f64, 99.0f64), |(h, l), v| (h.max(*v), l.min(*v)));
+        let up: Vec<usize> = (1..y.len()).filter(|i| y[i - 1] < 0.5 * (hi + lo) && y[*i] >= 0.5 * (hi + lo)).collect();
+        (if up.len() > 1 { (up.len() - 1) as f64 * SR / (up[up.len() - 1] - up[0]) as f64 } else { 0.0 }, hi - lo)
+    };
+    let p2 = prism(none, 2.0, "tri");
+    test("prism", &[
+        ("R12", 2.0, prism(("R12", 2.0), 3.0, "tri").0 / prism(("R12", 2.0), 1.0, "tri").0, 1.98, 2.02),
+        ("R16", 0.5, prism(("R16", 0.5), 3.0, "tri").0 / prism(("R16", 0.5), 1.0, "tri").0, 1.98, 2.02),
+        ("R18", 2.0, prism(("R18", 2.0), 2.0, "tri").0 / p2.0, 0.49, 0.51),
+        ("R19", 2.0, prism(("R19", 2.0), 9.0, "tri").0 / prism(none, 9.0, "tri").0, 0.45, 0.55),
+        ("C1", 2.0, prism(("C1", 2.0), 2.0, "tri").0 / p2.0, 0.49, 0.51),
+        ("R2", 2.0, { let t = prism(("R2", 2.0), 2.0, "tri"); assert!((t.1 / p2.1 - 0.5).abs() < 0.02); t.0 / p2.0 }, 1.95, 2.05),
+        ("R1", 3.0, prism(("R1", 3.0), 2.0, "tri").1, 0.0, 0.01),
+        ("R25", 0.5, prism(("R25", 0.5), 2.0, "sine").1 / prism(none, 2.0, "sine").1, 0.48, 0.52),
+        ("R8", 2.0, prism(("R8", 2.0), 2.0, "sine").1 / prism(none, 2.0, "sine").1, 0.48, 0.54),
+        ("R7", 0.5, prism(("R7", 0.5), 2.0, "square").1 / prism(none, 2.0, "square").1, 0.4, 0.8),
+    ]);
     let tri = |id: &str, t: f64| if id == "in" { 20.0 * ((t * 200.0).fract() - 0.5).abs() - 5.0 } else { 0.0 };
     // (loudness, everything that is not the sine itself, as a share)
     let pure = |p: (&str, f64), knobs: &[(&str, f64)]| { let y = run("trisine", p, knobs, &tri, "ao", 0.4); let y = &y[y.len() / 2..]; let n = y.len() as f64;
@@ -1085,6 +1106,8 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Pro-One", "26_proone", [("Cutoff control", "IC2b"), ("Resonance and output", "R240"), ("Stages 1 and 2", "RN2")]),
         ("Digisound 80 filter", "27_digisound", [("Resonance", "R32"), ("Input and output", "RV8"), ("Cutoff control", "R15")]),
         ("Metalizer", "28_metalizer", [("Folds 1 and 2", "Q8"), ("Folds 3 and 4", "RL"), ("How loud it goes in", "R43")]),
+        ("Prism", "38_prism", [("Pitch", "R17"), ("Volts into current", "Q2"), ("Triangle", "C1")]),
+        ("Prism", "39_prism", [("Outputs", "IC1B"), ("Triangle", "IC2A"), ("Pitch", "FREQ")]),
         ("Triangle", "30_sine", [("Corners", "R3"), ("Second output", "IC1d"), ("Corners", "RV2")]),
         ("Precision", "29_adsr", [("Attack, decay, release", "U2c"), ("Timer and sustain", "R14"), ("Gate and second output", "Q3")]),
         ("Effect: four", "22_fuzz4", [("First clipper", "Q2"), ("Second clipper and tone", "R20"), ("First clipper", "C6")]),

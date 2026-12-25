@@ -122,7 +122,7 @@ pub mod models {
         match kind {
             "npn" => &["2N3904", "2N5088", "BC547C", "CA3046", "LM13700"],
             "pnp" => &["2N3906", "BC557C"],
-            "diode" => &["1N4148", "1N270", "red LED", "yellow LED", "green LED"],
+            "diode" => &["1N4148", "1N270", "BAT85", "red LED", "yellow LED", "green LED"],
             "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "UA741 9 V", "LM308 9 V"],
             "norton" => &["LM3900"],
             "ota" => &["LM13700"],
@@ -136,6 +136,8 @@ pub mod models {
             "1N4148" => (2.52e-9, 1.752, 4e-12),
             // germanium: 0.2 V at 0.1 mA, 0.3 V at 1 mA. Typical figures, no curve of a real one; 0.8 pF from the data sheet
             "1N270" => (1.1e-6, 1.7, 0.8e-12),
+            // Schottky, 0.24 V at 1 mA (card in Bob Cordell's collection)
+            "BAT85" => (0.2e-6, 1.0, 7e-12),
             // 1.70, 1.92 and 2.06 V at 1 mA; red as in the common QTLP690C card, the others moved to typical voltages
             "red LED" => (1e-22, 1.5, 50e-12),
             "yellow LED" => (3e-25, 1.5, 50e-12),
@@ -254,6 +256,7 @@ pub struct Circuit {
     tol: f64,
     ok: bool,
     turn: Turn,
+    tips: Option<usize>, // the unknown its file says tips over
     alone: bool,    // its file says that it oscillates by itself
     restless: bool, // so, or it found no rest while it was built
     by_dense: bool, // the last pass went through `dense`, which leaves no pivots
@@ -274,6 +277,8 @@ fn at(node: &str) -> bool {
 /// If they ever are not in the loop, no turn is foreseen and the sample is cut into slices as in any other circuit.
 #[derive(Clone, Default)]
 struct Turn {
+    tip: Option<usize>, // the node that tips over, if the file names it
+    ask: bool,          // a turn is due: look first whether the state really ends
     sign: f64,       // of a sound answer; 0 = leave all this alone: a circuit that comes to rest, or one still being built
     now: f64,        // one over the last pivots: of the trial, the committed sample and the two before. NaN = not comparable
     was: [f64; 3],
@@ -286,6 +291,11 @@ struct Turn {
 }
 const SOON: f64 = 8.0; // samples: a circuit that cannot be solved has turned if a turn was this close
 const BEND: f64 = 1e-4;
+/// A named tipping node has two states, below -1 and above 1 (its file scales it so). Newton's method would jump from one into the other whenever a
+/// step is large; the real thing leaves a state only when that has ceased to exist. So it is held on its side of `EDGE`, and only if it gets stuck
+/// is it looked at right on the edge: does it still want to go over?
+const EDGE: f64 = 1.001;
+const TIP: f64 = 4.0; // well inside either state
 const LEAP_PASSES: usize = 15; // the guess is good or useless
 
 impl Turn {
@@ -293,6 +303,10 @@ impl Turn {
     fn due(&self) -> f64 {
         // Squares of the pivots, as shares of the latest: a parabola through three of them. A wrong alarm would throw the circuit into
         // the other state, which often exists too. A turn comes on over several samples, so they must have fallen twice in a row.
+        if self.tip.is_some() { // its own slope alone, chosen to fall in a straight line: two points do
+            let y = (self.was[0] / self.was[1]).powi(2);
+            return if y > 1.0 { 1.0 / (y - 1.0) } else { f64::INFINITY };
+        }
         let [y1, y2] = [1, 2].map(|i| (self.was[0] / self.was[i]).powi(2));
         if !(y1 > 1.0 && y2 > y1) {
             return f64::INFINITY;
@@ -308,6 +322,9 @@ impl Turn {
     }
     /// Where a circuit is about to tip over, the voltages bend towards the side they will fall to.
     fn bends(&self, fall: &[f64]) -> bool {
+        if let (Some(n), false) = (self.tip, self.bend.is_empty()) {
+            return self.bend[n] * fall[n] > BEND * fall[n] * fall[n]; // the others show nothing before it happens
+        }
         let (mut along, mut full) = (0.0, 0.0);
         for (b, f) in self.bend.iter().zip(fall) {
             along += b * f;
@@ -361,10 +378,27 @@ impl Circuit {
         let still = vec![0.0; spec.inputs.len()];
         let part = |what: &str| spec.parts.iter().find(|p| p.trim.as_deref() == Some(what));
         let (Some(pitch), Some(scale), Some(jack)) = (part("pitch"), part("scale"), spec.inputs.iter().position(|p| p.id == "voct")) else { c.settle(&still)?; c.plan(order)?; return Ok(c) };
+        let charge = match (part("current"), part("charge")) {
+            (Some(ota), Some(cap)) => {
+                let at = |n: &String| c.names.iter().position(|m| m == n).unwrap();
+                Some([at(&ota.nodes[3]), at(&ota.nodes[5]), c.refs.iter().position(|r| *r == cap.id).unwrap()])
+            }
+            _ => None,
+        };
         if spread.resistors != 0.0 || spread.capacitors != 0.0 || spread.transistors != 0.0 {
-            let want = Self::unplanned(spec, bom, "", 0, &Spread::default())?.notes(jack)?;
+            let want = Self::unplanned(spec, bom, "", 0, &Spread::default())?.notes(jack, charge)?;
             let at = [pitch, scale].map(|p| c.refs.iter().position(|r| *r == p.id).unwrap());
-            c.trim(at, want, jack);
+            c.trim(at, want, jack, charge);
+            if let Some([_, _, cap]) = charge {
+                // The current is right now. How far the triangle goes depends on more parts, so listen to it as well: both trimmed ones at 440 Hz or so
+                let (Dev::Res { g, .. }, Dev::Res { g: scale, .. }) = (&c.devs[at[0]], &c.devs[at[1]]) else { unreachable!() };
+                let trimmed = [*g, *scale];
+                let mut plain = Self::unplanned(spec, bom, "", 0, &Spread::default())?;
+                let heard = [&mut plain, &mut c].map(|c| c.settle(&still).and_then(|_| c.plan(order.clone())).ok().and_then(|_| c.period(jack, cap)));
+                let ratio = match heard { [Some(want), Some(is)] if (0.5..2.0).contains(&(is / want)) => is / want, _ => 1.0 };
+                c = Self::unplanned(spec, bom, id, voice, spread)?;
+                at.iter().zip([trimmed[0] * ratio, trimmed[1]]).for_each(|(at, new)| if let Dev::Res { g, .. } = &mut c.devs[*at] { *g = new });
+            }
         }
         c.settle(&still)?;
         c.plan(order)?;
@@ -378,26 +412,49 @@ impl Circuit {
         Ok(bank::frozen_file(c, &spec.kind))
     }
 
-    /// Pitches in octaves (from anywhere) at 1 V and 5 V, from the current that charges the oscillator's capacitor.
-    fn notes(&mut self, jack: usize) -> Result<[f64; 2], String> {
+    /// Pitches in octaves (from anywhere) at 1 V and 5 V, from the current that charges the oscillator's capacitor: a chip's, or `charge` =
+    /// the control pin and lower supply of the OTA that does it, and the capacitor.
+    fn notes(&mut self, jack: usize, charge: Option<[usize; 3]>) -> Result<[f64; 2], String> {
         let mut out = [0.0; 2];
         for (out, volts) in out.iter_mut().zip([1.0, 5.0]) {
             let mut x = vec![0.0; self.inputs.len()];
             x[jack] = volts;
-            self.settle(&x)?;
-            let o = &self.vcos[0];
-            *out = (vco3340::current(&o.n.map(|n| self.s.v[n])) / o.c).log2();
+            self.settle_until(&x, charge.map(|c| c[0]))?;
+            *out = match charge {
+                Some([pin, low, cap]) => {
+                    let Dev::Cap { c, .. } = &self.devs[cap] else { return Err("only a capacitor can be charged".into()) };
+                    (self.s.v[pin] - self.s.v[low]) / (2.0 * VT * std::f64::consts::LN_2) - c.log2()
+                }
+                None => {
+                    let o = &self.vcos[0];
+                    (vco3340::current(&o.n.map(|n| self.s.v[n])) / o.c).log2()
+                }
+            };
         }
         Ok(out)
     }
 
+    /// Seconds between two rises of the voltage on this capacitor, at 3 V; None if it stands still.
+    fn period(&mut self, jack: usize, cap: usize) -> Option<f64> {
+        let Dev::Cap { a, b, .. } = self.devs[cap] else { return None };
+        let (mut x, knobs, mut out) = (vec![0.0; self.inputs.len()], self.defaults.clone(), vec![0.0; self.outputs.len()]);
+        x[jack] = 3.0;
+        let h = 1.0 / 96e3;
+        self.prepare(96e3);
+        let y: Vec<f64> = (0..2400).map(|_| { self.eval(&x, &knobs, &mut out); self.commit(); self.s.v[a] - self.s.v[b] }).skip(400).collect();
+        let (lo, hi) = y.iter().fold((f64::MAX, f64::MIN), |(l, h), v| (l.min(*v), h.max(*v)));
+        let mid = 0.5 * (lo + hi);
+        let up: Vec<f64> = (1..y.len()).filter(|i| y[i - 1] < mid && y[*i] >= mid).map(|i| i as f64 - (y[i] - mid) / (y[i] - y[i - 1])).collect();
+        (up.len() > 2 && hi - lo > 0.1).then(|| h * (up[up.len() - 1] - up[0]) / (up.len() - 1) as f64)
+    }
+
     /// Newton's method on the two resistors. Parts that cannot be tuned (a changed part that stops the oscillator) stay as they are.
-    fn trim(&mut self, at: [usize; 2], want: [f64; 2], jack: usize) {
+    fn trim(&mut self, at: [usize; 2], want: [f64; 2], jack: usize, charge: Option<[usize; 3]>) {
         let put = |c: &mut Self, g: [f64; 2]| at.iter().zip(g).for_each(|(at, new)| if let Dev::Res { g, .. } = &mut c.devs[*at] { *g = new });
         let first = at.map(|i| if let Dev::Res { g, .. } = self.devs[i] { g } else { 0.0 });
         let mut g = first;
         for _ in 0..4 {
-            let mut off = |g: [f64; 2]| { put(self, g); self.notes(jack).map(|n| [n[0] - want[0], n[1] - want[1]]) };
+            let mut off = |g: [f64; 2]| { put(self, g); self.notes(jack, charge).map(|n| [n[0] - want[0], n[1] - want[1]]) };
             let (Ok(e), Ok(a), Ok(b)) = (off(g), off([g[0] * 1.001, g[1]]), off([g[0], g[1] * 1.001])) else { return put(self, first) };
             let (a, b) = ([a[0] - e[0], a[1] - e[1]], [b[0] - e[0], b[1] - e[1]]);
             let det = a[0] * b[1] - a[1] * b[0];
@@ -624,6 +681,11 @@ impl Circuit {
             Dev::Amps { a, b, f, .. } => [*a, *b].contains(&n) || f.deps.contains(&n),
             _ => false,
         });
+        let tips = match &spec.tips {
+            Some(t) => Some(names.iter().position(|n| n == t).map(|n| row[n]).filter(|r| *r != usize::MAX).ok_or(format!("'{t}' is not a node that can tip over"))?),
+            None => None,
+        };
+        let tip = tips.map(|t: usize| unknown[t]);
         let reach = unknown.iter().map(|n| if held[*n] || !bent(*n) || on_junction(*n) && !names[*n].ends_with(".x") { f64::INFINITY } else { 24.0 }).collect();
         // What an amplifier's inner node can reach. A pass that aims past it would only have to come back.
         let mut range = vec![(f64::NEG_INFINITY, f64::INFINITY); n];
@@ -638,7 +700,7 @@ impl Circuit {
         let (xs, ks): (Vec<f64>, Vec<f64>) = (vec![0.0; spec.inputs.len()], spec.knobs.iter().map(|k| k.default).collect());
         let mut c = Circuit {
             names, refs, devs, vcos, n_cap, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
-            turn: Turn::default(), alone: spec.runs_alone, restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
+            turn: Turn { tip, ..Turn::default() }, alone: spec.runs_alone, tips, restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
             lim: vec![0.0; n_lim], args: vec![0.0; n_lim], exps: vec![0.0; n_lim], reach, range, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, tol: TOL, ok: true, failed: 0, passes: 0,
         };
         c.slots();
@@ -698,19 +760,27 @@ impl Circuit {
 
     /// The resting point: turn the supply and all fixed voltages up from zero, then let time run with ever longer steps, knobs
     /// at their defaults. A step that fails is retried smaller. A circuit that oscillates by itself never rests: long steps keep
-    /// failing while short ones go on well. After 1.5 seconds or 600 tries of that it starts from there.
+    /// failing while short ones go on well. After 1.5 seconds or 600 tries of that (300 if its file names the node that tips) it starts from there.
     fn settle(&mut self, inputs: &[f64]) -> Result<(), String> {
+        self.settle_until(inputs, None)
+    }
+    /// `settle`, but over as soon as this node has: for an oscillator's pitch it does not matter that the rest goes on moving. If the power is up already
+    /// it carries on from there.
+    fn settle_until(&mut self, inputs: &[f64], node: Option<usize>) -> Result<(), String> {
         let knobs = self.defaults.clone();
         self.key = (0.0, true); // a trimmer may have moved
         (self.turn.sign, self.restless) = (0.0, false);
-        for s in [&mut self.s, &mut self.t] {
-            s.v.fill(0.0);
-            s.ic.fill(0.0);
+        let on = node.is_some() && self.power == 1.0 && self.s.v[1] != 0.0;
+        if !on {
+            for s in [&mut self.s, &mut self.t] {
+                s.v.fill(0.0);
+                s.ic.fill(0.0);
+            }
+            self.old_v.fill(0.0);
         }
-        self.old_v.fill(0.0);
         self.euler = true;
         self.h = 1e-6;
-        let (mut power, mut step) = (0.0, 0.02);
+        let (mut power, mut step, mut quiet) = (if on { 1.0 } else { 0.0 }, 0.02, 0.0);
         let (mut tries, mut turned_back, mut ran) = (0, 0, 0.0);
         while power < 1.0 || self.h < 1e4 {
             self.power = f64::min(power + step, 1.0);
@@ -718,6 +788,13 @@ impl Circuit {
             self.advance(inputs, &knobs);
             tries += 1;
             if self.ok {
+                if let (Some(n), true) = (node, power == 1.0) {
+                    quiet = if (self.t.v[n] - self.s.v[n]).abs() < 1e-9 { quiet + self.h } else { 0.0 };
+                    if quiet > 1e-4 {
+                        self.commit();
+                        return Ok(());
+                    }
+                }
                 self.commit();
                 if power == 1.0 {
                     ran += self.h;
@@ -729,7 +806,7 @@ impl Circuit {
             } else {
                 if power == 1.0 {
                     turned_back += 1;
-                    if turned_back > 20 && (ran > 1.5 || tries > 600) {
+                    if turned_back > 20 && (ran > 1.5 || tries > if self.tips.is_some() { 300 } else { 600 }) {
                         self.restless = true;
                         break;
                     }
@@ -779,7 +856,7 @@ impl Circuit {
                 Dev::Amps { j, .. } => j.iter().for_each(|j| mark(&[j.0, j.1], true)),
             }
         }
-        let lu = Sparse::plan(n, &self.jac[..n * n], &pattern[..n * n], &moving[..n * n], order).map_err(|r| format!("node '{}' is not connected to anything that sets its voltage", self.names[self.unknown[r]]))?;
+        let lu = Sparse::plan(n, &self.jac[..n * n], &pattern[..n * n], &moving[..n * n], order, self.tips).map_err(|r| format!("node '{}' is not connected to anything that sets its voltage", self.names[self.unknown[r]]))?;
         self.raw = vec![0.0; lu.used + 1];
         self.base = vec![0.0; lu.used + 1];
         self.none = lu.used;
@@ -846,12 +923,22 @@ impl Circuit {
         self.moved.fill(0.0);
         self.room.copy_from_slice(&self.reach);
         self.turn.now = f64::NAN;
-        for _ in 0..if self.lu.is_none() { 4 * MOST_PASSES } else if self.turn.try_fall.is_some() { LEAP_PASSES } else { MOST_PASSES } {
+        let last_resort = self.euler && self.turn.try_fall.is_none();
+        // which state the tipping node is held in; 0 = free, as long as the power comes up and when it is known to turn
+        let mut side = match self.tips {
+            Some(i) if self.power == 1.0 && self.turn.try_fall.is_none() => self.s.v[self.unknown[i]].signum(),
+            _ => 0.0,
+        };
+        let mut on_edge = false;
+        // coming to rest: patience while the power comes up; after that an oscillator's long steps are bound to fail
+        let settling = if self.tips.is_some() && self.power == 1.0 && self.h > 1e-7 { 48 } else { 4 * MOST_PASSES };
+        for pass in 0..if self.lu.is_none() { settling } else if self.turn.try_fall.is_some() { LEAP_PASSES } else if last_resort && self.tips.is_some() { 4 * MOST_PASSES } else { MOST_PASSES } {
             self.passes += 1;
             let limited = self.curved(knobs);
             let n = self.unknown.len();
             // self.f holds what is left over in each balance
             self.f[..n].iter_mut().for_each(|f| *f = -*f);
+            let fall = self.tips.map_or(0.0, |i| self.f[i]);
             let solved = self.newton_step(knobs);
             if !solved {
                 break;
@@ -859,10 +946,11 @@ impl Circuit {
             let big = self.dx.iter().fold(0.0f64, |m, d| m.max(d.abs()));
             // A node between switched-off transistors hangs on almost nothing and would be sent billions of volts away: hold
             // such nodes back one by one (never the whole step, or the others freeze). A node that keeps jumping back and
-            // forth over the bend of a curve gets half the room each time it turns round.
+            // forth over the bend of a curve gets half the room each time it turns round. Not the one that tips over, once a sample is in slices: when its state is
+            // gone, jumping about is how it finds the other one.
             for (i, n) in self.unknown.iter().enumerate() {
                 let (d, before, room) = (self.dx[i], self.moved[i], &mut self.room[i]);
-                if self.reach[i] < f64::INFINITY && d * before < 0.0 && d.abs() > 0.5 * before.abs() {
+                if self.reach[i] < f64::INFINITY && !(last_resort && self.tips == Some(i)) && d * before < 0.0 && d.abs() > 0.5 * before.abs() {
                     *room = 0.5 * before.abs();
                 } else {
                     *room = (4.0 * *room).min(self.reach[i]);
@@ -870,6 +958,32 @@ impl Circuit {
                 let (v, (low, high)) = (&mut self.t.v[*n], self.range[i]);
                 self.moved[i] = (*v + d.clamp(-*room, *room)).max(low).min(high) - *v;
                 *v += self.moved[i];
+            }
+            if let Some(i) = self.tips {
+                let q = &mut self.t.v[self.unknown[i]];
+                if side == 0.0 {
+                    if last_resort && pass % 24 == 23 && self.dx[i].abs() > self.tol {
+                        // Right where a state ceases to exist, the slope is zero and Newton's method does not know where to go. The current left over does.
+                        *q = TIP * fall.signum();
+                        continue;
+                    }
+                } else if on_edge && fall * side < 0.0 {
+                    if !last_resort {
+                        break; // it turns within this sample: when, is for others to find out
+                    }
+                    (side, on_edge) = (-side, false);
+                    *q = TIP * side;
+                    continue;
+                } else {
+                    on_edge = pass % 12 == if self.turn.ask { 1 } else { 10 } && self.dx[i].abs() > self.tol;
+                    if on_edge {
+                        *q = EDGE * side;
+                        continue;
+                    }
+                    if *q * side < EDGE {
+                        *q = EDGE * side;
+                    }
+                }
             }
             if big < self.tol && !limited {
                 if let (Some(lu), false) = (&self.lu, self.by_dense) {
@@ -943,6 +1057,15 @@ impl Circuit {
         let at = self.turn.due();
         if at > soon || jumped(&self.x_was, inputs) || !self.turn.falls.iter().any(|f| self.turn.bends(f)) {
             return false;
+        }
+        if self.turn.tip.is_some() && soon == 1.0 {
+            // Not every state that weakens ends: a reset that lets go looks the same.
+            self.turn.ask = true;
+            self.advance(inputs, knobs);
+            self.turn.ask = false;
+            if self.ok {
+                return true;
+            }
         }
         self.ok = false;
         let (at, whole) = (if at < 1.5 { at.min(1.0) } else { 0.5 }, self.h); // no telling: the middle is the best guess

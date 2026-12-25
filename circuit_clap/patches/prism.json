@@ -1,0 +1,217 @@
+{
+ "name": "Prism oscillator, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.05,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "lfo",
+    "type": "vco",
+    "knobs": {
+     "f0": 5.0
+    }
+   },
+   {
+    "id": "osc",
+    "type": "prism"
+   },
+   {
+    "id": "flt",
+    "type": "polivoks",
+    "knobs": {
+     "cutoff": 2.0,
+     "resonance": 0.35,
+     "drive": 0.2
+    }
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.003,
+     "decay": 0.6,
+     "sustain": 0.35,
+     "release": 0.25
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "osc.voct"
+   },
+   {
+    "from": "lfo.tri",
+    "to": "osc.fm",
+    "amount": 0.0
+   },
+   {
+    "from": "osc.tri",
+    "to": "flt.in",
+    "amount": 0.3
+   },
+   {
+    "from": "osc.square",
+    "to": "flt.in",
+    "amount": 0.6
+   },
+   {
+    "from": "osc.sine",
+    "to": "flt.in",
+    "amount": 0.0
+   },
+   {
+    "from": "env.out",
+    "to": "flt.cv",
+    "amount": 0.3
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "flt.lp",
+    "to": "vca.in",
+    "amount": 1.0
+   },
+   {
+    "from": "env.out",
+    "to": "vca.cv"
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "osc",
+    "knob": "freq"
+   }
+  },
+  {
+   "knob": {
+    "block": "osc",
+    "knob": "fine"
+   }
+  },
+  {
+   "knob": {
+    "block": "osc",
+    "knob": "sine_shape"
+   }
+  },
+  {
+   "knob": {
+    "block": "osc",
+    "knob": "fm_amount"
+   }
+  },
+  {
+   "cable": {
+    "from": "osc.tri",
+    "to": "flt.in"
+   }
+  },
+  {
+   "cable": {
+    "from": "osc.square",
+    "to": "flt.in"
+   }
+  },
+  {
+   "cable": {
+    "from": "osc.sine",
+    "to": "flt.in"
+   }
+  },
+  {
+   "cable": {
+    "from": "lfo.tri",
+    "to": "osc.fm"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "resonance"
+   }
+  },
+  {
+   "cable": {
+    "from": "env.out",
+    "to": "flt.cv"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "lfo": [
+   20,
+   210
+  ],
+  "osc": [
+   215,
+   20
+  ],
+  "env": [
+   550,
+   250
+  ],
+  "flt": [
+   550,
+   20
+  ],
+  "vca": [
+   735,
+   20
+  ],
+  "out": [
+   868,
+   20
+  ]
+ }
+}
