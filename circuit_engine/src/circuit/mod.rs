@@ -108,6 +108,8 @@ pub mod models {
             "LM3900 gain" => Bjt { cce: 10e-12, ..bjt("LM3900")? },
             // the matched pairs on that chip
             "CA3046" => Bjt { is: 10e-15, bf: 145.7, br: 0.1, vaf: 100.0, ise: 114.286e-15, ne: 1.48, ikf: 46.7e-3, cje: 1.02e-12, cjc: 0.992e-12, cce: 0.0, knee: 0.0 },
+            // CA3046 with a lower gain, for the 12 uA into each input at 1 mA that the data sheet of the MC1496 gives (onsemi)
+            "MC1496" => Bjt { is: 10e-15, bf: 115.0, br: 0.1, vaf: 100.0, ise: 114.286e-15, ne: 1.48, ikf: 46.7e-3, cje: 1.02e-12, cjc: 0.992e-12, cce: 0.0, knee: 0.0 },
             // the two transistors of an LM13700's output buffer (data sheet, figure 16)
             "LM13700" => Bjt { is: 4.67e-16, bf: 100.0, br: 1.0, vaf: 100.0, ise: 0.0, ne: 1.5, ikf: 50e-3, cje: 1e-12, cjc: 0.5e-12, cce: 0.0, knee: 0.0 },
             // Philips' cards. Theirs have emission coefficients of 1.010 and 1.009, ours are 1: IS is set for the same voltage at 30 and 10 uA,
@@ -120,7 +122,7 @@ pub mod models {
     }
     pub fn names(kind: &str) -> &'static [&'static str] {
         match kind {
-            "npn" => &["2N3904", "2N5088", "BC547C", "CA3046", "LM13700"],
+            "npn" => &["2N3904", "2N5088", "BC547C", "CA3046", "LM13700", "MC1496"],
             "pnp" => &["2N3906", "BC557C"],
             "diode" => &["1N4148", "1N270", "BAT85", "red LED", "yellow LED", "green LED"],
             "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "UA741 9 V", "LM308 9 V", "CA3160 +-6 V"],

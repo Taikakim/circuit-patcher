@@ -1,0 +1,174 @@
+{
+ "name": "Ring modulator, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.02,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "osc_a",
+    "type": "vco",
+    "knobs": {
+     "semi": 12.0
+    }
+   },
+   {
+    "id": "osc_b",
+    "type": "vco",
+    "knobs": {
+     "semi": 20.6
+    }
+   },
+   {
+    "id": "ring",
+    "type": "ringmod"
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.001,
+     "decay": 1.6,
+     "sustain": 0.05,
+     "release": 0.9
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "osc_a.pitch"
+   },
+   {
+    "from": "keys.pitch",
+    "to": "osc_b.pitch"
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "osc_a.tri",
+    "to": "ring.in_a",
+    "amount": 1.0
+   },
+   {
+    "from": "osc_b.tri",
+    "to": "ring.in_b",
+    "amount": 1.0
+   },
+   {
+    "from": "ring.out",
+    "to": "vca.in",
+    "amount": 0.8
+   },
+   {
+    "from": "env.out",
+    "to": "vca.cv"
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "osc_b",
+    "knob": "semi"
+   }
+  },
+  {
+   "cable": {
+    "from": "osc_a.tri",
+    "to": "ring.in_a"
+   }
+  },
+  {
+   "cable": {
+    "from": "osc_b.tri",
+    "to": "ring.in_b"
+   }
+  },
+  {
+   "knob": {
+    "block": "osc_a",
+    "knob": "semi"
+   }
+  },
+  {
+   "knob": {
+    "block": "ring",
+    "knob": "null_a"
+   }
+  },
+  {
+   "knob": {
+    "block": "ring",
+    "knob": "null_b"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "osc_a": [
+   215,
+   20
+  ],
+  "osc_b": [
+   215,
+   230
+  ],
+  "ring": [
+   430,
+   20
+  ],
+  "env": [
+   430,
+   300
+  ],
+  "vca": [
+   720,
+   20
+  ],
+  "out": [
+   860,
+   20
+  ]
+ }
+}

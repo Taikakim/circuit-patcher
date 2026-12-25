@@ -1,0 +1,99 @@
+{
+ "type": "ringmod",
+ "what": "Ring modulator, part by part, with the inside of its MC1496 chip, from the YuSynth module: multiplies A by B, which leaves the sums and differences of their tones. Bells, metal, robots.",
+ "inputs": [
+  {
+   "id": "in_a",
+   "signal": "audio"
+  },
+  {
+   "id": "in_b",
+   "signal": "audio"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  },
+  {
+   "id": "dc_out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "null_a",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "null_b",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "dc_a",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  {
+   "id": "dc_b",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  }
+ ],
+ "parts": [
+  {"ref": "VP", "kind": "volts", "value": "15", "nodes": ["vp15"], "role": "+15 V supply", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "IDEAL"},
+  {"ref": "VN", "kind": "volts", "value": "0-15", "nodes": ["vn15"], "role": "-15 V supply", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "IDEAL"},
+  {"ref": "C7", "kind": "cap", "value": "1u", "nodes": ["in_a", "a_in"], "role": "AC input A: keeps a resting voltage out", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "SWA", "kind": "switch", "value": "dc_a", "nodes": ["in_a", "a_in"], "role": "DC input A: past the capacitor", "source": "ours: the module has a second jack", "status": "IDEAL"},
+  {"ref": "R3", "kind": "res", "value": "180k", "nodes": ["a_in", "a10"], "role": "makes input A about 200 times smaller", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "1.5k", "nodes": ["ab", "0"], "role": "half the supply for the upper transistors", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "R9", "kind": "res", "value": "1.5k", "nodes": ["vp15", "ab"], "role": "half the supply for the upper transistors", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "C3", "kind": "cap", "value": "100u", "nodes": ["ab", "0"], "role": "keeps that voltage steady", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "2.7k", "nodes": ["a10", "ab"], "role": "input A, small side of its divider", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "R6", "kind": "res", "value": "2.7k", "nodes": ["ab", "a8"], "role": "the other side of the balance", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "R4", "kind": "res", "value": "12k", "nodes": ["a10", "a1l"], "role": "balance of A", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "R7", "kind": "res", "value": "12k", "nodes": ["a1r", "a8"], "role": "balance of A", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "A1", "kind": "pot", "value": "500", "nodes": ["a1l", "vp15", "a1r"], "role": "trimmer: B alone must not be heard", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK", "knob": "null_b"},
+  {"ref": "C8", "kind": "cap", "value": "1u", "nodes": ["in_b", "b_in"], "role": "AC input B: keeps a resting voltage out", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "SWB", "kind": "switch", "value": "dc_b", "nodes": ["in_b", "b_in"], "role": "DC input B: past the capacitor", "source": "ours: the module has a second jack", "status": "IDEAL"},
+  {"ref": "R10", "kind": "res", "value": "180k", "nodes": ["b_in", "b4"], "role": "makes input B about 200 times smaller", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "R13", "kind": "res", "value": "2.7k", "nodes": ["b4", "0"], "role": "input B, small side of its divider", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "R15", "kind": "res", "value": "2.7k", "nodes": ["b1", "0"], "role": "the other side of the balance", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "R12", "kind": "res", "value": "6.8k", "nodes": ["b4", "a2l"], "role": "balance of B", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "R14", "kind": "res", "value": "6.8k", "nodes": ["a2r", "b1"], "role": "balance of B", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "A2", "kind": "pot", "value": "220", "nodes": ["a2l", "vn15", "a2r"], "role": "trimmer: A alone must not be heard", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK", "knob": "null_a"},
+  {"ref": "Q1", "kind": "npn", "value": "MC1496", "nodes": ["o6", "a10", "el"], "role": "upper pair, left: input A steers the current", "source": "MC1496 data sheet (onsemi), figure 23; transistors as in a CA3046, with the gain this data sheet's input current asks for", "status": "OK"},
+  {"ref": "Q2", "kind": "npn", "value": "MC1496", "nodes": ["o12", "a8", "el"], "role": "upper pair, left", "source": "MC1496 data sheet (onsemi), figure 23; transistors as in a CA3046, with the gain this data sheet's input current asks for", "status": "OK"},
+  {"ref": "Q3", "kind": "npn", "value": "MC1496", "nodes": ["o6", "a8", "er"], "role": "upper pair, right, crossed over", "source": "MC1496 data sheet (onsemi), figure 23; transistors as in a CA3046, with the gain this data sheet's input current asks for", "status": "OK"},
+  {"ref": "Q4", "kind": "npn", "value": "MC1496", "nodes": ["o12", "a10", "er"], "role": "upper pair, right, crossed over", "source": "MC1496 data sheet (onsemi), figure 23; transistors as in a CA3046, with the gain this data sheet's input current asks for", "status": "OK"},
+  {"ref": "Q5", "kind": "npn", "value": "MC1496", "nodes": ["el", "b1", "ge"], "role": "lower pair: input B splits the current", "source": "MC1496 data sheet (onsemi), figure 23; transistors as in a CA3046, with the gain this data sheet's input current asks for", "status": "OK"},
+  {"ref": "Q6", "kind": "npn", "value": "MC1496", "nodes": ["er", "b4", "ge"], "role": "lower pair: input B splits the current", "source": "MC1496 data sheet (onsemi), figure 23; transistors as in a CA3046, with the gain this data sheet's input current asks for", "status": "OK"},
+  {"ref": "Q7", "kind": "npn", "value": "MC1496", "nodes": ["ge", "p5", "e7"], "role": "current source", "source": "MC1496 data sheet (onsemi), figure 23; transistors as in a CA3046, with the gain this data sheet's input current asks for", "status": "OK"},
+  {"ref": "Q8", "kind": "npn", "value": "MC1496", "nodes": ["ge", "p5", "e8"], "role": "current source", "source": "MC1496 data sheet (onsemi), figure 23; transistors as in a CA3046, with the gain this data sheet's input current asks for", "status": "OK"},
+  {"ref": "Q9", "kind": "npn", "value": "MC1496", "nodes": ["p5", "p5", "e9"], "role": "sets both current sources; a diode on the drawing", "source": "MC1496 data sheet (onsemi), figure 23; transistors as in a CA3046, with the gain this data sheet's input current asks for", "status": "OK"},
+  {"ref": "RE9", "kind": "res", "value": "500", "nodes": ["e9", "vn15"], "role": "current source", "source": "MC1496 data sheet (onsemi), figure 23", "status": "OK"},
+  {"ref": "RE7", "kind": "res", "value": "500", "nodes": ["e7", "vn15"], "role": "current source", "source": "MC1496 data sheet (onsemi), figure 23", "status": "OK"},
+  {"ref": "RE8", "kind": "res", "value": "500", "nodes": ["e8", "vn15"], "role": "current source", "source": "MC1496 data sheet (onsemi), figure 23", "status": "OK"},
+  {"ref": "R16", "kind": "res", "value": "6.8k", "nodes": ["0", "p5"], "role": "sets the current in the chip, 2 mA", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "R17", "kind": "res", "value": "1.2k", "nodes": ["vp15", "o6"], "role": "turns current into volts", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "R18", "kind": "res", "value": "1.2k", "nodes": ["vp15", "o12"], "role": "turns current into volts", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "R19", "kind": "res", "value": "15k", "nodes": ["o6", "u2"], "role": "takes the difference", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "R20", "kind": "res", "value": "15k", "nodes": ["u2", "u1"], "role": "takes the difference", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "R11", "kind": "res", "value": "15k", "nodes": ["o12", "u3"], "role": "takes the difference", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "R21", "kind": "res", "value": "15k", "nodes": ["u3", "0"], "role": "takes the difference", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "U2a", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["u3", "u2", "u1"], "role": "difference of the two sides", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "R22", "kind": "res", "value": "10k", "nodes": ["u1", "w"], "role": "loudness", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "R23", "kind": "res", "value": "68k", "nodes": ["w", "v"], "role": "loudness", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "U2b", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["0", "w", "v"], "role": "6.8 times louder", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "R24", "kind": "res", "value": "470", "nodes": ["v", "dc_out"], "role": "protects the output", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "C9", "kind": "cap", "value": "1u", "nodes": ["dc_out", "out"], "role": "AC output", "source": "YuSynth dual balanced modulator (2017), as built single by Eddy Bergman, build part 22", "status": "OK"},
+  {"ref": "RL", "kind": "res", "value": "100k", "nodes": ["out", "0"], "role": "the next module", "source": "ours", "status": "ASSUMED"}
+ ]
+}
