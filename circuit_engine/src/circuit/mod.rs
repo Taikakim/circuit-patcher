@@ -94,6 +94,7 @@ struct Opamp {
 }
 
 mod bbd;
+mod tape;
 mod chip;
 mod vco3340;
 use chip::{Chip, What};
@@ -134,6 +135,7 @@ pub mod models {
             "ota" => &["LM13700"],
             "vco" => &["AS3340"],
             "bbd" => &["MN3004", "MN3005", "MN3205"],
+            "tape" => super::tape::NAMES,
             _ => &[],
         }
     }
@@ -647,6 +649,17 @@ impl Circuit {
                     refs.push(p.id.clone());
                     out(2)
                 }
+                "tape" => {
+                    want(tape::PINS)?;
+                    let seed = spread.draw(voice, id, &p.id).to_bits();
+                    chips.push(Chip::new(&n, devs.len(), What::Tape(Box::new(tape::Tape::new(&text, seed).ok_or_else(unknown)?))));
+                    let head = |pin: usize| Dev::Res { a: n[pin], b: n[4], g: 1.0 / tape::INSIDE, j: [0; 4] };
+                    for pin in 0..3 {
+                        devs.push(head(pin));
+                        refs.push(p.id.clone());
+                    }
+                    head(3)
+                }
                 "volts" => Dev::Volts { node: n[0], f: formula(p, &names)?, line: None, jn: 0, j: vec![] },
                 "amps" | "switch" => { want(2)?; Dev::Amps { a: n[0], b: n[1], f: formula(p, &names)?, line: None, j: vec![] } }
                 k => return Err(format!("{}: unknown kind of part '{k}'", p.id)),
@@ -655,7 +668,7 @@ impl Circuit {
         }
         let off = |percent: f64, part: &str, what: &str| 1.0 + percent / 100.0 * spread.draw(voice, id, &format!("{part}{what}"));
         // transistors on one chip are alike
-        let alike: Vec<&String> = spec.parts.iter().filter(|p| ["norton", "ota", "vco", "bbd"].contains(&p.kind.as_str())).map(|p| &p.id).collect();
+        let alike: Vec<&String> = spec.parts.iter().filter(|p| ["norton", "ota", "vco", "bbd", "tape"].contains(&p.kind.as_str())).map(|p| &p.id).collect();
         for (d, r) in devs.iter_mut().zip(&refs).filter(|(_, r)| !alike.contains(r)) {
             match d {
                 Dev::Res { g, .. } => *g /= off(spread.resistors, r, ""),

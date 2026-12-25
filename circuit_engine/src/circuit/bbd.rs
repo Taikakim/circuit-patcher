@@ -35,12 +35,12 @@ pub(super) fn kind(name: &str) -> Option<Kind> {
         // Panasonic data sheet, p. 25-27, at -15 V. Input and output range from the curve of DC voltages (-6 to -10.4 V and -6.6 to -12.6 V), gain
         // 1.15 dB into 100k, distortion 0.2 % at 0.45 V rms, 0.35 % at 1 V, 0.65 % at 1.5 V, S/N 75 dB weighted
         "MN3005" => Kind { half: 2048, centre: -8.1, span: 2.75, gain: 1.196, rest: -10.05, idle: 1.0, bend: 0.005, smear: 0.06, noise: 0.35e-3 },
-        // CoolAudio's data sheet of the V3205, the same chip, at 5 V: gain 1 into 100k, 0.8 % at 0.25 V rms, S/N 60 dB weighted. 2.5 % at 0.36 V is its worst
-        // case; as with the MN3005 a typical one is taken to manage 1.7 times that. 3 dB less at 6 kHz with a 40 kHz clock is its worst case too:
-        // half of that is taken here. `centre` and `rest` are guesses
         // Panasonic data sheet, p. 19-22, at -15 V: input -4.2 to -11 V and output -6 to -12.2 V, gain -1 dB into 100k, 4.7 dB less at 18 kHz with a
         // 40 kHz clock, 0.4 % at 1 V rms, 5 % at 2.2 V. Noise as in its curve: 0.25 mV weighted at 40 kHz, 0.1 mV at 100 kHz
         "MN3004" => Kind { half: 256, centre: -7.6, span: 3.3, gain: 0.935, rest: -9.55, idle: 0.42, bend: 0.0057, smear: 0.035, noise: 0.25e-3 },
+        // CoolAudio's data sheet of the V3205, the same chip, at 5 V: gain 1 into 100k, 0.8 % at 0.25 V rms, S/N 60 dB weighted. 2.5 % at 0.36 V is its worst
+        // case; as with the MN3005 a typical one is taken to manage 1.7 times that. 3 dB less at 6 kHz with a 40 kHz clock is its worst case too:
+        // half of that is taken here. `centre` and `rest` are guesses
         "MN3205" => Kind { half: 2048, centre: 2.5, span: 0.95, gain: 1.048, rest: 2.0, idle: -0.45, bend: 0.045, smear: 0.35, noise: 0.7e-3 },
         _ => return None,
     })
@@ -62,7 +62,7 @@ fn mix(mut z: u64) -> u64 {
     z ^ (z >> 31)
 }
 /// Two bell-shaped random numbers of spread 1 that belong to a clock period: the same ones however often it is worked out.
-fn chance(seed: u64, period: u64) -> [f64; 2] {
+pub(super) fn chance(seed: u64, period: u64) -> [f64; 2] {
     let z = mix(seed ^ mix(period.wrapping_mul(0x9e3779b97f4a7c15)));
     // the sum of 16 fair coins, made smooth by 16 more bits: near enough to a bell
     [z, z >> 32].map(|z| {
