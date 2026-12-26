@@ -88,7 +88,7 @@ pub const FOLDERS: [&str; 8] = ["Patches", "TB-303", "Oscillators", "Filters", "
 pub const BLOCK_FOLDERS: [(&str, &[&str]); 8] = [
     ("Keys and input", &["host", "control", "input"]),
     ("Whole voices", &["acid_bassline", "basspp"]),
-    ("Oscillators", &["vco", "sh101_vco", "sh101_lfo", "jp8_vco", "chip_vco", "vco555", "prism", "trisine"]),
+    ("Oscillators", &["vco", "arp2600_vco", "sh101_vco", "sh101_lfo", "jp8_vco", "chip_vco", "vco555", "prism", "trisine"]),
     ("Filters", &["sh101_vcf", "jp8_vcf", "growler", "growler_parts", "shared_vcf", "acid_filter", "paired_ladder", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "punchy_filter", "chip_vcf"]),
     ("Wavefolders and ring modulators", &["wavefolder", "west_folder", "ringmod", "metalizer"]),
     ("Distortion", &["fuzz4", "opdist", "filtdist", "monotropa"]),
@@ -97,8 +97,8 @@ pub const BLOCK_FOLDERS: [(&str, &[&str]); 8] = [
 ];
 /// What the menus call a block. Files keep the type, so that old patches load; types not listed here are shown as they are.
 pub fn title(kind: &str) -> &str {
-    const TITLES: [(&str, &str); 40] = [
-        ("acid_bassline", "TB-303 sound board"), ("acid_filter", "TB-303 filter"), ("arp2600_vca", "ARP 2600 amplifier"), ("basspp", "Bass++ drum"), ("brass_filter", "Yamaha CS filter"), ("buzzy_filter", "Wasp filter"),
+    const TITLES: [(&str, &str); 41] = [
+        ("acid_bassline", "TB-303 sound board"), ("acid_filter", "TB-303 filter"), ("arp2600_vca", "ARP 2600 amplifier"), ("arp2600_vco", "ARP 2600 oscillator"), ("basspp", "Bass++ drum"), ("brass_filter", "Yamaha CS filter"), ("buzzy_filter", "Wasp filter"),
         ("chip_vcf", "Digisound 80 filter"), ("chip_vco", "Digisound 80 oscillator"), ("diode_chain", "Steiner-Parker filter"), ("echo3005", "Deluxe Memory Man"), ("echo3205", "echo with one delay chip"),
         ("filtdist", "RAT"), ("fuzz4", "Big Muff"), ("gritty_multi", "MS-20 filter"), ("gritty_twin", "early MS-20 filters"), ("growler", "Polivoks filter, fast"), ("growler_parts", "Polivoks filter"),
         ("jp8_vcf", "Jupiter-8 filter"), ("jp8_vco", "Jupiter-8 oscillators"), ("ladder", "Minimoog filter"), ("lowpass_gate", "Buchla 292 low-pass gate"), ("opdist", "Distortion+"), ("paired_ladder", "ARP 2600 filter"),
@@ -107,7 +107,7 @@ pub fn title(kind: &str) -> &str {
     ];
     TITLES.iter().find(|t| t.0 == kind).map_or(kind, |t| t.1)
 }
-const FACTORY: [(&str, &str); 57] = [
+const FACTORY: [(&str, &str); 58] = [
     ("Patches", include_str!("../patches/growler_feedback.json")),
     ("Patches", include_str!("../patches/growler_acid.json")),
     ("Patches", include_str!("../patches/sh101_voice.json")),
@@ -120,6 +120,7 @@ const FACTORY: [(&str, &str); 57] = [
     ("Filters", include_str!("../patches/shared_growl.json")),
     ("Filters", include_str!("../patches/shared_broken.json")),
     ("Filters", include_str!("../patches/growler_parts.json")),
+    ("Oscillators", include_str!("../patches/arp2600_vco.json")),
     ("Oscillators", include_str!("../patches/chip_vco.json")),
     ("Oscillators", include_str!("../patches/vco555.json")),
     ("Oscillators", include_str!("../patches/prism.json")),

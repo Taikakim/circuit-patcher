@@ -129,7 +129,7 @@ const FREE: &[(&str, usize, &str)] = &[("prism", 0, "C1"), ("vco555", 1, "C4")];
 #[test]
 fn every_voice_is_tuned_like_a_real_unit() {
     use circuit_engine::circuit::Spread;
-    std::thread::scope(|t| for &(kind, tri, part) in [("chip_vco", 1, "C7")].iter().chain(FREE) { t.spawn(move || {
+    std::thread::scope(|t| for &(kind, tri, part) in [("chip_vco", 1, "C7"), ("arp2600_vco", 2, "C1")].iter().chain(FREE) { t.spawn(move || {
         let s = blocks::spec(kind).unwrap();
         let k: Vec<f64> = s.knobs.iter().map(|k| k.default).collect();
         let spread = Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: 1, ..Spread::default() };

@@ -1,0 +1,376 @@
+[
+ {
+  "name": "What sets the pitch",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"fm_amt": [45, 120], "fm2_amt": [45, 185], "fm3_amt": [45, 250], "freq": [45, 315], "fine": [45, 380], "slow": [660, 330]},
+  "parts": {
+   "S5B": {"at": [110, 45], "boxed": true},
+   "R78a": {"at": [260, 45], "turn": true},
+   "R78b": {"at": [320, 85]},
+   "R72": {"at": [440, 45], "turn": true},
+   "R79": {"at": [180, 110]},
+   "R74": {"at": [440, 110], "turn": true},
+   "R80": {"at": [180, 175]},
+   "R75": {"at": [440, 175], "turn": true},
+   "R81": {"at": [180, 240]},
+   "R76": {"at": [440, 240], "turn": true},
+   "R64": {"at": [180, 305]},
+   "R65": {"at": [440, 305], "turn": true},
+   "R66": {"at": [180, 370]},
+   "R67": {"at": [440, 370], "turn": true},
+   "R68": {"at": [110, 435], "boxed": true},
+   "R1": {"at": [440, 435], "turn": true},
+   "R107": {"at": [660, 80], "turn": true},
+   "S5A": {"at": [750, 120]},
+   "R71": {"at": [830, 80], "turn": true},
+   "R2": {"at": [640, 240]},
+   "C6": {"at": [720, 240]},
+   "S5": {"at": [790, 330], "boxed": true},
+   "VP": {"at": [790, 375], "boxed": true},
+   "VN": {"at": [790, 420], "boxed": true}
+  },
+  "wires": [
+   {"node": "voct", "path": [[40, 45], [25, 45]]},
+   {"node": "key", "path": [[180, 45], [240, 45]]},
+   {"node": "kt", "path": [[280, 45], [320, 45]]},
+   {"node": "kt", "path": [[320, 45], [320, 65]]},
+   {"node": "kt", "path": [[320, 45], [420, 45]]},
+   {"node": "sum", "path": [[460, 45], [560, 45]]},
+   {"node": "fm", "path": [[120, 90], [180, 90]]},
+   {"node": "f1", "path": [[200, 110], [420, 110]]},
+   {"node": "sum", "path": [[460, 110], [560, 110]]},
+   {"node": "fm2", "path": [[120, 155], [180, 155]]},
+   {"node": "f2", "path": [[200, 175], [420, 175]]},
+   {"node": "sum", "path": [[460, 175], [560, 175]]},
+   {"node": "fm3", "path": [[120, 220], [180, 220]]},
+   {"node": "f3", "path": [[200, 240], [420, 240]]},
+   {"node": "sum", "path": [[460, 240], [560, 240]]},
+   {"node": "vp15", "path": [[120, 285], [180, 285]]},
+   {"node": "fq", "path": [[200, 305], [420, 305]]},
+   {"node": "sum", "path": [[460, 305], [560, 305]]},
+   {"node": "vp15", "path": [[120, 350], [180, 350]]},
+   {"node": "fi", "path": [[200, 370], [420, 370]]},
+   {"node": "sum", "path": [[460, 370], [560, 370]]},
+   {"node": "ct", "path": [[180, 435], [420, 435]]},
+   {"node": "sum", "path": [[460, 435], [560, 435]]},
+   {"node": "sum", "path": [[560, 45], [560, 435]]},
+   {"node": "sum", "path": [[560, 80], [640, 80]]},
+   {"node": "lo", "path": [[680, 80], [750, 80]]},
+   {"node": "lo", "path": [[750, 80], [750, 100]]},
+   {"node": "lo", "path": [[750, 80], [810, 80]]},
+   {"node": "sum", "path": [[560, 200], [800, 200]]},
+   {"node": "sum", "path": [[640, 200], [640, 220]]},
+   {"node": "sum", "path": [[720, 200], [720, 220]]},
+   {"node": "sw", "path": [[860, 330], [875, 330]]},
+   {"node": "vp15", "path": [[860, 375], [875, 375]]},
+   {"node": "vn15", "path": [[860, 420], [875, 420]]}
+  ],
+  "flags": [
+   {"node": "voct", "at": [25, 45], "side": "up"},
+   {"node": "0", "at": [320, 105], "side": "down"},
+   {"node": "fm", "at": [120, 90], "side": "left"},
+   {"node": "0", "at": [180, 130], "side": "down"},
+   {"node": "fm2", "at": [120, 155], "side": "left"},
+   {"node": "0", "at": [180, 195], "side": "down"},
+   {"node": "fm3", "at": [120, 220], "side": "left"},
+   {"node": "0", "at": [180, 260], "side": "down"},
+   {"node": "vp15", "at": [120, 285], "side": "left"},
+   {"node": "0", "at": [180, 325], "side": "down"},
+   {"node": "vp15", "at": [120, 350], "side": "left"},
+   {"node": "vn15", "at": [180, 390], "side": "down"},
+   {"node": "0", "at": [750, 140], "side": "down"},
+   {"node": "vn15", "at": [850, 80], "side": "right"},
+   {"node": "sum", "at": [800, 200], "side": "right"},
+   {"node": "vn15", "at": [640, 260], "side": "down"},
+   {"node": "0", "at": [720, 260], "side": "down"},
+   {"node": "sw", "at": [875, 330], "side": "right"},
+   {"node": "vp15", "at": [875, 375], "side": "right"},
+   {"node": "vn15", "at": [875, 420], "side": "right"}
+  ],
+  "readings": [
+   {"node": "sum", "at": [740, 185], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Everything that moves the pitch", "color": [230, 175, 90], "title": [590, 440], "areas": [[545, 30, 30, 420]], "hint": "Keys, sliders and trimmers meet on this wire, each as a current, and simply add up. A larger resistor counts for less.", "times": [], "tries": [{"parts": ["R72"], "times": 2, "says": "the keys move the pitch half as far"}, {"parts": ["R74"], "times": 0.5, "says": "the first input moves it twice as far"}]},
+   {"name": "Low range", "color": [175, 145, 235], "title": [650, 30], "areas": [[625, 55, 250, 100]], "hint": "In the low range the switch opens, and these two pull the pitch down. The keyboard is cut off as well, and a second, larger capacitor joins the core: from about 10 Hz down to one swing in half a minute.", "times": [], "tries": []}
+  ]
+ },
+ {
+  "name": "From volts to a sawtooth",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {},
+  "parts": {
+   "R3": {"at": [90, 310], "turn": true},
+   "Q1": {"at": [200, 310], "up": true},
+   "R4": {"at": [140, 350]},
+   "R5": {"at": [210, 190]},
+   "Q2": {"at": [330, 250]},
+   "R8": {"at": [400, 230], "turn": true},
+   "CORE": {"at": [560, 230]},
+   "C41": {"at": [440, 340]},
+   "C1": {"at": [530, 360]},
+   "R6": {"at": [260, 320]},
+   "R7": {"at": [380, 430], "turn": true},
+   "C3": {"at": [180, 450], "turn": true, "flip": true}
+  },
+  "wires": [
+   {"node": "b1", "path": [[110, 310], [180, 310]]},
+   {"node": "b1", "path": [[140, 310], [140, 330]]},
+   {"node": "e1", "path": [[210, 210], [210, 250]]},
+   {"node": "e1", "path": [[210, 250], [210, 290]]},
+   {"node": "e1", "path": [[210, 250], [310, 250]]},
+   {"node": "k", "path": [[340, 230], [380, 230]]},
+   {"node": "i", "path": [[420, 230], [490, 230]]},
+   {"node": "ramp", "path": [[630, 230], [680, 230]]},
+   {"node": "slow_c", "path": [[490, 290], [440, 290], [440, 320]]},
+   {"node": "cap", "path": [[530, 320], [530, 340]]},
+   {"node": "e1", "path": [[260, 250], [260, 300]]},
+   {"node": "hf", "path": [[260, 340], [260, 430]]},
+   {"node": "hf", "path": [[260, 430], [360, 430]]},
+   {"node": "hf", "path": [[260, 430], [260, 450], [200, 450]]},
+   {"node": "rst", "path": [[400, 430], [670, 430], [670, 290], [630, 290]]}
+  ],
+  "flags": [
+   {"node": "sum", "at": [70, 310], "side": "left"},
+   {"node": "0", "at": [140, 370], "side": "down"},
+   {"node": "0", "at": [210, 330], "side": "down"},
+   {"node": "vp15", "at": [210, 170], "side": "up"},
+   {"node": "0", "at": [340, 270], "side": "down"},
+   {"node": "sw", "at": [490, 200], "side": "left"},
+   {"node": "sym", "at": [490, 170], "side": "left"},
+   {"node": "wd", "at": [490, 260], "side": "left"},
+   {"node": "fold", "at": [630, 200], "side": "right"},
+   {"node": "pw", "at": [630, 260], "side": "right"},
+   {"node": "ramp", "at": [680, 230], "side": "right"},
+   {"node": "0", "at": [440, 360], "side": "down"},
+   {"node": "0", "at": [530, 380], "side": "down"},
+   {"node": "0", "at": [590, 320], "side": "down"},
+   {"node": "0", "at": [160, 450], "side": "down"}
+  ],
+  "readings": [
+   {"node": "cap", "at": [575, 350], "side": "right"},
+   {"node": "e1", "at": [225, 238], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Twice as much per octave", "color": [230, 175, 90], "title": [250, 130], "areas": [[165, 150, 200, 200]], "hint": "Two transistors turn even steps of voltage into doublings of current. The first cancels most of what heat would do to the second; R4 grows with the heat for the rest.", "times": [], "tries": [{"parts": ["R4"], "times": 1.1, "says": "twelve keys become thirteen semitones: out of tune"}]},
+   {"name": "Fills and runs down", "color": [110, 165, 235], "title": [600, 370], "areas": [[505, 325, 60, 65]], "hint": "The current pulls this capacitor down from 12 to 5 volts. A comparator in the core sees that and fills it again within 1.4 millionths of a second.", "times": [], "tries": [{"parts": ["C1"], "times": 2, "says": "an octave lower"}]},
+   {"name": "The highest notes", "color": [125, 200, 130], "title": [420, 400], "areas": [[345, 410, 70, 40]], "hint": "Refilling takes a moment, which would make high notes flat. Every refill sends a short push back here, and that raises the pitch a little: the more often, the more.", "times": [], "tries": [{"parts": ["R7"], "times": 100, "says": "the highest notes come out a quarter of a semitone flat"}]}
+  ]
+ },
+ {
+  "name": "The sawtooth's way out",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {},
+  "parts": {
+   "R10": {"at": [120, 250], "turn": true},
+   "Z1d": {"at": [420, 250]},
+   "R20": {"at": [190, 290]},
+   "R24": {"at": [250, 290]},
+   "Z1c": {"at": [520, 250], "flip": true},
+   "R18": {"at": [470, 340]},
+   "R17": {"at": [590, 290]},
+   "R19": {"at": [430, 100]},
+   "Z1e": {"at": [670, 160]},
+   "R23": {"at": [680, 310]},
+   "R21": {"at": [740, 210], "turn": true},
+   "R108": {"at": [840, 210], "turn": true},
+   "R22": {"at": [400, 430], "turn": true, "flip": true}
+  },
+  "wires": [
+   {"node": "x", "path": [[140, 250], [400, 250]]},
+   {"node": "x", "path": [[190, 250], [190, 270]]},
+   {"node": "x", "path": [[250, 250], [250, 270]]},
+   {"node": "u", "path": [[430, 270], [430, 300], [510, 300]]},
+   {"node": "u", "path": [[510, 300], [510, 270]]},
+   {"node": "u", "path": [[470, 300], [470, 320]]},
+   {"node": "bc", "path": [[540, 250], [590, 250], [590, 270]]},
+   {"node": "v", "path": [[430, 120], [430, 230]]},
+   {"node": "v", "path": [[430, 160], [650, 160]]},
+   {"node": "ew", "path": [[680, 180], [680, 290]]},
+   {"node": "ew", "path": [[680, 210], [720, 210]]},
+   {"node": "so", "path": [[760, 210], [790, 210]]},
+   {"node": "so", "path": [[790, 210], [820, 210]]},
+   {"node": "saw", "path": [[860, 210], [890, 210]]},
+   {"node": "so", "path": [[790, 210], [790, 430], [420, 430]]},
+   {"node": "x", "path": [[380, 430], [310, 430], [310, 250]]}
+  ],
+  "flags": [
+   {"node": "ramp", "at": [100, 250], "side": "left"},
+   {"node": "vn15", "at": [190, 310], "side": "down"},
+   {"node": "vn15", "at": [250, 310], "side": "down"},
+   {"node": "vp15", "at": [510, 230], "side": "up"},
+   {"node": "vn15", "at": [470, 360], "side": "down"},
+   {"node": "0", "at": [590, 310], "side": "down"},
+   {"node": "vp15", "at": [430, 80], "side": "up"},
+   {"node": "vp15", "at": [680, 140], "side": "up"},
+   {"node": "vn15", "at": [680, 330], "side": "down"},
+   {"node": "saw", "at": [890, 210], "side": "right"}
+  ],
+  "readings": [
+   {"node": "so", "at": [800, 258], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Turned over and larger", "color": [230, 130, 165], "title": [480, 130], "areas": [[395, 215, 160, 95]], "hint": "Seven volts running down become ten volts running up. Five transistors of one chip do it; these two compare, the third one drives the output.", "times": [], "tries": [{"parts": ["R22"], "times": 0.5, "says": "the sawtooth half as large"}]},
+   {"name": "From zero", "color": [175, 145, 235], "title": [160, 180], "areas": [[165, 265, 110, 60]], "hint": "These two move the wave so that it runs from 0 to 10 volts. The larger one was picked at the factory.", "times": [], "tries": [{"parts": ["R20"], "times": 0.9, "says": "the sawtooth sits more than a volt higher"}]}
+  ]
+ },
+ {
+  "name": "Pulse",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"width": [50, 130], "pwm_amt": [50, 360]},
+  "parts": {
+   "R70": {"at": [130, 120]},
+   "R111b": {"at": [130, 180]},
+   "R110": {"at": [260, 120], "turn": true},
+   "R111": {"at": [460, 120], "turn": true},
+   "A14": {"at": [460, 210], "up": true},
+   "R82": {"at": [130, 310]},
+   "R77": {"at": [260, 310], "turn": true},
+   "R134": {"at": [340, 350]},
+   "R116": {"at": [660, 330], "turn": true},
+   "R118": {"at": [760, 370]}
+  },
+  "wires": [
+   {"node": "wb", "path": [[130, 140], [130, 160]]},
+   {"node": "wa", "path": [[150, 120], [240, 120]]},
+   {"node": "am", "path": [[280, 120], [400, 120]]},
+   {"node": "am", "path": [[400, 120], [440, 120]]},
+   {"node": "am", "path": [[400, 120], [400, 200], [430, 200]]},
+   {"node": "wd", "path": [[480, 120], [540, 120], [540, 210]]},
+   {"node": "wd", "path": [[540, 210], [490, 210]]},
+   {"node": "wd", "path": [[540, 210], [620, 210]]},
+   {"node": "pwm", "path": [[90, 290], [130, 290]]},
+   {"node": "pa", "path": [[150, 310], [240, 310]]},
+   {"node": "ap", "path": [[280, 310], [340, 310]]},
+   {"node": "ap", "path": [[340, 310], [340, 220], [430, 220]]},
+   {"node": "ap", "path": [[340, 310], [340, 330]]},
+   {"node": "pulse", "path": [[680, 330], [760, 330]]},
+   {"node": "pulse", "path": [[760, 330], [760, 350]]},
+   {"node": "pulse", "path": [[760, 330], [850, 330]]}
+  ],
+  "flags": [
+   {"node": "vn15", "at": [130, 100], "side": "up"},
+   {"node": "0", "at": [130, 200], "side": "down"},
+   {"node": "wd", "at": [620, 210], "side": "right"},
+   {"node": "pwm", "at": [90, 290], "side": "left"},
+   {"node": "0", "at": [130, 330], "side": "down"},
+   {"node": "0", "at": [340, 370], "side": "down"},
+   {"node": "pw", "at": [640, 330], "side": "left"},
+   {"node": "0", "at": [760, 390], "side": "down"},
+   {"node": "pulse", "at": [850, 330], "side": "right"}
+  ],
+  "readings": [
+   {"node": "wd", "at": [560, 190], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Where the pulse ends", "color": [110, 165, 235], "title": [560, 80], "areas": [[395, 175, 230, 60]], "hint": "The pulse is up while the sawtooth is below this voltage. The slider sets it, whatever comes in at \"pwm\" moves it. In the machine the comparator is another op-amp; here it is part of the core.", "times": [], "tries": [{"parts": ["R111"], "times": 1.3, "says": "the pulse gets wider"}]},
+   {"name": "10 volts", "color": [125, 200, 130], "title": [650, 270], "areas": [[635, 310, 145, 90]], "hint": "The comparator gives nearly 13 volts; these two divide it down to 10.", "times": [], "tries": [{"parts": ["R118"], "times": 0.5, "says": "the pulse a sixth smaller"}]}
+  ]
+ },
+ {
+  "name": "Triangle",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {},
+  "parts": {
+   "R115": {"at": [120, 50], "boxed": true},
+   "R114": {"at": [260, 50], "turn": true},
+   "A16": {"at": [500, 190]},
+   "R119": {"at": [220, 130]},
+   "R123": {"at": [220, 220]},
+   "R121a": {"at": [330, 280]},
+   "R122": {"at": [330, 370]},
+   "R125": {"at": [100, 440], "boxed": true},
+   "R124": {"at": [250, 440], "turn": true},
+   "R126": {"at": [510, 290], "turn": true},
+   "C56": {"at": [510, 350], "turn": true},
+   "R132": {"at": [700, 190], "turn": true},
+   "R133": {"at": [790, 230]}
+  },
+  "wires": [
+   {"node": "sy", "path": [[190, 50], [240, 50]]},
+   {"node": "sym", "path": [[280, 50], [330, 50]]},
+   {"node": "fold", "path": [[120, 180], [470, 180]]},
+   {"node": "fold", "path": [[220, 150], [220, 180]]},
+   {"node": "fold", "path": [[220, 180], [220, 200]]},
+   {"node": "tm", "path": [[470, 200], [440, 200], [440, 350]]},
+   {"node": "tm", "path": [[330, 330], [440, 330]]},
+   {"node": "tm", "path": [[330, 300], [330, 330]]},
+   {"node": "tm", "path": [[330, 330], [330, 350]]},
+   {"node": "of", "path": [[170, 440], [230, 440]]},
+   {"node": "tm", "path": [[270, 440], [400, 440], [400, 330]]},
+   {"node": "tm", "path": [[440, 290], [490, 290]]},
+   {"node": "tm", "path": [[440, 350], [490, 350]]},
+   {"node": "tb", "path": [[530, 350], [580, 350], [580, 190]]},
+   {"node": "tb", "path": [[530, 290], [580, 290]]},
+   {"node": "tb", "path": [[530, 190], [580, 190]]},
+   {"node": "tb", "path": [[580, 190], [680, 190]]},
+   {"node": "tri", "path": [[720, 190], [790, 190]]},
+   {"node": "tri", "path": [[790, 190], [790, 210]]},
+   {"node": "tri", "path": [[790, 190], [860, 190]]}
+  ],
+  "flags": [
+   {"node": "sym", "at": [330, 50], "side": "right"},
+   {"node": "fold", "at": [120, 180], "side": "left"},
+   {"node": "vp15", "at": [220, 110], "side": "up"},
+   {"node": "0", "at": [220, 240], "side": "down"},
+   {"node": "vp15", "at": [330, 260], "side": "up"},
+   {"node": "0", "at": [330, 390], "side": "down"},
+   {"node": "tb", "at": [630, 190], "side": "up"},
+   {"node": "0", "at": [790, 250], "side": "down"},
+   {"node": "tri", "at": [860, 190], "side": "right"}
+  ],
+  "readings": [
+   {"node": "fold", "at": [300, 160], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Folded", "color": [230, 175, 90], "title": [120, 270], "areas": [[200, 105, 45, 145]], "hint": "Two transistors in the core pull this wire down with the sawtooth, and from the middle on up with it: one half is turned over. The trimmer above decides where, and at the corner a small notch stays, as in the machine.", "times": [], "tries": []},
+   {"name": "Four times larger", "color": [230, 130, 165], "title": [600, 370], "areas": [[485, 170, 60, 200]], "hint": "Four and a half volts become twenty, around zero. The two resistors behind it halve that for the output; the sine is made from the full twenty.", "times": [], "tries": [{"parts": ["R126"], "times": 0.5, "says": "the triangle four tenths smaller, and no longer around zero"}]}
+  ]
+ },
+ {
+  "name": "Sine",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {},
+  "parts": {
+   "R121": {"at": [140, 210], "turn": true},
+   "Q3a": {"at": [240, 250]},
+   "Q3b": {"at": [240, 350], "up": true},
+   "A17": {"at": [680, 220], "up": true},
+   "R128": {"at": [680, 140], "turn": true},
+   "C53": {"at": [680, 80], "turn": true},
+   "R131": {"at": [830, 220], "turn": true}
+  },
+  "wires": [
+   {"node": "d1", "path": [[160, 210], [240, 210], [240, 230]]},
+   {"node": "gs", "path": [[240, 270], [240, 330]]},
+   {"node": "sm", "path": [[240, 370], [240, 420], [600, 420], [600, 210], [650, 210]]},
+   {"node": "sm", "path": [[600, 210], [600, 140]]},
+   {"node": "sm", "path": [[600, 140], [660, 140]]},
+   {"node": "sm", "path": [[600, 140], [600, 80], [660, 80]]},
+   {"node": "sb", "path": [[700, 80], [770, 80], [770, 220]]},
+   {"node": "sb", "path": [[700, 140], [770, 140]]},
+   {"node": "sb", "path": [[710, 220], [770, 220]]},
+   {"node": "sb", "path": [[770, 220], [810, 220]]},
+   {"node": "sine", "path": [[850, 220], [890, 220]]}
+  ],
+  "flags": [
+   {"node": "tb", "at": [120, 210], "side": "left"},
+   {"node": "0", "at": [650, 230], "side": "down"},
+   {"node": "sine", "at": [890, 220], "side": "right"}
+  ],
+  "readings": [
+   {"node": "gs", "at": [255, 300], "side": "right"},
+   {"node": "sb", "at": [780, 180], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Rounds the peaks", "color": [175, 145, 235], "title": [215, 170], "areas": [[215, 222, 330, 160]], "hint": "Two field-effect transistors back to back. Each lets less and less more current through the harder it is driven, one for the upper peak, one for the lower: a triangle goes in, something close to a sine comes out.", "times": [], "tries": [{"parts": ["R121"], "times": 3, "says": "smaller, and hardly rounded any more"}]},
+   {"name": "Back to a voltage", "color": [125, 200, 130], "title": [720, 45], "areas": [[645, 60, 70, 180]], "hint": "The rounded current becomes a voltage again, turned over.", "times": [], "tries": [{"parts": ["R128"], "times": 0.5, "says": "the sine half as large"}]}
+  ]
+ }
+]

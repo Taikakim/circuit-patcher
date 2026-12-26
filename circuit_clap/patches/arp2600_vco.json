@@ -1,0 +1,215 @@
+{
+ "name": "ARP 2600 oscillator, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.05,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "lfo",
+    "type": "vco",
+    "knobs": {
+     "f0": 1.0,
+     "semi": -6
+    }
+   },
+   {
+    "id": "vco",
+    "type": "arp2600_vco",
+    "knobs": {
+     "width": 0.35
+    }
+   },
+   {
+    "id": "amp",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.25,
+     "sustain": 0.8,
+     "release": 0.1
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.voct"
+   },
+   {
+    "from": "vco.saw",
+    "to": "vca.in",
+    "amount": 0.5
+   },
+   {
+    "from": "vco.pulse",
+    "to": "vca.in",
+    "amount": 0.0
+   },
+   {
+    "from": "vco.tri",
+    "to": "vca.in",
+    "amount": 0.0
+   },
+   {
+    "from": "vco.sine",
+    "to": "vca.in",
+    "amount": 0.0
+   },
+   {
+    "from": "lfo.tri",
+    "to": "vco.fm",
+    "amount": 0.0
+   },
+   {
+    "from": "lfo.tri",
+    "to": "vco.pwm",
+    "amount": 0.3
+   },
+   {
+    "from": "keys.gate",
+    "to": "amp.gate"
+   },
+   {
+    "from": "amp.out",
+    "to": "vca.cv"
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "cable": {
+    "from": "vco.saw",
+    "to": "vca.in"
+   }
+  },
+  {
+   "cable": {
+    "from": "vco.pulse",
+    "to": "vca.in"
+   }
+  },
+  {
+   "cable": {
+    "from": "vco.tri",
+    "to": "vca.in"
+   }
+  },
+  {
+   "cable": {
+    "from": "vco.sine",
+    "to": "vca.in"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "width"
+   }
+  },
+  {
+   "cable": {
+    "from": "lfo.tri",
+    "to": "vco.pwm"
+   }
+  },
+  {
+   "cable": {
+    "from": "lfo.tri",
+    "to": "vco.fm"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "freq"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "fine"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "slow"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "lfo": [
+   20,
+   235
+  ],
+  "vco": [
+   215,
+   20
+  ],
+  "vca": [
+   520,
+   20
+  ],
+  "amp": [
+   460,
+   250
+  ],
+  "out": [
+   700,
+   20
+  ]
+ },
+ "quality": "draft"
+}

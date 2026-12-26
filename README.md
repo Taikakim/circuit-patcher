@@ -11,7 +11,7 @@ Free, for Linux and Windows, as CLAP and VST3. There are two plugins: an instrum
 ## What it does
 
 - **Patch freely.** Drag cables between jacks; every cable has its own amount knob.
-- **Look inside.** 41 circuits open as schematics with live voltages and waveforms.
+- **Look inside.** 42 circuits open as schematics with live voltages and waveforms.
 - **Change the parts.** Another value, another transistor, and you hear it at once. Hints suggest changes worth trying.
 - **Play it.** Mono with slides, or up to eight voices whose parts differ a little, like those of real units.
 - **Sequence it.** Patterns with accents, slides and ties, picked or transposed from the keys.
@@ -42,7 +42,7 @@ If one of these designs is yours and you want its credit changed or the circuit 
 
 ## The circuits
 
-Names of instruments and makers belong to their owners and only say which circuit was the model. None of this is made, endorsed or approved by those makers. The parts lists are our transcriptions; no schematics or manuals of others are included.Part" numbers are those of [Eddy Bergman's build pages](https://www.eddybergman.com/).
+Names of instruments and makers belong to their owners and only say which circuit was the model. None of this is made, endorsed or approved by those makers. The parts lists are our transcriptions; no schematics or manuals of others are included. "Part" numbers are those of [Eddy Bergman's build pages](https://www.eddybergman.com/).
 
 ### Filters
 
@@ -75,6 +75,7 @@ Names of instruments and makers belong to their owners and only say which circui
 
 | Name | Design | Shown in |
 |---|---|---|
+| ARP 2600 oscillator (4027-1) | ARP (Tonus Inc.), 1973: sawtooth, pulse, triangle and sine at once, three pitch inputs, low range | drawing B-4027 from the [ARPtech archive](https://till.com/arptech/modmain.htm) and the 2600 service manual; common transistors stand in for ARP's, and its field-effect transistors are assumed |
 | VCO-555 | Thomas Henry, © 2011 | Eddy Bergman, part 37 |
 | Prism | [Aidan Taylor, Electric Noodle Box](https://electricnoodlebox.com/diy-pages/prism-triangle-core-voltage-controlled-oscillator/), 2020 | [its sources](https://github.com/AidanTek/ElectricNoodleBox) |
 | Digisound 80 oscillator | module of the 1980s, AS3340 chip | [part 18](https://www.eddybergman.com/2020/01/synthesizer-build-part-18-really-good.html) |

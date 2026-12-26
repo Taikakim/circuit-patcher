@@ -471,7 +471,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["arp2600_vca", "vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
+    for kind in ["arp2600_vco", "arp2600_vca", "vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -972,6 +972,71 @@ fn what_the_sh101_modulators_hints_promise_is_true() {
     println!("{measured:?}");
     assert!(offered.iter().all(|o| measured.iter().any(|m| (m.0, m.1, m.2) == (o.0, &o.1, o.2))) && offered.len() == measured.len(), "{offered:?}");
     assert!(measured.iter().all(|m| (m.4..=m.5).contains(&m.3)), "{measured:?}");
+}
+
+/// The ARP 2600's oscillator.
+#[test]
+fn what_the_arp2600_oscillators_hints_promise_is_true() {
+    use circuit_engine::{block::Block, circuit::expr};
+    const SR: f64 = 192e3;
+    // of output `wave` (sawtooth, pulse, triangle, sine): pitch, lowest, highest, and how much of the time it is in the upper half
+    let run = |wave: usize, jacks: [f64; 5], knobs: &[(&str, f64)], (names, factor): (&str, f64)| {
+        let spec = blocks::spec("arp2600_vco").unwrap();
+        let bom = names.split_whitespace().map(|r| (r.to_string(), format!("{:e}", expr::value(&spec.parts.iter().find(|p| p.id == r).unwrap().value).unwrap() * factor))).collect();
+        let mut c = circuit_engine::circuit::Circuit::build(&spec, &bom).unwrap();
+        c.prepare(SR);
+        let k: Vec<f64> = spec.knobs.iter().map(|q| knobs.iter().find(|k| k.0 == q.id).map_or(q.default, |k| k.1)).collect();
+        let mut o = [0.0; 4];
+        let y: Vec<f64> = (0..(0.15 * SR) as usize).map(|_| { c.eval(&jacks, &k, &mut o); c.commit(); o[wave] }).skip((0.05 * SR) as usize).collect();
+        assert_eq!(c.failures(), 0);
+        let (low, high) = (y.iter().copied().fold(f64::MAX, f64::min), y.iter().copied().fold(f64::MIN, f64::max));
+        let middle = 0.5 * (low + high);
+        let ups: Vec<(usize, f64)> = (1..y.len()).filter(|i| y[i - 1] < middle && y[*i] >= middle).map(|i| (i, i as f64 - (y[i] - middle) / (y[i] - y[i - 1]))).collect();
+        let (first, last) = (ups[0], ups[ups.len() - 1]);
+        (SR * (ups.len() as f64 - 1.0) / (last.1 - first.1), low, high, y[first.0..last.0].iter().filter(|v| **v > middle).count() as f64 / (last.0 - first.0) as f64)
+    };
+    let none = ("", 1.0);
+    let note = |volts: f64, p| run(0, [volts, 0.0, 0.0, 0.0, 0.0], &[], p).0;
+    let semis = |a: f64, b: f64| 12.0 * (a / b).log2();
+    for v in 0..7 {
+        let off = 100.0 * semis(note(v as f64, none), 55.0 * (v as f64).exp2());
+        assert!(off.abs() < 2.0, "{v} V: {off:+.2} cents");
+    }
+    let plain = note(2.0, none);
+    let moves = |jack: usize, knobs: &[(&str, f64)], p| { let mut j = [2.0, 0.0, 0.0, 0.0, 0.0]; j[jack] = 1.0; semis(run(0, j, knobs, p).0, note(2.0, p)) };
+    let jacks = [1, 2, 3].map(|j| moves(j, &[], none));
+    let turned = |knobs: &[(&str, f64)]| semis(run(0, [2.0, 0.0, 0.0, 0.0, 0.0], knobs, none).0, plain);
+    let fine = [turned(&[("fine", 0.0)]), turned(&[("fine", 1.0)])];
+    let freq = turned(&[("freq", 1.0)]) - turned(&[("freq", 0.0)]);
+    let width = |w: f64, volts: f64, p| run(1, [2.0, 0.0, 0.0, 0.0, volts], &[("width", w)], p).3;
+    let widths = [0.0, 0.35, 0.48, 1.0].map(|w| width(w, 0.0, none));
+    let by_jack = width(0.35, 1.0, none) - widths[1];
+    println!("one volt at the jacks {jacks:?} semitones, fine {fine:?}, freq {freq}, widths {widths:?}, one volt more {by_jack}");
+    let ends = |wave, p| { let s = run(wave, [2.0, 0.0, 0.0, 0.0, 0.0], &[], p); (s.1, s.2) };
+    println!("saw {:?} pulse {:?} triangle {:?} sine {:?}", ends(0, none), ends(1, none), ends(2, none), ends(3, none));
+    let size = |wave, p| { let e = ends(wave, p); e.1 - e.0 };
+    let track = |p| semis(note(3.0, p), note(1.0, p)) / 24.0;
+    let tri = ends(2, ("R126", 0.5));
+    println!("smaller R126 {tri:?}");
+    let measured = [
+        ("R72", 2.0, track(("R72", 2.0)), 0.48, 0.52),
+        ("R74", 0.5, moves(1, &[], ("R74", 0.5)) / jacks[0], 1.9, 2.1),
+        ("R4", 1.1, 12.0 * track(("R4", 1.1)), 12.8, 13.4),
+        ("C1", 2.0, note(2.0, ("C1", 2.0)) / plain, 0.49, 0.52),
+        ("R7", 100.0, semis(note(7.0, ("R7", 100.0)), note(2.0, ("R7", 100.0))) - 60.0, -0.3, -0.2),
+        ("R22", 0.5, size(0, ("R22", 0.5)) / size(0, none), 0.45, 0.55),
+        ("R20", 0.9, ends(0, ("R20", 0.9)).0 - ends(0, none).0, 1.0, 2.5),
+        ("R111", 1.3, width(0.35, 0.0, ("R111", 1.3)) - widths[1], 0.05, 0.3),
+        ("R118", 0.5, size(1, ("R118", 0.5)) / size(1, none), 0.8, 0.87),
+        ("R126", 0.5, size(2, ("R126", 0.5)) / size(2, none), 0.57, 0.64),
+        ("R121", 3.0, size(3, ("R121", 3.0)) / size(3, none), 0.2, 0.7),
+        ("R128", 0.5, size(3, ("R128", 0.5)) / size(3, none), 0.48, 0.52),
+    ];
+    let offered: Vec<(String, f64)> = schematic::drawings("arp2600_vco").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+    println!("{measured:?}");
+    assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
+    assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
+    assert!((0.5 * (tri.0 + tri.1)).abs() > 0.5, "{tri:?}");
 }
 
 /// The SH-101's oscillator.
@@ -2018,6 +2083,8 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Effect: Deluxe", "50_echo2", [("Input and mix", "R5"), ("Compressor", "U6A_dG"), ("Two chips", "R25")]),
         ("Effect: Deluxe", "51_echo2", [("After the chips", "R34"), ("Sway and supply", "C41"), ("Two chips", "VR8")]),
         ("Effect: echo with one", "52_echo", [("4096 buckets", "R19"), ("Into the chip", "VR1"), ("4096 buckets", "C13")]),
+        ("ARP 2600 oscillator", "78_arpvco", [("What sets the pitch", "R72"), ("From volts to a sawtooth", "CORE"), ("The sawtooth's way out", "Z1d")]),
+        ("ARP 2600 oscillator", "79_arpvco", [("Pulse", "A14"), ("Triangle", "A16"), ("Sine", "R128")]),
         ("ARP 2600 amplifier", "76_arpvca", [("Straight-line control", "R196"), ("Exponential control", "R192"), ("The pair", "Q9")]),
         ("ARP 2600 amplifier", "77_arpvca", [("Volts again", "C7"), ("The pair", "R19"), ("Straight-line control", "Q5")]),
         ("Effect: RAT", "24_filtdist", [("Amplifier", "U1_d1"), ("Clipping and filter", "J1"), ("Amplifier", "C8")]),
@@ -2049,7 +2116,7 @@ fn the_three_newer_filters_open_page_by_page() {
 #[test]
 fn the_paired_ladder_opens_page_by_page() {
     let mut w = Screen::new();
-    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("ARP 2600")).unwrap();
+    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("ARP 2600 filter")).unwrap();
     let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
     w.player.install(Some(rig), 48e3);
     (0..3).for_each(|_| w.step(vec![]));

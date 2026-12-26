@@ -1,5 +1,5 @@
 {
- "name": "ARP 2600 voice: filter and amplifier",
+ "name": "ARP 2600 voice, part by part",
  "patch": {
   "blocks": [
    {
@@ -11,8 +11,19 @@
     }
    },
    {
+    "id": "lfo",
+    "type": "vco",
+    "knobs": {
+     "f0": 1.0,
+     "semi": -6
+    }
+   },
+   {
     "id": "vco",
-    "type": "vco"
+    "type": "arp2600_vco",
+    "knobs": {
+     "width": 0.35
+    }
    },
    {
     "id": "flt",
@@ -55,7 +66,7 @@
   "cables": [
    {
     "from": "keys.pitch",
-    "to": "vco.pitch"
+    "to": "vco.voct"
    },
    {
     "from": "keys.pitch",
@@ -64,6 +75,21 @@
    {
     "from": "vco.saw",
     "to": "flt.in"
+   },
+   {
+    "from": "vco.pulse",
+    "to": "flt.in2",
+    "amount": 1.0
+   },
+   {
+    "from": "lfo.tri",
+    "to": "vco.fm",
+    "amount": 0.0
+   },
+   {
+    "from": "lfo.tri",
+    "to": "vco.pwm",
+    "amount": 0.3
    },
    {
     "from": "env.out",
@@ -169,7 +195,25 @@
   {
    "knob": {
     "block": "vco",
-    "knob": "semi"
+    "knob": "fine"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "width"
+   }
+  },
+  {
+   "cable": {
+    "from": "lfo.tri",
+    "to": "vco.pwm"
+   }
+  },
+  {
+   "cable": {
+    "from": "lfo.tri",
+    "to": "vco.fm"
    }
   },
   {
@@ -190,29 +234,33 @@
    20,
    20
   ],
+  "lfo": [
+   20,
+   235
+  ],
   "vco": [
    215,
    20
   ],
-  "env": [
-   215,
-   210
-  ],
   "flt": [
-   420,
+   460,
    20
   ],
+  "env": [
+   330,
+   330
+  ],
+  "amp": [
+   490,
+   330
+  ],
   "vca": [
-   680,
+   700,
    20
   ],
   "out": [
-   862,
+   870,
    20
-  ],
-  "amp": [
-   215,
-   386
   ]
  },
  "quality": "draft"
