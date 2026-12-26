@@ -23,10 +23,14 @@ const STRAY: f64 = 7.27e-12;
 /// The transistor that draws the current draws 1/80 more for every volt more on the capacitor. Its collector is held here in the middle.
 const MIDDLE: f64 = 8.45;
 const EARLY: f64 = 80.0;
-/// The follower Q4 (less the 0.3 % that R10 takes from the 100 ohm of this pin), and the sawtooth at pin 5 as Z1c to Z1e give it out here: volts at 0 V on the capacitor, and volts per volt. The comparator and the
+/// The follower Q4 (less the 0.3 % that R10 takes from the 100 ohm of this pin), and the sawtooth at pin 5 as Z1c to Z1e give it out here: volts at 0 V on the capacitor, volts per volt, and a slight bend. The comparator and the
 /// folding pair go by the second one: changing R10, R20, R22 or R24 changes the sawtooth's own output, but not the pulse, triangle and sine.
 const FOLLOWER: [f64; 2] = [2.214, 0.9773];
-const SAW: [f64; 2] = [16.822, -1.4097];
+const SAW: [f64; 3] = [16.7436, -1.38959, -0.001204];
+/// The comparator A15 has no capacitor, but its own bit of one has to be charged by a difference that grows as slowly as the sawtooth rises: it goes low
+/// sqrt(SLOW / slope) seconds late (5 us at 220 Hz). It goes high LATE seconds after the sawtooth has fallen past the pulse width.
+const SLOW: f64 = 5.25e-8;
+const LATE: f64 = 1.07e-6;
 /// The comparator's output, which R6, R7 and C3 pass on to the pitch: that is what keeps high notes in tune.
 const RESET: [f64; 2] = [-5.005, 14.82];
 /// The folding pair: R113 and R114 mix sawtooth and trimmer at the base of Q1.
@@ -58,13 +62,15 @@ impl Core {
     pub fn current(v: &[f64; 16]) -> f64 {
         ((v[3] + MIDDLE - v[0]) / SERIES).max(0.0)
     }
-    /// Memory: the capacitor's voltage; 1 while it is being filled; the share of follower, pulse, comparator and fold in the next sample.
+    /// Memory: the capacitor's voltage; 1 while it is being filled; the share of follower, pulse, comparator and fold in the next sample; seconds until A15 has
+    /// gone high.
     pub fn run(&self, v: &[f64; 16], s: [f64; STATE], h: f64, power: f64) -> Out {
         let g = v[3];
         let i = Core::current(v);
         let c = STRAY + self.c + self.slow * (v[2] - g).clamp(0.0, 1.0);
         let (width, trim) = (v[5] - g, MIX[1] * (v[4] - g));
-        let saw = |x: f64| SAW[0] + SAW[1] * x;
+        let saw = |x: f64| SAW[0] + x * (SAW[1] + x * SAW[2]);
+        let (mut rise, seen) = (s[6], width + (SLOW * -SAW[1] * i / c).sqrt());
         let base = |x: f64| MIX[0] * saw(x) + trim;
         let (mut sum, mut late) = ([0.0; 4], [0.0; 4]);
         let next;
@@ -84,11 +90,13 @@ impl Core {
                 // when the sawtooth passes the pulse width, and the corners of the fold
                 let share = |a: f64, b: f64, at: f64| ((at - a) / (b - a)).clamp(0.0, 1.0);
                 let (a, b) = (saw(x), saw(y));
-                if a.max(b) <= width {
-                    line(1, 1.0, 1.0, t, dt);
-                } else if a.min(b) < width {
-                    let at = share(a, b, width) * dt;
-                    if a < b { line(1, 1.0, 1.0, t, at) } else { line(1, 1.0, 1.0, t + at, dt - at) }
+                let level = if filling { width } else { seen };
+                if a > level && b <= level {
+                    rise = t + share(a, b, level) * dt + LATE;
+                }
+                let (from, to) = (if a > level { t + share(a, b, level) * dt } else { t }, if b > level { t + share(a, b, level) * dt } else { t + dt });
+                if a.min(b) < level && to > from.max(rise) {
+                    line(1, 1.0, 1.0, from.max(rise), to - from.max(rise));
                 }
                 if filling {
                     line(2, 1.0, 1.0, t, dt);
@@ -116,7 +124,7 @@ impl Core {
             for k in 0..4 {
                 sum[k] = sum[k] / h - coming[k] + s[2 + k];
             }
-            next = [x, filling as u8 as f64, coming[0], coming[1], coming[2], coming[3], 0.0];
+            next = [x, filling as u8 as f64, coming[0], coming[1], coming[2], coming[3], (rise - h).max(0.0)];
         } else {
             let fold = (0..32).map(|k| folded(base(LOW + (FULL - LOW) * (k as f64 + 0.5) / 32.0))).sum::<f64>() / 32.0;
             sum = [MIDDLE, ((width - saw(FULL)) / (saw(LOW) - saw(FULL))).clamp(0.0, 1.0), 0.0, fold];
