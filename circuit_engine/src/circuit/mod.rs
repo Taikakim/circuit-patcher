@@ -164,7 +164,7 @@ pub mod models {
             "npn" => &["2N3904", "2N5088", "BC547C", "CA3046", "LM13700", "MC1496", "2SC1623"],
             "pnp" => &["2N3906", "BC557C"],
             "diode" => &["1N4148", "1N270", "BAT85", "red LED", "yellow LED", "green LED", "VTL5C3 LED"],
-            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "4558 +-15 V", "4558 0/-15 V", "570 0/-15 V", "570 +15 V", "1458 +-15 V", "UA741 9 V", "LM308 9 V", "AN6550 5 V", "LM358 +14.4 V", "LM358 -5/+15 V", "CA3160 +-6 V"],
+            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "4558 +-15 V", "4558 0/-15 V", "570 0/-15 V", "570 +15 V", "1458 +-15 V", "UA741 9 V", "LM308 9 V", "AN6550 5 V", "LM358 +14.4 V", "LM358 -5/+15 V", "CA3160 +-6 V", "LM301 10 pF"],
             "norton" => &["LM3900"],
             "ota" => &["LM13700", "CA3080"],
             "inverter" => &["CD4069 5 V"],
@@ -255,6 +255,8 @@ pub mod models {
             "LM358 +14.4 V" => Opamp { top: 12.9, low: -0.02, ..opamp("LM358")? },
             "LM358 -5/+15 V" => Opamp { top: 13.5, low: 4.3, ..opamp("LM358")? },
             "UA741" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 2e5, top: 10.5, low: 10.5, hiss: 22e-9, flip: NEVER },
+            // National's LM301A on +-15 V with 10 pF outside: a third of the usual 30 pF, so three times 1 MHz and 0.5 V/us (data sheet graphs)
+            "LM301 10 pF" => Opamp { gm: 1e-3, imax: 80e-6, cc: 53e-12, a0: 1.6e5, top: 14.0, low: 14.0, hiss: 25e-9, flip: NEVER },
             // two of the 741 in one case; +-14 V is typical in its data sheet
             "1458 +-15 V" => Opamp { top: 14.0, low: 14.0, ..opamp("UA741")? },
             // On one 9 V battery, 1 V short of either end, as both do on +-15 V (data sheets). LM308: 0.3 V/us and 1 MHz with the usual
