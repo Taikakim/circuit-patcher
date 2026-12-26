@@ -1899,6 +1899,10 @@ fn voices_are_chosen_in_the_top_bar() {
     let seed = w.doc().play.spread.seed;
     w.click("Other parts from the same bins", 0);
     assert_eq!(w.doc().play.spread.seed, seed + 1);
+    assert!(!w.doc().play.spread.noise);
+    w.click("Parts make their own noise", 0);
+    assert!(w.doc().play.spread.noise);
+    w.shot("21_poly_noise");
     for k in [36, 43, 48] {
         w.player.note_on(k, 0.8);
     }

@@ -30,6 +30,9 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
     (`restart`). Letting go of it returns to the key still held, never with a new start. No effect on a control board that plays patterns.
   - Poly 2/4/8: every key gets its own copy of the whole patch. Resistors, capacitors, transistors and tuning differ from voice to voice by
     up to the set amounts; another `seed` = other parts. Mono plays the printed values. When no voice is free, the oldest key loses its own.
+  - For both, off unless switched on: "Parts make their own noise" (thermal and shot noise of every part, op-amps by their data sheets; within a third of ngspice's noise
+    analysis in 23 circuits, most within 10 %) and "slow drift" (each transistor's temperature wanders a little, over some 15 s). On in the three Jupiter-8 patches.
+    `../circuit_engine/src/circuit/bank/life.rs` says what is left out. It costs up to a third more CPU.
   - Sequencer in poly: every key held plays its own pattern (or transposition). Set to carry on, all voices share one position: a key
     pressed later joins with the next step. The window shows the voice that started last.
 - Folders: presets and blocks lie in folders in their menus (`FOLDERS`, `BLOCK_FOLDERS` in `src/doc.rs`; a test checks that nothing is
@@ -97,9 +100,9 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   | Gritty Multimode, part by part | 9 % | 16 % | 29 % | 23 % |
   | Punchy Mono filter, part by part | 7 % | 12 % | 21 % | 17 % |
   | Chip Filter, part by part | 8 % | 16 % | 30 % | 21 % |
-  | Jupiter-8 filter, part by part (opens with 8 voices) | 20 % | 35 % | 65 % | 32 % |
-  | Jupiter-8 voice, part by part (opens with 8 voices) | 30 % | 53 % | 100 % | 60 % |
-  | Jupiter-8 sync and cross-modulation (opens with 8 voices) | 31 % | 55 % | 100 % | 68 % |
+  | Jupiter-8 filter, part by part (opens with 8 voices, noise and drift on) | 27 % | 53 % | 106 % | 35 % |
+  | Jupiter-8 voice, part by part (opens with 8 voices, noise and drift on) | 41 % | 80 % | 164 % | 64 % |
+  | Jupiter-8 sync and cross-modulation (opens with 8 voices, noise and drift on) | 43 % | 83 % | 165 % | 70 % |
   | Metalizer, part by part | 12 % | 23 % | 40 % | 56 % |
   | Precision ADSR, part by part (with the Chip filter) | 11 % | 21 % | 40 % | 28 % |
   | Bass++ drum, part by part | 12 % | 22 % | 37 % | 21 % |
@@ -107,7 +110,7 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   | Acid Bassline, the whole sound board | 17 % (27) | 30 % (49) | 52 % (86) | 44 % (69) |
 
   The three Jupiter-8 rows are from 2026-12-26, after the solver's stopping rule was loosened from 1e-5 to 1e-4 V (`TOL` in `../circuit_engine/src/circuit/mod.rs`,
-  with what that costs in accuracy); the others are older and should be a little lower now. Slowest blocks there: 82 and 88 % with eight voices.
+  with what that costs in accuracy); the others are older and should be a little lower now. Slowest blocks with eight voices: 93, 98 and 45 %.
 
   Eight voices of the whole acid bassline board still had single blocks at 82 %, so they can crackle while other programs use the processor.
 - CPU, whole Paired Ladder patch at full resonance, one voice, slowest block: Draft 52 % at cutoff 0.7, 87 % at 0.85, 152 % at 1; Normal 81, 130 and

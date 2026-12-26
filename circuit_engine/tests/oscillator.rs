@@ -132,7 +132,7 @@ fn every_voice_is_tuned_like_a_real_unit() {
     std::thread::scope(|t| for &(kind, tri, part) in [("chip_vco", 1, "C7")].iter().chain(FREE) { t.spawn(move || {
         let s = blocks::spec(kind).unwrap();
         let k: Vec<f64> = s.knobs.iter().map(|k| k.default).collect();
-        let spread = Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: 1 };
+        let spread = Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: 1, ..Spread::default() };
         // with a part of one's own in it too: the voices have to agree with each other, also where that puts them out of tune
         for bom in [vec![], vec![(part.to_string(), "1.5n".to_string())]] {
             let bom: std::collections::BTreeMap<_, _> = bom.into_iter().collect();
@@ -168,7 +168,7 @@ fn a_free_oscillator_never_stops() {
             let mut seed = j as u64 * 7919 + 13;
             let mut rnd = |a: f64, b: f64| { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); a + (b - a) * (seed >> 33) as f64 / (1u64 << 31) as f64 };
             for unit in 0..12 {
-                let mut c = Circuit::build_voice(&s, &Default::default(), "b", unit, &Spread { resistors: 1.0 + (j % 2) as f64 * 4.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: j }).unwrap();
+                let mut c = Circuit::build_voice(&s, &Default::default(), "b", unit, &Spread { resistors: 1.0 + (j % 2) as f64 * 4.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: j, ..Spread::default() }).unwrap();
                 let sr = [96e3, 192e3, 384e3][unit % 3];
                 c.prepare(sr);
                 // the first knob is the pitch

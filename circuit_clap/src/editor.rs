@@ -427,9 +427,18 @@ fn voices_menu(ui: &mut Ui, play: &mut doc::Play) {
                 s.seed = s.seed.wrapping_add(1);
             }
         }
+        ui.separator();
+        let s = &mut play.spread;
+        ui.checkbox(&mut s.noise, "Parts make their own noise")
+            .tip("Noise of the parts", "Every resistor, transistor and op-amp hisses as much as a real one, so quiet passages breathe and no two notes are the same. Costs some CPU.");
+        let bar = ui.add(egui::Slider::new(&mut s.drift, 0.0..=20.0).suffix(" cents").max_decimals(1).text("slow drift"))
+            .tip("Slow drift", "Transistors warm and cool by tiny amounts, each on its own, over some 15 seconds. Oscillators and filters built from parts wander by about this much. 1 to 3 is a healthy old synth, 10 a sick one.");
+        if let Some(new) = value::over(ui, &bar, &format!("{:.1}", s.drift)) {
+            s.drift = new.clamp(0.0, 20.0);
+        }
     })
     .response
-    .tip("Voices", "One voice or several, and how much they differ from each other. Each voice costs CPU; Draft helps most.");
+    .tip("Voices", "One voice or several, how much they differ, and whether parts make noise and drift. Each voice costs CPU; Draft helps most.");
 }
 
 /// `at`: where the background was clicked. Folders then open in place, because next to a menu at the window's edge there is no room.

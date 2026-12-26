@@ -9,7 +9,7 @@ fn board() -> Patch {
         cables: vec![c("k.pitch", "o.pitch"), c("k.gate", "b.gate"), c("o.saw", "b.saw"), c("b.out", "out.in")],
     }
 }
-const WIDE: Spread = Spread { resistors: 5.0, capacitors: 10.0, transistors: 20.0, tuning: 10.0, seed: 3 };
+const WIDE: Spread = Spread { resistors: 5.0, capacitors: 10.0, transistors: 20.0, tuning: 10.0, noise: false, drift: 0.0, seed: 3 };
 /// `notes` = (voice, from sample, pitch)
 fn play(p: &mut Poly, notes: &[(usize, usize, f64)], n: usize, block: usize) -> Vec<f64> {
     let mut v = vec![0.0; n];

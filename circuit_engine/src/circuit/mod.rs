@@ -31,12 +31,16 @@ pub struct Spread {
     /// transistors and diodes: saturation current by this much, current gain by twice as much
     pub transistors: f64,
     pub tuning: f64,
+    /// Do parts make their own noise? See `bank/life.rs`; circuits solved one by one stay quiet.
+    pub noise: bool,
+    /// How far transistors wander from their pitch as they warm and cool, in cents rms.
+    pub drift: f64,
     /// Another number, another set of parts.
     pub seed: u32,
 }
 impl Default for Spread {
     fn default() -> Self {
-        Spread { resistors: 0.0, capacitors: 0.0, transistors: 0.0, tuning: 0.0, seed: 1 }
+        Spread { resistors: 0.0, capacitors: 0.0, transistors: 0.0, tuning: 0.0, noise: false, drift: 0.0, seed: 1 }
     }
 }
 impl Spread {
@@ -61,6 +65,8 @@ const VT: f64 = 1.380649e-23 * 300.15 / 1.602176634e-19;
 /// 96 kHz: at 1e-4 the filters and effects differ by -82 dB (`filtdist`) or less, most below -140. Circuits that swing by themselves drift apart in phase
 /// at any setting (`vco555` -69 dB here, -92 at 1e-5). 1e-5 took up to twice the passes.
 const TOL: f64 = 1e-4;
+/// With the parts' noise switched on: what this leaves is no louder than that, and op-amps' inner nodes tremble by more than 1e-4 V in every sample.
+const TOL_NOISY: f64 = 3e-4;
 const TOL_LOOP: f64 = 1e-7;
 const RAIL: f64 = 12.0;
 const NUDGE: f64 = 1.05;
@@ -95,6 +101,7 @@ struct Opamp {
     a0: f64,
     top: f64, // volts the output reaches, up and down; low is negative where the lowest is above 0 V
     low: f64,
+    hiss: f64, // its own noise between the inputs, V per root Hz
     flip: f64, // with in+ below this voltage the output jumps up instead of following
 }
 
@@ -204,23 +211,24 @@ pub mod models {
     /// the lower. Where it flips is from ngspice, with the chip's transistors wired as on page 11 there: 0.5 to 0.7 V above the lower
     /// supply, whatever the JFETs (the data sheet's 3 V is how far it works well). Not measured on a real one. It never locks up,
     /// so a low in- alone does nothing special. Left out: the current limit (20 mA).
+    /// Noise: data sheets' typical values at 1 kHz; those of the 741 and the LM308 are ASSUMED.
     pub(super) fn opamp(name: &str) -> Option<Opamp> {
         Some(match name {
-            "TL072" => Opamp { gm: 1e-3, imax: 0.69e-3, cc: 53e-12, a0: 2e5, top: 11.0, low: 10.0, flip: -11.4 },
-            "TL074 +-15V" => Opamp { gm: 1e-3, imax: 0.69e-3, cc: 53e-12, a0: 2e5, top: 14.0, low: 13.0, flip: -14.4 },
+            "TL072" => Opamp { gm: 1e-3, imax: 0.69e-3, cc: 53e-12, a0: 2e5, top: 11.0, low: 10.0, hiss: 18e-9, flip: -11.4 },
+            "TL074 +-15V" => Opamp { gm: 1e-3, imax: 0.69e-3, cc: 53e-12, a0: 2e5, top: 14.0, low: 13.0, hiss: 18e-9, flip: -14.4 },
             // data sheet of the NJM4558: 3 MHz, 1 V/us, +-14 V
-            "4558 +-15 V" => Opamp { gm: 1e-3, imax: 53e-6, cc: 53e-12, a0: 1e5, top: 14.0, low: 14.0, flip: NEVER },
+            "4558 +-15 V" => Opamp { gm: 1e-3, imax: 53e-6, cc: 53e-12, a0: 1e5, top: 14.0, low: 14.0, hiss: 8e-9, flip: NEVER },
             // the same between ground and -15 V, 1 V short of either end
             "4558 0/-15 V" => Opamp { top: -1.0, low: 14.0, ..opamp("4558 +-15 V")? },
             // inside an NE570 compander: like a 741, 1 MHz and 0.5 V/us (Philips' data sheet)
             "570 0/-15 V" => Opamp { top: -1.0, low: 14.0, ..opamp("UA741")? },
             "570 +15 V" => Opamp { top: 14.0, low: -1.0, ..opamp("UA741")? },
-            "NE5532" => Opamp { gm: 1e-3, imax: 0.144e-3, cc: 16e-12, a0: 1e5, top: 10.5, low: 10.5, flip: NEVER },
+            "NE5532" => Opamp { gm: 1e-3, imax: 0.144e-3, cc: 16e-12, a0: 1e5, top: 10.5, low: 10.5, hiss: 5e-9, flip: NEVER },
             // CMOS output that reaches its supplies: data sheet (Intersil/Harris), 4 MHz, 10 V/us, gain 320000.
             // On +-6 V; 25 mV less here, because the limit of this model gives a little
-            "CA3160 +-6 V" => Opamp { gm: 0.754e-3, imax: 0.3e-3, cc: 30e-12, a0: 3.2e5, top: 5.975, low: 5.975, flip: NEVER },
-            "LM358" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 1e5, top: 10.5, low: 10.5, flip: NEVER },
-            "UA741" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 2e5, top: 10.5, low: 10.5, flip: NEVER },
+            "CA3160 +-6 V" => Opamp { gm: 0.754e-3, imax: 0.3e-3, cc: 30e-12, a0: 3.2e5, top: 5.975, low: 5.975, hiss: 40e-9, flip: NEVER },
+            "LM358" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 1e5, top: 10.5, low: 10.5, hiss: 40e-9, flip: NEVER },
+            "UA741" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 2e5, top: 10.5, low: 10.5, hiss: 22e-9, flip: NEVER },
             // two of the 741 in one case; +-14 V is typical in its data sheet
             "1458 +-15 V" => Opamp { top: 14.0, low: 14.0, ..opamp("UA741")? },
             // On one 9 V battery, 1 V short of either end, as both do on +-15 V (data sheets). LM308: 0.3 V/us and 1 MHz with the usual
@@ -228,7 +236,7 @@ pub mod models {
             "UA741 9 V" => Opamp { top: 8.0, low: -1.0, ..opamp("UA741")? },
             // Matsushita's 4558 for low supplies, on 5 V. No data sheet found: speed of the 4558, 0.8 V short of either end taken as typical
             "AN6550 5 V" => Opamp { top: 4.2, low: -0.8, ..opamp("4558 +-15 V")? },
-            "LM308 9 V" => Opamp { gm: 0.19e-3, imax: 9e-6, cc: 30e-12, a0: 3e5, top: 8.0, low: -1.0, flip: NEVER },
+            "LM308 9 V" => Opamp { gm: 0.19e-3, imax: 9e-6, cc: 30e-12, a0: 3e5, top: 8.0, low: -1.0, hiss: 35e-9, flip: NEVER },
             _ => return None,
         })
     }
@@ -263,6 +271,10 @@ pub struct Circuit {
     names: Vec<String>,
     refs: Vec<String>, // part of each device
     devs: Vec<Dev>,
+    otas: Vec<(usize, usize, usize, f64, f64)>, // output, control pin, low supply, and `control_pin`
+    noise: bool,
+    drift: f64,
+    luck: u64, // where this voice's random numbers start
     chips: Vec<Chip>,
     n_cap: usize,
     fixed: Vec<(usize, Expr)>, // nodes that follow inputs and knobs only
@@ -577,7 +589,7 @@ impl Circuit {
             }
         }
 
-        let (mut devs, mut refs, mut n_cap, mut n_lim, mut chips) = (Vec::new(), Vec::new(), 0, 0, Vec::<Chip>::new());
+        let (mut devs, mut refs, mut n_cap, mut n_lim, mut chips, mut otas) = (Vec::new(), Vec::new(), 0, 0, Vec::<Chip>::new(), vec![]);
         for (_, p) in spec.parts.iter().enumerate().filter(|(i, _)| !is_fixed[*i]) {
             let n: Vec<usize> = p.nodes.iter().map(|n| node(n, &names)).collect();
             let text = val(p);
@@ -650,6 +662,7 @@ impl Circuit {
                     // the control pin: one or two junctions down to the low supply
                     n_lim += 1;
                     let (is, nvt) = models::control_pin(&text);
+                    otas.push((n[2], n[3], n[5], is, nvt));
                     Dev::Diode { a: n[3], b: n[5], is, nvt, c: 0.0, knee: knee(nvt, is), lim: n_lim - 1, j: [0; 4] }
                 }
                 "inverter" => {
@@ -794,9 +807,9 @@ impl Circuit {
         let zero = State { v: vec![0.0; nn], ic: vec![0.0; n_cap + chip::STATE * chips.len()] };
         let (xs, ks): (Vec<f64>, Vec<f64>) = (vec![0.0; spec.inputs.len()], spec.knobs.iter().map(|k| k.default).collect());
         let mut c = Circuit {
-            names, refs, devs, chips, n_cap, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
+            names, refs, devs, otas, noise: spread.noise, drift: spread.drift, luck: spread.draw(voice, id, "noise").to_bits(), chips, n_cap, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
             turn: Turn { tip, ..Turn::default() }, alone: spec.runs_alone, patience: spec.settles.unwrap_or(1.5), tips, restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
-            lim: vec![0.0; n_lim], args: vec![0.0; n_lim], exps: vec![0.0; n_lim], reach, range, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, tol: TOL, ok: true, failed: 0, passes: 0,
+            lim: vec![0.0; n_lim], args: vec![0.0; n_lim], exps: vec![0.0; n_lim], reach, range, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, tol: if spread.noise { TOL_NOISY } else { TOL }, ok: true, failed: 0, passes: 0,
         };
         c.slots();
         Ok(c)
@@ -1755,7 +1768,7 @@ impl Block for Circuit {
         self.failed
     }
     fn in_loop(&mut self, yes: bool) {
-        self.tol = if yes { TOL_LOOP } else { TOL };
+        self.tol = if yes { TOL_LOOP } else if self.noise { TOL_NOISY } else { TOL };
     }
     fn taps(&self) -> &[f64] {
         &self.s.v

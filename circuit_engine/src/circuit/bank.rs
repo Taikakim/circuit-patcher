@@ -6,6 +6,7 @@
 use super::*;
 use super::chip::STATE;
 mod freeze;
+mod life;
 #[cfg(target_arch = "x86_64")]
 pub(super) mod frozen;
 #[cfg(not(target_arch = "x86_64"))]
@@ -266,9 +267,14 @@ pub struct Bank<const W: usize> {
     diodes: Vec<DiodeV<W>>,
     opamps: Vec<OpampV>,
     flips: Vec<(usize, usize, f64)>, // op-amps which jump up when their in+ gets too low: which, node of in+, voltage
-    push: List<W>,                   // what that adds between their inputs in this sample
+    push: List<W>,                   // what that and their noise add between their inputs in this sample
+    hiss: List<W>,                   // the noise alone
+    life: Option<Box<life::Life<W>>>, // noise and drift, if wanted
     chips: Vec<([usize; 16], [usize; 16])>, // chips: nodes and rows of their pins
     chip_src: List<W>,                      // currents out of those pins
+    extra: List<W>,                         // currents into every row: the parts' noise
+    none: usize, // the row of nodes whose voltage is given or held
+    held: Vec<usize>, // nodes a formula holds
     sources: Vec<Source<W>>,
     lu: Sparse,
     inv: List<W>,
@@ -454,10 +460,10 @@ impl<const W: usize> Bank<W> {
         let group = |x: &dyn Fn(&DiodeV<W>, usize) -> f64| (0..(n_diode * W).next_multiple_of(4)).map(|i| diodes.get(i / W).map_or(0.0, |d| x(d, i % W))).collect::<Vec<f64>>();
         let (diode_is, diode_per) = (group(&|d, l| d.is.0[l]), group(&|d, _| 1.0 / d.nvt));
         let mut b = Bank {
-            n_bjt, flips, push: z(n_amp), amps: vec![], amp_in: std::array::from_fn(|_| z(n_amp)), amp_out: std::array::from_fn(|_| z(n_amp)),
+            n_bjt, flips, push: z(n_amp), hiss: z(n_amp), life: None, amps: vec![], amp_in: std::array::from_fn(|_| z(n_amp)), amp_out: std::array::from_fn(|_| z(n_amp)),
             norton_in: std::array::from_fn(|_| z(nortons.len())), norton_out: std::array::from_fn(|_| z(nortons.len())),
             diode_is, diode_per, crit, vt, new: z(n_lim), di: z(n_diode), dg: z(n_diode), sides: vec![], k: z(0), frozen: None,
-            v: z(nn), old: z(nn), t: z(nn), ic: z(n_ic), ic_t: z(n_ic), chips, chip_src: z(16 * n_chip), links, pots, caps, stray, edge, edge_stray, core, range, bjts, flat, nortons, diodes, opamps, sources, lu, inv: z(n),
+            v: z(nn), old: z(nn), t: z(nn), ic: z(n_ic), ic_t: z(n_ic), chips, chip_src: z(16 * n_chip), extra: z(n + 1), none, held: held.clone(), links, pots, caps, stray, edge, edge_stray, core, range, bjts, flat, nortons, diodes, opamps, sources, lu, inv: z(n),
             knobs: vec![f64::NAN; k_was.len()], base: z(used + 1), jac: z(used + 1), f0: z(n + 1), f: z(n + 1), x: z(n), room: z(n), moved: z(n),
             lim: z(n_lim), lim_amp: z(n_amp), args: z(n_exp), exps: z(n_exp), scratch: vec![(V::ZERO, [V::ZERO; MAX_DEPS]); expr::STACK],
             x_was: vec![0.0; W * n_in], x_now: vec![0.0; W * n_in], k_was, per_last: V::ZERO, by_hand: [false; W], level: Level::best(), handed_over: 0, passes: 0, lane,
@@ -466,10 +472,15 @@ impl<const W: usize> Bank<W> {
         (b.k, b.sides, b.frozen) = (z(sides.len()), sides, find(freeze::fingerprint(&code)));
         // so that a circuit without knobs gets its conductances too
         b.conductances(&b.lane[0].defaults.clone());
+        b.life = life::Life::new(&b);
         b.reset();
         b
     }
 
+    /// The row of a node's equation, `none` if currents into it do not matter.
+    fn to(&self, n: usize) -> usize {
+        if self.held.contains(&n) { self.none } else { self.lane[0].row[n].min(self.none) }
+    }
     /// Conductances, and the part of the elimination that does not depend on the signal.
     #[inline(always)]
     fn conductances(&mut self, knobs: &[f64]) {
@@ -584,6 +595,9 @@ impl<const W: usize> Bank<W> {
         for ((_, rows), src) in self.chips.iter().zip(self.chip_src.chunks_exact(16)) {
             rows.iter().zip(src).for_each(|(r, i)| f0[*r] += *i);
         }
+        for r in 0..self.none {
+            f0[r] += self.extra[r];
+        }
         for s in &self.stray {
             let i = (was[s.a] - was[s.b]) * (s.c / h);
             f0[s.rows[0]] += i;
@@ -620,7 +634,7 @@ impl<const W: usize> Bank<W> {
         let nb = self.n_bjt;
         let least = |a: f64, b: f64| if a < b { a } else { b };
         for (i, p, flip) in &self.flips {
-            self.push[*i] = self.v[*p].map(|v| if v < *flip { 60.0 } else { 0.0 });
+            self.push[*i] = self.v[*p].map(|v| if v < *flip { 60.0 } else { 0.0 }) + self.hiss[*i];
         }
         for ((o, push), last) in self.opamps.iter().zip(&self.push).zip(&mut self.lim_amp) {
             *last = (v[o.p] - v[o.m] + *push) * (o.k.gm / o.k.imax);
@@ -718,7 +732,7 @@ impl<const W: usize> Bank<W> {
                 }
                 let t = tanh_v(at);
                 let g = (-(t * t) + 1.0).map(|s| s.max(LEAST_SLOPE)) * k.gm;
-                let mut i = t * k.imax + g * ((v[o.p] - v[o.m]) - at * (k.imax / k.gm));
+                let mut i = t * k.imax + g * ((v[o.p] - v[o.m] + *push) - at * (k.imax / k.gm));
                 if !o.given[0] {
                     i -= g * v[o.p];
                 }
@@ -949,6 +963,10 @@ impl<const W: usize> Voices for Bank<W> {
             }
         }
         self.by_hand = [false; W];
+        if let Some(mut life) = self.life.take() {
+            life.step(self);
+            self.life = Some(life);
+        }
     }
     fn reset(&mut self) {
         for (l, c) in self.lane.iter_mut().enumerate() {

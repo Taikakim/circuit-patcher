@@ -38,7 +38,9 @@ impl Rig {
     pub fn build(doc: &Doc, sample_rate: f64, rendering: bool) -> Result<Rig, String> {
         let os = oversample(sample_rate, doc.quality_when(rendering));
         let play = &doc.play;
-        let spread = if play.voices > 1 { play.spread } else { Spread::default() };
+        // one voice plays the printed values, but its parts live like all others
+        let Spread { noise, drift, seed, .. } = play.spread;
+        let spread = if play.voices > 1 { play.spread } else { Spread { noise, drift, seed, ..Spread::default() } };
         let engine = Poly::build(&doc.patch, sample_rate, os, play.voices, &spread)?;
         let mut macros = Vec::new();
         for (i, t) in doc.macros.iter().take(MACROS).enumerate() {

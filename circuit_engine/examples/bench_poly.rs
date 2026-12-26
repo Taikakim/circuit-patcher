@@ -5,7 +5,7 @@ fn main() {
     let c = |a: &str, b: &str| Cable { from: a.into(), to: b.into(), amount: 1.0 };
     let p = Patch { blocks: vec![b("k", "host"), b("o", "vco"), b("b", "acid_bassline"), b("out", "out")],
         cables: vec![c("k.pitch", "o.pitch"), c("k.gate", "b.gate"), c("o.saw", "b.saw"), c("b.out", "out.in")] };
-    let spread = Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: 1 };
+    let spread = Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: 1, ..Spread::default() };
     for voices in circuit_engine::poly::COUNTS {
         let t = std::time::Instant::now();
         let mut q = Poly::build(&p, 48e3, 2, voices, &spread).unwrap();

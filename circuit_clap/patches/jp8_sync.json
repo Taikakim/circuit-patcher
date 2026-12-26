@@ -222,7 +222,16 @@
   ]
  },
  "play": {
-  "voices": 8
+  "voices": 8,
+  "spread": {
+   "resistors": 1.0,
+   "capacitors": 5.0,
+   "transistors": 10.0,
+   "tuning": 3.0,
+   "noise": true,
+   "drift": 2.0,
+   "seed": 1
+  }
  },
  "quality": "draft"
 }

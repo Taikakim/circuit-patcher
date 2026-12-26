@@ -292,6 +292,11 @@ impl<const W: usize> Bank<W> {
                 into(&mut t, &mut f0, *r, &src, false);
             }
         }
+        // the parts' noise: into every node with a balance of currents, not the inner nodes of op-amps
+        for r in (0..none).filter(|r| self.to(self.lane[0].unknown[*r]) != none && !self.opamps.iter().any(|o| o.row == *r)) {
+            let i = t.get("extra", r);
+            into(&mut t, &mut f0, r, &i, false);
+        }
         let mut edges: Vec<((usize, usize), Vec<Side>)> = vec![];
         let all = self.edge.iter().map(|(l, r, n)| (*r, *n, Side::Link(*l))).chain(self.edge_stray.iter().map(|(c, r, n)| (*r, *n, Side::Stray(*c))));
         for (r, n, s) in all.filter(|(_, n, _)| *n != 0) {
@@ -593,7 +598,7 @@ const HEAD: &str = "if b.knobs != knobs {
 }
 let (h, tol) = (b.lane[0].h, b.lane[0].tol);
 debug_assert!(inputs.len() == W * b.lane[0].inputs.len() && b.k.len() == SIDES);
-let Places { v, was, old, ic, ic_t, k, chip, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
+let Places { v, was, old, ic, ic_t, k, chip, extra, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
 ";
 
 pub(super) fn fingerprint(code: &str) -> u64 {

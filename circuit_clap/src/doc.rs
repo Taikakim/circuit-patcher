@@ -41,12 +41,12 @@ pub struct Play {
     pub voices: usize,
     /// Mono: a key pressed while another is down starts the envelopes anew.
     pub restart: bool,
-    /// Poly: how much the parts differ from voice to voice. Mono plays the printed values.
+    /// Poly: how much the parts differ from voice to voice. Mono plays the printed values. Noise and drift are for both.
     pub spread: Spread,
 }
 impl Default for Play {
     fn default() -> Self {
-        Play { voices: 1, restart: false, spread: Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: 1 } }
+        Play { voices: 1, restart: false, spread: Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: 1, ..Spread::default() } }
     }
 }
 

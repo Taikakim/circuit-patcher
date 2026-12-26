@@ -6,7 +6,7 @@ use circuit_engine::{
 };
 
 const SR: f64 = 192e3;
-const WIDE: Spread = Spread { resistors: 5.0, capacitors: 10.0, transistors: 20.0, tuning: 0.0, seed: 7 };
+const WIDE: Spread = Spread { resistors: 5.0, capacitors: 10.0, transistors: 20.0, tuning: 0.0, noise: false, drift: 0.0, seed: 7 };
 
 fn voice(kind: &str, v: usize) -> Circuit {
     let mut c = Circuit::build_voice(&blocks::spec(kind).unwrap(), &Default::default(), "b", v, &WIDE).unwrap();

@@ -89,6 +89,7 @@ struct Places<L> {
     ic_t: At<L>,
     k: At<L>,
     chip: At<L>,
+    extra: At<L>,
     base: At<L>,
     inv: At<L>,
     per_last: At<L>,
@@ -116,7 +117,7 @@ impl<L: Lanes> Places<L> {
         let list = |l: &mut List<W>| at(l.room.as_mut_ptr().cast());
         let [q0, q1, q2, q3, q4, q5] = &mut b.flat.out;
         Places {
-            v: list(&mut b.t), was: list(&mut b.v), old: list(&mut b.old), ic: list(&mut b.ic), ic_t: list(&mut b.ic_t), k: list(&mut b.k), chip: list(&mut b.chip_src), base: list(&mut b.base),
+            v: list(&mut b.t), was: list(&mut b.v), old: list(&mut b.old), ic: list(&mut b.ic), ic_t: list(&mut b.ic_t), k: list(&mut b.k), chip: list(&mut b.chip_src), extra: list(&mut b.extra), base: list(&mut b.base),
             inv: list(&mut b.inv), per_last: at(b.per_last.0.as_mut_ptr()), x: list(&mut b.x), last: list(&mut b.lim), new: list(&mut b.new), amp: b.opamps.as_ptr(),
             amp_in: b.amp_in.each_mut().map(list), amp_out: b.amp_out.each_mut().map(list), norton_in: b.norton_in.each_mut().map(list), norton_out: b.norton_out.each_mut().map(list),
             q0: at(q0.as_mut_ptr()), q1: at(q1.as_mut_ptr()), q2: at(q2.as_mut_ptr()), q3: at(q3.as_mut_ptr()), q4: at(q4.as_mut_ptr()), q5: at(q5.as_mut_ptr()), di: list(&mut b.di), dg: list(&mut b.dg),
@@ -223,7 +224,7 @@ pub(super) fn amplifier_numbers<const W: usize>(amps: &[OpampV], h: f64) -> Vec<
 #[inline(always)]
 unsafe fn first_amplifiers<const W: usize>(b: &mut Bank<W>, n: usize) {
     for (i, p, flip) in &b.flips {
-        b.push[*i] = b.v[*p].map(|v| if v < *flip { 60.0 } else { 0.0 });
+        b.push[*i] = b.v[*p].map(|v| if v < *flip { 60.0 } else { 0.0 }) + b.hiss[*i];
     }
     let (d, last, push) = (flat(&mut b.amp_in[0]).as_ptr(), flat(&mut b.lim_amp).as_mut_ptr(), flat(&mut b.push).as_ptr());
     for i in (0..n * W).step_by(4) {
