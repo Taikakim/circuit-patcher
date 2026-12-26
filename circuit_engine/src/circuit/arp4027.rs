@@ -44,6 +44,7 @@ const OPEN: f64 = 15.0 * 30.1 / 45.1;
 const SOURCE: f64 = 15e3 * 30.1 / 45.1;
 
 /// Pins: current, follower, range (1 V: the big capacitor is connected), ground, symmetry trimmer, pulse width, big capacitor, pulse, comparator, fold, capacitor.
+#[derive(Clone)]
 pub(super) struct Core {
     pub c: f64,
     pub slow: f64,
