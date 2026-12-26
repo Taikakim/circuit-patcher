@@ -1,0 +1,127 @@
+{
+ "name": "Vintage VCA, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.02,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "osc",
+    "type": "vco",
+    "knobs": {}
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.25,
+     "sustain": 0.8,
+     "release": 0.1
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vintage_vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "osc.pitch"
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "osc.tri",
+    "to": "vca.in",
+    "amount": 1.0
+   },
+   {
+    "from": "env.out",
+    "to": "vca.env"
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "cable": {
+    "from": "osc.tri",
+    "to": "vca.in"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "vca",
+    "knob": "gain"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "osc": [
+   215,
+   20
+  ],
+  "env": [
+   215,
+   250
+  ],
+  "vca": [
+   480,
+   20
+  ],
+  "out": [
+   780,
+   20
+  ]
+ }
+}

@@ -93,21 +93,21 @@ pub const BLOCK_FOLDERS: [(&str, &[&str]); 8] = [
     ("Wavefolders and ring modulators", &["wavefolder", "west_folder", "ringmod", "metalizer"]),
     ("Distortion", &["fuzz4", "opdist", "filtdist", "monotropa"]),
     ("Echo", &["tapeecho", "rackdelay", "echo3005", "echo3205"]),
-    ("Envelopes and level", &["env", "sh101_env", "precision_adsr", "vca"]),
+    ("Envelopes and level", &["env", "sh101_env", "precision_adsr", "vca", "vintage_vca"]),
 ];
 /// What the menus call a block. Files keep the type, so that old patches load; types not listed here are shown as they are.
 pub fn title(kind: &str) -> &str {
-    const TITLES: [(&str, &str); 38] = [
+    const TITLES: [(&str, &str); 39] = [
         ("acid_bassline", "TB-303 sound board"), ("acid_filter", "TB-303 filter"), ("basspp", "Bass++ drum"), ("brass_filter", "Yamaha CS filter"), ("buzzy_filter", "Wasp filter"),
         ("chip_vcf", "Digisound 80 filter"), ("chip_vco", "Digisound 80 oscillator"), ("diode_chain", "Steiner-Parker filter"), ("echo3005", "Deluxe Memory Man"), ("echo3205", "echo with one delay chip"),
         ("filtdist", "RAT"), ("fuzz4", "Big Muff"), ("gritty_multi", "MS-20 filter"), ("gritty_twin", "early MS-20 filters"), ("growler", "Polivoks filter, fast"), ("growler_parts", "Polivoks filter"),
         ("jp8_vcf", "Jupiter-8 filter"), ("jp8_vco", "Jupiter-8 oscillators"), ("ladder", "Minimoog filter"), ("lowpass_gate", "Buchla 292 low-pass gate"), ("opdist", "Distortion+"), ("paired_ladder", "ARP 2600 filter"),
         ("punchy_filter", "Pro-One filter"), ("rackdelay", "Yamaha E1010"), ("resonators", "PS-3100 resonators"), ("sh101_env", "SH-101 envelope"), ("sh101_lfo", "SH-101 slow oscillator"), ("sh101_vcf", "SH-101 filter"),
-        ("sh101_vco", "SH-101 oscillator"), ("shared_vcf", "shared-current filter"), ("tapeecho", "RE-501 tape echo"), ("prism", "Prism triangle oscillator"), ("trisine", "triangle and sine oscillator"), ("ringmod", "ring modulator"), ("precision_adsr", "precision envelope"), ("vactrol_vcf", "vactrol filter"), ("vco555", "VCO-555"), ("west_folder", "Buchla 259 folder"),
+        ("sh101_vco", "SH-101 oscillator"), ("shared_vcf", "shared-current filter"), ("tapeecho", "RE-501 tape echo"), ("prism", "Prism triangle oscillator"), ("trisine", "triangle and sine oscillator"), ("ringmod", "ring modulator"), ("precision_adsr", "precision envelope"), ("vactrol_vcf", "vactrol filter"), ("vco555", "VCO-555"), ("vintage_vca", "vintage VCA"), ("west_folder", "Buchla 259 folder"),
     ];
     TITLES.iter().find(|t| t.0 == kind).map_or(kind, |t| t.1)
 }
-const FACTORY: [(&str, &str); 54] = [
+const FACTORY: [(&str, &str); 55] = [
     ("Patches", include_str!("../patches/growler_feedback.json")),
     ("Patches", include_str!("../patches/growler_acid.json")),
     ("Patches", include_str!("../patches/sh101_voice.json")),
@@ -143,6 +143,7 @@ const FACTORY: [(&str, &str); 54] = [
     ("Filters", include_str!("../patches/jp8_vcf.json")),
     ("Wavefolders and ring modulators", include_str!("../patches/metalizer.json")),
     ("Drums and envelopes", include_str!("../patches/precision_adsr.json")),
+    ("Drums and envelopes", include_str!("../patches/vintage_vca.json")),
     ("TB-303", include_str!("../patches/acid_filter.json")),
     ("TB-303", include_str!("../patches/acid_board.json")),
     ("TB-303", include_str!("../patches/acid_sequencer.json")),

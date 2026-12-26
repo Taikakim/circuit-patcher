@@ -450,7 +450,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
+    for kind in ["vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -795,6 +795,41 @@ fn what_the_arp_hints_promise_is_true() {
     println!("whistle {plain:?}, with 1 V into CV 1 {up:?}; {measured:?}");
     assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
     assert!((0.8..1.2).contains(&(up.0 / plain.0).log2()), "one volt is about an octave");
+    assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
+}
+
+/// The vintage VCA: loudness and third harmonic of a 200 Hz wave, with the envelope at 5 V.
+#[test]
+fn what_the_vintage_vca_hints_promise_is_true() {
+    use circuit_engine::{block::Block, circuit::expr};
+    const SR: f64 = 96e3;
+    let spec = blocks::spec("vintage_vca").unwrap();
+    let run = |volts: f64, env: f64, gain: f64, (name, factor): (&str, f64)| {
+        let bom = spec.parts.iter().filter(|p| p.id == name).map(|p| (p.id.clone(), format!("{:e}", expr::value(&p.value).unwrap() * factor))).collect();
+        let mut c = circuit_engine::circuit::Circuit::build(&spec, &bom).unwrap();
+        c.prepare(SR);
+        let (mut o, mut sums) = ([0.0], [0.0; 4]);
+        for i in 0..(0.5 * SR) as usize {
+            let w = std::f64::consts::TAU * 200.0 * i as f64 / SR;
+            c.eval(&[volts * w.sin(), env, 0.0], &[gain, 1.0], &mut o);
+            c.commit();
+            if i as f64 >= 0.4 * SR {
+                [w.sin(), w.cos(), (3.0 * w).sin(), (3.0 * w).cos()].iter().zip(&mut sums).for_each(|(s, x)| *x += s * o[0] / (0.05 * SR));
+            }
+        }
+        (sums[0].hypot(sums[1]), sums[2].hypot(sums[3]) / sums[0].hypot(sums[1]))
+    };
+    let none = ("", 1.0);
+    let (usual, half, soft, shut, knob) = (run(5.0, 5.0, 0.0, none), run(5.0, 2.5, 0.0, none), run(0.5, 5.0, 0.0, none), run(5.0, 0.0, 0.0, none), run(5.0, 0.0, 1.0, none));
+    println!("usual {usual:?} half {half:?} soft {soft:?} shut {shut:?} knob {knob:?}");
+    assert!((4.5..5.0).contains(&usual.0) && (0.48..0.54).contains(&(half.0 / usual.0)) && shut.0 < 1e-3 && (0.85..1.0).contains(&(knob.0 / usual.0)));
+    assert!((0.015..0.03).contains(&usual.1) && soft.1 < 0.001, "not rounded as promised");
+    let (less, more) = (run(5.0, 5.0, 0.0, ("R10", 0.5)), run(5.0, 5.0, 0.0, ("R1", 0.3)));
+    let measured = [("R10", 0.5, less.0 / usual.0, 0.45, 0.56), ("R1", 0.3, more.1 / usual.1, 4.0, 9.0)];
+    assert!(more.0 > 1.8 * usual.0);
+    let offered: Vec<(String, f64)> = schematic::drawings("vintage_vca").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+    println!("{measured:?}");
+    assert!(offered.iter().all(|o| measured.iter().any(|m| (m.0, m.1) == (o.0.as_str(), o.1))) && offered.len() == measured.len(), "{offered:?}");
     assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
 }
 
@@ -1879,6 +1914,7 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Pro-One", "26_punchy", [("Cutoff control", "IC2b"), ("Resonance and output", "R240"), ("Stages 1 and 2", "RN2")]),
         ("SH-101 voice", "71_sh", [("What sets the pitch", "R104"), ("Oscillator chip", "C41"), ("Pulse width", "R94")]),
         ("SH-101 voice", "72_sh", [("Pulse and sawtooth", "R92"), ("Sub-oscillator", "D38"), ("Pulse width", "VR12")]),
+        ("Vintage VCA", "76_vca", [("Vintage VCA", "R4"), ("Vintage VCA", "TR1"), ("Vintage VCA", "IC2")]),
         ("SH-101 voice", "73_sh", [("Key and release", "TR31"), ("Attack and decay", "C59"), ("Top reached?", "D34")]),
         ("SH-101 voice", "74_sh", [("Slow oscillator", "C9"), ("Restart", "TR4"), ("Noise", "TR23")]),
         ("SH-101 voice", "75_sh", [("Random and noise steps", "IC6"), ("Waveform", "R170"), ("Restart", "TR6")]),
@@ -1933,7 +1969,7 @@ fn the_three_newer_filters_open_page_by_page() {
         w.shot(&format!("{shot}_patch"));
         w.click("open", match shot { "73_sh" => 3, "74_sh" | "75_sh" => 1, _ => 0 }); // the block whose pages these are
         for (n, (page, sign)) in pages.into_iter().enumerate() {
-            if page != "Distortion" { // the only page has no button
+            if !["Distortion", "Vintage VCA"].contains(&page) { // the only page has no button
                 w.click(page, 0);
             }
             if n == 0 || name == "Bass++" {

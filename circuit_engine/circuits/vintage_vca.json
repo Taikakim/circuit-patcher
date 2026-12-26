@@ -1,0 +1,64 @@
+{
+ "type": "vintage_vca",
+ "what": "VCA with an LM13700, part by part, by Tom Wiltshire (Electric Druid): made to round off loud waves a little, as the amplifiers in old synths do. The envelope controls it in a straight line.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  },
+  {
+   "id": "env",
+   "signal": "cv"
+  },
+  {
+   "id": "cv",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "gain",
+   "about": "Opens the VCA by hand, on top of the envelope. 0: only the envelope decides. 1: nearly fully open without one, so the sound never stops.",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  {
+   "id": "cv_amount",
+   "about": "How much the jack \"cv\" adds to the volume. 0: not at all. 1: fully, as strong as the envelope. Try a slow oscillator there for tremolo.",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  }
+ ],
+ "parts": [
+  {"ref": "R12", "kind": "res", "value": "120k", "nodes": ["vp", "top"], "role": "gives the gain knob 5.45 V", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK"},
+  {"ref": "VR1", "kind": "pot", "value": "100k", "nodes": ["top", "w1", "0"], "role": "gain", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK", "knob": "gain"},
+  {"ref": "R7", "kind": "res", "value": "330k", "nodes": ["w1", "sum"], "role": "gain knob", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK"},
+  {"ref": "R9", "kind": "res", "value": "330k", "nodes": ["env", "sum"], "role": "envelope", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK"},
+  {"ref": "VR2", "kind": "pot", "value": "100k", "nodes": ["cv", "w2", "0"], "role": "amount of the second control", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK", "knob": "cv_amount"},
+  {"ref": "R6", "kind": "res", "value": "330k", "nodes": ["w2", "sum"], "role": "second control", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK"},
+  {"ref": "A2", "kind": "opamp", "value": "TL072", "nodes": ["0", "sum", "drv"], "role": "current source: holds the sum at 0 V", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK"},
+  {"ref": "C1", "kind": "cap", "value": "1n", "nodes": ["sum", "drv"], "role": "keeps the current source calm", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK"},
+  {"ref": "D1", "kind": "diode", "value": "1N4148", "nodes": ["drv", "sum"], "role": "protects TR1 when the sum of the controls is negative", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK"},
+  {"ref": "R10", "kind": "res", "value": "33k", "nodes": ["sum", "em"], "role": "measures the current together with R11", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK"},
+  {"ref": "R11", "kind": "res", "value": "1k", "nodes": ["em", "0"], "role": "carries the current: 33 times what comes in", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK"},
+  {"ref": "TR1", "kind": "pnp", "value": "2N3906", "nodes": ["ctl", "drv", "em"], "role": "passes the current on to the chip", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "6.8k", "nodes": ["ctl", "iabc"], "role": "limits the current if something breaks", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK"},
+  {"ref": "C2", "kind": "cap", "value": "470n", "nodes": ["in", "c2"], "role": "input: keeps a resting voltage out", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK"},
+  {"ref": "R1", "kind": "res", "value": "100k", "nodes": ["c2", "m"], "role": "makes the wave 160 times smaller", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK"},
+  {"ref": "R2", "kind": "res", "value": "620", "nodes": ["m", "0"], "role": "small side of the divider", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK"},
+  {"ref": "R3", "kind": "res", "value": "620", "nodes": ["p", "0"], "role": "as R2, for the other input", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK"},
+  {"ref": "IC2", "kind": "ota", "value": "LM13700", "nodes": ["p", "m", "iv", "iabc", "vp", "vn"], "role": "the VCA itself: gain set by a current", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK"},
+  {"ref": "A1", "kind": "opamp", "value": "TL072", "nodes": ["0", "iv", "o"], "role": "turns the chip's current into volts", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK"},
+  {"ref": "R4", "kind": "res", "value": "18k", "nodes": ["iv", "o"], "role": "turns the chip's current into volts", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "1k", "nodes": ["o", "out"], "role": "protects the output", "source": "Tom Wiltshire (Electric Druid), Eurorack Linear 'Vintage' LM13700 VCA, rev. 1, 7 Apr 2020 (CC BY-NC-SA 4.0)", "status": "OK"},
+  {"ref": "RL", "kind": "res", "value": "100k", "nodes": ["out", "0"], "role": "input of the next module", "source": "ours", "status": "ASSUMED"}
+ ]
+}

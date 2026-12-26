@@ -11,7 +11,7 @@ Free, for Linux and Windows, as CLAP and VST3. There are two plugins: an instrum
 ## What it does
 
 - **Patch freely.** Drag cables between jacks; every cable has its own amount knob.
-- **Look inside.** 39 circuits open as schematics with live voltages and waveforms.
+- **Look inside.** 40 circuits open as schematics with live voltages and waveforms.
 - **Change the parts.** Another value, another transistor, and you hear it at once. Hints suggest changes worth trying.
 - **Play it.** Mono with slides, or up to eight voices whose parts differ a little, like those of real units.
 - **Sequence it.** Patterns with accents, slides and ties, picked or transposed from the keys.
@@ -30,6 +30,7 @@ Free to use, share and change, but not to sell: MIT with the Commons Clause, see
 The circuits belong to their designers and keep their own terms. Four of them ask for more care:
 
 - **Buchla 292 low-pass gate:** its schematic is marked "Non-Commercial Use Only".
+- **Vintage VCA:** its schematic is shared under CC BY-NC-SA 4.0 (Tom Wiltshire, Electric Druid): non-commercial, and changed versions under the same licence.
 - **PS-3100 resonators** and **Wasp filter:** their documents are marked "for private use only". Please do not sell these designs or boards made from them.
 - **Prism:** open hardware under the [CERN-OHL-W licence](https://ohwr.org/cern_ohl_w_v2.txt), and so is our parts list `circuit_engine/circuits/prism.json`. Changed by us: the comparator is drawn as what it does, and the two trimmers are knobs.
 
@@ -103,6 +104,7 @@ Names of instruments and makers belong to their owners and only say which circui
 | TB-303 | Roland, 1982: the whole sound board, 146 parts | its service notes |
 | Bass++ drum | Thomas Henry, who holds the copyright | Eddy Bergman, part 59 |
 | Precision ADSR | [Kassutronics](https://kassu2000.blogspot.com/2015/05/precision-adsr.html) | [build page](https://www.eddybergman.com/2025/04/Kassutronic-precision-adsr.html) |
+| Vintage VCA, LM13700 | [Electric Druid](https://electricdruid.net/design-a-eurorack-vintage-vca-with-the-lm13700/) (Tom Wiltshire), 2020 | his article; its input of the next module, 100k, is ours |
 
 <details>
 <summary><b>Where we guessed or changed something</b></summary>
