@@ -1,0 +1,243 @@
+{
+ "name": "Jupiter-8 voice, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.001
+    }
+   },
+   {
+    "id": "osc",
+    "type": "jp8_vco",
+    "knobs": {
+     "wave1": 1,
+     "wave2": 2,
+     "detune": 0.07,
+     "width": 0.45,
+     "by_hand": 0
+    }
+   },
+   {
+    "id": "lfo",
+    "type": "vco",
+    "knobs": {
+     "f0": 1.0,
+     "semi": -6
+    }
+   },
+   {
+    "id": "flt",
+    "type": "jp8_vcf",
+    "knobs": {
+     "mix": 0.5,
+     "cutoff": 0.35,
+     "resonance": 0.35,
+     "env_mod": 0.55,
+     "follow": 0.5,
+     "level": 0.6
+    }
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.5,
+     "sustain": 0.0,
+     "release": 1.0
+    }
+   },
+   {
+    "id": "amp",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.25,
+     "sustain": 0.8,
+     "release": 0.1
+    }
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "osc.voct"
+   },
+   {
+    "from": "lfo.tri",
+    "to": "osc.pw"
+   },
+   {
+    "from": "osc.out1",
+    "to": "flt.in1"
+   },
+   {
+    "from": "osc.out2",
+    "to": "flt.in2"
+   },
+   {
+    "from": "keys.pitch",
+    "to": "flt.voct"
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "keys.gate",
+    "to": "amp.gate"
+   },
+   {
+    "from": "env.out",
+    "to": "flt.env"
+   },
+   {
+    "from": "amp.out",
+    "to": "flt.amp"
+   },
+   {
+    "from": "flt.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "osc",
+    "knob": "width"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "env_mod"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "mix"
+   }
+  },
+  {
+   "knob": {
+    "block": "osc",
+    "knob": "detune"
+   }
+  },
+  {
+   "knob": {
+    "block": "osc",
+    "knob": "cross"
+   }
+  },
+  {
+   "knob": {
+    "block": "osc",
+    "knob": "sync"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "hpf"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "env": [
+   215,
+   400
+  ],
+  "amp": [
+   375,
+   400
+  ],
+  "flt": [
+   560,
+   20
+  ],
+  "out": [
+   862,
+   20
+  ],
+  "osc": [
+   215,
+   20
+  ],
+  "lfo": [
+   20,
+   250
+  ]
+ },
+ "play": {
+  "voices": 8
+ },
+ "quality": "draft"
+}

@@ -6,6 +6,7 @@
 //!   npn, pnp [c, b, e]     diode [anode, cathode]   opamp [in+, in-, out]        value = model name, see `models`
 //!   norton [in+, in-, out, supply, ground]  an op-amp for currents (LM3900): out rises while more current flows into in+ than into in-
 //!   ota [in+, in-, out, control, supply, low supply]  the control pin's current sets how strongly out follows in+ minus in- (LM13700, CA3080)
+//!   sawcore, 11 pins, see `sawcore::PINS`: a sawtooth oscillator chip that follows each corner exactly inside a sample
 //!   inverter [in, out, supply, low supply]  one gate of a CMOS chip without buffers (CD4069UB), used as an amplifier
 //!   switch [a, b] formula: 0 = open (1 Gohm), 1 = closed (300 ohm, a CMOS switch), gradual in between
 //!   volts [a] formula: node a is held at this voltage     amps [a, b] formula: this current flows from a to b
@@ -56,7 +57,10 @@ impl Spread {
 }
 
 const VT: f64 = 1.380649e-23 * 300.15 / 1.602176634e-19;
-const TOL: f64 = 1e-5; // volts moved by the last Newton pass; the error left is far smaller (about 1e-6 V at the acid bassline's output)
+/// Volts moved by the last Newton pass. The error left is far smaller, since it shrinks with the square. Measured 2026-12-26 against 1e-10, sawtooth in,
+/// 96 kHz: at 1e-4 the filters and effects differ by -82 dB (`filtdist`) or less, most below -140. Circuits that swing by themselves drift apart in phase
+/// at any setting (`vco555` -69 dB here, -92 at 1e-5). 1e-5 took up to twice the passes.
+const TOL: f64 = 1e-4;
 const TOL_LOOP: f64 = 1e-7;
 const RAIL: f64 = 12.0;
 const NUDGE: f64 = 1.05;
@@ -97,6 +101,7 @@ struct Opamp {
 mod bbd;
 mod tape;
 mod chip;
+pub(crate) mod sawcore;
 mod vco3340;
 use chip::{Chip, What};
 
@@ -136,6 +141,7 @@ pub mod models {
             "ota" => &["LM13700", "CA3080"],
             "inverter" => &["CD4069 5 V"],
             "vco" => &["AS3340"],
+            "sawcore" => super::sawcore::NAMES,
             "bbd" => &["MN3004", "MN3005", "MN3007", "MN3205"],
             "tape" => super::tape::NAMES,
             _ => &[],
@@ -472,8 +478,8 @@ impl Circuit {
                     (self.s.v[pin] - self.s.v[low]) / (2.0 * VT * std::f64::consts::LN_2) - c.log2()
                 }
                 None => {
-                    let Some((n, c)) = self.chips.iter().find_map(|o| if let What::Vco { c } = o.what { Some((o.n, c)) } else { None }) else { return Err("no oscillator chip to tune".into()) };
-                    (vco3340::current(&n.map(|n| self.s.v[n])) / c).log2()
+                    let (v, s) = (&self.s.v, &mut self.chips); let Some((i, c)) = s.iter_mut().find_map(|o| Some((o.charging(o.n.map(|n| v[n]))?, *o.farads()?))) else { return Err("no oscillator chip to tune".into()) };
+                    (i / c).log2()
                 }
             };
         }
@@ -668,6 +674,17 @@ impl Circuit {
                     let (a, b, ohms) = vco3340::CAP;
                     Dev::Res { a: n[a], b: n[b], g: 1.0 / ohms, j: [0; 4] }
                 }
+                "sawcore" => {
+                    want(sawcore::PINS)?;
+                    chips.push(Chip::new(&n, devs.len(), What::Saw(sawcore::Core::new(&text).ok_or_else(unknown)?)));
+                    let inside = sawcore::INSIDE.map(|(a, b, ohms)| Dev::Res { a: n[a], b: n[b], g: 1.0 / ohms, j: [0; 4] });
+                    let [first @ .., last] = inside;
+                    for d in first {
+                        devs.push(d);
+                        refs.push(p.id.clone());
+                    }
+                    last
+                }
                 "bbd" => {
                     want(bbd::PINS)?;
                     let kind = bbd::kind(&text).ok_or_else(unknown)?;
@@ -697,7 +714,7 @@ impl Circuit {
         }
         let off = |percent: f64, part: &str, what: &str| 1.0 + percent / 100.0 * spread.draw(voice, id, &format!("{part}{what}"));
         // transistors on one chip are alike
-        let alike: Vec<&String> = spec.parts.iter().filter(|p| ["norton", "ota", "inverter", "vco", "bbd", "tape"].contains(&p.kind.as_str())).map(|p| &p.id).collect();
+        let alike: Vec<&String> = spec.parts.iter().filter(|p| ["norton", "ota", "inverter", "vco", "sawcore", "bbd", "tape"].contains(&p.kind.as_str())).map(|p| &p.id).collect();
         for (d, r) in devs.iter_mut().zip(&refs).filter(|(_, r)| !alike.contains(r)) {
             match d {
                 Dev::Res { g, .. } => *g /= off(spread.resistors, r, ""),
@@ -716,9 +733,10 @@ impl Circuit {
             }
         }
         for o in &mut chips {
-            let What::Vco { c: farads } = &mut o.what else { continue };
+            let n = o.n[10];
+            let Some(farads) = o.farads() else { continue };
             // the chip works out this capacitor's voltage by itself, so it has to know what is there
-            *farads = devs.iter().filter_map(|d| if let Dev::Cap { a, b, c, .. } = d { (*a == o.n[10] || *b == o.n[10]).then_some(*c) } else { None }).sum();
+            *farads = devs.iter().filter_map(|d| if let Dev::Cap { a, b, c, .. } = d { (*a == n || *b == n).then_some(*c) } else { None }).sum();
             if *farads <= 0.0 {
                 return Err(format!("{}: no capacitor at pin 11", refs[o.dev]));
             }
@@ -1478,8 +1496,8 @@ impl Circuit {
             Dev::Cap { .. } | Dev::Volts { .. } => None,
         };
         let mut all: Vec<_> = self.refs.iter().map(String::as_str).zip(self.devs.iter().map(i)).collect();
-        for o in self.chips.iter().filter(|o| matches!(o.what, What::Vco { .. })) {
-            all[o.dev].1 = Some(vco3340::current(&o.n.map(|n| v[n]))); // what charges its capacitor
+        for (o, i) in self.chips.iter().filter_map(|o| Some((o, o.charging(o.n.map(|n| v[n]))?))) {
+            all[o.dev].1 = Some(i); // what charges its capacitor
         }
         all
     }

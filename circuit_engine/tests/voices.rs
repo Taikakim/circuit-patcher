@@ -62,7 +62,7 @@ fn the_drum_shell_sounds_the_same_from_every_solver() {
 
 /// A free oscillator's first turn after switching on may land a tenth of a sample apart, and from then on a square's edge falls into one sample or
 /// the next. So the notes are compared, not the samples. Name, which wave is the triangle, and which one a level is taken of.
-const FREE: &[(&str, usize, usize)] = &[("prism", 0, 2), ("vco555", 1, 2)];
+const FREE: &[(&str, usize, usize)] = &[("prism", 0, 2), ("vco555", 1, 2), ("jp8_vco", 0, 1)];
 
 #[test]
 fn a_free_oscillator_plays_the_same_note_from_every_solver() {

@@ -1,7 +1,7 @@
 //! Chips that are described by what they do instead of by their parts: a few ordinary resistors at their pins, and currents out of the pins worked
 //! out once per sample from the voltages of the sample before, so there is nothing for the solver to iterate on. Outputs with edges are a
 //! weighted mean over two samples (weights rise over the first and fall over the second), which softens the edges just enough for the sample rate.
-use super::{bbd::Bbd, tape::Tape, vco3340};
+use super::{bbd::Bbd, sawcore::Core, tape::Tape, vco3340};
 
 /// Numbers remembered between samples. They are taken back if a sample is worked out again; anything else a chip keeps must come out the same then.
 pub(super) const STATE: usize = 7;
@@ -12,6 +12,7 @@ pub(super) enum What {
     Vco { c: f64 }, // farads on pin 11
     Bbd(Bbd),
     Tape(Box<Tape>),
+    Saw(Core),
 }
 pub(super) struct Chip {
     pub n: [usize; 16], // nodes; pins that do not exist are at ground
@@ -31,7 +32,23 @@ impl Chip {
             What::Vco { c } => vco3340::run(*c, &v, s, h, power),
             What::Bbd(b) => b.run(&v, s, h, power),
             What::Tape(t) => t.run(&v, s, h, power),
+            What::Saw(c) => c.run(&v, s, h, power),
         };
+    }
+    /// An oscillator: the current that charges its capacitor.
+    pub fn charging(&self, v: [f64; 16]) -> Option<f64> {
+        match self.what {
+            What::Vco { .. } => Some(vco3340::current(&v)),
+            What::Saw(_) => Some(Core::current(&v)),
+            _ => None,
+        }
+    }
+    /// An oscillator's capacitor, which it works out by itself.
+    pub fn farads(&mut self) -> Option<&mut f64> {
+        match &mut self.what {
+            What::Vco { c } | What::Saw(Core { c, .. }) => Some(c),
+            _ => None,
+        }
     }
     /// The memory now comes from another chip of this kind. A delay line or a tape does not get what was under way in it: it starts empty.
     pub fn taken_over(&self, s: &mut f64) {

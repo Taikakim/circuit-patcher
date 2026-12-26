@@ -25,6 +25,7 @@ mod echo3005;
 mod rackdelay;
 mod tapeecho;
 mod jp8_vcf;
+mod jp8_vco;
 mod echo3205;
 mod resonators;
 mod lowpass_gate;
@@ -60,7 +61,7 @@ macro_rules! table {
         }
     };
 }
-table!(jp8_vcf tapeecho rackdelay echo3005 echo3205 vco555 buzzy_filter resonators lowpass_gate gritty_twin ringmod west_folder prism trisine chip_vcf metalizer precision_adsr punchy_filter paired_ladder basspp chip_vco filtdist acid_filter fuzz4 monotropa ladder gritty_multi opdist growler_parts diode_chain acid_bassline vactrol_vcf wavefolder brass_filter);
+table!(jp8_vcf jp8_vco tapeecho rackdelay echo3005 echo3205 vco555 buzzy_filter resonators lowpass_gate gritty_twin ringmod west_folder prism trisine chip_vcf metalizer precision_adsr punchy_filter paired_ladder basspp chip_vco filtdist acid_filter fuzz4 monotropa ladder gritty_multi opdist growler_parts diode_chain acid_bassline vactrol_vcf wavefolder brass_filter);
 
 /// A list of `L`s inside a bank.
 #[derive(Clone, Copy)]

@@ -248,7 +248,7 @@ fn factory_patches_open_from_the_menu() {
     w.click("Growler feedback  v", 0);
     w.click("Patches", 0);
     w.click("Cross modulation", 0);
-    assert_eq!(w.doc(), doc::factory().remove(2));
+    assert_eq!(w.doc(), doc::factory().into_iter().find(|d| d.name == "Cross modulation").unwrap());
     assert!(w.player.begin_block(&[0.5; MACROS]));
     w.shot("4_cross");
 }
@@ -450,7 +450,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
+    for kind in ["jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -853,6 +853,67 @@ fn what_the_jupiter_filters_hints_promise_is_true() {
         ("R165", 2.0, ratio(("R165", 2.0), &[], "out", 2.0), 1.95, 2.05),
     ];
     let offered: Vec<(String, f64)> = schematic::drawings("jp8_vcf").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+    println!("{measured:?}");
+    assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
+    assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
+}
+
+/// The Jupiter-8's two oscillators.
+#[test]
+fn what_the_jupiter_oscillators_hints_promise_is_true() {
+    use circuit_engine::{block::Block, circuit::expr};
+    const SR: f64 = 192e3;
+    // pitch, size, how much of the time it is high, and how pointed it is
+    let run = |wave: usize, volts: f64, noise: f64, knobs: &[(&str, f64)], names: &str, factor: f64| {
+        let spec = blocks::spec("jp8_vco").unwrap();
+        let bom = names.split_whitespace().map(|r| (r.to_string(), format!("{:e}", expr::value(&spec.parts.iter().find(|p| p.id == r).unwrap().value).unwrap() * factor))).collect();
+        let mut c = circuit_engine::circuit::Circuit::build(&spec, &bom).unwrap();
+        c.prepare(SR);
+        let k: Vec<f64> = spec.knobs.iter().map(|q| knobs.iter().find(|k| k.0 == q.id).map_or(if q.id == "detune" { 0.0 } else { q.default }, |k| k.1)).collect();
+        let x: Vec<f64> = spec.inputs.iter().map(|p| match p.id.as_str() { "voct" => volts, "noise" => noise, _ => 0.0 }).collect();
+        let mut o = [0.0; 2];
+        let y: Vec<f64> = (0..(0.15 * SR) as usize).map(|_| { c.eval(&x, &k, &mut o); c.commit(); o[wave] }).skip((0.05 * SR) as usize).collect();
+        let mean = y.iter().sum::<f64>() / y.len() as f64;
+        let ups: Vec<f64> = (1..y.len()).filter(|i| y[i - 1] < mean && y[*i] >= mean).map(|i| i as f64 - (y[i] - mean) / (y[i] - y[i - 1])).collect();
+        let size = y.iter().fold(f64::MIN, |a, b| a.max(*b)) - y.iter().fold(f64::MAX, |a, b| a.min(*b));
+        let rms = (y.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / y.len() as f64).sqrt();
+        (SR * (ups.len() as f64 - 1.0) / (ups[ups.len() - 1] - ups[0]), size, y.iter().filter(|v| **v > -1.0).count() as f64 / y.len() as f64, size / rms)
+    };
+    let mut measured = vec![];
+    for (n, [keys, scale, reference, cap, top]) in [["R46", "R13", "R9", "C6", "R19"], ["R47", "R65", "R61", "C23", "R71"]].into_iter().enumerate() {
+        let note = |v, part, k| run(n, v, 0.0, &[], part, k).0;
+        for v in [1.0, 5.0, 8.0] {
+            let cents = 1200.0 * (note(v, "", 1.0) / 55.0 / v.exp2()).log2();
+            assert!(cents.abs() < 2.0, "oscillator {}, {v} V: {cents:+.2} cents", n + 1);
+        }
+        let track = |part, k| (note(3.0, part, k) / note(1.0, part, k)).log2() / 2.0;
+        let plain = run(n, 1.0, 0.0, &[], "", 1.0);
+        measured.push((keys, 2.0, track(keys, 2.0), 0.49, 0.51));
+        measured.push((scale, 2.0, 12.0 * track(scale, 2.0), 13.7, 14.3));
+        measured.push((reference, 2.0, note(1.0, reference, 2.0) / plain.0, 0.48, 0.51));
+        measured.push((cap, 2.0, note(1.0, cap, 2.0) / plain.0, 0.49, 0.51));
+        let sooner = run(n, 1.0, 0.0, &[], top, 3.0);
+        assert!(sooner.1 < 0.75 * plain.1);
+        measured.push((top, 3.0, sooner.0 / plain.0, 1.4, 1.5));
+    }
+    let (triangle, sine) = ([("wave1", 0.0)], [("wave2", 0.0)]);
+    let (round, pointed) = (run(1, 1.0, 0.0, &sine, "", 1.0), run(1, 1.0, 0.0, &sine, "R79", 3.0));
+    assert!(round.3 < 2.85 && (3.4..3.55).contains(&pointed.3), "a sine has 2.83, a triangle 3.46: {} {}", round.3, pointed.3);
+    measured.push(("R29", 0.5, run(0, 1.0, 0.0, &triangle, "R29", 0.5).1 / run(0, 1.0, 0.0, &triangle, "", 1.0).1, 0.73, 0.77));
+    measured.push(("R79", 3.0, pointed.1 / round.1, 0.02, 0.05));
+    measured.push(("R82", 0.5, run(1, 1.0, 0.0, &sine, "R82", 0.5).1 / round.1, 0.5, 0.56));
+    // the service notes: a pulse of oscillator 2 lifts oscillator 1 by three octaves at half the slider
+    let lift = |part, k| { let at = |noise| run(0, 0.5, noise, &[("wave2", 3.0), ("cross", 0.5)], part, k).0; (at(9.77) / at(0.0)).log2() };
+    let octaves = lift("", 1.0);
+    assert!((2.95..3.05).contains(&octaves), "{octaves}");
+    measured.push(("R102", 3.0, lift("R102", 3.0) / octaves, 0.3, 0.4));
+    // the notes again: at the end of the slider the pulse of the middle C is 30 millionths of a second long
+    let on = |width, volts, part, k| run(0, volts, 0.0, &[("wave1", 2.0), ("width", width)], part, k).2;
+    let needle = on(1.0, 2.25, "", 1.0) / 261.6 * 1e6;
+    assert!((26.0..34.0).contains(&needle), "{needle}");
+    measured.push(("VR12 R114", 2.0, on(1.0, 1.0, "VR12 R114", 2.0), 0.23, 0.27));
+    measured.push(("R111", 2.0, on(0.0, 1.0, "R111", 2.0), 0.23, 0.27));
+    let offered: Vec<(String, f64)> = schematic::drawings("jp8_vco").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
     println!("{measured:?}");
     assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
     assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
@@ -1614,9 +1675,13 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Bass++", "20_basspp", [("Trigger", "Q1"), ("Shell", "C2"), ("Loudness", "R22")]),
         ("Punchy Mono", "25_punchy", [("Stages 1 and 2", "IC_in2"), ("Stages 3 and 4", "C4"), ("Resonance and output", "R3k")]),
         ("Punchy Mono", "26_punchy", [("Cutoff control", "IC2b"), ("Resonance and output", "R240"), ("Stages 1 and 2", "RN2")]),
-        ("Jupiter", "61_jp8", [("Mixer", "R36"), ("High-pass", "TR19"), ("Stages 1 and 2", "C47")]),
-        ("Jupiter", "62_jp8", [("Stages 3 and 4", "R151"), ("Resonance", "R135"), ("Cutoff", "R156")]),
-        ("Jupiter", "63_jp8", [("Keys and envelope", "IC32"), ("Volume", "R189"), ("Volume", "IC28")]),
+        ("Jupiter-8 sync", "64_jp8v", [("Pitch 1", "R46"), ("Current 1", "R13"), ("Sawtooth 1", "R20")]),
+        ("Jupiter-8 sync", "65_jp8v", [("Pitch 2", "R47"), ("Current 2", "R65"), ("Sawtooth 2", "R72")]),
+        ("Jupiter-8 sync", "66_jp8v", [("Waves 1", "R29"), ("Waves 2", "D9"), ("Cross-modulation", "R101")]),
+        ("Jupiter-8 voice", "67_jp8v", [("Pulse width", "R111"), ("Pitch 1", "R46"), ("Waves 2", "D9")]),
+        ("Jupiter-8 filter", "61_jp8", [("Mixer", "R36"), ("High-pass", "TR19"), ("Stages 1 and 2", "C47")]),
+        ("Jupiter-8 filter", "62_jp8", [("Stages 3 and 4", "R151"), ("Resonance", "R135"), ("Cutoff", "R156")]),
+        ("Jupiter-8 filter", "63_jp8", [("Keys and envelope", "IC32"), ("Volume", "R189"), ("Volume", "IC28")]),
         ("Chip Filter", "27_chip_vcf", [("Resonance", "R32"), ("Input and output", "RV8"), ("Cutoff control", "R15")]),
         ("Metalizer", "28_metalizer", [("Folds 1 and 2", "Q8"), ("Folds 3 and 4", "RL"), ("How loud it goes in", "R43")]),
         ("West", "42_west", [("Five folds", "R3_3"), ("Into the folder", "SYM"), ("Five folds", "C1")]),

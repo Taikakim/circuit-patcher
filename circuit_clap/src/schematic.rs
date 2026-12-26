@@ -94,12 +94,14 @@ pub struct Flag {
     side: String,
 }
 
-const DRAWINGS: [(&str, &str); 34] = [("jp8_vcf", include_str!("../drawings/jp8_vcf.json")), ("tapeecho", include_str!("../drawings/tapeecho.json")), ("rackdelay", include_str!("../drawings/rackdelay.json")), ("echo3005", include_str!("../drawings/echo3005.json")), ("echo3205", include_str!("../drawings/echo3205.json")), ("vco555", include_str!("../drawings/vco555.json")), ("buzzy_filter", include_str!("../drawings/buzzy_filter.json")), ("resonators", include_str!("../drawings/resonators.json")), ("lowpass_gate", include_str!("../drawings/lowpass_gate.json")), ("gritty_twin", include_str!("../drawings/gritty_twin.json")), ("ringmod", include_str!("../drawings/ringmod.json")), ("west_folder", include_str!("../drawings/west_folder.json")), ("prism", include_str!("../drawings/prism.json")), ("trisine", include_str!("../drawings/trisine.json")), ("metalizer", include_str!("../drawings/metalizer.json")), ("punchy_filter", include_str!("../drawings/punchy_filter.json")), ("chip_vcf", include_str!("../drawings/chip_vcf.json")), ("precision_adsr", include_str!("../drawings/precision_adsr.json")), ("fuzz4", include_str!("../drawings/fuzz4.json")), ("opdist", include_str!("../drawings/opdist.json")), ("filtdist", include_str!("../drawings/filtdist.json")), ("basspp", include_str!("../drawings/basspp.json")), ("paired_ladder", include_str!("../drawings/paired_ladder.json")), ("chip_vco", include_str!("../drawings/chip_vco.json")), ("acid_filter", include_str!("../drawings/acid_filter.json")), ("ladder", include_str!("../drawings/ladder.json")), ("diode_chain", include_str!("../drawings/diode_chain.json")), ("wavefolder", include_str!("../drawings/wavefolder.json")), ("monotropa", include_str!("../drawings/monotropa.json")), ("gritty_multi", include_str!("../drawings/gritty_multi.json")), ("growler_parts", include_str!("../drawings/growler_parts.json")), ("acid_bassline", include_str!("../drawings/acid_bassline.json")), ("vactrol_vcf", include_str!("../drawings/vactrol_vcf.json")), ("brass_filter", include_str!("../drawings/brass_filter.json"))];
+const DRAWINGS: [(&str, &str); 35] = [("jp8_vco", include_str!("../drawings/jp8_vco.json")), ("jp8_vcf", include_str!("../drawings/jp8_vcf.json")), ("tapeecho", include_str!("../drawings/tapeecho.json")), ("rackdelay", include_str!("../drawings/rackdelay.json")), ("echo3005", include_str!("../drawings/echo3005.json")), ("echo3205", include_str!("../drawings/echo3205.json")), ("vco555", include_str!("../drawings/vco555.json")), ("buzzy_filter", include_str!("../drawings/buzzy_filter.json")), ("resonators", include_str!("../drawings/resonators.json")), ("lowpass_gate", include_str!("../drawings/lowpass_gate.json")), ("gritty_twin", include_str!("../drawings/gritty_twin.json")), ("ringmod", include_str!("../drawings/ringmod.json")), ("west_folder", include_str!("../drawings/west_folder.json")), ("prism", include_str!("../drawings/prism.json")), ("trisine", include_str!("../drawings/trisine.json")), ("metalizer", include_str!("../drawings/metalizer.json")), ("punchy_filter", include_str!("../drawings/punchy_filter.json")), ("chip_vcf", include_str!("../drawings/chip_vcf.json")), ("precision_adsr", include_str!("../drawings/precision_adsr.json")), ("fuzz4", include_str!("../drawings/fuzz4.json")), ("opdist", include_str!("../drawings/opdist.json")), ("filtdist", include_str!("../drawings/filtdist.json")), ("basspp", include_str!("../drawings/basspp.json")), ("paired_ladder", include_str!("../drawings/paired_ladder.json")), ("chip_vco", include_str!("../drawings/chip_vco.json")), ("acid_filter", include_str!("../drawings/acid_filter.json")), ("ladder", include_str!("../drawings/ladder.json")), ("diode_chain", include_str!("../drawings/diode_chain.json")), ("wavefolder", include_str!("../drawings/wavefolder.json")), ("monotropa", include_str!("../drawings/monotropa.json")), ("gritty_multi", include_str!("../drawings/gritty_multi.json")), ("growler_parts", include_str!("../drawings/growler_parts.json")), ("acid_bassline", include_str!("../drawings/acid_bassline.json")), ("vactrol_vcf", include_str!("../drawings/vactrol_vcf.json")), ("brass_filter", include_str!("../drawings/brass_filter.json"))];
 const BOX: Vec2 = vec2(140.0, 40.0);
 /// The oscillator chip: its pins 1 to 16, sorted by what they do and not by where they are on the package, and their names.
 const VCO_PINS: [[f32; 2]; 16] = [[-70.0, 30.0], [-70.0, 60.0], [30.0, 90.0], [70.0, 0.0], [70.0, 30.0], [-30.0, -90.0], [70.0, 60.0], [70.0, -30.0], [30.0, -90.0], [70.0, -60.0], [-30.0, 90.0], [0.0, 90.0], [-70.0, -60.0], [-70.0, 0.0], [-70.0, -30.0], [0.0, -90.0]];
 const VCO_NAMES: [&str; 16] = ["scale", "scale", "V-", "pulse", "width", "sync", "high", "saw", "soft", "tri", "cap", "gnd", "linear", "gain", "pitch", "V+"];
 
+const SAW_PINS: [[f32; 2]; 11] = [[-70.0, 0.0], [70.0, 0.0], [-70.0, -30.0], [30.0, 90.0], [-70.0, -60.0], [-70.0, 30.0], [-70.0, 60.0], [70.0, 30.0], [70.0, 60.0], [70.0, -30.0], [-30.0, 90.0]];
+const SAW_NAMES: [&str; 11] = ["current", "saw", "top", "gnd", "sync", "width", "half", "pulse", "square", "fold", "cap"];
 const BBD_PINS: [[f32; 2]; 6] = [[-70.0, 0.0], [70.0, -20.0], [70.0, 20.0], [0.0, 50.0], [-30.0, 50.0], [30.0, 50.0]];
 const BBD_NAMES: [&str; 6] = ["in", "out 1", "out 2", "gnd", "clock", "shake"];
 const TAPE_PINS: [[f32; 2]; 9] = [[-110.0, 0.0], [110.0, -30.0], [110.0, 0.0], [110.0, 30.0], [0.0, 60.0], [-80.0, 60.0], [-40.0, 60.0], [40.0, 60.0], [80.0, 60.0]];
@@ -126,6 +128,7 @@ pub fn pins(part: &Part, at: &Place) -> &'static [[f32; 2]] {
         "inverter" => &[[-30.0, 0.0], [30.0, 0.0], [0.0, -20.0], [0.0, 20.0]],
         "vco" => &VCO_PINS,
         "bbd" => &BBD_PINS,
+        "sawcore" => &SAW_PINS,
         "tape" => &TAPE_PINS,
         "pot" => &[[0.0, -20.0], [20.0, 0.0], [0.0, 20.0]],
         "volts" => &[],
@@ -160,7 +163,7 @@ impl Place {
             "volts" => BOX / 2.0,
             _ if self.boxed => BOX / 2.0,
             "opamp" | "norton" | "ota" | "inverter" => vec2(20.0, 20.0),
-            "vco" => vec2(60.0, 80.0),
+            "vco" | "sawcore" => vec2(60.0, 80.0),
             "bbd" => vec2(60.0, 40.0),
             "tape" => vec2(100.0, 50.0),
             "amps" => vec2(14.0, 14.0),
@@ -378,6 +381,7 @@ fn draw(ui: &Ui, dr: &Drawing, spec: &BlockSpec, bom: &BTreeMap<String, String>,
             "vp" => Some("+12 V"),
             "vn" => Some("-12 V"),
             "vp15" => Some("+15 V"),
+            "vp13" => Some("+13 V"),
             "vn15" => Some("-15 V"),
             _ => None,
         };
@@ -427,6 +431,14 @@ fn draw(ui: &Ui, dr: &Drawing, spec: &BlockSpec, bom: &BTreeMap<String, String>,
                     } else {
                         text(vec2(x.signum() * 57.0, *y), if *x < 0.0 { Align2::LEFT_CENTER } else { Align2::RIGHT_CENTER }, &side(name), c.gamma_multiply(0.6));
                     }
+                }
+            }
+            "sawcore" => {
+                text(vec2(0.0, -70.0), Align2::CENTER_CENTER, &part.id, c);
+                text(vec2(0.0, -56.0), Align2::CENTER_CENTER, value, shown);
+                for ([x, y], name) in SAW_PINS.iter().zip(SAW_NAMES) {
+                    let (p, a) = if *y > 80.0 { (vec2(*x, 73.0), Align2::CENTER_CENTER) } else if *x < 0.0 { (vec2(-57.0, *y), Align2::LEFT_CENTER) } else { (vec2(57.0, *y), Align2::RIGHT_CENTER) };
+                    text(p, a, name, c.gamma_multiply(0.6));
                 }
             }
             "bbd" => {
@@ -546,6 +558,13 @@ fn symbol(paint: &egui::Painter, part: &Part, at: &Place, o: Vec2, c: Color32) {
             line(&[[0.0, -20.0], [0.0, -8.0]]);
             line(&[[0.0, 20.0], [0.0, 8.0]]);
         }
+        "sawcore" => {
+            paint.rect(Rect::from_center_size(mid, vec2(120.0, 160.0)), 3.0, Color32::from_rgb(40, 42, 50), Stroke::new(1.5_f32, c), egui::StrokeKind::Inside);
+            for [x, y] in SAW_PINS {
+                line(&[[x, y], if y > 80.0 { [x, 80.0] } else { [x.signum() * 60.0, y] }]);
+            }
+            line(&[[-12.0, 44.0], [2.0, 26.0], [2.0, 44.0], [16.0, 26.0], [16.0, 44.0]]);
+        }
         "bbd" => {
             paint.rect(Rect::from_center_size(mid, vec2(120.0, 80.0)), 3.0, Color32::from_rgb(40, 42, 50), Stroke::new(1.5_f32, c), egui::StrokeKind::Inside);
             for [x, y] in BBD_PINS {
@@ -650,6 +669,7 @@ fn part_ui(ui: &mut Ui, d: &mut Doc, st: &mut State, at: usize, spec: &BlockSpec
             "inverter" => "CMOS inverter, used as an amplifier",
             "vco" => "oscillator chip",
             "bbd" => "delay chip (bucket brigade)",
+            "sawcore" => "sawtooth core, followed as a whole",
             "tape" => "magnetic tape with its heads",
             "pot" => "potentiometer",
             "volts" => "ideal voltage",

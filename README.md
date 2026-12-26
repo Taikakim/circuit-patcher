@@ -52,6 +52,7 @@ The names are ours, and none of this is made or endorsed by the makers of the or
 | Acid Bassline filter | bass synth of 1982 | its service notes |
 | Silky Brass | Eddy Bergman, round a chip of the 1970s | [build page](https://www.eddybergman.com/2025/02/Yamaha%20CS%20VCF.html) |
 | Punchy Mono | mono synth of 1981, 3320 chip | [part 6](https://www.eddybergman.com/2019/12/synthesizer-build-part-6-prophet-5.html), [Electric Druid](https://electricdruid.net/cem3320-filter-designs/) |
+| Jupiter-8 oscillators (internal name) | the same synth: two oscillators, cross-modulation, sync, pulse width | its service notes |
 | Jupiter-8 filter (internal name) | polysynth of 1981: mixer, high-pass, filter, volume | its service notes |
 | Chip Filter | module of the 1980s, 3320 chip | [part 23](https://www.eddybergman.com/2020/03/synthesizer-build-part-23-digisound-80.html) |
 | Buzzy Filter | Juergen Haible, after Chris Huggett | drawn by [Matthias Herrmann](http://www.modular.fonik.de), 2006 |
