@@ -74,12 +74,13 @@
    },
    {
     "from": "vco.saw",
-    "to": "flt.in"
+    "to": "flt.in",
+    "amount": 0.5
    },
    {
     "from": "vco.pulse",
     "to": "flt.in2",
-    "amount": 1.0
+    "amount": 0.5
    },
    {
     "from": "lfo.tri",
@@ -115,7 +116,8 @@
    },
    {
     "from": "vca.out",
-    "to": "out.in"
+    "to": "out.in",
+    "amount": 0.6
    }
   ]
  },
