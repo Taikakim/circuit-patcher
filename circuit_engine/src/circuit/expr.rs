@@ -1,7 +1,7 @@
 //! Formulas for idealised parts ("0.5*tanh(v/2)"), over node voltages and knobs, evaluated together with their slopes.
 use super::bank::{exp_v, tanh_v, V};
 
-pub const MAX_DEPS: usize = 8;
+pub const MAX_DEPS: usize = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Op {
@@ -23,6 +23,8 @@ pub(super) enum Fun {
     Tanh,
     Exp,
     Exp2,
+    Omega,
+    Ln,
     Sinh,
     Sqrt,
     Abs,
@@ -143,6 +145,8 @@ impl Parser<'_> {
                         "tanh" => Fun::Tanh,
                         "exp" => Fun::Exp,
                         "exp2" => Fun::Exp2,
+                        "ln" => Fun::Ln,
+                        "omega" => { omega(0.0); Fun::Omega }
                         "sinh" => Fun::Sinh,
                         "sqrt" => Fun::Sqrt,
                         "abs" => Fun::Abs,
@@ -263,6 +267,8 @@ impl Expr {
                         Fun::Tanh => { let y = a.0.tanh(); (y, 1.0 - y * y) }
                         Fun::Exp => { let y = a.0.min(200.0).exp(); (y, y) }
                         Fun::Exp2 => { let y = a.0.min(200.0).exp2(); (y, y * std::f64::consts::LN_2) }
+                        Fun::Ln => { let x = a.0.max(1e-300); (x.ln(), 1.0 / x) }
+                        Fun::Omega => { let y = omega(a.0); (y, y / (1.0 + y)) }
                         Fun::Sinh => { let e = a.0.clamp(-200.0, 200.0).exp(); (0.5 * (e - 1.0 / e), 0.5 * (e + 1.0 / e)) }
                         Fun::Sqrt => { let y = a.0.max(0.0).sqrt(); (y, 0.5 / y.max(1e-30)) }
                         Fun::Abs => (a.0.abs(), a.0.signum()),
@@ -328,6 +334,8 @@ impl Expr {
                         Fun::Tanh => { let y = tanh_v(a.0); (y, -(y * y) + 1.0) }
                         Fun::Exp => { let y = exp_v(cap(a.0)); (y, y) }
                         Fun::Exp2 => { let y = exp_v(cap(a.0) * std::f64::consts::LN_2); (y, y * std::f64::consts::LN_2) }
+                        Fun::Ln => { let x = a.0.map(|x| x.max(1e-300)); (x.map(f64::ln), one / x) }
+                        Fun::Omega => { let y = a.0.map(omega); (y, y / (y + 1.0)) }
                         Fun::Sinh => { let e = exp_v(a.0.map(|x| x.clamp(-200.0, 200.0))); let i = one / e; ((e - i) * 0.5, (e + i) * 0.5) }
                         Fun::Sqrt => { let y = a.0.map(|x| if x > 0.0 { x } else { 0.0 }.sqrt()); (y, y.map(|y| 0.5 / if y > 1e-30 { y } else { 1e-30 })) }
                         Fun::Abs => (a.0.map(f64::abs), a.0.map(f64::signum)),
@@ -360,3 +368,28 @@ impl Expr {
     }
 }
 pub const STACK: usize = 12;
+
+/// The y with y + ln y = x: the current of a junction that is fed through a resistor (in units of V_T / R). From a table, because it is
+/// needed for stand-ins of whole stages; better than 1e-6 of the value from 1 on, 1e-6 in all below.
+pub(super) fn omega(x: f64) -> f64 {
+    const FINE: f64 = 8.0; // cells per unit from -16 to 64, then one cell for every 4 units up to 1088
+    static CELLS: std::sync::OnceLock<Vec<[f64; 4]>> = std::sync::OnceLock::new();
+    let cells = CELLS.get_or_init(|| {
+        let at = |x: f64| {
+            let mut y = if x > 1.0 { x - x.ln() } else { x.min(0.0).exp() };
+            (0..60).for_each(|_| y *= (1.0 + x - y.ln()) / (1.0 + y));
+            y
+        };
+        (0..896).map(|i| {
+            let (from, h) = if i < 640 { (i as f64 / FINE - 16.0, 1.0 / FINE) } else { (64.0 + 4.0 * (i - 640) as f64, 4.0) };
+            let (a, b) = (at(from), at(from + h));
+            let (p, q) = (h * a / (1.0 + a), h * b / (1.0 + b));
+            [a, p, 3.0 * (b - a) - 2.0 * p - q, 2.0 * (a - b) + p + q]
+        }).collect()
+    });
+    let x = x.clamp(-16.0, 1087.9);
+    let at = if x < 64.0 { (x + 16.0) * FINE } else { 640.0 + (x - 64.0) * 0.25 };
+    let c = &cells[(at as usize).min(895)];
+    let t = at - at.floor();
+    ((c[3] * t + c[2]) * t + c[1]) * t + c[0]
+}

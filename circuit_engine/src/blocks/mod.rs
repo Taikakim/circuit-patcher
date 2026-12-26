@@ -3,9 +3,11 @@ mod basic;
 pub mod control;
 mod growler;
 mod shared;
+pub mod stage;
 
 use crate::block::{Block, BlockSpec};
 use crate::circuit::{Circuit, Spread};
+use stage::Stage;
 use std::collections::BTreeMap;
 
 enum Make {
@@ -103,7 +105,18 @@ pub fn create(kind: &str, bom: &BTreeMap<String, String>) -> Result<Box<dyn Bloc
 
 /// For kinds that run on their parts list: the circuit as it is in one voice of the block called `id`.
 pub fn circuit(kind: &str, bom: &BTreeMap<String, String>, id: &str, voice: usize, spread: &Spread) -> Option<Result<Circuit, String>> {
-    TABLE.iter().find(|t| t.0 == kind && matches!(t.2, Parts)).map(|_| Circuit::build_voice(&spec(kind).unwrap(), bom, id, voice, spread))
+    circuit_at(Stage::Normal, kind, bom, id, voice, spread).map(|c| c.map(|c| c.0))
+}
+/// `circuit` as the model of this stage, and the stage it really has: Normal where there is no other model.
+pub fn circuit_at(stage: Stage, kind: &str, bom: &BTreeMap<String, String>, id: &str, voice: usize, spread: &Spread) -> Option<Result<(Circuit, Stage), String>> {
+    let of = TABLE.iter().find(|t| t.0 == kind && matches!(t.2, Parts)).map(|_| spec(kind).unwrap())?;
+    if let Some(r) = bom.keys().find(|r| !of.parts.iter().any(|p| p.id == **r)) {
+        return Some(Err(format!("no part called '{r}'")));
+    }
+    Some(match stage::spec(stage, &of, bom, id, voice, spread) {
+        Some(own) => own.and_then(|(s, rest)| Circuit::build_voice(&s, &BTreeMap::new(), id, voice, &rest)).map(|c| (c, stage)),
+        None => Circuit::build_voice(&of, bom, id, voice, spread).map(|c| (c, Stage::Normal)),
+    })
 }
 
 /// Blocks had other names before version 0.1; projects saved then still say those.

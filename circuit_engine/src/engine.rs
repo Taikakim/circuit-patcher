@@ -4,9 +4,17 @@
 //! the loop is cut at a few block outputs, and quasi-Newton iterations find the values there that reproduce themselves. No
 //! cable carries a hidden one-sample delay.
 use crate::block::{Block, BlockSpec};
-use crate::blocks;
+use crate::blocks::{self, stage::Stage};
 use crate::circuit::{Circuit, Spread};
 use crate::patch::Patch;
+
+/// Which model of the circuits to run, see `blocks::stage`. `open` = the block somebody looks into: always Normal, because only there every
+/// part of the drawing has its voltages.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Detail<'a> {
+    pub stage: Stage,
+    pub open: Option<&'a String>,
+}
 
 /// Run at least this fast internally (4x at 44.1 / 48 kHz). Below it, hot feedback does not always settle.
 pub const MIN_RATE: f64 = 176_400.0;
@@ -18,6 +26,7 @@ pub(crate) struct Node {
     pub id: String,
     pub kind: String,
     pub bom: std::collections::BTreeMap<String, String>,
+    pub stage: Stage, // the model it runs
     pub block: Box<dyn Block>,
     inputs: Vec<Vec<(usize, usize)>>, // per input port: (output slot, cable index)
     pub in_buf: Vec<f64>,
@@ -76,7 +85,7 @@ fn split<'a>(s: &'a str) -> Result<(&'a str, &'a str), String> {
 impl Engine {
     /// Allocates; call it off the audio thread. Every error names the offending block or cable.
     pub fn build(patch: &Patch, sample_rate: f64, oversample: usize) -> Result<Self, String> {
-        let (mut e, apart) = Self::build_voice(patch, sample_rate, oversample, 0, &Spread::default())?;
+        let (mut e, apart) = Self::build_voice(patch, sample_rate, oversample, 0, &Spread::default(), Detail::default())?;
         for (n, c) in apart {
             e.nodes[n].block = Box::new(c);
         }
@@ -85,7 +94,7 @@ impl Engine {
 
     /// One voice, with its own part values. Circuits outside feedback loops come separately, as (block number, circuit): they can
     /// be solved together with those of the other voices.
-    pub(crate) fn build_voice(patch: &Patch, sample_rate: f64, oversample: usize, voice: usize, spread: &Spread) -> Result<(Self, Vec<(usize, Circuit)>), String> {
+    pub(crate) fn build_voice(patch: &Patch, sample_rate: f64, oversample: usize, voice: usize, spread: &Spread, detail: Detail) -> Result<(Self, Vec<(usize, Circuit)>), String> {
         let mut circuits = Vec::new();
         let os = oversample.max(1);
         let sr = sample_rate * os as f64;
@@ -107,9 +116,12 @@ impl Engine {
                 knobs[i] = *v;
             }
             let err = |e| format!("block '{}': {e}", inst.id);
-            let mut block: Box<dyn Block> = match blocks::circuit(&inst.kind, &inst.bom, &inst.id, voice, spread) {
+            let mut stage = Stage::Normal; // which it stays for blocks without a circuit
+            let wanted = if detail.open == Some(&inst.id) { stage } else { detail.stage };
+            let mut block: Box<dyn Block> = match blocks::circuit_at(wanted, &inst.kind, &inst.bom, &inst.id, voice, spread) {
                 Some(c) => {
-                    let mut c = c.map_err(err)?;
+                    let (mut c, runs) = c.map_err(err)?;
+                    stage = runs;
                     c.prepare(sr);
                     circuits.push((nodes.len(), c));
                     Box::new(Elsewhere)
@@ -126,7 +138,7 @@ impl Engine {
             }
             block.prepare(sr);
             nodes.push(Node {
-                id: inst.id.clone(), kind: inst.kind.clone(), bom: inst.bom.clone(), block, inputs: vec![Vec::new(); spec.inputs.len()],
+                id: inst.id.clone(), kind: inst.kind.clone(), bom: inst.bom.clone(), stage, block, inputs: vec![Vec::new(); spec.inputs.len()],
                 in_buf: vec![0.0; spec.inputs.len()], knob_target: knobs.clone(), knobs, out_at: n_slots, n_out: spec.outputs.len(),
             });
             n_slots += spec.outputs.len();
@@ -251,7 +263,9 @@ impl Engine {
         self.worst_residual = self.worst_residual.max(old.worst_residual);
         for n in &mut self.nodes {
             if let Some(o) = old.nodes.iter_mut().find(|o| o.id == n.id && o.kind == n.kind) {
-                if n.bom == o.bom && (self.spread == old.spread || n.block.taps().is_empty() || crate::blocks::plays_notes(&n.kind)) {
+                if n.stage != o.stage {
+                    // another circuit inside: it starts from rest
+                } else if n.bom == o.bom && (self.spread == old.spread || n.block.taps().is_empty() || crate::blocks::plays_notes(&n.kind)) {
                     std::mem::swap(&mut n.block, &mut o.block);
                     if let (Some(a), Some(b)) = (n.block.setup(), o.block.setup()) {
                         std::mem::swap(a, b); // plays on, but by the new patterns

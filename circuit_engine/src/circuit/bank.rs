@@ -545,6 +545,7 @@ impl<const W: usize> Bank<W> {
             *k = sides.iter().fold(V::ZERO, |k, s| match s {
                 freeze::Side::Link(l) => k + self.links[*l].g,
                 freeze::Side::Stray(c) => k + c / h,
+                freeze::Side::Value(i) => V(std::array::from_fn(|l| self.lane[l].values[*i].1)),
             });
         }
     }
@@ -575,6 +576,9 @@ impl<const W: usize> Bank<W> {
             for l in 0..W {
                 v[*n].0[l] = inputs[l * n_in + i];
             }
+        }
+        for (i, (n, _)) in c.values.iter().enumerate() {
+            v[*n] = V(std::array::from_fn(|l| self.lane[l].values[i].1));
         }
         for (n, f) in &c.fixed {
             let y = f.eval_v(v, knobs, &mut self.scratch).0;

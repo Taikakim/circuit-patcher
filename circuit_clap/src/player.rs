@@ -1,6 +1,6 @@
 //! The audio side: plays the current engine, swaps in new ones, turns notes into pitch and gate. Never allocates or locks.
 use crate::doc::{Quality, Doc, Target, MACROS};
-use circuit_engine::{block::Knob, circuit::Spread, engine::MIN_RATE, poly::{Key, LONGEST}, Poly};
+use circuit_engine::{block::Knob, blocks::{self, stage::Stage}, circuit::Spread, engine::{Detail, MIN_RATE}, poly::{Key, LONGEST}, Poly};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::atomic::{fence, AtomicU32, AtomicUsize, Ordering::*};
 use std::sync::Arc;
@@ -33,15 +33,31 @@ pub fn oversample(sample_rate: f64, quality: Quality) -> usize {
     }
 }
 
+/// Which models of the circuits a quality plays, see `circuit_engine::blocks::stage`.
+pub fn stage(quality: Quality) -> Stage {
+    match quality {
+        Quality::Draft => Stage::Draft,
+        Quality::Normal => Stage::Normal,
+        Quality::High => Stage::Hq,
+    }
+}
+
 impl Rig {
     /// `rendering` = the host is writing a file, not playing live.
     pub fn build(doc: &Doc, sample_rate: f64, rendering: bool) -> Result<Rig, String> {
-        let os = oversample(sample_rate, doc.quality_when(rendering));
+        Self::build_open(doc, sample_rate, rendering, None)
+    }
+
+    /// `open` = the block whose drawing is on the screen. While playing it runs its whole parts list, so that the drawing shows real voltages.
+    pub fn build_open(doc: &Doc, sample_rate: f64, rendering: bool, open: Option<&String>) -> Result<Rig, String> {
+        let quality = doc.quality_when(rendering);
+        let os = oversample(sample_rate, quality);
+        let detail = Detail { stage: stage(quality), open: open.filter(|id| !rendering && doc.patch.blocks.iter().any(|b| b.id == **id && blocks::stage::has(stage(quality), &b.kind))) };
         let play = &doc.play;
         // one voice plays the printed values, but its parts live like all others
         let Spread { noise, drift, seed, .. } = play.spread;
         let spread = if play.voices > 1 { play.spread } else { Spread { noise, drift, seed, ..Spread::default() } };
-        let engine = Poly::build(&doc.patch, sample_rate, os, play.voices, &spread)?;
+        let engine = Poly::build_at(&doc.patch, sample_rate, os, play.voices, &spread, detail)?;
         let mut macros = Vec::new();
         for (i, t) in doc.macros.iter().take(MACROS).enumerate() {
             let Some(t) = t else { continue };
@@ -56,7 +72,7 @@ impl Rig {
         let mut h = DefaultHasher::new();
         doc.patch.blocks.iter().for_each(|b| (&b.id, &b.kind, &b.bom).hash(&mut h));
         doc.patch.cables.iter().for_each(|c| (&c.from, &c.to).hash(&mut h));
-        (os, play.voices, format!("{spread:?}")).hash(&mut h);
+        (os, play.voices, format!("{spread:?}{detail:?}")).hash(&mut h);
         Ok(Rig { engine, restart: play.restart, macros, shape: h.finish(), oversample: os })
     }
 }
@@ -377,7 +393,7 @@ impl Player {
             let (meter, probe) = (&mut self.meter, &self.probe);
             match probe.block.load(Relaxed) {
                 0 => r.engine.render(volts, None),
-                b => r.engine.render(volts, Some((self.latest, b - 1, &mut |v| meter.sample(probe, v)))),
+                b => r.engine.render(volts, Some((self.latest, b - 1, &mut |v| if !v.is_empty() { meter.sample(probe, v) }))),
             }
             for (o, v) in out.iter_mut().zip(volts) {
                 let mut v = *v / 10.0;

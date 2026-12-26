@@ -1,0 +1,1003 @@
+{
+"type": "sh101_vcf",
+"what": "The SH-101 filter with mixer, control paths, resonance amplifier and volume as curves; solved are the filter and its coupling capacitors.",
+"parts": [
+{
+"ref": "N_tm1",
+"kind": "value",
+"value": "VR14",
+"nodes": [
+"tm1"
+],
+"role": ""
+},
+{
+"ref": "N_qm1",
+"kind": "value",
+"value": "R111",
+"nodes": [
+"qm1"
+],
+"role": ""
+},
+{
+"ref": "V_m1",
+"kind": "volts",
+"value": "(in1)*saw/(qm1+tm1*saw*(1-saw))",
+"nodes": [
+"m1"
+],
+"role": ""
+},
+{
+"ref": "N_tm2",
+"kind": "value",
+"value": "VR13",
+"nodes": [
+"tm2"
+],
+"role": ""
+},
+{
+"ref": "N_qm2",
+"kind": "value",
+"value": "R110",
+"nodes": [
+"qm2"
+],
+"role": ""
+},
+{
+"ref": "V_m2",
+"kind": "volts",
+"value": "(1.06*(in2+5)-5)*pulse/(qm2+tm2*pulse*(1-pulse))",
+"nodes": [
+"m2"
+],
+"role": ""
+},
+{
+"ref": "N_tm3",
+"kind": "value",
+"value": "VR15",
+"nodes": [
+"tm3"
+],
+"role": ""
+},
+{
+"ref": "N_qm3",
+"kind": "value",
+"value": "R112",
+"nodes": [
+"qm3"
+],
+"role": ""
+},
+{
+"ref": "V_m3",
+"kind": "volts",
+"value": "(0.98*(in3+5)-3.4)*sub/(qm3+tm3*sub*(1-sub))",
+"nodes": [
+"m3"
+],
+"role": ""
+},
+{
+"ref": "N_tm4",
+"kind": "value",
+"value": "VR16",
+"nodes": [
+"tm4"
+],
+"role": ""
+},
+{
+"ref": "N_qm4",
+"kind": "value",
+"value": "R109",
+"nodes": [
+"qm4"
+],
+"role": ""
+},
+{
+"ref": "V_m4",
+"kind": "volts",
+"value": "(0.5*in4)*noise/(qm4+tm4*noise*(1-noise))",
+"nodes": [
+"m4"
+],
+"role": ""
+},
+{
+"ref": "V_mix",
+"kind": "volts",
+"value": "m1+m2+m3+m4",
+"nodes": [
+"mix"
+],
+"role": "mixer"
+},
+{
+"ref": "N_kk",
+"kind": "value",
+"value": "VR21/(VR8+VR21)",
+"nodes": [
+"kk"
+],
+"role": ""
+},
+{
+"ref": "V_kb",
+"kind": "volts",
+"value": "(2+voct)*kk*follow",
+"nodes": [
+"kb"
+],
+"role": ""
+},
+{
+"ref": "N_vk",
+"kind": "value",
+"value": "(14.4/R_TR42+5/R193)*(1/(1/R_TR42+1/R193))",
+"nodes": [
+"vk"
+],
+"role": ""
+},
+{
+"ref": "N_rk",
+"kind": "value",
+"value": "(1/(1/R_TR42+1/R193))",
+"nodes": [
+"rk"
+],
+"role": ""
+},
+{
+"ref": "N_uk",
+"kind": "value",
+"value": "ln((1/(1/R_TR42+1/R193))*TR42_is/0.025864926)",
+"nodes": [
+"uk"
+],
+"role": ""
+},
+{
+"ref": "N_ek",
+"kind": "value",
+"value": "1/TR42_vaf",
+"nodes": [
+"ek"
+],
+"role": ""
+},
+{
+"ref": "N_hb",
+"kind": "value",
+"value": "VR21/TR42_bf/0.947",
+"nodes": [
+"hb"
+],
+"role": ""
+},
+{
+"ref": "N_hk",
+"kind": "value",
+"value": "1/0.947/TR42_vaf",
+"nodes": [
+"hk"
+],
+"role": ""
+},
+{
+"ref": "V_xk",
+"kind": "volts",
+"value": "(1-kk*follow)*follow*hb*(1-hk*kb)",
+"nodes": [
+"xk"
+],
+"role": "what the slider adds, seen from the emitter"
+},
+{
+"ref": "V_ke",
+"kind": "volts",
+"value": "vk-rk*0.025864926/(rk+xk)*omega((vk-kb)/0.025864926+uk+xk/rk+ek*kb*(1-0.5*ek*kb))",
+"nodes": [
+"ke"
+],
+"role": "key follow"
+},
+{
+"ref": "N_f0",
+"kind": "value",
+"value": "10/R187-5/R193",
+"nodes": [
+"f0"
+],
+"role": ""
+},
+{
+"ref": "N_g193",
+"kind": "value",
+"value": "1/R193",
+"nodes": [
+"g193"
+],
+"role": ""
+},
+{
+"ref": "N_t17",
+"kind": "value",
+"value": "VR17",
+"nodes": [
+"t17"
+],
+"role": ""
+},
+{
+"ref": "N_q17",
+"kind": "value",
+"value": "R186",
+"nodes": [
+"q17"
+],
+"role": ""
+},
+{
+"ref": "V_f1",
+"kind": "volts",
+"value": "(15*cutoff-5)/(q17+t17*cutoff*(1-cutoff))",
+"nodes": [
+"f1"
+],
+"role": ""
+},
+{
+"ref": "N_tf2",
+"kind": "value",
+"value": "VR19",
+"nodes": [
+"tf2"
+],
+"role": ""
+},
+{
+"ref": "N_qf2",
+"kind": "value",
+"value": "R189",
+"nodes": [
+"qf2"
+],
+"role": ""
+},
+{
+"ref": "V_f2",
+"kind": "volts",
+"value": "(1.04*env)*env_mod/(qf2+tf2*env_mod*(1-env_mod))",
+"nodes": [
+"f2"
+],
+"role": ""
+},
+{
+"ref": "V_tp",
+"kind": "volts",
+"value": "(pwr(81,mod)-1)/80",
+"nodes": [
+"tp"
+],
+"role": ""
+},
+{
+"ref": "N_tf3",
+"kind": "value",
+"value": "VR20",
+"nodes": [
+"tf3"
+],
+"role": ""
+},
+{
+"ref": "N_qf3",
+"kind": "value",
+"value": "R191",
+"nodes": [
+"qf3"
+],
+"role": ""
+},
+{
+"ref": "V_f3",
+"kind": "volts",
+"value": "(0.4*lfo)*tp/(qf3+tf3*tp*(1-tp))",
+"nodes": [
+"f3"
+],
+"role": ""
+},
+{
+"ref": "N_tf4",
+"kind": "value",
+"value": "VR_FM",
+"nodes": [
+"tf4"
+],
+"role": ""
+},
+{
+"ref": "N_qf4",
+"kind": "value",
+"value": "R_FM",
+"nodes": [
+"qf4"
+],
+"role": ""
+},
+{
+"ref": "V_f4",
+"kind": "volts",
+"value": "(fm)*fm_amount/(qf4+tf4*fm_amount*(1-fm_amount))",
+"nodes": [
+"f4"
+],
+"role": ""
+},
+{
+"ref": "N_rfo",
+"kind": "value",
+"value": "R192",
+"nodes": [
+"rfo"
+],
+"role": ""
+},
+{
+"ref": "V_fo",
+"kind": "volts",
+"value": "min(max(0-rfo*(f0+f1+f2+f3+f4+ke*g193),0-6),9)",
+"nodes": [
+"fo"
+],
+"role": "cutoff"
+},
+{
+"ref": "N_fk",
+"kind": "value",
+"value": "R125/(R128+R125+(1/(1/R127+1/(R126+TH1))))/17.92m",
+"nodes": [
+"fk"
+],
+"role": ""
+},
+{
+"ref": "V_ica",
+"kind": "volts",
+"value": "30.5u*exp2(min(max(0-fo*fk,0-20),5))",
+"nodes": [
+"ica"
+],
+"role": "gain of all four stages, 1 V = 1 A"
+},
+{
+"ref": "N_v28",
+"kind": "value",
+"value": "(5/R197+14.4/R196)*(1/(1/R197+1/R196))-5",
+"nodes": [
+"v28"
+],
+"role": ""
+},
+{
+"ref": "N_e28",
+"kind": "value",
+"value": "1.04/R197*(1/(1/R197+1/R196))",
+"nodes": [
+"e28"
+],
+"role": ""
+},
+{
+"ref": "N_kv",
+"kind": "value",
+"value": "TR28_bf*1.165/(TR28_bf*1.165+1)",
+"nodes": [
+"kv"
+],
+"role": ""
+},
+{
+"ref": "N_r28",
+"kind": "value",
+"value": "(1/(1/R197+1/R196))+R133",
+"nodes": [
+"r28"
+],
+"role": ""
+},
+{
+"ref": "N_u28",
+"kind": "value",
+"value": "ln(((1/(1/R197+1/R196))+R133)*TR28_is*1.165/0.025864926)",
+"nodes": [
+"u28"
+],
+"role": ""
+},
+{
+"ref": "V_iv",
+"kind": "volts",
+"value": "kv*0.025864926/(r28+0)*omega((v28+e28*amp)/0.025864926+u28)",
+"nodes": [
+"iv"
+],
+"role": "volume"
+},
+{
+"ref": "IMX",
+"kind": "amps",
+"value": "mix",
+"nodes": [
+"0",
+"mx"
+],
+"role": ""
+},
+{
+"ref": "RMX",
+"kind": "res",
+"value": "(1/(1/R111+1/R110+1/R112+1/R109))",
+"nodes": [
+"mx",
+"0"
+],
+"role": ""
+},
+{
+"ref": "C45",
+"kind": "cap",
+"value": "",
+"nodes": [
+"mx",
+"i1"
+],
+"role": ""
+},
+{
+"ref": "R115",
+"kind": "res",
+"value": "",
+"nodes": [
+"i1",
+"0"
+],
+"role": ""
+},
+{
+"ref": "N_g114",
+"kind": "value",
+"value": "1/R114",
+"nodes": [
+"g114"
+],
+"role": ""
+},
+{
+"ref": "I114",
+"kind": "amps",
+"value": "(s1-i1)*g114",
+"nodes": [
+"0",
+"i1"
+],
+"role": ""
+},
+{
+"ref": "C48",
+"kind": "cap",
+"value": "",
+"nodes": [
+"s1",
+"0"
+],
+"role": ""
+},
+{
+"ref": "G1",
+"kind": "amps",
+"value": "ica*tanh(i1/0.051729852)+1m*(max(s1-2.7,0)+min(s1+3.7,0))",
+"nodes": [
+"s1",
+"0"
+],
+"role": "stage 1"
+},
+{
+"ref": "N_p2",
+"kind": "value",
+"value": "(1/(1/R116+1/R118+1/R117))/0.051729852/R117",
+"nodes": [
+"p2"
+],
+"role": ""
+},
+{
+"ref": "N_s2s",
+"kind": "value",
+"value": "(1/(1/R116+1/R118+1/R117))/0.051729852/R118",
+"nodes": [
+"s2s"
+],
+"role": ""
+},
+{
+"ref": "C47",
+"kind": "cap",
+"value": "",
+"nodes": [
+"s2",
+"0"
+],
+"role": ""
+},
+{
+"ref": "G2",
+"kind": "amps",
+"value": "ica*tanh(s1*p2+s2*s2s)+1m*(max(s2-2.7,0)+min(s2+3.7,0))",
+"nodes": [
+"s2",
+"0"
+],
+"role": "stage 2"
+},
+{
+"ref": "N_p3",
+"kind": "value",
+"value": "(1/(1/R120+1/R121+1/R119))/0.051729852/R119",
+"nodes": [
+"p3"
+],
+"role": ""
+},
+{
+"ref": "N_s3s",
+"kind": "value",
+"value": "(1/(1/R120+1/R121+1/R119))/0.051729852/R121",
+"nodes": [
+"s3s"
+],
+"role": ""
+},
+{
+"ref": "C50",
+"kind": "cap",
+"value": "",
+"nodes": [
+"s3",
+"0"
+],
+"role": ""
+},
+{
+"ref": "G3",
+"kind": "amps",
+"value": "ica*tanh(s2*p3+s3*s3s)+1m*(max(s3-2.7,0)+min(s3+3.7,0))",
+"nodes": [
+"s3",
+"0"
+],
+"role": "stage 3"
+},
+{
+"ref": "N_p4",
+"kind": "value",
+"value": "(1/(1/R123+1/R122+1/R124))/0.051729852/R124",
+"nodes": [
+"p4"
+],
+"role": ""
+},
+{
+"ref": "N_s4s",
+"kind": "value",
+"value": "(1/(1/R123+1/R122+1/R124))/0.051729852/R122",
+"nodes": [
+"s4s"
+],
+"role": ""
+},
+{
+"ref": "C51",
+"kind": "cap",
+"value": "",
+"nodes": [
+"s4",
+"0"
+],
+"role": ""
+},
+{
+"ref": "V_i4",
+"kind": "volts",
+"value": "ica*tanh(s3*p4+s4*s4s)",
+"nodes": [
+"i4"
+],
+"role": ""
+},
+{
+"ref": "G4",
+"kind": "amps",
+"value": "i4+1m*(max(s4-2.7,0)+min(s4+3.7,0))",
+"nodes": [
+"s4",
+"0"
+],
+"role": "stage 4"
+},
+{
+"ref": "N_d0",
+"kind": "value",
+"value": "R136*(TR26_cjc+TR27_cjc)/C51",
+"nodes": [
+"d0"
+],
+"role": ""
+},
+{
+"ref": "N_d1",
+"kind": "value",
+"value": "VR18*TR26_cjc*(1+R136/(1/(1/R131+1/R132)))/C51",
+"nodes": [
+"d1"
+],
+"role": ""
+},
+{
+"ref": "V_sd",
+"kind": "volts",
+"value": "s4+(d0+d1*resonance*(1-resonance))*i4",
+"nodes": [
+"sd"
+],
+"role": "last stage, 0.4 us ago"
+},
+{
+"ref": "N_qs",
+"kind": "value",
+"value": "R131/(R131+R132)",
+"nodes": [
+"qs"
+],
+"role": ""
+},
+{
+"ref": "N_h18",
+"kind": "value",
+"value": "VR18/(TR26_bf*1.09)",
+"nodes": [
+"h18"
+],
+"role": ""
+},
+{
+"ref": "N_r26",
+"kind": "value",
+"value": "(1/(1/R131+1/R132))",
+"nodes": [
+"r26"
+],
+"role": ""
+},
+{
+"ref": "N_u26",
+"kind": "value",
+"value": "ln((1/(1/R131+1/R132))*TR26_is*(1+12.4/TR26_vaf)/0.025864926)",
+"nodes": [
+"u26"
+],
+"role": ""
+},
+{
+"ref": "N_e26",
+"kind": "value",
+"value": "0.025864926*(R136+(1/(1/R131+1/R132)))/(TR26_vaf+8.5)",
+"nodes": [
+"e26"
+],
+"role": ""
+},
+{
+"ref": "N_f26",
+"kind": "value",
+"value": "1/(1/(1/R131+1/R132))",
+"nodes": [
+"f26"
+],
+"role": ""
+},
+{
+"ref": "V_x26",
+"kind": "volts",
+"value": "e26+h18*resonance*(1-resonance)",
+"nodes": [
+"x26"
+],
+"role": ""
+},
+{
+"ref": "V_i26",
+"kind": "volts",
+"value": "1k*0.025864926/(r26+x26)*omega(((5+sd)*resonance-(5+vsum)*qs)/0.025864926+u26+x26*f26)",
+"nodes": [
+"i26"
+],
+"role": "resonance, milliamps"
+},
+{
+"ref": "V_re",
+"kind": "volts",
+"value": "1m*r26*i26+(5+vsum)*qs",
+"nodes": [
+"re"
+],
+"role": ""
+},
+{
+"ref": "N_r136",
+"kind": "value",
+"value": "0.9978m*R136",
+"nodes": [
+"r136"
+],
+"role": ""
+},
+{
+"ref": "N_b27",
+"kind": "value",
+"value": "R136/TR27_bf",
+"nodes": [
+"b27"
+],
+"role": ""
+},
+{
+"ref": "N_g27",
+"kind": "value",
+"value": "1/R_TR27",
+"nodes": [
+"g27"
+],
+"role": ""
+},
+{
+"ref": "N_g129",
+"kind": "value",
+"value": "1/R129",
+"nodes": [
+"g129"
+],
+"role": ""
+},
+{
+"ref": "V_rc",
+"kind": "volts",
+"value": "max(rp-r136*i26-b27*(g27*rf+g129*(rg-rd)),re+0.05)",
+"nodes": [
+"rc"
+],
+"role": ""
+},
+{
+"ref": "N_u27",
+"kind": "value",
+"value": "ln(R_TR27*TR27_is*1.1/0.025864926)",
+"nodes": [
+"u27"
+],
+"role": ""
+},
+{
+"ref": "N_l27",
+"kind": "value",
+"value": "0.025864926*R_TR27/R129",
+"nodes": [
+"l27"
+],
+"role": ""
+},
+{
+"ref": "V_rf",
+"kind": "volts",
+"value": "0.025864926*omega(rc/0.025864926+u27)-l27*(rg-rd)/max(rc-0.6,1)",
+"nodes": [
+"rf"
+],
+"role": "follower, which also drives R129"
+},
+{
+"ref": "R135",
+"kind": "res",
+"value": "",
+"nodes": [
+"rp",
+"0"
+],
+"role": ""
+},
+{
+"ref": "N_i135",
+"kind": "value",
+"value": "14.4/R135",
+"nodes": [
+"i135"
+],
+"role": ""
+},
+{
+"ref": "IRP",
+"kind": "amps",
+"value": "i135-0.9978m*i26-g27*rf-g129*(rg-rd)",
+"nodes": [
+"0",
+"rp"
+],
+"role": ""
+},
+{
+"ref": "C54",
+"kind": "cap",
+"value": "",
+"nodes": [
+"rp",
+"0"
+],
+"role": ""
+},
+{
+"ref": "C52",
+"kind": "cap",
+"value": "",
+"nodes": [
+"rf",
+"rg"
+],
+"role": ""
+},
+{
+"ref": "R129",
+"kind": "res",
+"value": "",
+"nodes": [
+"rg",
+"rd"
+],
+"role": ""
+},
+{
+"ref": "D30",
+"kind": "diode",
+"value": "",
+"nodes": [
+"0",
+"rd"
+],
+"role": ""
+},
+{
+"ref": "D31",
+"kind": "diode",
+"value": "",
+"nodes": [
+"rd",
+"0"
+],
+"role": ""
+},
+{
+"ref": "R113",
+"kind": "res",
+"value": "",
+"nodes": [
+"rd",
+"mx"
+],
+"role": ""
+},
+{
+"ref": "N_g130",
+"kind": "value",
+"value": "1/R130",
+"nodes": [
+"g130"
+],
+"role": ""
+},
+{
+"ref": "N_g132",
+"kind": "value",
+"value": "1/R132",
+"nodes": [
+"g132"
+],
+"role": ""
+},
+{
+"ref": "ISUM",
+"kind": "amps",
+"value": "s4*g130+(re-5)*g132",
+"nodes": [
+"0",
+"vsum"
+],
+"role": ""
+},
+{
+"ref": "RSUM",
+"kind": "res",
+"value": "(1/(1/R130+1/R132))",
+"nodes": [
+"vsum",
+"0"
+],
+"role": ""
+},
+{
+"ref": "C53",
+"kind": "cap",
+"value": "",
+"nodes": [
+"vsum",
+"vp1"
+],
+"role": ""
+},
+{
+"ref": "R139",
+"kind": "res",
+"value": "",
+"nodes": [
+"vp1",
+"0"
+],
+"role": ""
+},
+{
+"ref": "N_r140",
+"kind": "value",
+"value": "R140",
+"nodes": [
+"r140"
+],
+"role": ""
+},
+{
+"ref": "N_b15",
+"kind": "value",
+"value": "0.005*(R138+R139)/0.051729852",
+"nodes": [
+"b15"
+],
+"role": ""
+},
+{
+"ref": "N_d15",
+"kind": "value",
+"value": "0.005*(R138-R139)/0.051729852",
+"nodes": [
+"d15"
+],
+"role": ""
+},
+{
+"ref": "V_out",
+"kind": "volts",
+"value": "min(max(r140*iv*tanh((vp1/0.051729852+d15*iv)/(1+b15*iv)),0-4.4),7.9)",
+"nodes": [
+"out"
+],
+"role": "volume"
+}
+]
+}

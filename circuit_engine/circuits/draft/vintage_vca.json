@@ -1,0 +1,181 @@
+{
+"type": "vintage_vca",
+"what": "The VCA with its control current and amplifier as curves; solved are its two capacitors.",
+"parts": [
+{
+"ref": "N_k1",
+"kind": "value",
+"value": "12*VR1/(R12+VR1)/R7",
+"nodes": [
+"k1"
+],
+"role": ""
+},
+{
+"ref": "N_z1",
+"kind": "value",
+"value": "VR1/(R12+VR1)",
+"nodes": [
+"z1"
+],
+"role": ""
+},
+{
+"ref": "N_z2",
+"kind": "value",
+"value": "VR1/R7",
+"nodes": [
+"z2"
+],
+"role": ""
+},
+{
+"ref": "N_g9",
+"kind": "value",
+"value": "1/R9",
+"nodes": [
+"g9"
+],
+"role": ""
+},
+{
+"ref": "N_q6",
+"kind": "value",
+"value": "R6",
+"nodes": [
+"q6"
+],
+"role": ""
+},
+{
+"ref": "N_t6",
+"kind": "value",
+"value": "VR2",
+"nodes": [
+"t6"
+],
+"role": ""
+},
+{
+"ref": "N_kc",
+"kind": "value",
+"value": "1k*(1+R10/R11)*TR1_bf*1.1/(TR1_bf*1.1+1)",
+"nodes": [
+"kc"
+],
+"role": ""
+},
+{
+"ref": "V_ig",
+"kind": "volts",
+"value": "k1*gain/(1+z2*gain*(1-z1*gain))",
+"nodes": [
+"ig"
+],
+"role": ""
+},
+{
+"ref": "V_ic",
+"kind": "volts",
+"value": "kc*max(ig+env*g9+cv*cv_amount/(q6+t6*cv_amount*(1-cv_amount)),0)",
+"nodes": [
+"ic"
+],
+"role": "control current, milliamps"
+},
+{
+"ref": "RC1",
+"kind": "res",
+"value": "R10",
+"nodes": [
+"ic",
+"is"
+],
+"role": ""
+},
+{
+"ref": "C1",
+"kind": "cap",
+"value": "",
+"nodes": [
+"is",
+"0"
+],
+"role": ""
+},
+{
+"ref": "C2",
+"kind": "cap",
+"value": "",
+"nodes": [
+"in",
+"m"
+],
+"role": ""
+},
+{
+"ref": "R12M",
+"kind": "res",
+"value": "R1+R2",
+"nodes": [
+"m",
+"0"
+],
+"role": ""
+},
+{
+"ref": "N_a2",
+"kind": "value",
+"value": "R2/(R1+R2)/0.051729852",
+"nodes": [
+"a2"
+],
+"role": ""
+},
+{
+"ref": "N_b2",
+"kind": "value",
+"value": "0.005m*((1/(1/R1+1/R2))+R3)/0.051729852",
+"nodes": [
+"b2"
+],
+"role": ""
+},
+{
+"ref": "N_d2",
+"kind": "value",
+"value": "0.005m*(R3-(1/(1/R1+1/R2)))/0.051729852",
+"nodes": [
+"d2"
+],
+"role": ""
+},
+{
+"ref": "N_r4",
+"kind": "value",
+"value": "1m*R4",
+"nodes": [
+"r4"
+],
+"role": ""
+},
+{
+"ref": "N_gl",
+"kind": "value",
+"value": "RL/(RL+R5)",
+"nodes": [
+"gl"
+],
+"role": ""
+},
+{
+"ref": "V_out",
+"kind": "volts",
+"value": "gl*min(max(r4*is*tanh((m*a2+d2*is)/(1+b2*is)),0-10),11)",
+"nodes": [
+"out"
+],
+"role": "amplifier"
+}
+]
+}

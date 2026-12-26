@@ -18,7 +18,8 @@ pub mod expr;
 pub mod lu;
 
 use crate::block::{Block, BlockSpec, Part};
-use expr::{value, Expr, Name, MAX_DEPS};
+use expr::MAX_DEPS;
+pub(crate) use expr::{value, Expr, Name};
 use lu::{dense, Sparse};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -137,6 +138,15 @@ pub mod models {
             "LM13700" => Bjt { is: 4.67e-16, bf: 100.0, br: 1.0, vaf: 100.0, ise: 0.0, ne: 1.5, ikf: 50e-3, cje: 1e-12, cjc: 0.5e-12, cce: 0.0, knee: 0.0 },
             // Philips' cards. Theirs have emission coefficients of 1.010 and 1.009, ours are 1: IS is set for the same voltage at 30 and 10 uA,
             // and for the BC557C also for the reverse Early effect at 0.5 V, which is left out here
+            // inside the amplifier chips, for HQ: ours, for the data sheets' control pin voltages
+            "LM13700 N" => Bjt { is: 4.67e-16, bf: 100.0, br: 1.0, vaf: 100.0, ise: 0.0, ne: 1.5, ikf: 1.0, cje: 1e-12, cjc: 0.5e-12, cce: 0.0, knee: 0.0 },
+            "LM13700 P" => Bjt { is: 4.67e-16, bf: 60.0, br: 1.0, vaf: 60.0, ise: 0.0, ne: 1.5, ikf: 1.0, cje: 1e-12, cjc: 0.5e-12, cce: 0.0, knee: 0.0 },
+            "CA3080 N" => Bjt { is: 5.9e-16, bf: 100.0, br: 1.0, vaf: 100.0, ise: 0.0, ne: 1.5, ikf: 1.0, cje: 1e-12, cjc: 0.5e-12, cce: 0.0, knee: 0.0 },
+            "CA3080 P" => Bjt { is: 5.9e-16, bf: 60.0, br: 1.0, vaf: 60.0, ise: 0.0, ne: 1.5, ikf: 1.0, cje: 1e-12, cjc: 0.5e-12, cce: 0.0, knee: 0.0 },
+            // The input of its current mirror, larger than the rest: 500 uA out for 500 uA in on +-15 V, as the data sheet says. The 9.57 mS that
+            // follow (there 9.6) were not fitted. The other one is for a chip between 0 and 14.4 V. ASSUMED there: the same ratio.
+            "CA3080 mirror" => Bjt { is: 5.9e-16 * 1.1079, ..bjt("CA3080 N")? },
+            "CA3080 mirror 14 V" => Bjt { is: 5.9e-16 * 1.0091, ..bjt("CA3080 N")? },
             "BC547C" => Bjt { is: 3.82e-14, bf: 458.7, br: 11.57, vaf: 52.64, ise: 2.642e-15, ne: 1.581, ikf: 0.1371, cje: 12.29e-12, cjc: 4.42e-12, cce: 0.0, knee: 0.0 },
             "BC557C" => Bjt { is: 4.73e-14, bf: 516.7, br: 12.45, vaf: 26.03, ise: 3.88e-15, ne: 1.408, ikf: 0.08039, cje: 12.6e-12, cjc: 7.8e-12, cce: 0.0, knee: 0.0 },
             // inside the filter chip. Both gains as in the PSpice card T. Stinchcombe used; 0.62 V at 1 mA and 3 pF at 6 V from the data sheet
@@ -144,6 +154,10 @@ pub mod models {
             "2N3906" => Bjt { is: 1.41e-15, bf: 180.7, br: 4.977, vaf: 18.7, ise: 0.0, ne: 1.5, ikf: 80e-3, cje: 8.063e-12, cjc: 9.728e-12, cce: 0.0, knee: 0.0 },
             _ => return None,
         })
+    }
+    /// A transistor's saturation current, current gain, Early voltage and collector capacitance, for `blocks::stage`.
+    pub(crate) fn main_values(name: &str) -> Option<[f64; 4]> {
+        bjt(name).map(|m| [m.is, m.bf, m.vaf, m.cjc])
     }
     pub fn names(kind: &str) -> &'static [&'static str] {
         match kind {
@@ -289,6 +303,7 @@ pub struct Circuit {
     luck: u64, // where this voice's random numbers start
     chips: Vec<Chip>,
     n_cap: usize,
+    values: Vec<(usize, f64)>, // nodes that hold a number, see `blocks::stage`
     fixed: Vec<(usize, Expr)>, // nodes that follow inputs and knobs only
     inputs: Vec<usize>,
     outputs: Vec<usize>,
@@ -583,6 +598,16 @@ impl Circuit {
         known[..given].fill(true);
         let mut fixed: Vec<(usize, Expr)> = Vec::new();
         let mut is_fixed = vec![false; spec.parts.len()];
+        let mut values = vec![];
+        for (i, p) in spec.parts.iter().enumerate().filter(|(_, p)| p.kind == "value") {
+            let ([n], Ok(x)) = (&p.nodes[..], val(p).parse::<f64>()) else { return Err(format!("{}: value takes one node and a number", p.id)) };
+            let n = node(n, &names);
+            if std::mem::replace(&mut known[n], true) {
+                return Err(format!("{}: node '{}' already has a voltage", p.id, names[n]));
+            }
+            is_fixed[i] = true;
+            values.push((n, x));
+        }
         loop {
             let before = fixed.len();
             for (i, p) in spec.parts.iter().enumerate().filter(|(_, p)| p.kind == "volts") {
@@ -757,7 +782,7 @@ impl Circuit {
         }
         let off = |percent: f64, part: &str, what: &str| 1.0 + percent / 100.0 * spread.draw(voice, id, &format!("{part}{what}"));
         // transistors on one chip are alike
-        let alike: Vec<&String> = spec.parts.iter().filter(|p| ["norton", "ota", "inverter", "vco", "sawcore", "flipflops", "chance", "bbd", "tape"].contains(&p.kind.as_str())).map(|p| &p.id).collect();
+        let alike: Vec<&String> = spec.parts.iter().filter(|p| ["norton", "ota", "inverter", "vco", "sawcore", "flipflops", "chance", "bbd", "tape"].contains(&p.kind.as_str()) || p.value.starts_with("CA3080 ") || p.value.starts_with("LM13700 ")).map(|p| &p.id).collect();
         for (d, r) in devs.iter_mut().zip(&refs).filter(|(_, r)| !alike.contains(r)) {
             match d {
                 Dev::Res { g, .. } => *g /= off(spread.resistors, r, ""),
@@ -841,7 +866,7 @@ impl Circuit {
         let zero = State { v: vec![0.0; nn], ic: vec![0.0; n_cap + chip::STATE * chips.len()] };
         let (xs, ks): (Vec<f64>, Vec<f64>) = (vec![0.0; spec.inputs.len()], spec.knobs.iter().map(|k| k.default).collect());
         let mut c = Circuit {
-            names, refs, devs, otas, noise: spread.noise, drift: spread.drift, luck: spread.draw(voice, id, "noise").to_bits(), chips, n_cap, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
+            names, refs, devs, otas, noise: spread.noise, drift: spread.drift, luck: spread.draw(voice, id, "noise").to_bits(), chips, n_cap, values, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
             turn: Turn { tip, ..Turn::default() }, alone: spec.runs_alone, nudge, patience: spec.settles.unwrap_or(1.5), tips, restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
             lim: vec![0.0; n_lim], args: vec![0.0; n_lim], exps: vec![0.0; n_lim], reach, range, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, tol: if spread.noise { TOL_NOISY } else { TOL }, ok: true, failed: 0, passes: 0,
         };
@@ -1044,6 +1069,9 @@ impl Circuit {
         let v = &mut self.t.v;
         (v[0], v[1], v[2]) = (0.0, self.power * RAIL, -self.power * RAIL);
         for (n, x) in self.inputs.iter().zip(inputs) {
+            v[*n] = *x;
+        }
+        for (n, x) in &self.values {
             v[*n] = *x;
         }
         for (n, f) in &self.fixed {

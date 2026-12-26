@@ -1,5 +1,5 @@
-//! cargo run --release --example bench_presets [part of a name]    what each factory preset costs at 48 kHz in 256-sample blocks, as shares of the time available
-//! Knobs as saved. Mono: short notes over two octaves. 8 voices: chords of eight, two threads. The best of three runs, since the machine is shared.
+//! cargo run --release --example bench_presets [part of a name] [block]    what each factory preset costs at 48 kHz in 256-sample blocks, as shares of the time available
+//! With `block`, that block keeps its Normal model at every quality, for comparison. Knobs as saved. Mono: short notes over two octaves. 8 voices: chords of eight, two threads. The best of three runs, since the machine is shared.
 use circuit_clap::{doc::{factory, Quality, MACROS}, player::{Player, Rig}};
 use std::time::Instant;
 
@@ -7,6 +7,7 @@ fn main() {
     let real = 256.0 / 48e3;
     println!("average / 99 % of blocks below / slowest block");
     let want = std::env::args().nth(1).unwrap_or_default().to_lowercase();
+    let keep = std::env::args().nth(2);
     for d in factory().into_iter().filter(|d| d.name.to_lowercase().contains(&want)) {
         println!("{} (opens in {:?}, {} voice)", d.name, d.quality, d.play.voices);
         for (quality, voices) in [(Quality::Draft, 1), (Quality::Normal, 1), (Quality::High, 1), (Quality::Draft, 8)] {
@@ -16,7 +17,7 @@ fn main() {
             let mut best = [f64::MAX; 3];
             for _ in 0..3 {
                 let (mut p, _tx) = Player::new();
-                p.install(Some(Rig::build(&d, 48e3, false).unwrap()), 48e3);
+                p.install(Some(Rig::build_open(&d, 48e3, false, keep.as_ref()).unwrap()), 48e3);
                 let mut out = [0.0; 256];
                 let mut took = Vec::new();
                 for i in 0..280usize {

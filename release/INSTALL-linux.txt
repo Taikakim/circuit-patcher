@@ -1,4 +1,4 @@
-CIRCUIT PATCHER 0.1.5 for Linux, 64 bit (glibc 2.31 or newer: Ubuntu 20.04, Debian 11 and later)
+CIRCUIT PATCHER 0.2.0 for Linux, 64 bit (glibc 2.31 or newer: Ubuntu 20.04, Debian 11 and later)
 
 INSTALL
   CLAP: copy the file  circuit_clap.clap  to  ~/.clap

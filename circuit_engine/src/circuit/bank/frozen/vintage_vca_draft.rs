@@ -1,0 +1,208 @@
+// Written by `cargo run --release --example freeze`: do not edit. The circuit `vintage_vca_draft` with its wiring as code.
+#![allow(unused_variables, unused_parens, unused_mut)]
+#![cfg_attr(rustfmt, rustfmt_skip)]
+use super::*;
+
+pub const FINGERPRINT: u64 = 0x7bfd30717ecf33f3;
+pub const ORDER: Order = Order { ahead: 0, pivots: &[[0, 0], [1, 1], [2, 2]] };
+
+/// # Safety
+/// The processor has AVX2 and FMA, and `b` belongs to a circuit with this fingerprint.
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64], knobs: &[f64]) -> [bool; W] {
+if b.knobs != knobs {
+    b.knobs_moved(knobs);
+}
+let (h, tol) = (b.lane[0].h, b.lane[0].tol);
+debug_assert!(inputs.len() == W * b.lane[0].inputs.len() && b.k.len() == 18);
+let Places { v, was, old, ic, ic_t, k, chip, extra, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
+let k0 = L::all(knobs[0]);
+let k1 = L::all(knobs[1]);
+p(v, 0, L::all(0.0));
+p(v, 1, L::all(12.0));
+p(v, 2, L::all(-12.0));
+let x1 = L::each(|l| inputs[l * 3 + 0]);
+p(v, 3, x1);
+let x2 = L::each(|l| inputs[l * 3 + 1]);
+p(v, 4, x2);
+let x3 = L::each(|l| inputs[l * 3 + 2]);
+p(v, 5, x3);
+let x4 = g(k, 0);
+p(v, 6, x4);
+let x5 = g(k, 1);
+p(v, 7, x5);
+let x6 = g(k, 2);
+p(v, 8, x6);
+let x7 = g(k, 3);
+p(v, 9, x7);
+let x8 = g(k, 4);
+p(v, 10, x8);
+let x9 = g(k, 5);
+p(v, 11, x9);
+let x10 = g(k, 6);
+p(v, 12, x10);
+let x11 = g(k, 7);
+p(v, 17, x11);
+let x12 = g(k, 8);
+p(v, 18, x12);
+let x13 = g(k, 9);
+p(v, 19, x13);
+let x14 = g(k, 10);
+p(v, 20, x14);
+let x15 = g(k, 11);
+p(v, 21, x15);
+let x16 = x4 * k0;
+let x17 = x6 * k0;
+let x18 = x5 * k0;
+let x19 = L::all(1.0) - x18;
+let x20 = x17 * x19;
+let x21 = L::all(1.0) + x20;
+let x22 = x16 / x21;
+p(v, 13, x22);
+let x23 = x2 * x7;
+let x24 = x22 + x23;
+let x25 = x3 * k1;
+let x26 = x9 * k1;
+let x27 = L::all(1.0) - k1;
+let x28 = x26 * x27;
+let x29 = x8 + x28;
+let x30 = x25 / x29;
+let x31 = x24 + x30;
+let x32 = most(x31, L::all(0.0));
+let x33 = x10 * x32;
+p(v, 14, x33);
+let x34 = g(was, 15);
+let x35 = g(old, 15);
+let x36 = x34.twice_less(x35);
+p(v, 15, x36);
+let x37 = g(was, 16);
+let x38 = g(old, 16);
+let x39 = x37.twice_less(x38);
+p(v, 16, x39);
+let x40 = g(was, 22);
+let x41 = g(old, 22);
+let x42 = x40.twice_less(x41);
+p(v, 22, x42);
+let x43 = g(ic, 0);
+let x44 = -x43;
+let x45 = g(ic, 1);
+let x46 = -x34;
+let x47 = g(k, 12);
+let x48 = x44.more(x47, x46);
+let x49 = -x48;
+let x50 = g(was, 3);
+let x51 = x50 - x37;
+let x52 = g(k, 13);
+let x53 = x45.more(x52, x51);
+let x54 = -x53;
+let x55 = g(extra, 0);
+let x56 = x49 + x55;
+let x57 = g(extra, 1);
+let x58 = x54 + x57;
+let x59 = g(k, 14);
+let x60 = x56.more(x59, x33);
+let x61 = g(k, 15);
+let x62 = x58.more(x61, x1);
+first_guess::<W>(b, 0);
+let mut open = b.by_hand.map(|b| !b);
+let mut good = [false; W];
+for turn in 0..MOST_PASSES {
+b.passes += 1;
+let mut held = [false; W];
+let may = L::each(|l| open[l] as u8 as f64);
+let x63 = g(v, 15);
+let x64 = g(v, 16);
+let x65 = g(v, 22);
+junctions::<W>(b, 0, 0, &open, &mut held);
+let x66 = x14 * x63;
+let x67 = x64 * x11;
+let x68 = x13 * x63;
+let x69 = x67 + x68;
+let x70 = x12 * x63;
+let x71 = L::all(1.0) + x70;
+let x72 = x69 / x71;
+let x73 = L::all(1.0) / x71;
+let x74 = x72 / x71;
+let x75 = -x74;
+let x76 = x13 * x73;
+let x77 = x76.more(x12, x75);
+let x78 = x11 * x73;
+let x79 = x72.tanh();
+let x80 = x79 * x79;
+let x81 = L::all(1.0) - x80;
+let x82 = x77 * x81;
+let x83 = x78 * x81;
+let x84 = x66 * x79;
+let x85 = x14 * x79;
+let x86 = x85.more(x82, x66);
+let x87 = x83 * x66;
+let x88 = most(x84, L::all(-10.0));
+let x89 = not_above(L::all(-10.0), x84);
+let x90 = L::all(1.0) - x89;
+let x91 = x86 * x89;
+let x92 = x87 * x89;
+let x93 = least(x88, L::all(11.0));
+let x94 = not_above(x88, L::all(11.0));
+let x95 = L::all(1.0) - x94;
+let x96 = x91 * x94;
+let x97 = x92 * x94;
+let x98 = x15 * x93;
+let x99 = x96 * x15;
+let x100 = x97 * x15;
+let x101 = x98.less(x63, x99);
+let x102 = x101.less(x64, x100);
+let x103 = g(base, 2);
+let x104 = x103 - x99;
+let x105 = g(base, 3);
+let x106 = x105 - x100;
+let x107 = g(base, 0);
+let x108 = L::all(1.0) / x107;
+let x109 = x104 * x108;
+let x110 = g(base, 1);
+let x111 = L::all(1.0) / x110;
+let x112 = x106 * x111;
+let x113 = g(base, 4);
+let x114 = L::all(1.0) / x113;
+let x115 = x114 * x111;
+let x116 = x115 * x108;
+p(per_last, 0, x116);
+let x117 = x102.less(x109, x60);
+let x118 = x117.less(x112, x62);
+let x119 = x118 * x114;
+let x120 = x62 * x111;
+let x121 = x60 * x108;
+let x122 = x121 - x63;
+let x123 = x122.abs();
+let x124 = x120 - x64;
+let x125 = x124.abs();
+let x126 = x119 - x65;
+let x127 = x126.abs();
+let x128 = most(x125, x127);
+let x129 = x125 + x127;
+let x130 = most(x123, x128);
+let x131 = x123 + x129;
+if settled::<L, W>(x130, x131, tol, &open, &held) {
+p(v, 15, may.pick(x121, x63));
+p(v, 16, may.pick(x120, x64));
+p(v, 22, may.pick(x119, x65));
+for l in 0..W { good[l] |= open[l]; }
+break;
+}
+p(x, 0, x121);
+p(x, 1, x120);
+p(x, 2, x119);
+if !b.careful_step(turn == 0, &mut open, &mut good, &held) { break; }
+}
+let x132 = g(v, 15);
+let x133 = g(v, 16);
+let x134 = g(v, 22);
+let x135 = g(k, 16);
+let x136 = x132 - x34;
+p(ic_t, 0, x136.times_less(x135, x43));
+let x137 = x1 - x133;
+let x138 = x50 - x37;
+let x139 = g(k, 17);
+let x140 = x137 - x138;
+p(ic_t, 1, x140.times_less(x139, x45));
+good
+}

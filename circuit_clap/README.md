@@ -55,6 +55,11 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   High while the host renders to a file and then shows the oversampling really used. The plugin only learns of a render when the host
   restarts it for that; not yet confirmed in Bitwig. Against High, on a held note: Draft 1-3 % off, Normal 0.3-1.2 %, except
   "Polivoks feedback": it is chaotic, so every quality gives a different take.
+- Three models of a circuit (`../circuit_engine/src/blocks/stage.rs`; so far `jp8_vcf`, `sh101_vcf`, `vintage_vca`): Draft plays `circuits/draft/<kind>.json`, where stages are
+  curves whose numbers come from the part values and tolerances; Normal the parts list; HQ the parts list with the transistors inside the CA3080 and LM13700. A block falls back to Normal if a part was changed
+  that its Draft does not know, and while its drawing is open. `../circuit_engine/tests/stages.rs` compares them bin by bin down to -80 dB, with modulation, changed parts and tolerances: compare that way,
+  because levels and harmonics alone missed sidebands that were 50 dB wrong. Draft: 95 % of the bins within 0.5 dB down to -40 dB; at one resistor 5 % off it is up to 3 dB.
+  HQ on a CA3080 or LM13700 filter near self-oscillation differs from Normal by several dB in single bins: that is the difference between the models.
 - Hints: coloured zones on a drawing say what an area does, show its times and offer part changes to try. Every offer and time is
   measured on the circuit by the tests named `what_..._hints_promise_is_true`; a new one without a line there fails the test.
 
@@ -100,17 +105,17 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   | MS-20 filter, part by part | 9 % | 16 % | 29 % | 23 % |
   | Pro-One filter, part by part | 7 % | 12 % | 21 % | 17 % |
   | Digisound 80 filter, part by part | 8 % | 16 % | 30 % | 21 % |
-  | Jupiter-8 filter, part by part (opens with 8 voices, noise and drift on) | 27 % | 53 % | 106 % | 35 % |
-  | Jupiter-8 voice, part by part (opens with 8 voices, noise and drift on) | 41 % | 80 % | 164 % | 64 % |
-  | Jupiter-8 sync and cross-modulation (opens with 8 voices, noise and drift on) | 43 % | 83 % | 165 % | 70 % |
+  | Jupiter-8 filter, part by part (opens with 8 voices, noise and drift on) | 5 % | 52 % | 217 % | 14 % |
+  | Jupiter-8 voice, part by part (opens with 8 voices, noise and drift on) | 18 % | 75 % | 263 % | 45 % |
+  | Jupiter-8 sync and cross-modulation (opens with 8 voices, noise and drift on) | 20 % | 76 % | 261 % | 50 % |
   | Metalizer, part by part | 12 % | 23 % | 40 % | 56 % |
   | Precision ADSR, part by part (with the Chip filter) | 11 % | 21 % | 40 % | 28 % |
-  | Vintage VCA, part by part | 4 % | 7 % | 14 % | 11 % |
+  | Vintage VCA, part by part | 2 % | 7 % | 18 % | 5 % |
   | Bass++ drum, part by part | 12 % | 22 % | 37 % | 21 % |
   | TB-303 with sequencer | 15 % (24) | 27 % (46) | 49 % (82) | 30 % (54) |
   | TB-303, the whole sound board | 17 % (27) | 30 % (49) | 52 % (86) | 44 % (69) |
 
-  The three Jupiter-8 rows are from 2026-12-26, after the solver's stopping rule was loosened from 1e-5 to 1e-4 V (`TOL` in `../circuit_engine/src/circuit/mod.rs`,
+  The three Jupiter-8 rows and the vintage VCA are from 2026-12-26, with their three models (Draft without: 26, 38, 40 and 3 %), and after the solver's stopping rule was loosened from 1e-5 to 1e-4 V (`TOL` in `../circuit_engine/src/circuit/mod.rs`,
   with what that costs in accuracy); the others are older and should be a little lower now. Slowest blocks with eight voices: 93, 98 and 45 %.
 
   Eight voices of the whole TB-303 board still had single blocks at 82 %, so they can crackle while other programs use the processor.

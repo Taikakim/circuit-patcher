@@ -103,6 +103,9 @@ pub struct Part {
     /// "current" and "charge": the OTA and the capacitor that set such an oscillator's pitch, if no chip does.
     #[serde(default)]
     pub trim: Option<String>,
+    /// CA3080 only, for HQ: the transistor at its control pin, if not the usual "mirror"
+    #[serde(default)]
+    pub mirror: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

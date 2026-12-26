@@ -300,7 +300,7 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
 name = "circuit_clap"
-version = "0.1.5"
+version = "0.2.0"
 dependencies = [
  "circuit_engine",
  "directories",
@@ -315,7 +315,7 @@ dependencies = [
 
 [[package]]
 name = "circuit_engine"
-version = "0.1.5"
+version = "0.2.0"
 dependencies = [
  "libc",
  "serde",
@@ -2876,7 +2876,7 @@ checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
 
 [[package]]
 name = "xtask"
-version = "0.1.5"
+version = "0.2.0"
 dependencies = [
  "nice-plug-xtask",
 ]

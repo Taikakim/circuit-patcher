@@ -2,12 +2,12 @@
 //! the engines and solved for all voices of a team together (`circuit::bank`). Eight voices are two teams of four, the second on
 //! a helper thread if that one gets to it in time: voices have nothing to do with each other, so a whole stretch of audio can be
 //! handed over at once.
-use crate::blocks::control::Clock;
+use crate::blocks::{control::Clock, stage::Stage};
 use crate::circuit::{
     bank::{bank, Voices},
     Spread,
 };
-use crate::engine::{Down, Engine, Up};
+use crate::engine::{Detail, Down, Engine, Up};
 use crate::patch::Patch;
 use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, Ordering::*};
 use std::sync::Arc;
@@ -35,7 +35,13 @@ struct Shared {
     bank: Box<dyn Voices>,
     x: Vec<f64>,
     y: Vec<f64>,
+    /// after a change of model: what its outputs jumped by, and how much of that is left
+    off: Vec<f64>,
+    fade: f64,
+    hold: usize, // steps for which the output stays where it was, while the new circuit settles
 }
+const HOLD_S: f64 = 0.001;
+const FADE_S: f64 = 0.005;
 
 /// Notices when there is nothing left to hear, so that a team can stop computing. Three seconds, because an echo may come back after most of one.
 #[derive(Default)]
@@ -124,6 +130,22 @@ impl Team {
             }
             b.bank.eval(&b.x, &self.voices[0].nodes[b.node].knobs, &mut b.y);
             b.bank.commit();
+            if b.fade > 0.0 {
+                for (i, v) in self.voices.iter().enumerate() {
+                    for o in 0..no {
+                        let (y, off) = (&mut b.y[i * no + o], &mut b.off[i * no + o]);
+                        if b.hold > 0 {
+                            *off = v.slots[v.nodes[b.node].out_at + o] - *y;
+                        }
+                        *y += *off * b.fade;
+                    }
+                }
+                if b.hold > 0 {
+                    b.hold -= 1;
+                } else {
+                    b.fade = if b.fade < 1e-4 { 0.0 } else { b.fade * (1.0 - 1.0 / (FADE_S * self.rate * self.os as f64)) };
+                }
+            }
             for (i, v) in self.voices.iter_mut().enumerate() {
                 let at = v.nodes[b.node].out_at;
                 v.slots[at..at + no].copy_from_slice(&b.y[i * no..][..no]);
@@ -175,7 +197,11 @@ impl Team {
         self.nap.listen(&mut self.out[..self.n], self.rate);
     }
 
+    /// Nothing for a circuit that runs as Draft or HQ: its nodes are not those of the drawing.
     fn inside(&mut self, voice: usize, block: usize) -> &[f64] {
+        if self.voices[0].nodes.get(block).is_some_and(|n| n.stage != Stage::Normal) {
+            return &[];
+        }
         match self.shared.iter_mut().find(|s| s.node == block) {
             Some(s) => s.bank.state(voice).0,
             None => self.voices[voice].taps(block),
@@ -194,7 +220,9 @@ impl Team {
         for s in &mut self.shared {
             let me = &self.voices[0].nodes[s.node];
             let Some(o) = old.shared.iter_mut().find(|o| { let n = &old.voices[0].nodes[o.node]; (&n.id, &n.kind) == (&me.id, &me.kind) }) else { continue };
-            if same_parts && old.voices[0].nodes[o.node].bom == me.bom {
+            if me.stage != old.voices[0].nodes[o.node].stage {
+                (s.fade, s.hold) = (1.0, (HOLD_S * self.rate * self.os as f64) as usize); // another circuit inside: it starts from rest
+            } else if same_parts && old.voices[0].nodes[o.node].bom == me.bom {
                 std::mem::swap(&mut s.bank, &mut o.bank);
             } else {
                 s.bank.take_state(&mut *o.bank);
@@ -223,12 +251,16 @@ pub struct Poly {
 impl Poly {
     /// Allocates and starts threads; call it off the audio thread.
     pub fn build(patch: &Patch, sample_rate: f64, oversample: usize, voices: usize, spread: &Spread) -> Result<Poly, String> {
+        Self::build_at(patch, sample_rate, oversample, voices, spread, Detail::default())
+    }
+    /// `build` with other models of the circuits.
+    pub fn build_at(patch: &Patch, sample_rate: f64, oversample: usize, voices: usize, spread: &Spread, detail: Detail) -> Result<Poly, String> {
         if !COUNTS.contains(&voices) {
             return Err(format!("{voices} voices are not possible: choose 1, 2, 4 or 8"));
         }
         // finding each voice's resting point is most of the work
         let mut built: Vec<_> = std::thread::scope(|s| {
-            let all: Vec<_> = (0..voices).map(|v| s.spawn(move || Engine::build_voice(patch, sample_rate, oversample, v, spread))).collect();
+            let all: Vec<_> = (0..voices).map(|v| s.spawn(move || Engine::build_voice(patch, sample_rate, oversample, v, spread, detail))).collect();
             all.into_iter().map(|t| t.join().unwrap_or_else(|_| Err("a voice could not be built".into()))).collect::<Result<_, String>>()
         })?;
         let size = voices.min(TEAM);
@@ -239,7 +271,7 @@ impl Poly {
             for _ in 0..circuits[0].len() {
                 let (nodes, lanes): (Vec<usize>, Vec<_>) = circuits.iter_mut().map(|c| c.remove(0)).unzip();
                 let n = &voices[0].nodes[nodes[0]];
-                shared.push(Shared { node: nodes[0], bank: bank(lanes), x: vec![0.0; size * n.in_buf.len()], y: vec![0.0; size * n.n_out] });
+                shared.push(Shared { node: nodes[0], bank: bank(lanes), x: vec![0.0; size * n.in_buf.len()], y: vec![0.0; size * n.n_out], off: vec![0.0; size * n.n_out], fade: 0.0, hold: 0 });
             }
             let banks = voices[0].groups.iter().map(|g| shared.iter().position(|s| g.nodes == [s.node])).collect();
             let tune = (0..size).map(|v| spread.tuning / 1200.0 * spread.draw(t * size + v, "", "tuning")).collect();

@@ -201,7 +201,7 @@
   {"ref": "C53", "kind": "cap", "value": "10u", "nodes": ["vsum", "vp1"], "role": "volume", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
   {"ref": "R139", "kind": "res", "value": "1k", "nodes": ["vp1", "r5"], "role": "volume", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
   {"ref": "R138", "kind": "res", "value": "1k", "nodes": ["vm1", "r5"], "role": "volume", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
-  {"ref": "IC15", "kind": "ota", "value": "CA3080", "nodes": ["vp1", "vm1", "va", "vc", "vpp", "0"], "role": "volume", "source": "stand-in for the BA662: the same kind of amplifier", "status": "GENERIC"},
+  {"ref": "IC15", "kind": "ota", "value": "CA3080", "nodes": ["vp1", "vm1", "va", "vc", "vpp", "0"], "role": "volume", "source": "stand-in for the BA662: the same kind of amplifier", "status": "GENERIC", "mirror": "mirror 14 V"},
   {"ref": "R140", "kind": "res", "value": "47k", "nodes": ["va", "r5"], "role": "volume", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
   {"ref": "IC15_b", "kind": "volts", "value": "va-r5", "nodes": ["out"], "role": "buffer inside the BA662", "source": "the 5 V taken off here", "status": "OURS"},
   {"ref": "ENV2", "kind": "volts", "value": "5+1.04*amp", "nodes": ["av"], "role": "envelope, 5 to 10.2 V", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},

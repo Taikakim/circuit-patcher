@@ -8,7 +8,7 @@ mod schematic;
 mod sequencer;
 
 use crate::doc::{Quality, self, Doc, Target, MACROS};
-use crate::player::{Parcel, Rig};
+use crate::player::{self, Parcel, Rig};
 use crate::{help::{self, Tip}, value, PatcherParams, Shared};
 use circuit_engine::{block::Knob, blocks};
 use egui::{Color32, RichText, Ui};
@@ -144,6 +144,7 @@ impl NiceEguiApp for App {
     }
     fn editor_closed(&mut self) {
         self.shared.probe.block.store(0, Relaxed); // nobody looks inside any more, so the circuit may sleep
+        look_into(None, &self.params.doc.lock().unwrap_or_else(|e| e.into_inner()).clone(), &self.shared);
         self.host = None;
     }
 }
@@ -171,22 +172,39 @@ fn frame(ui: &mut Ui, view: &mut View, p: &PatcherParams, shared: &Shared, sette
         view.in_gesture = held;
     }
     view.in_gesture &= held;
+    let now = p.doc.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    look_into(view.inside.as_ref().map(|s| s.block.as_str()), &now, shared);
+}
+
+/// Build the patch and hand it to the audio side, if that is running.
+fn send(d: &Doc, shared: &Shared) -> Result<(), String> {
+    let running = f32::from_bits(shared.sample_rate.load(Relaxed)) as f64;
+    let rig = Rig::build_open(d, if running > 0.0 { running } else { 48e3 }, shared.rendering.load(Relaxed), shared.open.lock().unwrap_or_else(|e| e.into_inner()).as_ref())?;
+    if running > 0.0 {
+        shared.tx.lock().unwrap_or_else(|e| e.into_inner()).write(Parcel(Some(Box::new(rig))));
+    }
+    Ok(())
+}
+
+/// Another drawing was opened, or closed. In Draft and HQ the block then changes its model, so the patch has to be built again.
+fn look_into(open: Option<&str>, d: &Doc, shared: &Shared) {
+    let was = { let mut o = shared.open.lock().unwrap_or_else(|e| e.into_inner()); if o.as_deref() == open { return } std::mem::replace(&mut *o, open.map(Into::into)) };
+    let stage = player::stage(d.quality_when(shared.rendering.load(Relaxed)));
+    let staged = |id: Option<&str>| d.patch.blocks.iter().any(|b| Some(b.id.as_str()) == id && circuit_engine::blocks::stage::has(stage, &b.kind));
+    if staged(open) || staged(was.as_deref()) {
+        let _ = send(d, shared); // what is stored has been built before, so this works; if not, the old one plays on
+    }
 }
 
 /// Keep an edit only if it can be played, and hand it to the audio side. Moving blocks around does not concern the audio.
 fn commit(mut d: Doc, before: &Doc, p: &PatcherParams, shared: &Shared) -> bool {
     d.prune();
-    let running = f32::from_bits(shared.sample_rate.load(Relaxed)) as f64;
     let silent = Doc { layout: before.layout.clone(), name: before.name.clone(), render_high: before.render_high, ..d.clone() } == *before;
     let mut error = shared.error.lock().unwrap_or_else(|e| e.into_inner());
     if !silent {
-        match Rig::build(&d, if running > 0.0 { running } else { 48e3 }, shared.rendering.load(Relaxed)) {
-            Ok(rig) if running > 0.0 => shared.tx.lock().unwrap_or_else(|e| e.into_inner()).write(Parcel(Some(Box::new(rig)))),
-            Ok(_) => {}
-            Err(e) => {
-                *error = e;
-                return false;
-            }
+        if let Err(e) = send(&d, shared) {
+            *error = e;
+            return false;
         }
         error.clear();
     }
@@ -286,10 +304,10 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
         ui.selectable_value(&mut view.as_list, false, "Patch").tip("Patch", "The patch as blocks and cables.");
         ui.selectable_value(&mut view.as_list, true, "List").tip("List", "The same patch as a plain list of sliders.");
         egui::ComboBox::from_id_salt("quality").width(80.0).selected_text(d.quality.name()).show_ui(ui, |ui| {
-            for (q, about) in [(Quality::Draft, "half the internal sample rate, about half the CPU"), (Quality::Normal, "at least 176 kHz inside"), (Quality::High, "for rendering: twice the internal sample rate, about twice the CPU")] {
+            for (q, about) in [(Quality::Draft, "half the internal sample rate and simpler models, half the CPU or less"), (Quality::Normal, "at least 176 kHz inside"), (Quality::High, "for rendering: twice the internal sample rate and the most detailed models")] {
                 ui.selectable_value(&mut d.quality, q, format!("{}: {about}", q.name()));
             }
-        }).response.tip("Quality", "How finely the circuits are worked out while you play. Draft: about half the CPU. Normal. HQ offline: about twice the CPU, meant for rendering; it can be played too if the computer keeps up.");
+        }).response.tip("Quality", "How finely the circuits are worked out while you play. Draft: half the CPU or less. HQ offline: twice or more, for rendering. The Jupiter-8 and SH-101 filters and the vintage VCA also switch to simpler or more detailed models of their parts; while their drawing is open they play as in Normal.");
         voices_menu(ui, &mut d.play);
         let last = shared.rendered.load(Relaxed);
         ui.checkbox(&mut d.render_high, if last > 0 { format!("Render HQ (last {last}x)") } else { "Render HQ".into() })

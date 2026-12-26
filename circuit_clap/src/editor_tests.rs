@@ -47,7 +47,7 @@ impl Screen {
     }
     fn new() -> Screen {
         let (player, tx) = Player::new();
-        let shared = Shared { sample_rate: 48e3f32.to_bits().into(), troubles: 0.into(), load: 0.43f32.to_bits().into(), awake: 1.into(), rendering: false.into(), rendered: 0.into(), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone() };
+        let shared = Shared { sample_rate: 48e3f32.to_bits().into(), troubles: 0.into(), load: 0.43f32.to_bits().into(), awake: 1.into(), rendering: false.into(), rendered: 0.into(), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone(), open: Mutex::default() };
         let mut w = Screen { ctx: egui::Context::default(), view: View::default(), p: PatcherParams::default(), shared, host: Host::default(), player,
                              time: 0.0, texture: (0, 0, vec![]), out: Default::default(), held: Default::default() };
         look(&w.ctx);
@@ -2393,4 +2393,26 @@ fn an_older_window_makes_room_for_the_bar_once() {
     let saved = serde_json::to_string(&*params.window.lock().unwrap()).unwrap();
     *params.window.lock().unwrap() = serde_json::from_str(&saved).unwrap();
     assert_eq!(window.pixels().height, want);
+}
+
+/// In Draft, opening a circuit that has a Draft model sends the audio side a new build, and so does closing it; in Normal nothing is sent.
+#[test]
+fn opening_a_drawing_switches_its_model() {
+    for (q, again) in [(Quality::Draft, true), (Quality::Normal, false)] {
+        let mut w = Screen::new();
+        let d = Doc { quality: q, ..doc::factory().into_iter().find(|d| d.patch.blocks.iter().any(|b| b.kind == "vintage_vca")).unwrap() };
+        let id = d.patch.blocks.iter().find(|b| b.kind == "vintage_vca").unwrap().id.clone();
+        *w.p.doc.lock().unwrap() = d.clone();
+        w.player.install(Some(Rig::build(&d, 48e3, false).unwrap()), 48e3);
+        w.view.canvas.open = Some(id.clone());
+        (0..3).for_each(|_| w.step(vec![]));
+        assert_eq!(*w.shared.open.lock().unwrap(), Some(id));
+        assert_eq!(w.player.begin_block(&w.p.positions()), again, "{q:?}");
+        (0..4800).for_each(|_| { w.player.sample(); });
+        assert!(w.shared.probe.read().is_some(), "{q:?}: no voltages on the drawing");
+        w.view.inside = None;
+        (0..3).for_each(|_| w.step(vec![]));
+        assert_eq!(*w.shared.open.lock().unwrap(), None);
+        assert_eq!(w.player.begin_block(&w.p.positions()), again, "{q:?}");
+    }
 }

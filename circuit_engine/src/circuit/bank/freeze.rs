@@ -15,10 +15,12 @@ enum X {
 }
 use X::*;
 
-/// A conductance the code needs as one number: the sum of links and stray capacitances (farads per step) that lie side by side.
+/// A number the code needs, mostly a conductance: the sum of links and stray capacitances (farads per step) that lie side by side.
 pub(super) enum Side {
     Link(usize),
     Stray(f64),
+    /// a number that belongs to the voice, see `Circuit::values`
+    Value(usize),
 }
 
 struct Text {
@@ -157,6 +159,12 @@ impl Text {
                             let k = if bent { self.mul(&y, &C(std::f64::consts::LN_2)) } else { C(0.0) };
                             (y, k)
                         }
+                        Fun::Ln => (self.call("ln", &a, |x| x.max(1e-300).ln()), self.div(&C(1.0), &a)),
+                        Fun::Omega => {
+                            let y = self.call("omega", &a, expr::omega);
+                            let k = if bent { let below = self.add(&y, &C(1.0)); self.div(&y, &below) } else { C(0.0) };
+                            (y, k)
+                        }
                         Fun::Sinh => {
                             let a = self.call("within200", &a, |x| x.clamp(-200.0, 200.0));
                             let e = self.call("exp", &a, f64::exp);
@@ -234,6 +242,12 @@ impl<const W: usize> Bank<W> {
         }
         for (i, n) in c.inputs.iter().enumerate() {
             let x = t.def(format!("L::each(|l| inputs[l * {} + {i}])", c.inputs.len()));
+            t.put("v", *n, &x);
+            fix[*n] = Some(x);
+        }
+        for (i, (n, _)) in c.values.iter().enumerate() {
+            sides.push(vec![Side::Value(i)]);
+            let x = t.get("k", sides.len() - 1);
             t.put("v", *n, &x);
             fix[*n] = Some(x);
         }
