@@ -4,7 +4,7 @@ resolver = "3" # picks versions that fit rust-version
 
 [package]
 name = "circuit_clap"
-version = "0.1.0"
+version = "0.1.5"
 edition = "2021"
 rust-version = "1.95"
 description = "Freely patchable circuit-model synth (CLAP) around circuit_engine"

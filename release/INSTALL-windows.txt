@@ -1,4 +1,4 @@
-CIRCUIT PATCHER 0.1 for Windows 10 and 11, 64 bit
+CIRCUIT PATCHER 0.1.5 for Windows 10 and 11, 64 bit
 
 INSTALL
   VST3: copy the whole folder  circuit_clap.vst3  to  C:\Program Files\Common Files\VST3

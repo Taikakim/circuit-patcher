@@ -38,7 +38,7 @@ If one of these designs is yours and you want its credit changed or the circuit 
 
 ## The circuits
 
-Names of instruments and makers belong to their owners and only say which circuit was the model. None of this is made, endorsed or approved by those makers. The parts lists are our transcriptions; no schematics or manuals of others are included. "Part" numbers are those of [Eddy Bergman's build pages](https://www.eddybergman.com/).
+Names of instruments and makers belong to their owners and only say which circuit was the model. None of this is made, endorsed or approved by those makers. The parts lists are our transcriptions; no schematics or manuals of others are included.Part" numbers are those of [Eddy Bergman's build pages](https://www.eddybergman.com/).
 
 ### Filters
 
