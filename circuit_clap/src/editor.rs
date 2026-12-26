@@ -122,6 +122,7 @@ impl NiceEguiApp for App {
         self.system.store(system.to_bits(), Relaxed);
         ctx.set_zoom_factor(doc::scale() / system as f32); // so that 100 % is 100 % on every screen
         self.view.lock().unwrap_or_else(|e| e.into_inner()).user = doc::user_patches().0;
+        self.shared.ahead.start();
         self.host = Some(host);
         Ok(())
     }
@@ -163,7 +164,7 @@ fn frame(ui: &mut Ui, view: &mut View, p: &PatcherParams, shared: &Shared, sette
     if d != before && commit(d, &before, p, shared) && !undone {
         if !view.in_gesture {
             let mut old = before;
-            old.bake(&p.positions());
+            old.bake(&p.bases());
             view.undo.push(old);
             if view.undo.len() > 100 {
                 view.undo.remove(0);
@@ -341,7 +342,7 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
             let (folder, new) = doc::split_name(name);
             d.name = new.to_string();
             let mut file = d.clone();
-            file.bake(&p.positions());
+            file.bake(&p.bases());
             match doc::save(folder, &file) {
                 Ok(()) => done = true,
                 Err(e) => *shared.error.lock().unwrap_or_else(|e| e.into_inner()) = format!("not saved: {e}"),
@@ -366,7 +367,7 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
             let exists = kind.as_ref().and_then(|k| doc::module_file(k, name)).is_some_and(|f| f.exists());
             if ui.button(if exists { "Replace module" } else { "Save module" }).clicked() {
                 let mut now = d.clone();
-                now.bake(&p.positions());
+                now.bake(&p.bases());
                 if let Some(b) = now.patch.blocks.iter().find(|b| &b.id == id) {
                     match doc::save_module(&doc::Module::of(b, name.trim())) {
                         Ok(()) => {
@@ -510,7 +511,7 @@ fn module_menu(ui: &mut Ui, d: &mut Doc, id: &str, save: &mut Option<(String, St
             }
             if ui.button(&m.name).clicked() {
                 let mut new = d.clone();
-                new.bake(&p.positions());
+                new.bake(&p.bases());
                 new.patch.blocks.iter_mut().filter(|b| b.id == id).for_each(|b| m.apply(b));
                 open(d, new, p, setter);
                 ui.close();
@@ -567,6 +568,31 @@ fn automate(d: &mut Doc, ts: Vec<Target>, p: &PatcherParams, setter: &ParamSette
     }
 }
 
+/// The colour of what the host's modulators do.
+const SWING: Color32 = Color32::from_rgb(255, 224, 110);
+
+/// How far the host's modulation has lately taken this macro down and up, and where it is now: positions from 0 to 1. The host says only where it is, so
+/// the edges are found by watching, and are forgotten in a few seconds. None while nothing modulates it.
+fn swing(ui: &Ui, m: usize, p: &PatcherParams) -> Option<(f64, f64, f64)> {
+    let pos = &p.macros[m].pos;
+    let (base, now) = (pos.unmodulated_normalized_value() as f64, pos.modulated_normalized_value() as f64);
+    let (off, key, time) = (now - base, egui::Id::unique(("swing", m)), ui.input(|i| i.time));
+    let was = ui.data(|d| d.get_temp::<(f64, f64, f64)>(key));
+    if off.abs() < 1e-4 && was.is_none() {
+        return None;
+    }
+    let (lo, hi, before) = was.unwrap_or((off, off, time));
+    let fade = 1.0 - (-(time - before) / 3.0).exp();
+    let (lo, hi) = (off.min(lo + fade * (off - lo)), off.max(hi + fade * (off - hi)));
+    if off.abs() < 1e-4 && hi - lo < 0.004 {
+        ui.data_mut(|d| d.remove::<(f64, f64, f64)>(key));
+        return None;
+    }
+    ui.data_mut(|d| d.insert_temp(key, (lo, hi, time)));
+    ui.ctx().request_repaint_after(std::time::Duration::from_millis(20));
+    Some(((base + lo).clamp(0.0, 1.0), (base + hi).clamp(0.0, 1.0), now))
+}
+
 fn number(v: f64) -> String {
     if v.abs() < 10.0 { format!("{v:.3}") } else { format!("{v:.1}") }
 }
@@ -605,7 +631,7 @@ fn blocks_ui(ui: &mut Ui, d: &mut Doc, p: &PatcherParams, setter: &ParamSetter) 
 fn row(ui: &mut Ui, d: &mut Doc, t: &Target, label: &str, p: &PatcherParams, setter: &ParamSetter) {
     let Some((k, stored)) = d.lookup(t) else { return };
     let on = d.macros.iter().position(|m| m.as_ref() == Some(t));
-    let mut v = on.map_or(stored, |m| k.from_unit(p.macros[m].pos.value() as f64));
+    let mut v = on.map_or(stored, |m| k.from_unit(p.macros[m].pos.unmodulated_normalized_value() as f64));
     ui.horizontal(|ui| {
         let slider = egui::Slider::new(&mut v, k.min..=k.max)
             .logarithmic(k.log)
@@ -614,14 +640,29 @@ fn row(ui: &mut Ui, d: &mut Doc, t: &Target, label: &str, p: &PatcherParams, set
             .custom_formatter(|v, _| number(v))
             .text(label);
         let bar = ui.add(slider);
+        if let Some((lo, hi, now)) = on.and_then(|m| swing(ui, m, p)) {
+            let inset = bar.rect.height() / 2.5; // the handle's radius: the rail's ends
+            let x = |u: f64| bar.rect.left() + inset + u as f32 * (ui.spacing().slider_width - 2.0 * inset);
+            let y = bar.rect.y_range();
+            ui.painter().rect_filled(egui::Rect::from_x_y_ranges(x(lo)..=x(hi), y.shrink(3.0)), 0.0, SWING.gamma_multiply(0.3));
+            ui.painter().vline(x(now), y, egui::Stroke::new(1.0_f32, SWING));
+        }
         help::knob(&bar, d, t, &k, &number(v), on);
         let new = value::over(ui, &bar, &number(v)).map(|v| k.from_unit(k.to_unit(v)));
+        let hand = on.filter(|_| bar.dragged() || bar.drag_stopped()).map(|m| &p.macros[m].pos);
+        if let Some(pos) = hand.filter(|_| bar.drag_started()) {
+            setter.begin_set_parameter(pos);
+        }
         if bar.changed() || new.is_some() {
             v = new.unwrap_or(v);
-            match on {
-                Some(m) => turn(setter, &p.macros[m].pos, k.to_unit(v) as f32),
-                None => d.set(t, v),
+            match (on, hand) {
+                (_, Some(pos)) => setter.set_parameter(pos, k.to_unit(v) as f32),
+                (Some(m), None) => turn(setter, &p.macros[m].pos, k.to_unit(v) as f32),
+                _ => d.set(t, v),
             }
+        }
+        if let Some(pos) = hand.filter(|_| bar.drag_stopped()) {
+            setter.end_set_parameter(pos);
         }
         let name = on.map_or("-".into(), |m| format!("M{}", m + 1));
         value::menu(ui, RichText::new(name).color(if on.is_some() { ACCENT } else { Color32::GRAY }), |ui| macro_menu(ui, d, t, &k, v, p, setter));

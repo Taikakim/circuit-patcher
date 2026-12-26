@@ -3,20 +3,28 @@
 use super::*;
 use crate::player::Player;
 use nice_plug::context::gui::GuiContextInner;
-use nice_plug::prelude::{ParamPtr, PluginApi, PluginState};
+use nice_plug::prelude::{Param, ParamPtr, PluginApi, PluginState};
+use std::sync::atomic::{AtomicBool, AtomicU32};
 
 #[derive(Default)]
-struct Host(Mutex<Vec<(ParamPtr, f32)>>);
+struct Host(Mutex<Vec<(ParamPtr, f32)>>, AtomicBool, AtomicU32); // what was sent; whether it takes effect; gestures begun x 1000 + ended
 impl GuiContextInner for Host {
     fn plugin_api(&self) -> PluginApi {
         PluginApi::Clap
     }
     fn request_restart(&self) {}
-    unsafe fn raw_begin_set_parameter(&self, _: ParamPtr) {}
+    unsafe fn raw_begin_set_parameter(&self, _: ParamPtr) {
+        self.2.fetch_add(1000, Relaxed);
+    }
     unsafe fn raw_set_parameter_normalized(&self, p: ParamPtr, v: f32) {
         self.0.lock().unwrap().push((p, v));
+        if self.1.load(Relaxed) {
+            unsafe { p._internal_set_normalized_value(v) };
+        }
     }
-    unsafe fn raw_end_set_parameter(&self, _: ParamPtr) {}
+    unsafe fn raw_end_set_parameter(&self, _: ParamPtr) {
+        self.2.fetch_add(1, Relaxed);
+    }
     fn get_state(&self) -> PluginState {
         unimplemented!()
     }
@@ -47,7 +55,7 @@ impl Screen {
     }
     fn new() -> Screen {
         let (player, tx) = Player::new();
-        let shared = Shared { sample_rate: 48e3f32.to_bits().into(), troubles: 0.into(), load: 0.43f32.to_bits().into(), awake: 1.into(), rendering: false.into(), rendered: 0.into(), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone(), open: Mutex::default() };
+        let shared = Shared { sample_rate: 48e3f32.to_bits().into(), troubles: 0.into(), load: 0.43f32.to_bits().into(), awake: 1.into(), rendering: false.into(), rendered: 0.into(), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone(), open: Mutex::default(), ahead: Default::default() };
         let mut w = Screen { ctx: egui::Context::default(), view: View::default(), p: PatcherParams::default(), shared, host: Host::default(), player,
                              time: 0.0, texture: (0, 0, vec![]), out: Default::default(), held: Default::default() };
         look(&w.ctx);
@@ -2457,5 +2465,59 @@ fn opening_a_drawing_switches_its_model() {
         (0..3).for_each(|_| w.step(vec![]));
         assert_eq!(*w.shared.open.lock().unwrap(), None);
         assert_eq!(w.player.begin_block(&w.p.positions()), again, "{q:?}");
+    }
+}
+
+/// The host's modulation goes on while the hand turns the knob: only the knob's own position may change, by as much as the hand moved.
+#[test]
+fn a_modulated_knob_can_be_turned() {
+    let mut w = Screen::new();
+    w.host.1.store(true, Relaxed);
+    let t = Target::Knob { block: "flt".into(), knob: "cutoff".into() };
+    let m = w.doc().macros.iter().position(|m| m.as_ref() == Some(&t)).unwrap();
+    let at = w.find("cutoff")[0] - egui::vec2(0.0, 23.0);
+    for (start, deep) in [(0.4f32, 0.2f32), (0.8, 0.5), (0.3, -0.5)] {
+        let ptr = w.p.macros[m].pos.as_ptr();
+        unsafe { ptr._internal_modulate_value(0.0); ptr._internal_set_normalized_value(start) };
+        let ev = |pressed, pos| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        let before = w.host.2.load(Relaxed);
+        w.step(vec![egui::Event::PointerMoved(at)]);
+        w.step(vec![ev(true, at)]);
+        for i in 1..=30 {
+            unsafe { ptr._internal_modulate_value(deep * (0.5 + 0.5 * (i as f32).sin())) };
+            w.step(vec![egui::Event::PointerMoved(at - egui::vec2(0.0, i as f32))]);
+        }
+        w.shot("70_modulated");
+        w.step(vec![ev(false, at - egui::vec2(0.0, 30.0))]);
+        w.time += 1.0;
+        w.step(vec![]);
+        let base = w.p.macros[m].pos.unmodulated_normalized_value();
+        assert!((base - (start + 0.15)).abs() < 0.006, "from {start}, modulated by {deep}: {base}");
+        assert_eq!(w.host.2.load(Relaxed) - before, 1001, "one gesture");
+        // and what is kept is that position, not the momentary one
+        let mut d = w.doc();
+        d.bake(&w.p.bases());
+        let (k, v) = d.lookup(&t).unwrap();
+        assert!((k.to_unit(v) as f32 - base).abs() < 1e-4);
+    }
+}
+
+/// PATCHER_TIMES=1 cargo test --release --lib what_drawing_costs -- --nocapture
+#[test]
+fn what_drawing_costs() {
+    if std::env::var("PATCHER_TIMES").is_err() { return }
+    for name in ["TB-303 with sequencer", "SH-101 voice, part by part", "Jupiter-8 voice, part by part", "Effect: Yamaha E1010 delay"] {
+        let mut w = Screen::new();
+        *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name == name).unwrap();
+        let t = std::time::Instant::now();
+        w.step(vec![]);
+        let first = t.elapsed().as_secs_f64() * 1e3;
+        (0..5).for_each(|_| w.step(vec![]));
+        let t = std::time::Instant::now();
+        (0..100).for_each(|_| w.step(vec![]));
+        let layout = t.elapsed().as_secs_f64() * 10.0;
+        let t = std::time::Instant::now();
+        let n: usize = (0..20).map(|_| w.ctx.tessellate(w.out.shapes.clone(), 1.0).len()).sum();
+        println!("{name}: first frame {first:.1} ms, later {layout:.2} ms, triangles {:.2} ms, {} draws", t.elapsed().as_secs_f64() * 50.0, n / 20);
     }
 }

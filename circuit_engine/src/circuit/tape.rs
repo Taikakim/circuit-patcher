@@ -42,6 +42,7 @@ const WORN: [f64; 5] = [0.0, 1.0, 2.0, 4.0, 8.0];
 const CURVE: usize = 1024;
 const HIGHEST: f64 = 250.0; // kA/m, end of the curves
 
+#[derive(Clone)]
 pub(super) struct Kind {
     heads: [f64; 3], // millimetres behind the record head
     near: f64,       // micrometres between tape and playback heads
@@ -168,6 +169,7 @@ fn sets() -> &'static [Set] {
 
 const LATELY: usize = 1024; // cells whose layers are kept, a power of two
 
+#[derive(Clone)]
 pub(super) struct Tape {
     kind: Kind,
     now: Set,
@@ -175,7 +177,7 @@ pub(super) struct Tape {
     kept: Vec<[f32; 2 * LATELY]>, // magnetisation of the last cells per layer, written twice so that any stretch lies in one piece
     flux: Vec<f32>,                  // along the tape
     field: f64,                      // kA/m per ampere in the record head
-    seed: u64,
+    pub(super) seed: u64,
 }
 
 impl Tape {

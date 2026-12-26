@@ -18,6 +18,7 @@ use super::chip::{Out, STATE};
 /// Resistor from both outputs to the ground pin. From the MN3005's curve of gain against load: 3.4 dB less with 10k than with none.
 pub(super) const INSIDE: f64 = 4.8e3;
 
+#[derive(Clone)]
 pub(super) struct Kind {
     pub half: usize, // samples it holds
     centre: f64,     // input voltage in the middle of its range, against the ground pin
@@ -53,11 +54,12 @@ pub(super) fn kind(name: &str) -> Option<Kind> {
 /// Pins: input, output 1, output 2, ground, then two that a real one does not have: the clock in kHz and its unsteadiness in percent, as volts.
 pub(super) const PINS: usize = 6;
 
+#[derive(Clone)]
 pub(super) struct Bbd {
     kind: Kind,
     past: Vec<f32>, // what went in at each clock period, twice as many as it holds: a sample worked out again writes the same places
-    clock: u64,     // seeds. Chips on one clock share its unsteadiness, not their noise
-    own: u64,
+    pub(super) clock: u64,     // seeds. Chips on one clock share its unsteadiness, not their noise
+    pub(super) own: u64,
 }
 
 pub(super) fn mix(mut z: u64) -> u64 {
