@@ -36,4 +36,5 @@ opt-level = 2
 
 [patch.crates-io]
 baseview = { path = "vendor/baseview" } # two fixes for Linux, see vendor/README.md
-nice-plug-core = { path = "vendor/nice-plug-core" } # one fix for modulated parameters, see there too
+nice-plug-core = { path = "vendor/nice-plug-core" } # modulated parameters, names that change, the host's own menu: see there too
+nice-plug = { path = "vendor/nice-plug" }

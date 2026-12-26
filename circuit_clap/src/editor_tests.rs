@@ -7,12 +7,25 @@ use nice_plug::prelude::{Param, ParamPtr, PluginApi, PluginState};
 use std::sync::atomic::{AtomicBool, AtomicU32};
 
 #[derive(Default)]
-struct Host(Mutex<Vec<(ParamPtr, f32)>>, AtomicBool, AtomicU32); // what was sent; whether it takes effect; gestures begun x 1000 + ended
+struct Host(Mutex<Vec<(ParamPtr, f32)>>, AtomicBool, AtomicU32, Mutex<Vec<String>>); // what was sent; whether it takes effect; gestures begun x 1000 + ended; other calls
 impl GuiContextInner for Host {
     fn plugin_api(&self) -> PluginApi {
         PluginApi::Clap
     }
     fn request_restart(&self) {}
+    fn names_changed(&self) {
+        self.3.lock().unwrap().push("names".into());
+    }
+    fn ask_host_menu(&self, _: ParamPtr) {
+        self.3.lock().unwrap().push("ask".into());
+    }
+    fn host_menu(&self, _: ParamPtr) -> Option<Vec<HostMenuItem>> {
+        let entry = |label: &str, action| HostMenuItem::Entry { label: label.into(), enabled: true, checked: None, action };
+        Some(vec![HostMenuItem::Title("Host".into()), entry("Show automation", 7), HostMenuItem::Begin { label: "Map to".into(), enabled: true }, entry("Knob 1", 8), HostMenuItem::End, entry("Learn", 9)])
+    }
+    fn choose_host_menu(&self, _: ParamPtr, action: u32) {
+        self.3.lock().unwrap().push(format!("choose {action}"));
+    }
     unsafe fn raw_begin_set_parameter(&self, _: ParamPtr) {
         self.2.fetch_add(1000, Relaxed);
     }
@@ -2324,7 +2337,8 @@ fn everything_can_be_automated_and_the_host_reads_what_it_is() {
     w.shot("36_automate");
     w.click("Automate", 0);
     let m = slot(&w, &knob("rail")).unwrap();
-    assert_eq!(w.p.macros[m].pos.normalized_value_to_string(0.25, true), "flt rail: 10.5000");
+    assert_eq!(w.p.macros[m].pos.normalized_value_to_string(0.25, true), "10.5000");
+    assert_eq!(w.p.macros[m].pos.name_now().unwrap(), "flt rail");
     assert_eq!(w.p.macros[m].pos.string_to_normalized_value("flt rail: 12.0"), Some(0.5));
     assert_eq!(w.p.macros[m].pos.string_to_normalized_value("12"), Some(0.5));
     // a cable
@@ -2332,7 +2346,8 @@ fn everything_can_be_automated_and_the_host_reads_what_it_is() {
     w.press(at, at, egui::PointerButton::Secondary);
     w.click("Automate", 0);
     let c = slot(&w, &t).unwrap();
-    assert!(w.p.macros[c].pos.normalized_value_to_string(1.0, true).starts_with("flt.lp > vca.in: 1.0"));
+    assert!(w.p.macros[c].pos.normalized_value_to_string(1.0, true).starts_with("1.0"));
+    assert_eq!(w.p.macros[c].pos.name_now().unwrap(), "flt.lp > vca.in");
     assert_eq!(w.doc().macros.iter().flatten().count(), used + 2);
     // a whole block, and back
     let head = w.find("vco")[0];
@@ -2346,6 +2361,7 @@ fn everything_can_be_automated_and_the_host_reads_what_it_is() {
     // a free slot is a plain percentage
     let free = w.doc().macros.iter().position(Option::is_none).unwrap();
     assert_eq!(w.p.macros[free].pos.normalized_value_to_string(0.5, true), "50.0 %");
+    assert_eq!(w.p.macros[free].pos.name_now(), None);
 }
 
 #[test]
@@ -2520,4 +2536,38 @@ fn what_drawing_costs() {
         let n: usize = (0..20).map(|_| w.ctx.tessellate(w.out.shapes.clone(), 1.0).len()).sum();
         println!("{name}: first frame {first:.1} ms, later {layout:.2} ms, triangles {:.2} ms, {} draws", t.elapsed().as_secs_f64() * 50.0, n / 20);
     }
+}
+
+/// Right-click on a knob: put it on a macro, and the host's own entries for it appear in the same menu. The host is told the new name.
+#[test]
+fn the_hosts_menu_appears_in_ours() {
+    let mut w = Screen::new();
+    let said = |w: &Screen| std::mem::take(&mut *w.host.3.lock().unwrap());
+    let rail = w.find("rail")[0] - egui::vec2(0.0, 23.0);
+    let t = Target::Knob { block: "flt".into(), knob: "rail".into() };
+    w.press(rail, rail, egui::PointerButton::Secondary);
+    assert!(w.find("Show automation").is_empty(), "the host does not know this one yet");
+    assert!(said(&w).is_empty());
+    w.click("Automate", 0);
+    let m = w.doc().macros.iter().position(|m| m.as_ref() == Some(&t)).expect("on a macro");
+    assert_eq!(said(&w), ["names", "ask"]);
+    assert_eq!(w.p.macros[m].pos.name_now().unwrap(), "flt rail");
+    w.shot("71_host_menu");
+    w.click("Learn", 0);
+    assert_eq!(said(&w), ["choose 9"]);
+    assert!(w.find("Learn").is_empty(), "closed");
+
+    // opened again it asks again, and goes into the menus inside
+    w.press(rail, rail, egui::PointerButton::Secondary);
+    assert_eq!(said(&w), ["ask"]);
+    w.click("Map to", 0);
+    w.shot("72_host_submenu");
+    w.click("Knob 1", 0);
+    assert_eq!(said(&w), ["choose 8"]);
+
+    // and off again: the slot has its plain name back
+    w.press(rail, rail, egui::PointerButton::Secondary);
+    w.click("Stop automating", 0);
+    assert_eq!(said(&w), ["ask", "names"]);
+    assert_eq!(w.p.macros[m].pos.name_now(), None);
 }

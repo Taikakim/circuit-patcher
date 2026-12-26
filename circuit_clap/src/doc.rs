@@ -322,14 +322,19 @@ impl Doc {
 
     /// What the host shows for slot `m` at position `u`: the thing it turns and the value there.
     pub fn slot_text(&self, m: usize, u: f32) -> Option<String> {
-        let t = self.macros.get(m)?.as_ref()?;
-        let k = self.lookup(t)?.0;
+        let k = self.lookup(self.macros.get(m)?.as_ref()?)?.0;
         let v = k.from_unit(u as f64);
-        let what = match t {
+        Some(if k.switch { if v > 0.5 { "on" } else { "off" }.into() } else { format!("{v:.4}") })
+    }
+
+    /// What the host calls a slot: "flt cutoff", or for a cable "env.out > flt.cv". None if it is free.
+    pub fn slot_name(&self, m: usize) -> Option<String> {
+        let t = self.macros.get(m)?.as_ref()?;
+        self.lookup(t)?;
+        Some(match t {
             Target::Knob { block, knob } => format!("{block} {knob}"),
             Target::Cable { from, to } => format!("{from} > {to}"),
-        };
-        Some(if k.switch { format!("{what}: {}", if v > 0.5 { "on" } else { "off" }) } else { format!("{what}: {v:.4}") })
+        })
     }
 
     /// The way back, also for a bare number typed into the host.

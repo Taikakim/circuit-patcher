@@ -110,6 +110,12 @@ pub trait Param: Display + Debug + sealed::Sealed {
     /// Get the human readable name for this parameter.
     fn name(&self) -> &str;
 
+    /// circuit-patcher: what the host shall call this parameter now, if that is not `name()`. After a change, call
+    /// `GuiContextInner::names_changed()`.
+    fn name_now(&self) -> Option<String> {
+        None
+    }
+
     /// Get the unit label for this parameter, if any.
     fn unit(&self) -> &'static str;
 

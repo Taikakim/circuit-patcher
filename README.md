@@ -15,7 +15,7 @@ Free, for Linux and Windows, as CLAP and VST3. There are two plugins: an instrum
 - **Change the parts.** Another value, another transistor, and you hear it at once. Hints suggest changes worth trying.
 - **Play it.** Mono with slides, or up to eight voices whose parts differ a little, like those of real units.
 - **Sequence it.** Patterns with accents, slides and ties, picked or transposed from the keys.
-- **Automate it.** 16 macros that you assign to any knob.
+- **Automate it.** 64 macros that you assign to any knob; the host shows them by the knob's name.
 
 | A patch | The step sequencer |
 |---|---|
