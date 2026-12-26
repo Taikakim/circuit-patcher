@@ -49,7 +49,7 @@
   },
   {
    "id": "intensity",
-   "about": "How much echo goes back onto the tape: the number of repeats. 0: a single one. Each repeat is duller and rougher. At the very top it howls by itself and never stops.",
+   "about": "Echo that goes back onto the tape, so the number of repeats. Each is duller and rougher. Too high and it howls, louder than the dry sound, until you turn it back: from 0.7 with all heads, 0.9 with one.",
    "min": 0,
    "max": 1,
    "default": 0.4
@@ -80,14 +80,16 @@
    "about": "The direct sound. 1: on, 0: off. With the chorus on, 0 gives the darker, moving sound of the chorus alone. Use 0 too when the echo sits on a send track.",
    "min": 0,
    "max": 1,
-   "default": 1
+   "default": 1,
+   "switch": true
   },
   {
    "id": "chorus",
    "about": "The chorus. 1: on, 0: off. A delay of a few milliseconds that keeps moving. With dry at 1 the two mix and the sound gets wide; alone it sways in pitch and loses its highs above 6 kHz.",
    "min": 0,
    "max": 1,
-   "default": 0
+   "default": 0,
+   "switch": true
   },
   {
    "id": "chorus_int",

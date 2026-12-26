@@ -64,7 +64,8 @@
    "about": "Speed of that sway. 0: slow, about one wave a second (chorus). 1: more than four a second (vibrato). You need \"sway\" up to hear it.",
    "min": 0,
    "max": 1,
-   "default": 0
+   "default": 0,
+   "switch": true
   },
   {
    "id": "jitter",

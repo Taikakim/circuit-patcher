@@ -9,6 +9,7 @@ use triple_buffer::{Input, Output, TripleBuffer};
 enum Slot {
     Knob((usize, usize)),
     Cable(usize),
+    Spread,
 }
 
 /// A ready-to-play patch, built off the audio thread.
@@ -66,6 +67,7 @@ impl Rig {
             let (range, _) = doc.lookup(t).ok_or_else(gone)?;
             let slot = match t {
                 Target::Knob { block, knob } => Slot::Knob(engine.knob_index(block, knob).ok_or_else(gone)?),
+                Target::Spread => Slot::Spread,
                 Target::Cable { from, to } => Slot::Cable(doc.patch.cables.iter().position(|c| &c.from == from && &c.to == to).ok_or_else(gone)?),
             };
             macros.push((i, slot, range, std::array::from_fn(|c| doc.shift(c, t) as f32)));
@@ -335,6 +337,9 @@ impl Player {
             }
         }
         self.tidy_tones();
+        if let Some(r) = &mut self.rig {
+            r.macros.iter().filter(|m| matches!(m.1, Slot::Spread)).for_each(|m| r.engine.set_spread(macros[m.0] as f64));
+        }
         if (0..self.voices.len()).any(|v| self.moved(v) != 0) {
             (0..self.voices()).for_each(|v| self.aim(v, u64::MAX, 0));
         } else if let Some(r) = &mut self.rig {
@@ -345,6 +350,7 @@ impl Player {
                     match slot {
                         Slot::Knob(at) => r.engine.set_knob(*at, v),
                         Slot::Cable(c) => r.engine.set_cable(*c, v),
+                        Slot::Spread => {} // done above, for all voices at once
                     }
                     continue;
                 }
@@ -353,6 +359,7 @@ impl Player {
                     match slot {
                         Slot::Knob(at) => r.engine.set_knob_of(i_voice, *at, v, false),
                         Slot::Cable(c) => r.engine.set_cable_of(i_voice, *c, v, false),
+                        Slot::Spread => {}
                     }
                 }
             }
@@ -384,6 +391,7 @@ impl Player {
                 match slot {
                     Slot::Knob(at) => rig.engine.set_knob_of(i, *at, v, now),
                     Slot::Cable(cable) => rig.engine.set_cable_of(i, *cable, v, now),
+                    Slot::Spread => {}
                 }
             }
         }

@@ -724,3 +724,88 @@ fn copies_play_left_and_right() {
         Rig::build(&two, 48e3, true).unwrap();
     }
 }
+
+/// How far apart the copies stand is a knob like any other: it can be automated, glides, and at 0 both sides are the same.
+#[test]
+fn the_spread_of_the_copies_sweeps() {
+    let mut d = factory().into_iter().find(|d| d.name.contains("two RE-501")).unwrap();
+    d.automate(vec![Target::Spread]);
+    let m = d.macros.iter().position(|m| m.as_ref() == Some(&Target::Spread)).unwrap();
+    let (mut p, _tx) = start(&d, 48e3);
+    let mut at = positions(&d);
+    assert_eq!(at[m], 1.0);
+    let mut phase = 0;
+    // a tone on the left only: how loud it comes out left and right, and the largest step between two samples
+    let mut run = |spread: f32| {
+        at[m] = spread;
+        let (mut e, mut step, mut last) = ([0.0f32; 2], 0.0f32, None::<f32>);
+        for block in 0..24 {
+            p.begin_block(&at);
+            let mut l: Vec<f32> = (0..256).map(|i| 0.1 * ((phase + i) as f32 * 0.03).sin()).collect();
+            let mut r = vec![0.0; 256];
+            phase += 256;
+            p.treat_both(&mut l, &mut r);
+            for (l, r) in l.iter().zip(&r) {
+                step = step.max((l - last.unwrap_or(*l)).abs());
+                last = Some(*l);
+                if block > 15 { e[0] += l * l; e[1] += r * r; }
+            }
+        }
+        (e.map(|e| (e / 2048.0).sqrt()), step)
+    };
+    run(1.0);
+    let ([l, r], smooth) = run(1.0);
+    let ([ml, mr], step) = run(0.0);
+    let ([hl, hr], _) = run(0.5);
+    println!("full {l} {r}, middle {ml} {mr}, half {hl} {hr}, steps {smooth} {step}");
+    assert!(l > 0.01 && r < 0.02 * l, "fully apart, each side hears only itself");
+    assert!((ml - mr).abs() < 1e-4 * ml && ml > 0.3 * l, "mono");
+    assert!(hr > 0.1 * hl && hr < 0.9 * hl);
+    assert!(step < 1.5 * smooth, "it jumps");
+}
+
+/// No keys, no voices: eight of them would all hear the same input and only be louder.
+#[test]
+fn an_effect_without_keys_has_one_voice() {
+    let mut d = factory().into_iter().find(|d| d.name == "Effect: RE-501 tape echo").unwrap();
+    d.play.voices = 8;
+    d.play.rendering = Some([8, 2]);
+    assert_eq!((d.size_when(false), d.size_when(true)), ((1, 1), (1, 2)));
+    let mut d = Doc::default();
+    d.play.voices = 8;
+    assert_eq!(d.size_when(false), (8, 1));
+}
+
+/// What the hint of "intensity" promises. The howl is as loud as in the circuit; the plugin's output has a ceiling for it.
+#[test]
+fn the_tape_echo_howls_where_its_hint_says() {
+    let level = |mode: f64, intensity: f64| {
+        let mut d = factory().into_iter().find(|d| d.name == "Effect: RE-501 tape echo").unwrap();
+        d.quality = Quality::Draft;
+        for (k, v) in [("mode", mode), ("intensity", intensity)] { d.set(&Target::Knob { block: "echo".into(), knob: k.into() }, v); }
+        let mut at = positions(&d);
+        for (m, t) in d.macros.iter().enumerate() { if let Some((k, v)) = t.as_ref().and_then(|t| d.lookup(t)) { at[m] = k.to_unit(v) as f32; } }
+        let (mut p, _tx) = start(&d, 48e3);
+        let mut e = 0.0;
+        for block in 0..20 * 188 {
+            p.begin_block(&at);
+            let mut b: Vec<f32> = (0..256).map(|i| if block < 90 { 0.1 * ((block * 256 + i) as f32 * 0.1).sin() } else { 0.0 }).collect();
+            p.treat(&mut b);
+            if block >= 18 * 188 { e += b.iter().map(|x| x * x).sum::<f32>(); }
+        }
+        10.0 * (e / (2.0 * 48e3) + 1e-20).log10()
+    };
+    let run = |all: &[(f64, f64)]| -> Vec<f32> { std::thread::scope(|s| { let t: Vec<_> = all.iter().map(|&(m, i)| s.spawn(move || level(m, i))).collect(); t.into_iter().map(|t| t.join().unwrap()).collect() }) };
+    let all = run(&[(6.0, 0.65), (6.0, 0.75), (1.0, 0.8), (1.0, 1.0)]);
+    println!("{all:?} dB");
+    assert!(all[0] < -60.0 && all[1] > -20.0 && all[2] < -55.0 && all[3] > -10.0);
+}
+
+#[test]
+fn the_output_has_a_soft_ceiling() {
+    use circuit_clap::ceiling;
+    assert!([0.0, 0.3, -0.99, 1.0].iter().all(|x| ceiling(*x) == *x), "nothing happens to a sound that fits");
+    let all: Vec<f32> = (0..4000).map(|i| ceiling(i as f32 * 0.01)).collect();
+    assert!(all.windows(2).all(|w| w[1] >= w[0] && w[1] - w[0] < 0.0101) && *all.last().unwrap() <= 2.0);
+    assert_eq!(ceiling(-5.0), -ceiling(5.0));
+}

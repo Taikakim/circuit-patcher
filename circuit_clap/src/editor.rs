@@ -362,7 +362,7 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
     if !error.is_empty() {
         ui.label(RichText::new(error).color(WARN));
     }
-    copy_tabs(ui, d, shared);
+    copy_tabs(ui, d, p, setter, shared);
     ui.separator();
     if let Some((id, name)) = &mut view.canvas.save {
         let kind = d.patch.blocks.iter().find(|b| &b.id == id).map(|b| b.kind.clone());
@@ -430,7 +430,7 @@ pub fn copy_shown(ui: &Ui, d: &Doc) -> usize {
 }
 
 /// One tab per copy. All show the same patch, each with its copy's settings.
-fn copy_tabs(ui: &mut Ui, d: &mut Doc, shared: &Shared) {
+fn copy_tabs(ui: &mut Ui, d: &mut Doc, p: &PatcherParams, setter: &ParamSetter, shared: &Shared) {
     let now = copy_shown(ui, d);
     shared.probe.copy.store(now, Relaxed);
     if d.copies() < 2 {
@@ -444,6 +444,12 @@ fn copy_tabs(ui: &mut Ui, d: &mut Doc, shared: &Shared) {
                 ui.data_mut(|m| m.insert_temp(egui::Id::unique(COPY), c));
             }
         }
+        ui.separator();
+        let (at, _) = ui.allocate_exact_size(egui::vec2(22.0, 22.0), egui::Sense::hover());
+        canvas::dial(ui, d, &Target::Spread, at.center(), 9.0, None, p, setter);
+        let width = d.macros.iter().position(|m| m.as_ref() == Some(&Target::Spread)).map_or(d.play.width, |m| p.macros[m].pos.unmodulated_normalized_value() as f64);
+        ui.label(format!("spread {:.0} %", 100.0 * width));
+        ui.separator();
         if now > 0 {
             let own = d.apart.iter().filter(|a| a.copy == now + 1).count();
             if ui.add_enabled(own > 0, egui::Button::new("Like copy 1").small()).tip("Like copy 1", "Puts all knobs of this copy where those of the first copy are.").clicked() {
@@ -457,36 +463,41 @@ fn copy_tabs(ui: &mut Ui, d: &mut Doc, shared: &Shared) {
 }
 
 fn voices_menu(ui: &mut Ui, d: &mut Doc) {
-    let effect = d.is_effect();
+    let (effect, keys) = (d.is_effect(), d.has_keys());
     let play = &mut d.play;
     let name = |n: usize| if n == 1 { "Mono".into() } else { format!("Poly {n}") };
-    let title = if play.copies > 1 { format!("{} x{}  v", name(play.voices), play.copies) } else { format!("{}  v", name(play.voices)) };
+    let voices = name(if keys { play.voices } else { 1 });
+    let title = if play.copies > 1 { format!("{voices} x{}  v", play.copies) } else { format!("{voices}  v") };
     value::menu(ui, title, |ui| {
         ui.set_min_width(300.0);
-        ui.horizontal(|ui| {
-            for n in circuit_engine::poly::COUNTS {
-                ui.selectable_value(&mut play.voices, n, name(n));
-            }
-        });
-        ui.separator();
-        if play.voices == 1 {
-            ui.label("A key pressed while another is down");
-            ui.radio_value(&mut play.restart, false, "slides on, envelopes keep running");
-            ui.radio_value(&mut play.restart, true, "restarts the envelopes");
-            ui.label(RichText::new("Patterns of a control board go their own way.").weak());
-        } else {
-            ui.label("Every voice is its own copy of the circuit. Parts differ by up to");
-            let s = &mut play.spread;
-            for (v, most, unit, label) in [(&mut s.resistors, 10.0, " %", "resistors"), (&mut s.capacitors, 20.0, " %", "capacitors"),
-                                           (&mut s.transistors, 50.0, " %", "transistors, diodes"), (&mut s.tuning, 50.0, " cents", "tuning")] {
-                let bar = ui.add(egui::Slider::new(v, 0.0..=most).suffix(unit).max_decimals(1).text(label));
-                if let Some(new) = value::over(ui, &bar, &format!("{v:.1}")) {
-                    *v = new.clamp(0.0, most);
+        if keys {
+            ui.horizontal(|ui| {
+                for n in circuit_engine::poly::COUNTS {
+                    ui.selectable_value(&mut play.voices, n, name(n));
+                }
+            });
+            ui.separator();
+            if play.voices == 1 {
+                ui.label("A key pressed while another is down");
+                ui.radio_value(&mut play.restart, false, "slides on, envelopes keep running");
+                ui.radio_value(&mut play.restart, true, "restarts the envelopes");
+                ui.label(RichText::new("Patterns of a control board go their own way.").weak());
+            } else {
+                ui.label("Every voice is its own copy of the circuit. Parts differ by up to");
+                let s = &mut play.spread;
+                for (v, most, unit, label) in [(&mut s.resistors, 10.0, " %", "resistors"), (&mut s.capacitors, 20.0, " %", "capacitors"),
+                                               (&mut s.transistors, 50.0, " %", "transistors, diodes"), (&mut s.tuning, 50.0, " cents", "tuning")] {
+                    let bar = ui.add(egui::Slider::new(v, 0.0..=most).suffix(unit).max_decimals(1).text(label));
+                    if let Some(new) = value::over(ui, &bar, &format!("{v:.1}")) {
+                        *v = new.clamp(0.0, most);
+                    }
+                }
+                if ui.button("Other parts from the same bins").clicked() {
+                    s.seed = s.seed.wrapping_add(1);
                 }
             }
-            if ui.button("Other parts from the same bins").clicked() {
-                s.seed = s.seed.wrapping_add(1);
-            }
+        } else {
+            ui.label(RichText::new("No keys play this effect, so it has one voice.").weak());
         }
         ui.separator();
         ui.label(if effect { "Stereo copies: each hears its side, and has a tab with its own settings" } else { "Stereo copies of every voice, each with a tab for its own settings" });
@@ -495,16 +506,6 @@ fn voices_menu(ui: &mut Ui, d: &mut Doc) {
                 ui.selectable_value(&mut play.copies, n, if n == 1 { "none".into() } else { format!("{n} copies") });
             }
         });
-        if play.copies > 1 || play.rendering.is_some_and(|r| r[1] > 1) {
-            let mut width = 100.0 * play.width;
-            let bar = ui.add(egui::Slider::new(&mut width, 0.0..=100.0).suffix(" %").max_decimals(0).text("width"));
-            if let Some(new) = value::over(ui, &bar, &format!("{width:.0}")) {
-                width = new.clamp(0.0, 100.0);
-            }
-            if bar.changed() || width != 100.0 * play.width {
-                play.width = width / 100.0;
-            }
-        }
         let mut other = play.rendering.is_some();
         if ui.checkbox(&mut other, "Other numbers while rendering")
             .tip("Other numbers while rendering", "More voices and copies when the host writes a file, where it does not matter how long that takes. Up to eight processor cores work side by side.").changed() {
@@ -512,7 +513,7 @@ fn voices_menu(ui: &mut Ui, d: &mut Doc) {
         }
         if let Some([voices, copies]) = &mut play.rendering {
             ui.horizontal(|ui| {
-                for n in circuit_engine::poly::COUNTS {
+                for n in circuit_engine::poly::COUNTS.into_iter().filter(|_| keys) {
                     ui.selectable_value(voices, n, if n == 1 { "1 voice".into() } else { format!("{n}") });
                 }
                 ui.separator();
@@ -521,7 +522,7 @@ fn voices_menu(ui: &mut Ui, d: &mut Doc) {
                 }
             });
         }
-        let circuits = play.voices * play.copies;
+        let circuits = if keys { play.voices } else { 1 } * play.copies;
         if circuits > 8 {
             ui.label(RichText::new(format!("{circuits} circuits at once: probably too many to play live")).color(WARN));
         }

@@ -56,6 +56,7 @@ pub fn knob(r: &Response, d: &Doc, t: &Target, k: &Knob, value: &str, on: Option
         }
         Target::Cable { from, to } => say(&r.ctx, &format!("cable {from} > {to}   {value}{by}"),
             "How much of this cable arrives. 1: all of it, 0: nothing. Below 0 it arrives upside down, so an envelope closes what it would open. Right-click to remove the cable."),
+        Target::Spread => say(&r.ctx, &format!("stereo spread   {value}{by}"), &k.about),
     }
 }
 

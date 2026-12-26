@@ -96,8 +96,12 @@ impl Default for PatcherParams {
     }
 }
 
-/// +12 dB: chords may pass full scale, which hosts allow inside, but nothing gets out that is far louder than meant.
-const LOUDEST: f32 = 4.0;
+/// The end of the way out. Up to full scale nothing happens; above it is bent softly and never passes +6 dB, so a howling echo or filter, which
+/// may be a hundred times louder than what it is fed, stays bearable.
+pub fn ceiling(x: f32) -> f32 {
+    let over = x.abs() - 1.0;
+    if over <= 0.0 { x } else { (1.0 + over / (1.0 + over)).copysign(x) }
+}
 
 const STRETCH: usize = 1024;
 
@@ -316,7 +320,7 @@ impl<const FX: bool> Plugin for Machine<FX> {
             }
             for (i, v) in first.iter_mut().enumerate() {
                 let gain = util::db_to_gain_fast(self.params.volume.smoothed.next());
-                let sound = [*v, if wide { others[0][at + i] } else { *v }].map(|v| (v * gain).clamp(-LOUDEST, LOUDEST));
+                let sound = [*v, if wide { others[0][at + i] } else { *v }].map(|v| ceiling(v * gain));
                 self.away = (self.away + if off { step } else { -step }).clamp(0.0, 1.0);
                 let [left, right] = [0, 1].map(|c| sound[c] * (1.0 - self.away) + self.away * dry[i][c]);
                 *v = left;
@@ -331,7 +335,8 @@ impl<const FX: bool> Plugin for Machine<FX> {
         let (ended, count) = self.player.take_ended();
         for (id, channel, key) in &ended[..count] {
             // the host then stops working out modulation for that note
-            let _ = context.try_send_event(NoteEvent::VoiceTerminated { timing: n.saturating_sub(1) as u32, voice_id: VoiceID::ID(*id), channel: Channel::Number(*channel), key: Key::Number(*key) });
+            let _ = context.try_send_event(NoteEvent::VoiceTerminated { timing: 0, // the framework sends the knobs' events after this one, at 0: hosts want them in order
+                 voice_id: VoiceID::ID(*id), channel: Channel::Number(*channel), key: Key::Number(*key) });
         }
         let resting = (off && self.away == 1.0) || self.player.awake() == 0;
         self.shared.awake.store(if resting { 0 } else { self.player.awake() as u32 }, Relaxed);

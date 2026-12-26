@@ -83,7 +83,8 @@
    "about": "Which way resonator 3 moves. 0: along with the others. 1: against them, so the sound opens at one end while it closes at the other.",
    "min": 0,
    "max": 1,
-   "default": 0
+   "default": 0,
+   "switch": true
   },
   {
    "id": "trim1",

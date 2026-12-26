@@ -2607,6 +2607,15 @@ fn copies_have_tabs_with_their_own_settings() {
     w.step(vec![egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }]);
     (0..3).for_each(|_| w.step(vec![]));
     assert_eq!(w.doc().play.copies, 2);
+    // the spread stands beside the tabs, and turns like any knob
+    let at = w.find("spread 100 %")[0] - egui::vec2(48.0, 0.0);
+    w.press(at, at + egui::vec2(0.0, 100.0), egui::PointerButton::Primary);
+    println!("spread {}", w.doc().play.width);
+    assert!((w.doc().play.width - 0.5).abs() < 0.02);
+    w.click("Copy 2", 0);
+    w.press(at, at + egui::vec2(0.0, 60.0), egui::PointerButton::Primary);
+    assert!((w.doc().play.width - 0.2).abs() < 0.03 && w.doc().apart.is_empty(), "the same knob from every tab");
+    w.click("Copy 1", 0);
     let t = Target::Knob { block: "flt".into(), knob: "cutoff".into() }; // on a macro
     let rail = Target::Knob { block: "flt".into(), knob: "rail".into() }; // on none
     let m = w.doc().macros.iter().position(|m| m.as_ref() == Some(&t)).unwrap();

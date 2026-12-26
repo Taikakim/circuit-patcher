@@ -109,6 +109,8 @@ fn yes() -> bool {
 pub enum Target {
     Knob { block: String, knob: String },
     Cable { from: String, to: String },
+    /// How far apart the stereo copies stand.
+    Spread,
 }
 
 /// The folders of the preset menu.
@@ -327,12 +329,17 @@ impl Doc {
         if rendering && self.render_high { Quality::High } else { self.quality }
     }
 
+    /// Do keys play it? An effect without a keys block has nothing to tell its voices apart: more of them would only be louder.
+    pub fn has_keys(&self) -> bool {
+        !self.is_effect() || self.patch.blocks.iter().any(|b| blocks::plays_notes(&b.kind))
+    }
     /// Voices and copies.
     pub fn size_when(&self, rendering: bool) -> (usize, usize) {
-        match self.play.rendering {
+        let (voices, copies) = match self.play.rendering {
             Some([voices, copies]) if rendering => (voices, copies),
             _ => (self.play.voices, self.play.copies),
-        }
+        };
+        (if self.has_keys() { voices } else { 1 }, copies)
     }
     /// How many copies there are to set.
     pub fn copies(&self) -> usize {
@@ -373,6 +380,8 @@ impl Doc {
                 let c = self.patch.cables.iter().find(|c| &c.from == from && &c.to == to)?;
                 Some((cable_range(), c.amount))
             }
+            Target::Spread => Some((Knob { id: "spread".into(), min: 0.0, max: 1.0, default: 1.0, log: false, switch: false,
+                about: "How far apart the stereo copies stand. 0: mono, all in the middle. 1: full separation, the first copy left and the last one right. In an effect each copy also hears that much of its own side only.".into() }, self.play.width)),
         }
     }
 
@@ -398,6 +407,7 @@ impl Doc {
         Some(match t {
             Target::Knob { block, knob } => format!("{block} {knob}"),
             Target::Cable { from, to } => format!("{from} > {to}"),
+            Target::Spread => "stereo spread".into(),
         })
     }
 
@@ -444,6 +454,7 @@ impl Doc {
             Target::Cable { from, to } => {
                 self.patch.cables.iter_mut().filter(|c| &c.from == from && &c.to == to).for_each(|c| c.amount = v);
             }
+            Target::Spread => self.play.width = v,
         }
     }
 

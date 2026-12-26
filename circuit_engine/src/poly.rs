@@ -109,11 +109,36 @@ impl Nap {
 struct Wide {
     down: Down,
     out: Vec<f64>,
+    copies: usize,
+    /// How far apart the copies stand, 0 to 1: where it is going, and where it is now (it glides, so that it can be swept).
+    spread: [f64; 2],
     /// per voice: how loud it is left and right, and how much of the right side it hears
     gain: Vec<[f64; 2]>,
     hears: Vec<f64>,
     ear: Option<Up>,
     heard: Vec<f64>,
+}
+
+impl Wide {
+    fn place(&mut self) {
+        let raw = |i: usize| {
+            let at = self.spread[1] * (2.0 * (i % self.copies) as f64 / (self.copies - 1) as f64 - 1.0);
+            ([(1.0 - at).min(1.0), (1.0 + at).min(1.0)], 0.5 + 0.5 * at)
+        };
+        let all = (0..self.copies).map(|i| raw(i).0[0].powi(2)).sum::<f64>().sqrt(); // as loud as one, if they are out of step
+        for i in 0..self.gain.len() {
+            let (gain, hears) = raw(i);
+            (self.gain[i], self.hears[i]) = (gain.map(|g| g / all), hears);
+        }
+    }
+    fn glide(&mut self, rate: f64) {
+        let [to, now] = self.spread;
+        if to != now {
+            let next = now + (to - now) / (0.01 * rate);
+            self.spread[1] = if (to - next).abs() < 1e-6 { to } else { next };
+            self.place();
+        }
+    }
 }
 
 struct Team {
@@ -211,6 +236,9 @@ impl Team {
             self.apart = !others.iter().all(|v| v.stands_like(first));
         }
         for i in 0..self.n {
+            if let Some(w) = &mut self.wide {
+                w.glide(self.rate);
+            }
             for ((voices, k), tune) in self.voices.chunks_mut(self.copies).zip(&mut self.keys).zip(self.tune.chunks(self.copies)) {
                 let (strike, gap) = (std::mem::take(&mut k.strike), std::mem::take(&mut k.gap));
                 for (v, t) in voices.iter_mut().zip(tune) {
@@ -301,6 +329,8 @@ impl Team {
         }
         if let (Some(new), Some(old)) = (&mut self.wide, &old.wide) {
             new.down.follow(&old.down);
+            new.spread[1] = old.spread[1];
+            new.place();
             if let (Some(new), Some(old)) = (&mut new.ear, &old.ear) {
                 new.follow(old);
             }
@@ -356,13 +386,12 @@ impl Poly {
             let tune = (0..size).map(|v| spread.tuning / 1200.0 * spread.draw(t * size + v, "", "tuning")).collect();
             let ear = voices[0].listens().then(|| Up::new(oversample.max(1)));
             let wide = (copies > 1).then(|| {
-                let place = |i: usize| width.clamp(0.0, 1.0) * (2.0 * (i % copies) as f64 / (copies - 1) as f64 - 1.0);
-                let raw: Vec<[f64; 2]> = (0..size).map(|i| [(1.0 - place(i)).min(1.0), (1.0 + place(i)).min(1.0)]).collect();
-                let all = raw[..copies].iter().map(|g| g[0] * g[0]).sum::<f64>().sqrt(); // as loud as one, if they are out of step
-                Wide {
-                    down: Down::new(oversample.max(1)), out: vec![0.0; LONGEST], gain: raw.iter().map(|g| g.map(|g| g / all)).collect(), hears: (0..size).map(|i| 0.5 + 0.5 * place(i)).collect(),
+                let mut w = Wide {
+                    down: Down::new(oversample.max(1)), out: vec![0.0; LONGEST], copies, spread: [width.clamp(0.0, 1.0); 2], gain: vec![[0.0; 2]; size], hears: vec![0.0; size],
                     ear: ear.is_some().then(|| Up::new(oversample.max(1))), heard: vec![0.0; LONGEST],
-                }
+                };
+                w.place();
+                w
             });
             teams.push(Team { nap: Nap::new(), rate: sample_rate, ear, heard: vec![0.0; LONGEST], voices, keys: vec![Key::default(); size / copies], copies, wide, tune, bend: 0.0, apart: copies > 1, banks, shared, down: Down::new(oversample.max(1)), os: oversample.max(1), out: vec![0.0; LONGEST], n: 0 });
         }
@@ -399,6 +428,10 @@ impl Poly {
     }
     pub fn set_cable(&mut self, index: usize, amount: f64) {
         self.turn(|e| e.set_cable(index, amount));
+    }
+    /// 0 = all copies in the middle, 1 = from the far left to the far right.
+    pub fn set_spread(&mut self, to: f64) {
+        self.teams.iter_mut().flat_map(|t| &mut t.wide).for_each(|w| w.spread[0] = to.clamp(0.0, 1.0));
     }
     /// One voice's knob, as when the host moves it for that note only. `now` = no gliding, for a note that is just beginning.
     pub fn set_knob_of(&mut self, voice: usize, at: (usize, usize), value: f64, now: bool) {
