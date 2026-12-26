@@ -1,6 +1,6 @@
 {
  "type": "chip_vco",
- "what": "Oscillator module with an AS3340 chip, part by part around it. Inputs and outputs are the module's jacks; 0 V at 1 V/octave is A1 (55 Hz).",
+ "what": "Digisound 80 oscillator with an AS3340 chip, part by part around it. Inputs and outputs are the module's jacks; 0 V at 1 V/octave is A1 (55 Hz).",
  "inputs": [
   {
    "id": "voct",

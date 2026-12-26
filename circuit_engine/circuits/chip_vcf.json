@@ -1,6 +1,6 @@
 {
  "type": "chip_vcf",
- "what": "Low-pass filter with a 3320 chip, part by part: four stages, 24 dB per octave, whistles. The chip is made of the formulas in its data sheet.",
+ "what": "Digisound 80 low-pass filter with a 3320 chip, part by part: four stages, 24 dB per octave, whistles. The chip is made of the formulas in its data sheet.",
  "inputs": [
   {
    "id": "in",

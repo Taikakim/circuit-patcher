@@ -1,6 +1,6 @@
 {
  "type": "filtdist",
- "what": "Op-amp distortion with hard clipping and a filter knob that darkens, part by part. Its slow LM308 cannot follow its own gain, which is much of the sound. Feed it some tenths of a volt.",
+ "what": "The ProCo RAT, part by part: hard clipping and a filter knob that darkens. Its slow LM308 cannot follow its own gain, which is much of the sound. Feed it some tenths of a volt.",
  "inputs": [
   {
    "id": "in",

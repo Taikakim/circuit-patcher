@@ -1,6 +1,6 @@
 {
  "type": "brass_filter",
- "what": "Brassy multimode filter with the IG00156 chip: low-pass, band-pass and high-pass. The parts around the chip are Eddy Bergman's; the chip itself is modelled by what it does. mode: 0 low-pass, 1 band-pass, 2 high-pass.",
+ "what": "Yamaha CS filter with the IG00156 chip: low-pass, band-pass and high-pass. The parts around the chip are Eddy Bergman's; the chip itself is modelled by what it does. mode: 0 low-pass, 1 band-pass, 2 high-pass.",
  "inputs": [
   {
    "id": "in",

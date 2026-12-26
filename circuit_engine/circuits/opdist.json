@@ -1,6 +1,6 @@
 {
  "type": "opdist",
- "what": "One op-amp and two germanium diodes, part by part: soft, bright distortion. The gain knob does most of its work in the last quarter, as on the real one. Feed it some tenths of a volt.",
+ "what": "The MXR Distortion+, part by part: one op-amp and two germanium diodes. Soft, bright distortion. The gain knob does most of its work in the last quarter, as on the real one. Feed it some tenths of a volt.",
  "inputs": [
   {
    "id": "in",

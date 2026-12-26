@@ -1,6 +1,6 @@
 {
  "type": "fuzz4",
- "what": "Four-transistor fuzz with two clippers in a row and a tone knob that blends lows and highs, part by part. It follows the first version of a very famous one. Made for a guitar: feed it some tenths of a volt.",
+ "what": "Four-transistor fuzz with two clippers in a row and a tone knob that blends lows and highs, part by part. It follows the first Big Muff Pi ('Triangle'). Made for a guitar: feed it some tenths of a volt.",
  "inputs": [
   {
    "id": "in",

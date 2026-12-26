@@ -1,6 +1,6 @@
 {
  "type": "lowpass_gate",
- "what": "Resonant low-pass gate after Don Buchla, part by part: volume and brightness close together, by the light of two vactrols that need time to go dark. That is the plucked, wooden sound.",
+ "what": "Resonant low-pass gate after Don Buchla's 292, part by part: volume and brightness close together, by the light of two vactrols that need time to go dark. That is the plucked, wooden sound.",
  "inputs": [
   {
    "id": "in",

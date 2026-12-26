@@ -32,7 +32,7 @@ p.read("ao", 340, 160); p.read("rc", 530, 365)
 p = Page("Cutoff control", INSPECTOR, cutoff=[40, 80], cv1_amount=[40, 250], cv2_amount=[40, 330], voct_trim=[500, 85])
 control(p, (("RV5", "vp15", "cw", "R9", 80), ("RV4", "cv1", "v1w", "R10", 250), ("RV10", "cv2", "v2w", "R33", 330)), (("R12", "vn15", 138), ("R11", "voct", 190)), "R100c", "R1k8")
 p.zone("Everything that moves the cutoff", "amber", [160, 25], [[75, 38, 240, 340]],
-       "Not in the original drawing, which only shows the chip's pin: this part is borrowed from the chip filter (chip_vcf), so that the filter follows a keyboard.",
+       "Not in the original drawing, which only shows the chip's pin: this part is borrowed from the Digisound 80 filter (chip_vcf), so that the filter follows a keyboard.",
        tries=[("R11", 2, "the keyboard moves the cutoff half as far")])
 p.zone("Upside down", "blue", [420, 300], [[385, 110, 200, 150]], "The chip gets darker with more voltage. This amplifier turns the sum over.")
 p.zone("18 thousandths of a volt", "violet", [640, 310], [[610, 180, 290, 115]], "That is one octave at the chip's pin.")

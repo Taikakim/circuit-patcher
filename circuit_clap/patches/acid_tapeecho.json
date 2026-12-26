@@ -1,5 +1,5 @@
 {
- "name": "Acid sequencer with a tape echo",
+ "name": "TB-303 sequencer with the RE-501 echo",
  "patch": {
   "blocks": [
    {

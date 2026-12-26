@@ -1,6 +1,6 @@
 {
  "type": "jp8_vcf",
- "what": "Mixer, high-pass, filter and volume of one Jupiter-8 voice, part by part. Low-pass with 12 or 24 dB per octave, and a round resonance that thins the bass less than most. After a polysynth of 1981.",
+ "what": "Mixer, high-pass, filter and volume of one Jupiter-8 voice, part by part. Low-pass with 12 or 24 dB per octave, and a round resonance that thins the bass less than most. Roland, 1981.",
  "inputs": [
   {
    "id": "in1",

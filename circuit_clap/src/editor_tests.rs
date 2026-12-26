@@ -245,7 +245,7 @@ fn a_macro_can_be_moved_off_and_onto_a_knob() {
 #[test]
 fn factory_patches_open_from_the_menu() {
     let mut w = Screen::list();
-    w.click("Growler feedback  v", 0);
+    w.click("Polivoks feedback  v", 0);
     w.click("Patches", 0);
     w.click("Cross modulation", 0);
     assert_eq!(w.doc(), doc::factory().into_iter().find(|d| d.name == "Cross modulation").unwrap());
@@ -297,7 +297,7 @@ fn every_preset_and_every_block_is_in_a_folder_that_fits() {
         w.click(folder, 0);
         w.shot(&format!("41_blocks{n}"));
         for kind in can {
-            assert!(seen(&w, kind), "{kind} is not on screen");
+            assert!(seen(&w, doc::title(kind)), "{kind} is not on screen");
         }
     }
 }
@@ -323,7 +323,7 @@ fn every_module_preset_fits_its_block() {
 #[test]
 fn a_block_changes_its_version_from_its_menu() {
     let mut w = Screen::new();
-    let line = doc::factory().into_iter().find(|d| d.name.starts_with("Acid line into the four")).unwrap();
+    let line = doc::factory().into_iter().find(|d| d.name.starts_with("TB-303 acid into the Big")).unwrap();
     *w.p.doc.lock().unwrap() = line.clone();
     (0..3).for_each(|_| w.step(vec![]));
     let title = w.find("pedal")[0];
@@ -435,7 +435,7 @@ fn blocks_are_added_where_you_click() {
         w.press(EMPTY, EMPTY, egui::PointerButton::Secondary);
         w.click(folder, 0);
         w.shot(&format!("42_corner{n}"));
-        assert!(kinds.iter().all(|k| w.find(k).iter().any(|p| screen.contains(*p))), "{folder} does not fit");
+        assert!(kinds.iter().all(|k| w.find(doc::title(k)).iter().any(|p| screen.contains(*p))), "{folder} does not fit");
         w.press(egui::pos2(560.0, 560.0), egui::pos2(560.0, 560.0), egui::PointerButton::Primary); // closes it
     }
     let mut w = Screen::new();
@@ -533,7 +533,7 @@ fn a_drawing_connects_exactly_what_the_parts_list_connects() {
 
 fn inside() -> Screen {
     let mut w = Screen::new();
-    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("Acid Bassline")).unwrap();
+    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("TB-303")).unwrap();
     let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
     w.player.install(Some(rig), 48e3);
     (0..3).for_each(|_| w.step(vec![]));
@@ -1829,7 +1829,7 @@ fn what_the_chip_vco_hints_promise_is_true() {
 #[test]
 fn the_chip_vco_opens_page_by_page() {
     let mut w = Screen::new();
-    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("Chip")).unwrap();
+    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("Digisound 80 osc")).unwrap();
     let set = |w: &Screen, id: &str, knob: &str| w.doc().patch.blocks.iter().find(|b| b.id == id).unwrap().knobs.get(knob).copied();
     assert_eq!(set(&w, "osc", "fine").unwrap_or(0.5), 0.5);
     let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
@@ -1849,7 +1849,7 @@ fn the_chip_vco_opens_page_by_page() {
 #[test]
 fn the_growler_opens_page_by_page() {
     let mut w = Screen::new();
-    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name == "Growler filter, part by part").unwrap();
+    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name == "Polivoks filter, part by part").unwrap();
     let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
     w.player.install(Some(rig), 48e3);
     (0..3).for_each(|_| w.step(vec![]));
@@ -1867,16 +1867,16 @@ fn the_growler_opens_page_by_page() {
 #[test]
 fn the_three_newer_filters_open_page_by_page() {
     for (name, shot, pages) in [
-        ("Classic Ladder", "13_ladder", [("Ladder", "Q4"), ("Input and output", "R29"), ("Cutoff control", "U1c")]),
-        ("Silky Brass", "14_brass", [("Filter", "R3"), ("Cutoff and resonance", "R12"), ("Input and output", "R24")]),
+        ("Minimoog filter,", "13_ladder", [("Ladder", "Q4"), ("Input and output", "R29"), ("Cutoff control", "U1c")]),
+        ("Yamaha CS", "14_brass", [("Filter", "R3"), ("Cutoff and resonance", "R12"), ("Input and output", "R24")]),
         ("Vactrol", "15_vactrol", [("Filter", "RV_res"), ("Control", "RV2"), ("Inside the vactrols", "U4_mem")]),
-        ("Diode Chain", "16_diode_chain", [("Filter", "D7"), ("Input and output", "RP5"), ("Cutoff control", "Q1")]),
+        ("Steiner", "16_diode_chain", [("Filter", "D7"), ("Input and output", "RP5"), ("Cutoff control", "Q1")]),
         ("Wavefolder", "17_folder", [("Folds", "D18"), ("How far it folds", "Q3"), ("Folds", "R27")]),
         ("Monotropa", "18_monotropa", [("Loop", "IC1d"), ("Bands", "IC2d"), ("Loop", "RL")]),
-        ("Gritty Multimode", "19_gritty_multi", [("Filter", "O2"), ("Resonance", "D1"), ("Cutoff control", "R17")]),
+        ("MS-20 filter", "19_gritty_multi", [("Filter", "O2"), ("Resonance", "D1"), ("Cutoff control", "R17")]),
         ("Bass++", "20_basspp", [("Trigger", "Q1"), ("Shell", "C2"), ("Loudness", "R22")]),
-        ("Punchy Mono", "25_punchy", [("Stages 1 and 2", "IC_in2"), ("Stages 3 and 4", "C4"), ("Resonance and output", "R3k")]),
-        ("Punchy Mono", "26_punchy", [("Cutoff control", "IC2b"), ("Resonance and output", "R240"), ("Stages 1 and 2", "RN2")]),
+        ("Pro-One", "25_punchy", [("Stages 1 and 2", "IC_in2"), ("Stages 3 and 4", "C4"), ("Resonance and output", "R3k")]),
+        ("Pro-One", "26_punchy", [("Cutoff control", "IC2b"), ("Resonance and output", "R240"), ("Stages 1 and 2", "RN2")]),
         ("SH-101 voice", "71_sh", [("What sets the pitch", "R104"), ("Oscillator chip", "C41"), ("Pulse width", "R94")]),
         ("SH-101 voice", "72_sh", [("Pulse and sawtooth", "R92"), ("Sub-oscillator", "D38"), ("Pulse width", "VR12")]),
         ("SH-101 voice", "73_sh", [("Key and release", "TR31"), ("Attack and decay", "C59"), ("Top reached?", "D34")]),
@@ -1892,9 +1892,9 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Jupiter-8 filter", "61_jp8", [("Mixer", "R36"), ("High-pass", "TR19"), ("Stages 1 and 2", "C47")]),
         ("Jupiter-8 filter", "62_jp8", [("Stages 3 and 4", "R151"), ("Resonance", "R135"), ("Cutoff", "R156")]),
         ("Jupiter-8 filter", "63_jp8", [("Keys and envelope", "IC32"), ("Volume", "R189"), ("Volume", "IC28")]),
-        ("Chip Filter", "27_chip_vcf", [("Resonance", "R32"), ("Input and output", "RV8"), ("Cutoff control", "R15")]),
+        ("Digisound 80 filter", "27_chip_vcf", [("Resonance", "R32"), ("Input and output", "RV8"), ("Cutoff control", "R15")]),
         ("Metalizer", "28_metalizer", [("Folds 1 and 2", "Q8"), ("Folds 3 and 4", "RL"), ("How loud it goes in", "R43")]),
-        ("West", "42_west", [("Five folds", "R3_3"), ("Into the folder", "SYM"), ("Five folds", "C1")]),
+        ("Buchla 259", "42_west", [("Five folds", "R3_3"), ("Into the folder", "SYM"), ("Five folds", "C1")]),
         ("Ring", "43_ring", [("Inside the chip", "Q9"), ("Inputs and balance", "R12"), ("Output", "U2b")]),
         ("VCO-555", "31_vco555", [("Pitch", "Q3"), ("Triangle", "C4"), ("Ramp", "IC4a")]),
         ("VCO-555", "32_vco555", [("Sine and pulse", "R26b"), ("Pitch", "R52"), ("Triangle", "Q1")]),
@@ -1902,25 +1902,25 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Prism", "39_prism", [("Outputs", "IC1B"), ("Triangle", "IC2A"), ("Pitch", "FREQ")]),
         ("Triangle", "30_sine", [("Corners", "R3"), ("Second output", "IC1d"), ("Corners", "RV2")]),
         ("Precision", "29_adsr", [("Attack, decay, release", "U2c"), ("Timer and sustain", "R14"), ("Gate and second output", "Q3")]),
-        ("Effect: four", "22_fuzz4", [("First clipper", "Q2"), ("Second clipper and tone", "R20"), ("First clipper", "C6")]),
-        ("Effect: op-amp distortion, g", "23_opdist", [("Distortion", "D1"), ("Distortion", "IC1"), ("Distortion", "R10")]),
-        ("Gritty Twin filters", "44_gritty_twin", [("High-pass", "IC9_Q2"), ("Low-pass", "D20"), ("Cutoff controls", "R129")]),
-        ("Low-pass gate", "45_gate", [("Gate", "S_gain"), ("LED driver", "R17"), ("Control voltages", "R31")]),
-        ("Low-pass gate", "46_gate", [("Inside the vactrols", "V2_hold"), ("LED driver", "V1_rs"), ("Gate", "C10")]),
-        ("Three resonators", "47_res", [("Filters", "IC1A"), ("Light 1", "V1_mem"), ("LFO and reference", "C22")]),
-        ("Buzzy Filter", "49_buzzy", [("Filter", "U1a"), ("Cutoff", "D3"), ("Output and distortion", "C8")]),
-        ("Three resonators", "48_res", [("Light 3", "Q6"), ("LFO and reference", "SW1b"), ("Light 2", "R22")]),
-        ("Effect: tape", "56_tape", [("Input", "R304"), ("Compressor", "C35"), ("Tape", "TAPE")]),
-        ("Effect: tape", "57_tape", [("Three heads", "C65"), ("Playback amplifier", "R112"), ("Expander and repeats", "VR11")]),
-        ("Effect: tape", "58_tape", [("Tone and mix", "R139"), ("Tape", "INERTIA"), ("Input", "Q1")]),
-        ("Effect: tape chorus", "59_chorus", [("Chorus in", "PH1_led"), ("Chorus chip", "IC5"), ("Chorus oscillator", "VR201")]),
-        ("Effect: studio", "53_rack", [("Input", "R9"), ("Tone and repeats", "R17"), ("Into the chips", "C27")]),
-        ("Effect: studio", "54_rack", [("Short chip, chip 1", "R60"), ("Chips 2 and 3", "R63"), ("Chip 4 and range", "SW1_2")]),
-        ("Effect: studio", "55_rack", [("Expander", "R112"), ("Mix", "C83"), ("Sway, clock, supply", "R138")]),
-        ("Effect: echo with two", "50_echo2", [("Input and mix", "R5"), ("Compressor", "U6A_dG"), ("Two chips", "R25")]),
-        ("Effect: echo with two", "51_echo2", [("After the chips", "R34"), ("Sway and supply", "C41"), ("Two chips", "VR8")]),
+        ("Effect: Big", "22_fuzz4", [("First clipper", "Q2"), ("Second clipper and tone", "R20"), ("First clipper", "C6")]),
+        ("Effect: MXR", "23_opdist", [("Distortion", "D1"), ("Distortion", "IC1"), ("Distortion", "R10")]),
+        ("Early MS-20", "44_gritty_twin", [("High-pass", "IC9_Q2"), ("Low-pass", "D20"), ("Cutoff controls", "R129")]),
+        ("Buchla 292", "45_gate", [("Gate", "S_gain"), ("LED driver", "R17"), ("Control voltages", "R31")]),
+        ("Buchla 292", "46_gate", [("Inside the vactrols", "V2_hold"), ("LED driver", "V1_rs"), ("Gate", "C10")]),
+        ("PS-3100", "47_res", [("Filters", "IC1A"), ("Light 1", "V1_mem"), ("LFO and reference", "C22")]),
+        ("Wasp filter", "49_buzzy", [("Filter", "U1a"), ("Cutoff", "D3"), ("Output and distortion", "C8")]),
+        ("PS-3100", "48_res", [("Light 3", "Q6"), ("LFO and reference", "SW1b"), ("Light 2", "R22")]),
+        ("Effect: RE-501 tape", "56_tape", [("Input", "R304"), ("Compressor", "C35"), ("Tape", "TAPE")]),
+        ("Effect: RE-501 tape", "57_tape", [("Three heads", "C65"), ("Playback amplifier", "R112"), ("Expander and repeats", "VR11")]),
+        ("Effect: RE-501 tape", "58_tape", [("Tone and mix", "R139"), ("Tape", "INERTIA"), ("Input", "Q1")]),
+        ("Effect: RE-501 chorus", "59_chorus", [("Chorus in", "PH1_led"), ("Chorus chip", "IC5"), ("Chorus oscillator", "VR201")]),
+        ("Effect: Yamaha", "53_rack", [("Input", "R9"), ("Tone and repeats", "R17"), ("Into the chips", "C27")]),
+        ("Effect: Yamaha", "54_rack", [("Short chip, chip 1", "R60"), ("Chips 2 and 3", "R63"), ("Chip 4 and range", "SW1_2")]),
+        ("Effect: Yamaha", "55_rack", [("Expander", "R112"), ("Mix", "C83"), ("Sway, clock, supply", "R138")]),
+        ("Effect: Deluxe", "50_echo2", [("Input and mix", "R5"), ("Compressor", "U6A_dG"), ("Two chips", "R25")]),
+        ("Effect: Deluxe", "51_echo2", [("After the chips", "R34"), ("Sway and supply", "C41"), ("Two chips", "VR8")]),
         ("Effect: echo with one", "52_echo", [("4096 buckets", "R19"), ("Into the chip", "VR1"), ("4096 buckets", "C13")]),
-        ("Effect: op-amp distortion w", "24_filtdist", [("Amplifier", "U1_d1"), ("Clipping and filter", "J1"), ("Amplifier", "C8")]),
+        ("Effect: RAT", "24_filtdist", [("Amplifier", "U1_d1"), ("Clipping and filter", "J1"), ("Amplifier", "C8")]),
         ("Bass++", "21_basspp", [("Impact and mixer", "R14"), ("Shell", "D5"), ("Trigger", "D6")]),
     ] {
         let mut w = Screen::new();
@@ -1949,7 +1949,7 @@ fn the_three_newer_filters_open_page_by_page() {
 #[test]
 fn the_paired_ladder_opens_page_by_page() {
     let mut w = Screen::new();
-    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("Paired Ladder")).unwrap();
+    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("ARP 2600")).unwrap();
     let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
     w.player.install(Some(rig), 48e3);
     (0..3).for_each(|_| w.step(vec![]));

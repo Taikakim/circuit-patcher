@@ -1,7 +1,7 @@
 {
  "type": "resonators",
  "tips": "tq",
- "what": "Three resonators, part by part: three narrow band-pass filters side by side, each tuned by the light of a vactrol and moved by a slow triangle LFO.",
+ "what": "Resonators after the Korg PS-3100, part by part: three narrow band-pass filters side by side, each tuned by the light of a vactrol and moved by a slow triangle LFO.",
  "inputs": [
   {
    "id": "in",

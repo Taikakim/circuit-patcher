@@ -1,5 +1,5 @@
 {
- "name": "Effect: tape echo with three heads",
+ "name": "Effect: RE-501 tape echo",
  "patch": {
   "blocks": [
    {

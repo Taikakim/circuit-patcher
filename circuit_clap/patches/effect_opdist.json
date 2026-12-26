@@ -1,5 +1,5 @@
 {
- "name": "Effect: op-amp distortion, germanium",
+ "name": "Effect: MXR Distortion+",
  "patch": {
   "blocks": [
    {

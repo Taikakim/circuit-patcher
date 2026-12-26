@@ -1,6 +1,6 @@
 {
  "type": "buzzy_filter",
- "what": "Buzzy filter after Juergen Haible, part by part: digital CMOS inverters misused as amplifiers on 5 V. Low-pass, band-pass, high-pass and notch, with an extra distortion stage.",
+ "what": "EDP Wasp filter after Juergen Haible, part by part: digital CMOS inverters misused as amplifiers on 5 V. Low-pass, band-pass, high-pass and notch, with an extra distortion stage.",
  "inputs": [
   {
    "id": "in",

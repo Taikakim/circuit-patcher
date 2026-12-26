@@ -447,7 +447,7 @@ fn add_menu(ui: &mut Ui, d: &mut Doc, at: Option<[f32; 2]>) {
     let kinds: Vec<&str> = d.addable().collect();
     let mut list = |ui: &mut Ui, here: &[&str]| for kind in here {
         let what = blocks::spec(kind).map(|s| s.what).unwrap_or_default();
-        if ui.button(*kind).tip(kind, &what).clicked() {
+        if ui.button(doc::title(kind)).tip(doc::title(kind), &what).clicked() {
             d.add_block(kind, at);
             ui.close();
         }
@@ -565,7 +565,7 @@ fn blocks_ui(ui: &mut Ui, d: &mut Doc, p: &PatcherParams, setter: &ParamSetter) 
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(&id).strong().color(ACCENT)).tip(&id, &spec.what);
-                        ui.label(RichText::new(&kind).weak());
+                        ui.label(RichText::new(doc::title(&kind)).weak());
                         if kind != "out" && !blocks::plays_notes(&kind) && ui.small_button("remove").clicked() {
                             remove = Some(i);
                         }

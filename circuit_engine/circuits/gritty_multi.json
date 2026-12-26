@@ -1,6 +1,6 @@
 {
  "type": "gritty_multi",
- "what": "Gritty multimode filter, part by part, after Rene Schmitz (12 dB per octave low-pass or high-pass, 6 dB output)",
+ "what": "Korg MS-20 filter, late version, part by part, after Rene Schmitz (12 dB per octave low-pass or high-pass, 6 dB output)",
  "inputs": [
   {
    "id": "in",

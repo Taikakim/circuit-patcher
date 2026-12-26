@@ -1,5 +1,5 @@
 {
- "name": "Diode Chain filter, part by part",
+ "name": "Steiner-Parker filter, part by part",
  "patch": {
   "blocks": [
    {

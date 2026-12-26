@@ -1,6 +1,6 @@
 {
  "type": "growler_parts",
- "what": "The growling filter solved part by part (the same circuit the fast \"growler\" block has equations for).",
+ "what": "The Polivoks filter solved part by part (the same circuit the fast \"growler\" block has equations for).",
  "inputs": [
   { "id": "in", "signal": "audio" },
   { "id": "cv", "signal": "cv" }

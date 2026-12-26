@@ -110,7 +110,7 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
     let rect = Rect::from_min_size(Pos2::from(at) + origin, panel_size(&spec).into());
     let id = ui.scope_id().with(("block", &b.id));
     ui.interact(rect, id.with("body"), Sense::hover());
-    let head = ui.interact(Rect::from_min_size(rect.min, vec2(rect.width(), HEAD)), id, Sense::click_and_drag()).tip(&format!("{}   {}", b.id, if b.id == b.kind { "" } else { &b.kind }), &spec.what);
+    let head = ui.interact(Rect::from_min_size(rect.min, vec2(rect.width(), HEAD)), id, Sense::click_and_drag()).tip(&format!("{}   {}", b.id, if b.id == b.kind { "" } else { crate::doc::title(&b.kind) }), &spec.what);
     if head.dragged() {
         let to = Pos2::from(at) + head.drag_delta();
         d.layout.insert(b.id.clone(), [to.x.max(0.0), to.y.max(0.0)]);
@@ -136,7 +136,7 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
     paint.text(rect.min + vec2(8.0, 12.0), Align2::LEFT_CENTER, &b.id, FontId::proportional(13.0), ACCENT);
     let opens = b.kind == "control" || !schematic::drawings(&b.kind).is_empty();
     if b.id != b.kind && !opens {
-        paint.text(rect.right_top() + vec2(-26.0, 12.0), Align2::RIGHT_CENTER, &b.kind, FontId::proportional(10.0), DIM);
+        paint.text(rect.right_top() + vec2(-26.0, 12.0), Align2::RIGHT_CENTER, crate::doc::title(&b.kind), FontId::proportional(10.0), DIM);
     }
     if b.kind != "out" {
         let at = Rect::from_min_size(rect.right_top() + vec2(-22.0, 4.0), vec2(18.0, 16.0));

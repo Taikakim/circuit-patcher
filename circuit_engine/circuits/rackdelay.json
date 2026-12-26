@@ -2,7 +2,7 @@
  "type": "rackdelay",
  "settles": 10,
  "tips": "tq",
- "what": "Studio delay with five bucket brigade chips in a row, part by part: 3 to 300 ms in five ranges, with tone controls, a compander against the hiss, filters after every chip and a slow oscillator. It follows a rack unit of around 1980. Feed it a tenth of a volt.",
+ "what": "Studio delay with five bucket brigade chips in a row, part by part: 3 to 300 ms in five ranges, with tone controls, a compander against the hiss, filters after every chip and a slow oscillator. It follows the Yamaha E1010. Feed it a tenth of a volt.",
  "inputs": [
   {
    "id": "in",

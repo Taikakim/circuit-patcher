@@ -1,6 +1,6 @@
 {
  "type": "growler",
- "what": "Growling filter without capacitors, two starved programmable op-amps.",
+ "what": "Polivoks filter (Formanta, 1982) without capacitors, two starved programmable op-amps.",
  "inputs": [
   {"id": "in", "signal": "audio"},
   {"id": "cv", "signal": "cv"}

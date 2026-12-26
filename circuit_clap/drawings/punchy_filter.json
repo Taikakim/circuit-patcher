@@ -254,7 +254,7 @@
    {"node": "fc", "at": [695, 290], "side": "left"}
   ],
   "zones": [
-   {"name": "Everything that moves the cutoff", "color": [230, 175, 90], "title": [160, 25], "areas": [[75, 38, 240, 340]], "hint": "Not in the original drawing, which only shows the chip's pin: this part is borrowed from the chip filter (chip_vcf), so that the filter follows a keyboard.", "times": [], "tries": [{"parts": ["R11"], "times": 2, "says": "the keyboard moves the cutoff half as far"}]},
+   {"name": "Everything that moves the cutoff", "color": [230, 175, 90], "title": [160, 25], "areas": [[75, 38, 240, 340]], "hint": "Not in the original drawing, which only shows the chip's pin: this part is borrowed from the Digisound 80 filter (chip_vcf), so that the filter follows a keyboard.", "times": [], "tries": [{"parts": ["R11"], "times": 2, "says": "the keyboard moves the cutoff half as far"}]},
    {"name": "Upside down", "color": [110, 165, 235], "title": [420, 300], "areas": [[385, 110, 200, 150]], "hint": "The chip gets darker with more voltage. This amplifier turns the sum over.", "times": [], "tries": []},
    {"name": "18 thousandths of a volt", "color": [175, 145, 235], "title": [640, 310], "areas": [[610, 180, 290, 115]], "hint": "That is one octave at the chip's pin.", "times": [], "tries": []}
   ]

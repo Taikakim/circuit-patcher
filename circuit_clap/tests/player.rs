@@ -221,7 +221,7 @@ fn stored_patches_round_trip_and_bad_ones_say_why() {
 
 #[test]
 fn looking_inside_while_parts_change_allocates_nothing() {
-    let mut doc = factory().into_iter().find(|d| d.name.starts_with("Acid Bassline")).unwrap();
+    let mut doc = factory().into_iter().find(|d| d.name.starts_with("TB-303")).unwrap();
     let at = doc.patch.blocks.iter().position(|b| b.kind == "acid_filter").unwrap();
     let (mut p, mut tx) = Player::new();
     p.install(Some(Rig::build(&doc, 48e3, false).unwrap()), 48e3);
@@ -363,7 +363,7 @@ fn chords_play_every_factory_patch_and_fall_silent() {
             s.spawn(move || {
                 let peaks: Vec<f32> = [1, 4, 8].into_iter().map(|n| {
                     let mut d = poly(&name, n);
-                    if name == "Growler feedback" {
+                    if name == "Polivoks feedback" {
                         d.quality = Quality::Normal; // as saved: this one is chaotic, and in draft a sample or two may stay unsettled, whatever the envelopes
                     }
                     let ((mut p, _tx), m) = (start(&d, 48e3), positions(&d));
@@ -377,7 +377,7 @@ fn chords_play_every_factory_patch_and_fall_silent() {
                 }).collect();
                 println!("{name}: peak with 1, 4 and 8 keys {peaks:.2?}");
                 // with patterns on keys, only the lowest keys here have one
-                assert!(peaks[2] < 8.5 * peaks[0] && (peaks[1] > 1.5 * peaks[0] || name.contains("sequencer") || name.starts_with("Acid line")));
+                assert!(peaks[2] < 8.5 * peaks[0] && (peaks[1] > 1.5 * peaks[0] || name.contains("sequencer") || name.starts_with("TB-303 acid")));
             });
         }
     });
@@ -408,7 +408,7 @@ fn keys_beyond_the_last_voice_take_the_oldest_and_nothing_allocates() {
 
 #[test]
 fn eight_voices_on_two_threads_allocate_nothing() {
-    let d = poly("Acid Bassline, the whole sound board", 8);
+    let d = poly("TB-303, the whole sound board", 8);
     let ((mut p, _tx), m) = (start(&d, 48e3), positions(&d));
     let mut out = vec![0.0; 256];
     assert_no_alloc(|| {
@@ -424,12 +424,12 @@ fn eight_voices_on_two_threads_allocate_nothing() {
 
 #[test]
 fn the_number_of_voices_changes_under_held_keys() {
-    let ((mut p, mut tx), m) = (start(&poly("Acid Bassline, the whole sound board", 1), 48e3), positions(&poly("Acid Bassline, the whole sound board", 1)));
+    let ((mut p, mut tx), m) = (start(&poly("TB-303, the whole sound board", 1), 48e3), positions(&poly("TB-303, the whole sound board", 1)));
     p.note_on(36, 0.8);
     p.note_on(43, 0.8);
     let before = blocks(&mut p, &m, 40);
     for n in [4, 8, 2, 1] {
-        tx.write(Parcel(Some(Box::new(Rig::build(&poly("Acid Bassline, the whole sound board", n), 48e3, false).unwrap()))));
+        tx.write(Parcel(Some(Box::new(Rig::build(&poly("TB-303, the whole sound board", n), 48e3, false).unwrap()))));
         let v = blocks(&mut p, &m, 40);
         assert!(peak(&v[4096..]) > 0.3 * peak(&before[4096..]), "{n} voices: the held keys fell silent");
         assert!((v[0] - before[before.len() - 1]).abs() < 3.0 * steepest(&before).max(0.2), "{n}: a jump");
@@ -472,7 +472,7 @@ fn effects_treat_what_comes_in() {
 /// Nothing to hear, nothing computed: after three seconds of silence the voices stop, a key or a sound wakes them, and an echo that is still to come is not cut off.
 #[test]
 fn silence_sends_it_to_sleep_and_a_key_wakes_it() {
-    let d = poly("Classic Ladder, part by part", 8);
+    let d = poly("Minimoog filter, part by part", 8);
     let ((mut p, _tx), m) = (start(&d, 48e3), positions(&d));
     let secs = |s: f64| (s * 48e3 / 256.0) as usize;
     blocks(&mut p, &m, secs(4.0));
