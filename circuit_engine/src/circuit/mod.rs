@@ -273,6 +273,7 @@ pub mod models {
 /// A formula that is a straight line in the unknown voltages: value at 0 V and slopes, worked out once per sample.
 type Line = (f64, [f64; MAX_DEPS]);
 
+#[derive(Clone)]
 enum Dev {
     /// conductance fixed by a value, or one half of a pot
     Res { a: usize, b: usize, g: f64, j: [usize; 4] },
@@ -295,6 +296,12 @@ struct State {
     ic: Vec<f64>, // capacitor currents, then what each oscillator chip remembers
 }
 
+/// Finished circuits kept for the next build, see `build_voice`.
+const KEEP: usize = 64;
+/// The kinds of parts that become a `Chip`.
+const CHIPS: [&str; 6] = ["vco", "sawcore", "bbd", "tape", "flipflops", "chance"];
+
+#[derive(Clone)]
 pub struct Circuit {
     names: Vec<String>,
     refs: Vec<String>, // part of each device
@@ -465,7 +472,43 @@ impl Circuit {
     /// `build` with the part values of one voice of the block called `id`. An oscillator is then tuned the way its builder would: its two
     /// trimmers are turned until it plays what the printed values play.
     pub fn build_voice(spec: &BlockSpec, bom: &BTreeMap<String, String>, id: &str, voice: usize, spread: &Spread) -> Result<Circuit, String> {
-        Self::build_in_order(spec, bom, id, voice, spread, bank::frozen::order(&spec.kind))
+        // Finding the resting point takes up to half a second, and the window asks for the same circuits again after every edit: so finished ones are kept.
+        // Without tolerances all voices of all blocks are alike but for their random numbers. (Noise also decides how exactly the resting
+        // point is found, so it belongs to the key.)
+        type Kept = Vec<(String, Circuit)>;
+        static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Vec::new());
+        let kept = || KEPT.lock().unwrap_or_else(|e| e.into_inner());
+        let own = (spread.resistors, spread.capacitors, spread.transistors) != (0.0, 0.0, 0.0);
+        let key = format!("{spec:?}{bom:?}{}{:?}", spread.noise, own.then_some((id, voice, spread)));
+        let found = {
+            let mut all = kept();
+            all.iter().position(|k| k.0 == key).map(|i| { let k = all.remove(i); let c = k.1.clone(); all.push(k); c })
+        };
+        if let Some(mut c) = found {
+            c.draw_luck(spec, id, voice, spread);
+            return Ok(c);
+        }
+        let c = Self::build_in_order(spec, bom, id, voice, spread, bank::frozen::order(&spec.kind))?;
+        let mut all = kept();
+        if all.len() == KEEP {
+            all.remove(0); // the one not asked for the longest
+        }
+        all.push((key, c.clone()));
+        Ok(c)
+    }
+    /// What `unplanned` draws for this voice of this block besides its part values.
+    fn draw_luck(&mut self, spec: &BlockSpec, id: &str, voice: usize, spread: &Spread) {
+        let seed = |what: &str| spread.draw(voice, id, what).to_bits();
+        (self.drift, self.luck) = (spread.drift, seed("noise"));
+        let mut chips = self.chips.iter_mut();
+        for p in spec.parts.iter().filter(|p| CHIPS.contains(&p.kind.as_str())) {
+            match &mut chips.next().unwrap().what {
+                What::Chance(c) => c.seed = seed(&p.id),
+                What::Tape(t) => t.seed = seed(&p.id),
+                What::Bbd(b) => (b.clock, b.own) = (seed(&format!("{} clock", p.nodes[4])), seed(&format!("{} noise", p.id))),
+                _ => {}
+            }
+        }
     }
     fn build_in_order(spec: &BlockSpec, bom: &BTreeMap<String, String>, id: &str, voice: usize, spread: &Spread, order: Option<lu::Order>) -> Result<Circuit, String> {
         let mut c = Self::unplanned(spec, bom, id, voice, spread)?;
@@ -1858,5 +1901,37 @@ impl Block for Circuit {
         self.s.ic.copy_from_slice(ic);
         self.chips.iter().enumerate().for_each(|(k, o)| o.taken_over(&mut self.s.ic[self.n_cap + k * chip::STATE]));
         true
+    }
+}
+
+#[cfg(test)]
+mod kept {
+    use super::*;
+    /// A copy of a kept circuit plays, to the last bit, what one built from the start plays: with the random numbers of its own voice and block.
+    #[test]
+    fn copies_play_like_new_ones() {
+        let quiet = Spread { noise: false, drift: 0.0, ..Spread::default() };
+        let live = Spread { noise: true, drift: 3.0, seed: 7, ..Spread::default() };
+        let loose = Spread { resistors: 2.0, capacitors: 5.0, transistors: 10.0, noise: true, ..live };
+        std::thread::scope(|s| for kind in ["echo3205", "tapeecho", "sh101_lfo", "acid_filter", "sh101_vco"] {
+            s.spawn(move || {
+                let spec = crate::blocks::spec(kind).unwrap();
+                let none = BTreeMap::new();
+                let play = |c: Circuit| {
+                    let mut c = c;
+                    c.prepare(192e3);
+                    let mut b = bank::bank(vec![c]);
+                    let (n, m) = (spec.inputs.len(), spec.outputs.len());
+                    let knobs: Vec<f64> = spec.knobs.iter().map(|k| k.default).collect();
+                    let mut y = vec![0.0; m];
+                    (0..3000).flat_map(|i| { b.eval(&vec![(i as f64 * 0.01).sin(); n], &knobs, &mut y); b.commit(); y.clone() }).collect::<Vec<f64>>()
+                };
+                for (id, voice, spread) in [("a", 0, quiet), ("b", 1, live), ("c", 0, live), ("c", 0, loose), ("d", 1, loose), ("d", 1, loose)] {
+                    let own = play(Circuit::build_in_order(&spec, &none, id, voice, &spread, bank::frozen::order(kind)).unwrap());
+                    let kept = play(Circuit::build_voice(&spec, &none, id, voice, &spread).unwrap());
+                    assert!(own.iter().zip(&kept).all(|(a, b)| a.to_bits() == b.to_bits()), "{kind} {id} {voice}");
+                }
+            });
+        });
     }
 }

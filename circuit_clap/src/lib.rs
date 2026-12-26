@@ -64,6 +64,11 @@ impl PatcherParams {
             doc,
         }
     }
+    /// Where the knobs stand, without what the host's modulators add: what the hand turns and what a patch keeps.
+    pub fn bases(&self) -> [f32; MACROS] {
+        std::array::from_fn(|i| self.macros[i].pos.unmodulated_normalized_value())
+    }
+    /// What the circuits get: with the modulation.
     pub fn positions(&self) -> [f32; MACROS] {
         std::array::from_fn(|i| self.macros[i].pos.value())
     }
@@ -105,6 +110,44 @@ pub struct Shared {
     pub probe: Arc<Probe>,
     /// The block whose drawing is on the screen; never locked by the audio side.
     pub open: Mutex<Option<String>>,
+    pub ahead: Ahead,
+}
+
+/// Circuits whose resting point takes long to find (30 to 400 ms) are built once in the background when the window opens; the engine keeps them, and
+/// opening a patch with one does not make the window wait.
+#[derive(Default)]
+pub struct Ahead {
+    stop: Arc<AtomicBool>,
+    thread: Mutex<Option<std::thread::JoinHandle<()>>>,
+}
+pub const SLOW: [&str; 7] = ["rackdelay", "echo3005", "tapeecho", "basspp", "vco555", "resonators", "prism"];
+impl Ahead {
+    pub fn start(&self) {
+        let mut thread = self.thread.lock().unwrap_or_else(|e| e.into_inner());
+        if thread.is_some() {
+            return;
+        }
+        let stop = self.stop.clone();
+        let spread = circuit_engine::circuit::Spread { noise: Doc::default().play.spread.noise, ..Default::default() };
+        // if there is no thread to be had, the window waits as before
+        *thread = std::thread::Builder::new().stack_size(8 << 20).spawn(move || for kind in SLOW {
+            if stop.load(Relaxed) { return }
+            let _ = circuit_engine::blocks::circuit_at(circuit_engine::blocks::stage::Stage::Normal, kind, &Default::default(), "", 0, &spread);
+        }).ok();
+    }
+    /// Until all are built.
+    pub fn wait(&self) {
+        if let Some(t) = self.thread.lock().unwrap_or_else(|e| e.into_inner()).take() {
+            let _ = t.join();
+        }
+    }
+}
+/// The host may unload this code right after the plugin is gone, so the thread has to be gone first.
+impl Drop for Ahead {
+    fn drop(&mut self) {
+        self.stop.store(true, Relaxed);
+        self.wait();
+    }
 }
 
 /// `FX` = the effect version: the same thing with an audio input, for patches with an "input" block.
@@ -138,7 +181,7 @@ pub type PatcherFx = Machine<true>;
 impl<const FX: bool> Default for Machine<FX> {
     fn default() -> Self {
         let (player, tx) = Player::new();
-        let shared = Shared { sample_rate: AtomicU32::new(0), troubles: AtomicU64::new(0), load: AtomicU32::new(0), awake: AtomicU32::new(0), rendering: AtomicBool::new(false), rendered: AtomicU32::new(0), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone(), open: Mutex::default() };
+        let shared = Shared { sample_rate: AtomicU32::new(0), troubles: AtomicU64::new(0), load: AtomicU32::new(0), awake: AtomicU32::new(0), rendering: AtomicBool::new(false), rendered: AtomicU32::new(0), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone(), open: Mutex::default(), ahead: Ahead::default() };
         let params = Arc::new(if FX { PatcherParams::starting_with(doc::first_effect()) } else { PatcherParams::default() });
         Machine { params, player, shared: Arc::new(shared), dry: Dry { kept: [[0.0; 256]; 2], at: 0 }, away: 0.0 }
     }

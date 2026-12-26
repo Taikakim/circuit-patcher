@@ -8,6 +8,7 @@ pub(super) const STATE: usize = 7;
 /// Current into each pin's node, and what to remember.
 pub(super) type Out = ([f64; 16], [f64; STATE]);
 
+#[derive(Clone)]
 pub(super) enum What {
     Vco { c: f64 }, // farads on pin 11
     Bbd(Bbd),
@@ -16,6 +17,7 @@ pub(super) enum What {
     FlipFlops,
     Chance(Chance),
 }
+#[derive(Clone)]
 pub(super) struct Chip {
     pub n: [usize; 16], // nodes; pins that do not exist are at ground
     pub dev: usize,     // its first entry among the devices

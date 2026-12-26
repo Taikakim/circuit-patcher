@@ -187,9 +187,13 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
 pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: Option<&str>, p: &PatcherParams, setter: &ParamSetter) -> Option<Response> {
     let (k, stored) = d.lookup(t)?;
     let on = d.macros.iter().position(|m| m.as_ref() == Some(t));
-    let v = on.map_or(stored, |m| k.from_unit(p.macros[m].pos.value() as f64));
+    // The knob is where the hand left it; what the host's modulators add is drawn, but never taken for the knob's own position.
+    let own = on.map_or(k.to_unit(stored), |m| p.macros[m].pos.unmodulated_normalized_value() as f64);
     let r = ui.interact(Rect::from_center_size(c, vec2(2.0 * radius + 4.0, 2.0 * radius + 4.0)), ui.scope_id().with(("dial", format!("{t:?}"))), Sense::click_and_drag());
-    let u = on.map_or(k.to_unit(v), |m| p.macros[m].pos.value() as f64);
+    // While it is held it follows the hand alone, even if the host goes on setting it.
+    let held = ui.data(|d| d.get_temp::<f64>(r.id)).filter(|_| r.dragged_by(egui::PointerButton::Primary));
+    let u = held.unwrap_or(own);
+    let v = if on.is_none() { stored } else { k.from_unit(u) };
     let mut new = None;
     if k.switch {
         new = r.clicked().then_some(1.0 - u.round());
@@ -197,9 +201,28 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
         new = Some(k.to_unit(v));
     } else if r.double_clicked() {
         new = Some(k.to_unit(k.default));
-    } else if r.dragged_by(egui::PointerButton::Primary) && r.drag_delta().y != 0.0 {
+    } else if r.dragged_by(egui::PointerButton::Primary) {
+        let started = r.drag_started_by(egui::PointerButton::Primary);
+        let by = if started { r.total_drag_delta().unwrap_or_default().y } else { r.drag_delta().y } as f64;
         let fine = ui.input(|i| i.modifiers.shift);
-        new = Some((u - r.drag_delta().y as f64 * if fine { 0.0005 } else { 0.005 }).clamp(0.0, 1.0));
+        let to = (u - by * if fine { 0.0005 } else { 0.005 }).clamp(0.0, 1.0);
+        ui.data_mut(|d| d.insert_temp(r.id, to));
+        // to the host the whole drag is one gesture, so it can stop its automation meanwhile
+        let hand = on.map(|m| &p.macros[m].pos);
+        if let Some(pos) = hand.filter(|_| started) {
+            setter.begin_set_parameter(pos);
+        }
+        if to != u {
+            match hand {
+                Some(pos) => setter.set_parameter(pos, to as f32),
+                None => d.set(t, k.from_unit(to)),
+            }
+        }
+    }
+    if r.drag_stopped_by(egui::PointerButton::Primary) && !k.switch && ui.data_mut(|d| d.remove_temp::<f64>(r.id)).is_some() {
+        if let Some(m) = on {
+            setter.end_set_parameter(&p.macros[m].pos);
+        }
     }
     if let Some(u) = new {
         match on {
@@ -226,6 +249,19 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
         let a = (-0.75 + 1.5 * u as f32) * std::f32::consts::PI; // 0 = straight up
         c + r * vec2(a.sin(), -a.cos())
     };
+    let swing = on.and_then(|m| swing(ui, m, p));
+    if let Some((lo, hi, now)) = swing {
+        let mut sector = egui::Mesh::default();
+        sector.colored_vertex(c, SWING.gamma_multiply(0.35));
+        for i in 0..=24 {
+            sector.colored_vertex(point(lo + (hi - lo) * i as f64 / 24.0, radius - 1.0), SWING.gamma_multiply(0.35));
+            if i > 0 {
+                sector.add_triangle(0, i, i + 1);
+            }
+        }
+        paint.add(sector);
+        paint.line_segment([c, point(now, radius)], Stroke::new(1.0_f32, SWING));
+    }
     if k.switch {
         paint.circle(c, radius * 0.5, if u >= 0.5 { ACCENT } else { Color32::from_gray(18) }, Stroke::new(1.0_f32, LINE));
     } else {
@@ -235,7 +271,8 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
         paint.line_segment([point(u, radius * 0.25), point(u, radius * 0.8)], Stroke::new(2.0_f32, ink));
     }
     let value = if k.switch { if u >= 0.5 { "on".into() } else { "off".into() } } else { number(v) };
-    help::knob(&r, d, t, &k, &value, on);
+    let told = swing.map_or(value.clone(), |s| format!("{value}, modulated to {}", number(k.from_unit(s.2))));
+    help::knob(&r, d, t, &k, &told, on);
     if let Some(label) = label {
         paint.text(c + vec2(0.0, radius + 9.0), Align2::CENTER_CENTER, if lit { &value } else { label }, FontId::proportional(10.0), if lit { ink } else { DIM });
         if let Some(m) = on {

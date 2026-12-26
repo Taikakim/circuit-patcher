@@ -23,6 +23,7 @@ const HOLD: f64 = 1.3e-6;
 const HIGH: f64 = 12.9; // a comparator's output less the diode behind it
 const SYNC: f64 = 0.5 * HIGH;
 
+#[derive(Clone)]
 pub(super) struct Core {
     pub c: f64, // farads on the last pin
     /// The folding pair takes a current out of its pin: sawtooth / `emitter`, until the pin's voltage has come down to the sawtooth. From there on it

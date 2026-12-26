@@ -14,7 +14,7 @@ const INSIDE: [f64; 2] = [10e3, 100.0];
 #[derive(Clone, Copy)]
 pub(super) struct Chance {
     random: bool,
-    seed: u64,
+    pub(super) seed: u64,
 }
 impl Chance {
     pub fn new(name: &str, seed: u64) -> Option<Chance> {
