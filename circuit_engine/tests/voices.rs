@@ -18,11 +18,12 @@ fn signal(port: &str, voice: usize, i: usize) -> f64 {
     let t = i as f64 / SR;
     let f = 65.4 * 2f64.powf(voice as f64 * 5.0 / 12.0);
     match port {
-        "saw" | "in" => 10.0 * (t * f).fract() - 5.0,
+        "saw" | "in" | "in1" => 10.0 * (t * f).fract() - 5.0,
         "gate" | "trig" => if (i / 9000 + voice) % 3 != 0 && i > 500 { 5.0 } else { 0.0 },
         "voct" => voice as f64 * 0.7 + if i / 9000 % 2 == 1 { 1.0 } else { 0.0 },
         "hard_sync" | "pos_sync" | "neg_sync" | "soft_sync" => if (t * f * 0.37).fract() < 0.5 && i / 12_000 % 3 == port.len() % 3 { 5.0 } else { 0.0 },
         "acc" => ((i / 27000 + voice) % 2) as f64,
+        "amp" => 2.5 + 2.5 * (t * 2.0 * (voice + 1) as f64).sin(),
         _ => 0.3 * (t * 3.0 * (voice + 1) as f64).sin(),
     }
 }

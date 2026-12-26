@@ -450,7 +450,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
+    for kind in ["jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -795,6 +795,66 @@ fn what_the_arp_hints_promise_is_true() {
     println!("whistle {plain:?}, with 1 V into CV 1 {up:?}; {measured:?}");
     assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
     assert!((0.8..1.2).contains(&(up.0 / plain.0).log2()), "one volt is about an octave");
+    assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
+}
+
+/// The Jupiter-8's mixer, high-pass, filter and volume.
+#[test]
+fn what_the_jupiter_filters_hints_promise_is_true() {
+    use circuit_engine::{block::{Block, Port}, circuit::expr};
+    const SR: f64 = 192e3;
+    // the size of what comes out at `node`, and its pitch; `parts`: (names, factor)
+    let run = |parts: &[(&str, f64)], knobs: &[(&str, f64)], node: &str, seconds: f64, jacks: &dyn Fn(&str, f64) -> f64| {
+        let mut spec = blocks::spec("jp8_vcf").unwrap();
+        let bom = parts.iter().flat_map(|(names, k)| names.split_whitespace().map(move |r| (r, k)))
+            .map(|(r, k)| (r.to_string(), format!("{:e}", expr::value(&spec.parts.iter().find(|p| p.id == r).unwrap().value).unwrap() * k))).collect();
+        spec.outputs = vec![Port { id: node.into(), signal: "audio".into() }];
+        let mut c = circuit_engine::circuit::Circuit::build(&spec, &bom).unwrap();
+        c.prepare(SR);
+        let k: Vec<f64> = spec.knobs.iter().map(|q| knobs.iter().find(|k| k.0 == q.id).map_or(q.default, |k| k.1)).collect();
+        let mut o = [0.0];
+        let y: Vec<f64> = (0..(seconds * SR) as usize).map(|i| {
+            let x: Vec<f64> = spec.inputs.iter().map(|p| jacks(&p.id, i as f64 / SR)).collect();
+            c.eval(&x, &k, &mut o);
+            c.commit();
+            o[0]
+        }).collect();
+        let y = &y[y.len() - (0.1 * SR) as usize..];
+        let mean = y.iter().sum::<f64>() / y.len() as f64;
+        let ups: Vec<usize> = (1..y.len()).filter(|i| y[i - 1] < mean && y[*i] >= mean).collect();
+        let hz = if ups.len() > 2 { SR * (ups.len() - 1) as f64 / (ups[ups.len() - 1] - ups[0]) as f64 } else { 0.0 };
+        ((y.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / y.len() as f64).sqrt(), hz, mean)
+    };
+    // as its trimmer is set it just does not whistle, so to hear the cutoff the trimmer is turned further
+    let whistle = |p: (&str, f64), trimmer: f64, follow: f64, volts: f64| run(&[p, ("VR14", trimmer)], &[("mix", 0.0), ("cutoff", 0.5), ("resonance", 1.0), ("env_mod", 0.0), ("follow", follow)], "o4", 0.3,
+        &|id, t| if id == "voct" { volts } else if id == "in1" && t < 1e-3 { 1.0 } else { 0.0 });
+    let size = |p: (&str, f64), knobs: &[(&str, f64)], node: &str, volts: f64| run(&[p], &[knobs, &[("mix", 0.0), ("cutoff", 1.0), ("resonance", 0.0), ("env_mod", 0.0), ("follow", 0.0)][..]].concat(), node, 0.2,
+        &|id, t| if id == "amp" { 5.0 } else if id == "in1" { volts * (200.0 * std::f64::consts::PI * t).sin() } else { 0.0 }).0;
+    let track = |p| (whistle(p, 0.55, 0.75, 1.0).1 / whistle(p, 0.55, 0.75, -1.0).1).log2() / 2.0;
+    let opens = |p, v| run(&[p], &[("env_mod", 1.0)], "fo", 0.11, &|id, _| if id == "env" { v } else { 0.0 }).2;
+    let (none, bass) = (("", 1.0), [("cutoff", 0.6), ("resonance", 1.0)]);
+    let (plain, octave) = (whistle(none, 0.55, 0.0, 0.0), track(none));
+    println!("whistles at {} Hz, {octave} octaves per volt; with its own trimmer {}", plain.1, whistle(none, 1.0, 0.0, 0.0).0);
+    assert!((0.97..1.03).contains(&octave) && whistle(none, 1.0, 0.0, 0.0).0 < 0.01 * plain.0);
+    let half = (opens(none, 2.5) - opens(none, 0.0)) / (opens(none, 5.0) - opens(none, 0.0));
+    assert!((0.53..0.55).contains(&half), "bent envelope: {half}");
+    let ratio = |p, knobs: &[(&str, f64)], node: &str, volts: f64| size(p, knobs, node, volts) / size(none, knobs, node, volts);
+    let measured = [
+        ("R36", 4.0, ratio(("R36", 4.0), &[], "mo", 5.0), 0.28, 0.36),
+        ("C45", 2.0, ratio(("C45", 2.0), &[("hpf", 0.4)], "hs", 2.0), 1.8, 2.05),
+        ("R139 R148 R155 R152", 3.0, whistle(("R139 R148 R155 R152", 3.0), 0.55, 0.0, 0.0).1 / plain.1, 2.1, 3.0),
+        ("C47 C48 C50 C49", 2.0, whistle(("C47 C48 C50 C49", 2.0), 0.55, 0.0, 0.0).1 / plain.1, 0.48, 0.52),
+        ("R135", 0.7, whistle(("R135", 0.7), 1.0, 0.0, 0.0).0, 1.0, 5.0),
+        ("R137", 4.0, ratio(("R137", 4.0), &bass, "out", 2.0), 0.7, 0.8),
+        ("R157", 2.0, track(("R157", 2.0)) / octave, 0.45, 0.55),
+        ("R178", 3.0, (opens(("R178", 3.0), 5.0) - opens(("R178", 3.0), 0.0)) / (opens(none, 5.0) - opens(none, 0.0)), 0.3, 0.4),
+        ("R168", 2.0, track(("R168", 2.0)) / octave, 0.45, 0.55),
+        ("R189 VR18", 2.0, ratio(("R189 VR18", 2.0), &[], "out", 2.0), 0.48, 0.52),
+        ("R165", 2.0, ratio(("R165", 2.0), &[], "out", 2.0), 1.95, 2.05),
+    ];
+    let offered: Vec<(String, f64)> = schematic::drawings("jp8_vcf").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+    println!("{measured:?}");
+    assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
     assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
 }
 
@@ -1554,6 +1614,9 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Bass++", "20_basspp", [("Trigger", "Q1"), ("Shell", "C2"), ("Loudness", "R22")]),
         ("Punchy Mono", "25_punchy", [("Stages 1 and 2", "IC_in2"), ("Stages 3 and 4", "C4"), ("Resonance and output", "R3k")]),
         ("Punchy Mono", "26_punchy", [("Cutoff control", "IC2b"), ("Resonance and output", "R240"), ("Stages 1 and 2", "RN2")]),
+        ("Jupiter", "61_jp8", [("Mixer", "R36"), ("High-pass", "TR19"), ("Stages 1 and 2", "C47")]),
+        ("Jupiter", "62_jp8", [("Stages 3 and 4", "R151"), ("Resonance", "R135"), ("Cutoff", "R156")]),
+        ("Jupiter", "63_jp8", [("Keys and envelope", "IC32"), ("Volume", "R189"), ("Volume", "IC28")]),
         ("Chip Filter", "27_chip_vcf", [("Resonance", "R32"), ("Input and output", "RV8"), ("Cutoff control", "R15")]),
         ("Metalizer", "28_metalizer", [("Folds 1 and 2", "Q8"), ("Folds 3 and 4", "RL"), ("How loud it goes in", "R43")]),
         ("West", "42_west", [("Five folds", "R3_3"), ("Into the folder", "SYM"), ("Five folds", "C1")]),

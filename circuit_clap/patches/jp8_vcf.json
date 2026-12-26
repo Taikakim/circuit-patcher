@@ -1,0 +1,235 @@
+{
+ "name": "Jupiter-8 filter, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.001
+    }
+   },
+   {
+    "id": "vco",
+    "type": "vco"
+   },
+   {
+    "id": "vco2",
+    "type": "vco",
+    "knobs": {
+     "semi": 0.07
+    }
+   },
+   {
+    "id": "flt",
+    "type": "jp8_vcf",
+    "knobs": {
+     "mix": 0.5,
+     "cutoff": 0.33,
+     "resonance": 0.35,
+     "env_mod": 0.55,
+     "follow": 0.5,
+     "level": 0.6
+    }
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.5,
+     "sustain": 0.0,
+     "release": 1.0
+    }
+   },
+   {
+    "id": "amp",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.25,
+     "sustain": 0.8,
+     "release": 0.1
+    }
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.pitch"
+   },
+   {
+    "from": "keys.pitch",
+    "to": "vco2.pitch"
+   },
+   {
+    "from": "keys.pitch",
+    "to": "flt.voct"
+   },
+   {
+    "from": "vco.saw",
+    "to": "flt.in1"
+   },
+   {
+    "from": "vco2.square",
+    "to": "flt.in2"
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "keys.gate",
+    "to": "amp.gate"
+   },
+   {
+    "from": "env.out",
+    "to": "flt.env"
+   },
+   {
+    "from": "amp.out",
+    "to": "flt.amp"
+   },
+   {
+    "from": "flt.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "mix"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "env_mod"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "semi"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "shape"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "hpf"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "vco": [
+   215,
+   20
+  ],
+  "vco2": [
+   215,
+   200
+  ],
+  "env": [
+   215,
+   386
+  ],
+  "amp": [
+   375,
+   386
+  ],
+  "flt": [
+   470,
+   20
+  ],
+  "out": [
+   862,
+   20
+  ]
+ },
+ "play": {
+  "voices": 8
+ },
+ "quality": "draft"
+}

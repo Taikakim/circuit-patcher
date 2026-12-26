@@ -97,6 +97,7 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   | Gritty Multimode, part by part | 9 % | 16 % | 29 % | 23 % |
   | Punchy Mono filter, part by part | 7 % | 12 % | 21 % | 17 % |
   | Chip Filter, part by part | 8 % | 16 % | 30 % | 21 % |
+  | Jupiter-8 filter, part by part (eight voices in Draft: 33 %) | 26 % | 46 % | 84 % | 33 % |
   | Metalizer, part by part | 12 % | 23 % | 40 % | 56 % |
   | Precision ADSR, part by part (with the Chip filter) | 11 % | 21 % | 40 % | 28 % |
   | Bass++ drum, part by part | 12 % | 22 % | 37 % | 21 % |
