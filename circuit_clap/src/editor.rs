@@ -285,15 +285,15 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
         value::menu(ui, "+ block", |ui| add_menu(ui, d, None)).response.tip("+ block", "Adds a filter, oscillator, effect or envelope to the patch. A right-click on the background does the same, at that place.");
         ui.selectable_value(&mut view.as_list, false, "Patch").tip("Patch", "The patch as blocks and cables.");
         ui.selectable_value(&mut view.as_list, true, "List").tip("List", "The same patch as a plain list of sliders.");
-        egui::ComboBox::from_id_salt("quality").width(70.0).selected_text(format!("{:?}", d.quality)).show_ui(ui, |ui| {
-            for (q, about) in [(Quality::Draft, "half the internal sample rate, about half the CPU"), (Quality::Normal, "at least 176 kHz inside"), (Quality::High, "twice the internal sample rate, about twice the CPU")] {
-                ui.selectable_value(&mut d.quality, q, format!("{q:?}: {about}"));
+        egui::ComboBox::from_id_salt("quality").width(80.0).selected_text(d.quality.name()).show_ui(ui, |ui| {
+            for (q, about) in [(Quality::Draft, "half the internal sample rate, about half the CPU"), (Quality::Normal, "at least 176 kHz inside"), (Quality::High, "for rendering: twice the internal sample rate, about twice the CPU")] {
+                ui.selectable_value(&mut d.quality, q, format!("{}: {about}", q.name()));
             }
-        }).response.tip("Quality", "How finely the circuits are worked out while you play. Draft: about half the CPU. Normal. High: about twice the CPU, for loud feedback and high notes.");
+        }).response.tip("Quality", "How finely the circuits are worked out while you play. Draft: about half the CPU. Normal. HQ offline: about twice the CPU, meant for rendering; it can be played too if the computer keeps up.");
         voices_menu(ui, &mut d.play);
         let last = shared.rendered.load(Relaxed);
-        ui.checkbox(&mut d.render_high, if last > 0 { format!("Render high (last {last}x)") } else { "Render high".into() })
-            .tip("Render high", "Switches to High while the host renders to a file. Afterwards it says how much oversampling was really used; if nothing, the host did not say it was rendering.");
+        ui.checkbox(&mut d.render_high, if last > 0 { format!("Render HQ (last {last}x)") } else { "Render HQ".into() })
+            .tip("Render HQ", "Switches to HQ offline while the host renders to a file. Afterwards it says how much oversampling was really used; if nothing, the host did not say it was rendering.");
         ui.label("Vol");
         let bar = ui.add(nice_plug_egui::widgets::ParamSlider::for_param(&p.volume, setter).with_width(50.0));
         let bar = bar.tip(&format!("Vol   {:.1} dB", p.volume.value()), "Volume of the plugin. It belongs to your project, not to the patch.");

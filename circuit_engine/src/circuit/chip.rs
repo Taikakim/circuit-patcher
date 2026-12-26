@@ -1,7 +1,7 @@
 //! Chips that are described by what they do instead of by their parts: a few ordinary resistors at their pins, and currents out of the pins worked
 //! out once per sample from the voltages of the sample before, so there is nothing for the solver to iterate on. Outputs with edges are a
 //! weighted mean over two samples (weights rise over the first and fall over the second), which softens the edges just enough for the sample rate.
-use super::{bbd::Bbd, flipflops, sawcore::Core, tape::Tape, vco3340};
+use super::{bbd::Bbd, chance::Chance, flipflops, sawcore::Core, tape::Tape, vco3340};
 
 /// Numbers remembered between samples. They are taken back if a sample is worked out again; anything else a chip keeps must come out the same then.
 pub(super) const STATE: usize = 7;
@@ -14,6 +14,7 @@ pub(super) enum What {
     Tape(Box<Tape>),
     Saw(Core),
     FlipFlops,
+    Chance(Chance),
 }
 pub(super) struct Chip {
     pub n: [usize; 16], // nodes; pins that do not exist are at ground
@@ -34,6 +35,7 @@ impl Chip {
             What::Bbd(b) => b.run(&v, s, h, power),
             What::Tape(t) => t.run(&v, s, h, power),
             What::Saw(c) => c.run(&v, s, h, power),
+            What::Chance(c) => c.run(&v, s, h, power),
             What::FlipFlops => flipflops::run(&v, s, h, power),
         };
     }

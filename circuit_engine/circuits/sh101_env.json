@@ -1,0 +1,109 @@
+{
+ "type": "sh101_env",
+ "what": "Envelope of the Roland SH-101, part by part: attack, decay, sustain and release from one capacitor and a handful of transistors.",
+ "inputs": [
+  {
+   "id": "gate",
+   "signal": "gate"
+  },
+  {
+   "id": "trig",
+   "signal": "gate"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "cv"
+  },
+  {
+   "id": "held",
+   "signal": "cv"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "attack",
+   "about": "Time to rise to the top. 0: 1 ms, 0.05: 13 ms, 0.2: 70 ms, 0.5: a third of a second, 1: almost 4 seconds.",
+   "min": 0,
+   "max": 1,
+   "default": 0.05
+  },
+  {
+   "id": "decay",
+   "about": "Time to fall from the top almost to the sustain level. 0: 2 ms, 0.4: 0.6 seconds, 0.5: one second, 1: 10 seconds.",
+   "min": 0,
+   "max": 1,
+   "default": 0.6
+  },
+  {
+   "id": "sustain",
+   "about": "The level held while the key stays down, 0 to 5 V. 0: every note dies away. 1: it stays at the top.",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "release",
+   "about": "Time to fall almost to zero after the key goes up. 0: 3 ms, 0.1: 80 ms, 0.5: one second, 1: 10 seconds.",
+   "min": 0,
+   "max": 1,
+   "default": 0.4
+  }
+ ],
+ "parts": [
+  {"ref": "TR3", "kind": "volts", "value": "14.4", "nodes": ["vpp"], "role": "supply behind TR3", "source": "Roland SH-101 service notes (1982), p. 7", "status": "IDEAL"},
+  {"ref": "IC2a", "kind": "volts", "value": "5", "nodes": ["r5"], "role": "the 5 V that everything rests on", "source": "Roland SH-101 service notes (1982), p. 7", "status": "IDEAL"},
+  {"ref": "KEY", "kind": "volts", "value": "min(max(gate,0),5)", "nodes": ["gi"], "role": "key: 5 V while held", "source": "ours: the machine's processor gives this signal", "status": "OURS"},
+  {"ref": "R151", "kind": "res", "value": "100k", "nodes": ["gi", "b29"], "role": "key switch", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R150", "kind": "res", "value": "33k", "nodes": ["b29", "0"], "role": "key switch", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TR29", "kind": "npn", "value": "BC547C", "nodes": ["gc", "b29", "0"], "role": "key switch", "source": "stand-in for the 2SC1815-GR", "status": "GENERIC"},
+  {"ref": "R145", "kind": "res", "value": "10k", "nodes": ["vpp", "b30"], "role": "key switch", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R144", "kind": "res", "value": "100k", "nodes": ["b30", "gc"], "role": "key switch", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TR30", "kind": "pnp", "value": "BC557C", "nodes": ["c30", "b30", "vpp"], "role": "key switch for the volume", "source": "stand-in for the 2SA1015-GR", "status": "GENERIC"},
+  {"ref": "R142", "kind": "res", "value": "12k", "nodes": ["c30", "go"], "role": "key switch for the volume", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R41", "kind": "res", "value": "33k", "nodes": ["go", "r5"], "role": "key switch for the volume", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C57", "kind": "cap", "value": ".047u", "nodes": ["go", "0"], "role": "key switch for the volume: takes the click away", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R149", "kind": "res", "value": "220k", "nodes": ["gc", "b32"], "role": "release switch", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TRIG", "kind": "volts", "value": "min(max(trig,0),5)", "nodes": ["ti"], "role": "pulse that starts the note again", "source": "ours: the machine's processor gives a short pulse at every new key", "status": "OURS"},
+  {"ref": "R147", "kind": "res", "value": "220k", "nodes": ["ti", "b32"], "role": "release switch: new note", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TR32", "kind": "npn", "value": "BC547C", "nodes": ["c32", "b32", "0"], "role": "release switch", "source": "stand-in for the 2SC1815-GR", "status": "GENERIC"},
+  {"ref": "R152", "kind": "res", "value": "100k", "nodes": ["c32", "b33"], "role": "release switch", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R153", "kind": "res", "value": "10k", "nodes": ["vpp", "b33"], "role": "release switch", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TR33", "kind": "pnp", "value": "BC557C", "nodes": ["c33", "b33", "vpp"], "role": "release switch", "source": "stand-in for the 2SA1015-GR", "status": "GENERIC"},
+  {"ref": "R146", "kind": "res", "value": "100k", "nodes": ["c33", "r5"], "role": "release switch", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R157", "kind": "res", "value": "47k", "nodes": ["c33", "b31"], "role": "release switch", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TR31", "kind": "npn", "value": "BC547C", "nodes": ["k31", "b31", "e31"], "role": "release", "source": "stand-in for the 2SC1815-GR", "status": "GENERIC"},
+  {"ref": "C58", "kind": "cap", "value": "10u", "nodes": ["e31", "0"], "role": "release: keeps the 5 V still", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R163", "kind": "res", "value": "47", "nodes": ["e31", "r5"], "role": "release", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R148", "kind": "res", "value": "220", "nodes": ["k31", "rl"], "role": "release", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "VR25", "kind": "pot", "value": "1Meg", "nodes": ["ca", "ca", "rl"], "role": "release slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "release", "taper": "audio"},
+  {"ref": "D32", "kind": "diode", "value": "1N4148", "nodes": ["c33", "n1"], "role": "attack: not while released", "source": "stand-in for the 1S2473", "status": "GENERIC"},
+  {"ref": "R156", "kind": "res", "value": "47k", "nodes": ["co", "n1"], "role": "attack", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R155", "kind": "res", "value": "10k", "nodes": ["n1", "b34"], "role": "attack", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R154", "kind": "res", "value": "10k", "nodes": ["b34", "vpp"], "role": "attack", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TR34", "kind": "pnp", "value": "BC557C", "nodes": ["k34", "b34", "vpp"], "role": "attack", "source": "stand-in for the 2SA1015-GR", "status": "GENERIC"},
+  {"ref": "R141", "kind": "res", "value": "270", "nodes": ["k34", "al"], "role": "attack", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "VR22", "kind": "pot", "value": "1Meg", "nodes": ["ca", "ca", "al"], "role": "attack slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "attack", "taper": "audio"},
+  {"ref": "R159", "kind": "res", "value": "33k", "nodes": ["co", "b35"], "role": "decay", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R165", "kind": "res", "value": "10k", "nodes": ["b35", "e35"], "role": "decay", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TR35", "kind": "npn", "value": "BC547C", "nodes": ["k35", "b35", "e35"], "role": "decay", "source": "stand-in for the 2SC1815-GR", "status": "GENERIC"},
+  {"ref": "TR36", "kind": "pnp", "value": "BC557C", "nodes": ["0", "b36", "e35"], "role": "decay: holds it at the sustain level", "source": "stand-in for the 2SA1015-GR", "status": "GENERIC"},
+  {"ref": "TR37", "kind": "npn", "value": "BC547C", "nodes": ["vpp", "sw", "b36"], "role": "decay: follows the sustain slider", "source": "stand-in for the 2SC1815-GR", "status": "GENERIC"},
+  {"ref": "R166", "kind": "res", "value": "33k", "nodes": ["b36", "0"], "role": "decay", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R164", "kind": "res", "value": "150", "nodes": ["k35", "dl"], "role": "decay", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "VR23", "kind": "pot", "value": "1Meg", "nodes": ["ca", "ca", "dl"], "role": "decay slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "decay", "taper": "audio"},
+  {"ref": "R158", "kind": "res", "value": "82k", "nodes": ["vpp", "th"], "role": "top or bottom: sets the top", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "VR24", "kind": "pot", "value": "100k", "nodes": ["th", "sw", "r5"], "role": "sustain slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "sustain"},
+  {"ref": "IC16a", "kind": "opamp", "value": "LM358 +14.4 V", "nodes": ["cp", "th", "co"], "role": "top or bottom: has the top been reached?", "source": "stand-in for Roland's IR9022, whose data sheet we do not have", "status": "GENERIC"},
+  {"ref": "D33", "kind": "diode", "value": "1N4148", "nodes": ["cp", "c32"], "role": "top or bottom: forgets when the key goes up", "source": "stand-in for the 1S2473", "status": "GENERIC"},
+  {"ref": "D34", "kind": "diode", "value": "1N4148", "nodes": ["nd", "cp"], "role": "top or bottom: remembers", "source": "stand-in for the 1S2473", "status": "GENERIC"},
+  {"ref": "R160", "kind": "res", "value": "47k", "nodes": ["co", "nd"], "role": "top or bottom: remembers", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R161", "kind": "res", "value": "33k", "nodes": ["vpp", "nd"], "role": "top or bottom: remembers", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R162", "kind": "res", "value": "100k", "nodes": ["eo", "cp"], "role": "top or bottom", "source": "missing in the diagram, but drawn on the circuit board; value from the same place in the MC-202 (R182)", "status": "OK"},
+  {"ref": "C59", "kind": "cap", "value": "4.7u", "nodes": ["ca", "0"], "role": "its charge is the envelope", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "IC16b", "kind": "opamp", "value": "LM358 +14.4 V", "nodes": ["ca", "eo", "eo"], "role": "buffer", "source": "stand-in for Roland's IR9022, whose data sheet we do not have", "status": "GENERIC"},
+  {"ref": "OUT_env", "kind": "volts", "value": "(eo-5)/1.04", "nodes": ["out"], "role": "envelope, 0 to 5 V", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
+  {"ref": "OUT_gate", "kind": "volts", "value": "(go-5)/1.04", "nodes": ["held"], "role": "on while a key is held", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"}
+ ]
+}

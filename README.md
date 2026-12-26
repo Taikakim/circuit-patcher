@@ -54,6 +54,8 @@ The names are ours, and none of this is made or endorsed by the makers of the or
 | Punchy Mono | mono synth of 1981, 3320 chip | [part 6](https://www.eddybergman.com/2019/12/synthesizer-build-part-6-prophet-5.html), [Electric Druid](https://electricdruid.net/cem3320-filter-designs/) |
 | Jupiter-8 oscillators (internal name) | the same synth: two oscillators, cross-modulation, sync, pulse width | its service notes |
 | SH-101 oscillator (internal name) | mono synth of 1982: oscillator with its 3340 chip, pulse width, sub-oscillator | its service notes |
+| SH-101 envelope (internal name) | mono synth of 1982: its one envelope, 1 ms to 10 s | its service notes |
+| SH-101 slow oscillator (internal name) | mono synth of 1982: triangle, square, random steps and the noise; with the two extra speed ranges of the Nova mod | its service notes; the Nova mod's sheet |
 | SH-101 filter (internal name) | mono synth of 1982: mixer, filter, volume; with the filter FM of the Nova mod | its service notes; the Nova mod's sheet |
 | Jupiter-8 filter (internal name) | polysynth of 1981: mixer, high-pass, filter, volume | its service notes |
 | Chip Filter | module of the 1980s, 3320 chip | [part 23](https://www.eddybergman.com/2020/03/synthesizer-build-part-23-digisound-80.html) |

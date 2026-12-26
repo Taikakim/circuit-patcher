@@ -97,7 +97,7 @@
   },
   {
    "id": "mod",
-   "about": "How much a slow oscillator at the jack \"lfo\" sways the cutoff. The first half is gentle: half an octave at 0.5, nearly six at 1.",
+   "about": "How much a slow oscillator at the jack \"lfo\" sways the cutoff. The first half is gentle: a third of an octave each way at 0.5, four at 1.",
    "min": 0,
    "max": 1,
    "default": 0
@@ -177,7 +177,7 @@
   {"ref": "ENV1", "kind": "volts", "value": "5+1.04*env", "nodes": ["ev"], "role": "envelope, 5 to 10.2 V", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
   {"ref": "VR19", "kind": "pot", "value": "100k", "nodes": ["ev", "ew", "r5"], "role": "envelope slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "env_mod"},
   {"ref": "R189", "kind": "res", "value": "100k", "nodes": ["ew", "fs"], "role": "envelope to the filter", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
-  {"ref": "LFO", "kind": "volts", "value": "5+0.6*lfo", "nodes": ["lv"], "role": "LFO behind IC18a", "source": "ours; 2 to 8 V assumed", "status": "ASSUMED"},
+  {"ref": "LFO", "kind": "volts", "value": "5+0.4*lfo", "nodes": ["lv"], "role": "LFO behind IC18a", "source": "ours; 3 to 7 V, what the waveform switch gives with all it has to feed", "status": "OURS"},
   {"ref": "VR20", "kind": "pot", "value": "100k", "nodes": ["lv", "lw", "r5"], "role": "LFO slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "mod", "taper": "audio"},
   {"ref": "R191", "kind": "res", "value": "100k", "nodes": ["lw", "fs"], "role": "LFO to the filter", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
   {"ref": "FM", "kind": "volts", "value": "5+fm", "nodes": ["mv"], "role": "what modulates the cutoff", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},

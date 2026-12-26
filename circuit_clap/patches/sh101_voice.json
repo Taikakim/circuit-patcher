@@ -20,9 +20,11 @@
    },
    {
     "id": "lfo",
-    "type": "vco",
+    "type": "sh101_lfo",
     "knobs": {
-     "f0": 5.0
+     "rate": 0.6,
+     "wave": 0,
+     "speed": 0
     }
    },
    {
@@ -43,22 +45,22 @@
    },
    {
     "id": "env",
-    "type": "env",
+    "type": "sh101_env",
     "knobs": {
-     "attack": 0.002,
-     "decay": 0.5,
+     "attack": 0.005,
+     "decay": 0.4,
      "sustain": 0.0,
-     "release": 1.0
+     "release": 0.5
     }
    },
    {
     "id": "amp",
-    "type": "env",
+    "type": "sh101_env",
     "knobs": {
-     "attack": 0.002,
-     "decay": 0.25,
+     "attack": 0.005,
+     "decay": 0.3,
      "sustain": 0.8,
-     "release": 0.1
+     "release": 0.12
     }
    },
    {
@@ -72,7 +74,7 @@
     "to": "osc.voct"
    },
    {
-    "from": "lfo.tri",
+    "from": "lfo.mod",
     "to": "osc.lfo"
    },
    {
@@ -92,7 +94,7 @@
     "to": "osc.env"
    },
    {
-    "from": "lfo.tri",
+    "from": "lfo.mod",
     "to": "flt.lfo"
    },
    {
@@ -118,6 +120,10 @@
    {
     "from": "flt.out",
     "to": "out.in"
+   },
+   {
+    "from": "lfo.noise",
+    "to": "flt.in4"
    }
   ]
  },
@@ -196,14 +202,14 @@
   },
   {
    "knob": {
-    "block": "flt",
-    "knob": "saw"
+    "block": "lfo",
+    "knob": "rate"
    }
   },
   {
    "knob": {
-    "block": "flt",
-    "knob": "pulse"
+    "block": "osc",
+    "knob": "vibrato"
    }
   },
   {
@@ -214,8 +220,8 @@
   },
   {
    "knob": {
-    "block": "osc",
-    "knob": "vibrato"
+    "block": "flt",
+    "knob": "pulse"
    }
   }
  ],
@@ -226,11 +232,11 @@
   ],
   "env": [
    215,
-   400
+   428
   ],
   "amp": [
    375,
-   400
+   428
   ],
   "flt": [
    560,
@@ -246,7 +252,7 @@
   ],
   "lfo": [
    20,
-   250
+   235
   ]
  },
  "play": {

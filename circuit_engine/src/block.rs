@@ -65,6 +65,9 @@ pub struct BlockSpec {
     /// nudge when it is switched on.
     #[serde(default)]
     pub runs_alone: bool,
+    /// the only node that gets this nudge; left out: all of them. For circuits where something else would amplify it into a thump
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nudge: Option<String>,
     /// seconds such an oscillator needs until its slow parts rest, if more than 1.5
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub settles: Option<f64>,

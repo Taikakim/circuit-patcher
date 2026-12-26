@@ -59,6 +59,16 @@ pub enum Quality {
     Normal,
     High,
 }
+impl Quality {
+    /// What the menu calls it. Files say "high" for the last one.
+    pub fn name(self) -> &'static str {
+        match self {
+            Quality::Draft => "Draft",
+            Quality::Normal => "Normal",
+            Quality::High => "HQ offline",
+        }
+    }
+}
 
 fn yes() -> bool {
     true
@@ -78,12 +88,12 @@ pub const FOLDERS: [&str; 8] = ["Patches", "Acid Bassline", "Oscillators", "Filt
 pub const BLOCK_FOLDERS: [(&str, &[&str]); 8] = [
     ("Keys and input", &["host", "control", "input"]),
     ("Whole voices", &["acid_bassline", "basspp"]),
-    ("Oscillators", &["vco", "sh101_vco", "jp8_vco", "chip_vco", "vco555", "prism", "trisine"]),
+    ("Oscillators", &["vco", "sh101_vco", "sh101_lfo", "jp8_vco", "chip_vco", "vco555", "prism", "trisine"]),
     ("Filters", &["sh101_vcf", "jp8_vcf", "growler", "growler_parts", "shared_vcf", "acid_filter", "paired_ladder", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "punchy_filter", "chip_vcf"]),
     ("Wavefolders and ring modulators", &["wavefolder", "west_folder", "ringmod", "metalizer"]),
     ("Distortion", &["fuzz4", "opdist", "filtdist", "monotropa"]),
     ("Echo", &["tapeecho", "rackdelay", "echo3005", "echo3205"]),
-    ("Envelopes and level", &["env", "precision_adsr", "vca"]),
+    ("Envelopes and level", &["env", "sh101_env", "precision_adsr", "vca"]),
 ];
 const FACTORY: [(&str, &str); 54] = [
     ("Patches", include_str!("../patches/growler_feedback.json")),

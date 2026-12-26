@@ -1,0 +1,311 @@
+[
+ {
+  "name": "Slow oscillator",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"rate": [90, 290], "speed": [200, 220]},
+  "parts": {
+   "VR10": {"at": [90, 150]},
+   "R168": {"at": [90, 200]},
+   "R_LOW": {"at": [190, 150], "turn": true},
+   "S_LOW": {"at": [190, 100], "turn": true},
+   "R15": {"at": [310, 150], "turn": true},
+   "R_HIGH": {"at": [290, 100], "turn": true},
+   "S_HIGH": {"at": [360, 100], "turn": true},
+   "IC3a": {"at": [480, 160], "up": true},
+   "C9": {"at": [480, 90], "turn": true},
+   "R30": {"at": [590, 160], "turn": true},
+   "IC3b": {"at": [680, 170]},
+   "R29": {"at": [600, 230], "turn": true},
+   "TR5": {"at": [540, 290], "flip": true},
+   "R28": {"at": [660, 290], "turn": true, "flip": true},
+   "R25": {"at": [600, 330]},
+   "R_TR6": {"at": [380, 190]},
+   "R_TR5": {"at": [450, 270]},
+   "R27": {"at": [380, 270]},
+   "R37": {"at": [380, 330]},
+   "R38": {"at": [380, 390]}
+  },
+  "wires": [
+   {"node": "rb", "path": [[90, 170], [90, 180]]},
+   {"node": "rw", "path": [[110, 150], [170, 150]]},
+   {"node": "rw", "path": [[140, 150], [140, 100], [170, 100]]},
+   {"node": "ra", "path": [[210, 100], [240, 100], [240, 150]]},
+   {"node": "ra", "path": [[210, 150], [290, 150]]},
+   {"node": "ra", "path": [[240, 100], [270, 100]]},
+   {"node": "hx", "path": [[310, 100], [340, 100]]},
+   {"node": "m", "path": [[380, 100], [400, 100], [400, 150]]},
+   {"node": "m", "path": [[330, 150], [450, 150]]},
+   {"node": "m", "path": [[430, 150], [430, 90], [460, 90]]},
+   {"node": "tri", "path": [[500, 90], [540, 90], [540, 160]]},
+   {"node": "tri", "path": [[510, 160], [570, 160]]},
+   {"node": "p3", "path": [[610, 160], [650, 160]]},
+   {"node": "sq", "path": [[710, 170], [760, 170], [760, 45], [90, 45], [90, 130]]},
+   {"node": "n3", "path": [[620, 230], [640, 230], [640, 180], [650, 180]]},
+   {"node": "hy", "path": [[350, 230], [580, 230]]},
+   {"node": "hy", "path": [[530, 270], [530, 230]]},
+   {"node": "sq", "path": [[680, 290], [760, 290], [760, 170]]},
+   {"node": "b5", "path": [[640, 290], [560, 290]]},
+   {"node": "b5", "path": [[600, 290], [600, 310]]},
+   {"node": "hy", "path": [[380, 210], [380, 230]]},
+   {"node": "hy", "path": [[450, 230], [450, 250]]},
+   {"node": "hy", "path": [[380, 230], [380, 250]]},
+   {"node": "w4", "path": [[380, 290], [380, 310]]},
+   {"node": "w5", "path": [[380, 350], [380, 370]]}
+  ],
+  "flags": [
+   {"node": "r5", "at": [90, 220], "side": "down"},
+   {"node": "r5", "at": [450, 170], "side": "down"},
+   {"node": "m", "at": [430, 90], "side": "up"},
+   {"node": "tri", "at": [540, 90], "side": "up"},
+   {"node": "sq", "at": [760, 45], "side": "right"},
+   {"node": "hy", "at": [350, 230], "side": "left"},
+   {"node": "0", "at": [530, 310], "side": "down"},
+   {"node": "0", "at": [600, 350], "side": "down"},
+   {"node": "v15", "at": [380, 170], "side": "up"},
+   {"node": "sqo", "at": [450, 290], "side": "down"},
+   {"node": "0", "at": [380, 410], "side": "down"}
+  ],
+  "readings": [
+   {"node": "tri", "at": [550, 130], "side": "right"},
+   {"node": "hy", "at": [440, 218], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Up and down", "color": [230, 175, 90], "title": [560, 60], "areas": [[455, 65, 50, 45]], "hint": "This capacitor fills and empties at a steady pace, and that is the triangle. The rate slider sets the current, the switch \"speed\" the range.", "times": [], "tries": [{"parts": ["C9"], "times": 2, "says": "half as fast"}]},
+   {"name": "Turns round", "color": [125, 200, 130], "title": [40, 390], "areas": [[425, 215, 200, 140]], "hint": "When the triangle reaches 10 volts, the right amplifier jumps up and the transistor pulls the turning point down to zero. At zero it jumps back. The square comes from here too.", "times": [], "tries": []},
+   {"name": "Range", "color": [175, 145, 235], "title": [215, 60], "areas": [[160, 78, 225, 85]], "hint": "Low adds a resistor, up to half a minute per turn. High goes round the large one and reaches a thousand turns a second: then it is a second oscillator.", "times": [], "tries": []}
+  ]
+ },
+ {
+  "name": "Restart",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {},
+  "parts": {
+   "RESET": {"at": [100, 220], "boxed": true},
+   "R36": {"at": [220, 220], "turn": true},
+   "TR7": {"at": [320, 220]},
+   "R_TR7": {"at": [330, 130]},
+   "R26": {"at": [440, 175], "turn": true},
+   "TR6": {"at": [520, 175]},
+   "D10": {"at": [440, 290], "turn": true},
+   "R17": {"at": [520, 290], "turn": true},
+   "TR4": {"at": [640, 290]},
+   "D9": {"at": [650, 220]},
+   "R16": {"at": [650, 150]},
+   "IC1b": {"at": [800, 80], "boxed": true},
+   "TR3": {"at": [800, 130], "boxed": true},
+   "IC2a": {"at": [800, 180], "boxed": true},
+   "BAT": {"at": [800, 230], "boxed": true}
+  },
+  "wires": [
+   {"node": "reset", "path": [[30, 220], [15, 220]]},
+   {"node": "rs", "path": [[170, 220], [200, 220]]},
+   {"node": "b7", "path": [[240, 220], [300, 220]]},
+   {"node": "c7", "path": [[330, 150], [330, 200]]},
+   {"node": "c7", "path": [[330, 175], [420, 175]]},
+   {"node": "b6", "path": [[460, 175], [500, 175]]},
+   {"node": "hy", "path": [[530, 155], [530, 130]]},
+   {"node": "c7", "path": [[380, 175], [380, 290], [420, 290]]},
+   {"node": "d10", "path": [[460, 290], [500, 290]]},
+   {"node": "b4", "path": [[540, 290], [620, 290]]},
+   {"node": "m", "path": [[650, 310], [650, 330]]},
+   {"node": "c4", "path": [[650, 240], [650, 270]]},
+   {"node": "d9", "path": [[650, 170], [650, 200]]},
+   {"node": "v15", "path": [[870, 80], [885, 80]]},
+   {"node": "vpp", "path": [[870, 130], [885, 130]]},
+   {"node": "r5", "path": [[870, 180], [885, 180]]},
+   {"node": "v9", "path": [[870, 230], [885, 230]]}
+  ],
+  "flags": [
+   {"node": "reset", "at": [15, 220], "side": "up"},
+   {"node": "0", "at": [330, 240], "side": "down"},
+   {"node": "v15", "at": [330, 110], "side": "up"},
+   {"node": "0", "at": [530, 195], "side": "down"},
+   {"node": "hy", "at": [530, 130], "side": "up"},
+   {"node": "m", "at": [650, 330], "side": "down"},
+   {"node": "sq", "at": [650, 130], "side": "up"},
+   {"node": "v15", "at": [885, 80], "side": "right"},
+   {"node": "vpp", "at": [885, 130], "side": "right"},
+   {"node": "r5", "at": [885, 180], "side": "right"},
+   {"node": "v9", "at": [885, 230], "side": "right"}
+  ],
+  "readings": [],
+  "zones": [
+   {"name": "Back to the start", "color": [230, 130, 165], "title": [80, 330], "areas": [[495, 110, 180, 200]], "hint": "A short pulse at \"reset\" pushes the triangle to the bottom, so that every note gets the same movement. Held longer, it is pushed even lower and stays there.", "times": [], "tries": []}
+  ]
+ },
+ {
+  "name": "Noise",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {},
+  "parts": {
+   "TR23": {"at": [110, 200]},
+   "R84": {"at": [210, 140]},
+   "C34": {"at": [260, 200], "turn": true},
+   "TR22": {"at": [370, 200]},
+   "R85": {"at": [370, 130], "turn": true, "flip": true},
+   "R83": {"at": [420, 80]},
+   "C33": {"at": [480, 165], "turn": true},
+   "C31": {"at": [540, 215]},
+   "R87": {"at": [590, 215]},
+   "IC12a": {"at": [690, 175]},
+   "R88": {"at": [640, 335]},
+   "R86": {"at": [690, 230], "turn": true},
+   "C32": {"at": [690, 285], "turn": true},
+   "OUT_noise": {"at": [850, 175], "boxed": true}
+  },
+  "wires": [
+   {"node": "nz", "path": [[180, 200], [240, 200]]},
+   {"node": "nz", "path": [[210, 160], [210, 200]]},
+   {"node": "b22", "path": [[280, 200], [350, 200]]},
+   {"node": "b22", "path": [[310, 200], [310, 130], [350, 130]]},
+   {"node": "c22", "path": [[390, 130], [420, 130]]},
+   {"node": "c22", "path": [[420, 100], [420, 165]]},
+   {"node": "c22", "path": [[380, 180], [380, 165], [420, 165]]},
+   {"node": "c22", "path": [[420, 165], [460, 165]]},
+   {"node": "pn", "path": [[500, 165], [660, 165]]},
+   {"node": "pn", "path": [[540, 165], [540, 195]]},
+   {"node": "pn", "path": [[590, 165], [590, 195]]},
+   {"node": "mn", "path": [[660, 185], [640, 185], [640, 315]]},
+   {"node": "mn", "path": [[640, 230], [670, 230]]},
+   {"node": "no", "path": [[710, 230], [745, 230], [745, 175]]},
+   {"node": "mn", "path": [[640, 285], [670, 285]]},
+   {"node": "no", "path": [[710, 285], [745, 285], [745, 230]]},
+   {"node": "no", "path": [[720, 175], [780, 175]]},
+   {"node": "noise", "path": [[850, 195], [850, 215]]}
+  ],
+  "flags": [
+   {"node": "0", "at": [110, 240], "side": "down"},
+   {"node": "vpp", "at": [210, 120], "side": "up"},
+   {"node": "0", "at": [380, 220], "side": "down"},
+   {"node": "vpp", "at": [420, 60], "side": "up"},
+   {"node": "0", "at": [540, 235], "side": "down"},
+   {"node": "0", "at": [590, 235], "side": "down"},
+   {"node": "0", "at": [640, 355], "side": "down"},
+   {"node": "no", "at": [745, 175], "side": "up"},
+   {"node": "noise", "at": [850, 215], "side": "down"}
+  ],
+  "readings": [
+   {"node": "no", "at": [755, 215], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Hisses", "color": [230, 130, 165], "title": [60, 110], "areas": [[45, 165, 130, 75]], "hint": "A transistor connected the wrong way round. At 8 volts it breaks down, does so unevenly, and that is the sound. Roland picked out the ones that hissed well.", "times": [], "tries": []},
+   {"name": "Softer highs", "color": [125, 200, 130], "title": [500, 320], "areas": [[520, 185, 45, 60], [660, 270, 60, 30]], "hint": "These two take away the highs. The noise sounds more like surf than like steam.", "times": [], "tries": [{"parts": ["C31"], "times": 0.2, "says": "the noise gets sharper"}]},
+   {"name": "Louder", "color": [110, 165, 235], "title": [760, 330], "areas": [[620, 310, 45, 55]], "hint": "Together with the 220k above it, this resistor makes the noise 23 times larger. The amplifier has no voltage below zero, so only the upper half of the hiss comes out.", "times": [], "tries": [{"parts": ["R88"], "times": 2, "says": "about half as loud"}]}
+  ]
+ },
+ {
+  "name": "Random and noise steps",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {},
+  "parts": {
+   "R32": {"at": [130, 180], "turn": true},
+   "TR8": {"at": [240, 180]},
+   "R34": {"at": [180, 220]},
+   "R33": {"at": [250, 90]},
+   "IC6": {"at": [420, 135]},
+   "R175": {"at": [580, 135], "turn": true},
+   "OUT_random": {"at": [650, 220], "boxed": true},
+   "C61": {"at": [130, 350], "turn": true},
+   "R173": {"at": [190, 390]},
+   "R174": {"at": [250, 390]},
+   "R172": {"at": [330, 350], "turn": true},
+   "C60": {"at": [400, 390]}
+  },
+  "wires": [
+   {"node": "b8", "path": [[150, 180], [220, 180]]},
+   {"node": "b8", "path": [[180, 180], [180, 200]]},
+   {"node": "c8", "path": [[250, 110], [250, 160]]},
+   {"node": "c8", "path": [[250, 135], [350, 135]]},
+   {"node": "rn", "path": [[490, 135], [560, 135]]},
+   {"node": "rn", "path": [[530, 135], [530, 220], [580, 220]]},
+   {"node": "random", "path": [[720, 220], [740, 220]]},
+   {"node": "nw", "path": [[150, 350], [310, 350]]},
+   {"node": "nw", "path": [[190, 350], [190, 370]]},
+   {"node": "nw", "path": [[250, 350], [250, 370]]},
+   {"node": "nx", "path": [[350, 350], [430, 350]]},
+   {"node": "nx", "path": [[400, 350], [400, 370]]}
+  ],
+  "flags": [
+   {"node": "sq", "at": [110, 180], "side": "left"},
+   {"node": "0", "at": [180, 240], "side": "down"},
+   {"node": "0", "at": [250, 200], "side": "down"},
+   {"node": "v9", "at": [250, 70], "side": "up"},
+   {"node": "0", "at": [420, 175], "side": "down"},
+   {"node": "rx", "at": [600, 135], "side": "right"},
+   {"node": "random", "at": [740, 220], "side": "right"},
+   {"node": "no", "at": [110, 350], "side": "left"},
+   {"node": "r5", "at": [190, 410], "side": "down"},
+   {"node": "0", "at": [250, 410], "side": "down"},
+   {"node": "0", "at": [400, 410], "side": "down"},
+   {"node": "nx", "at": [430, 350], "side": "right"}
+  ],
+  "readings": [
+   {"node": "rn", "at": [540, 175], "side": "right"}
+  ],
+  "zones": [
+   {"name": "A new voltage each time", "color": [175, 145, 235], "title": [330, 60], "areas": [[345, 95, 150, 80]], "hint": "Once per turn of the slow oscillator the machine's processor throws the dice and holds the result until the next turn.", "times": [], "tries": []}
+  ]
+ },
+ {
+  "name": "Waveform",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"wave": [480, 110]},
+  "parts": {
+   "R170": {"at": [160, 100], "turn": true},
+   "S2_1": {"at": [330, 100], "turn": true},
+   "S2_2": {"at": [330, 170], "turn": true},
+   "S2_3": {"at": [330, 240], "turn": true},
+   "S2_4": {"at": [330, 310], "turn": true},
+   "R188": {"at": [460, 240]},
+   "VR11": {"at": [530, 240]},
+   "OUT_mod": {"at": [660, 200], "boxed": true},
+   "S2a": {"at": [180, 400], "turn": true},
+   "R169": {"at": [250, 440]},
+   "OUT_tri": {"at": [720, 330], "boxed": true},
+   "OUT_square": {"at": [720, 390], "boxed": true}
+  },
+  "wires": [
+   {"node": "tx", "path": [[180, 100], [310, 100]]},
+   {"node": "mo", "path": [[350, 100], [400, 100]]},
+   {"node": "mo", "path": [[350, 170], [400, 170]]},
+   {"node": "mo", "path": [[350, 240], [400, 240]]},
+   {"node": "mo", "path": [[350, 310], [400, 310]]},
+   {"node": "mo", "path": [[400, 100], [400, 310]]},
+   {"node": "mo", "path": [[400, 200], [590, 200]]},
+   {"node": "mo", "path": [[460, 200], [460, 220]]},
+   {"node": "mo", "path": [[530, 200], [530, 220]]},
+   {"node": "mod", "path": [[730, 200], [750, 200]]},
+   {"node": "sqx", "path": [[200, 400], [250, 400], [250, 420]]},
+   {"node": "tri", "path": [[635, 330], [650, 330]]},
+   {"node": "triangle", "path": [[790, 330], [805, 330]]},
+   {"node": "sqo", "path": [[635, 390], [650, 390]]},
+   {"node": "square", "path": [[790, 390], [805, 390]]}
+  ],
+  "flags": [
+   {"node": "tri", "at": [140, 100], "side": "left"},
+   {"node": "sqo", "at": [310, 170], "side": "left"},
+   {"node": "rx", "at": [310, 240], "side": "left"},
+   {"node": "nx", "at": [310, 310], "side": "left"},
+   {"node": "r5", "at": [460, 260], "side": "down"},
+   {"node": "r5", "at": [530, 260], "side": "down"},
+   {"node": "mod", "at": [750, 200], "side": "right"},
+   {"node": "sqo", "at": [160, 400], "side": "left"},
+   {"node": "r5", "at": [250, 460], "side": "down"},
+   {"node": "tri", "at": [635, 330], "side": "left"},
+   {"node": "triangle", "at": [805, 330], "side": "right"},
+   {"node": "sqo", "at": [635, 390], "side": "left"},
+   {"node": "square", "at": [805, 390], "side": "right"}
+  ],
+  "readings": [
+   {"node": "mo", "at": [410, 185], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Four shapes", "color": [230, 175, 90], "title": [130, 45], "areas": [[295, 75, 70, 255]], "hint": "Triangle, square, random steps or noise: one of them goes to the jack \"mod\", and from there to pitch and filter. The other jacks give each shape all the time.", "times": [], "tries": []}
+  ]
+ }
+]

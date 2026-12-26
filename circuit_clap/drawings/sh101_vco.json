@@ -70,7 +70,7 @@
    {"node": "0", "at": [790, 420], "side": "down"}
   ],
   "readings": [
-   {"node": "eo", "at": [540, 365], "side": "right"}
+   {"node": "eo", "at": [540, 388], "side": "right"}
   ],
   "zones": [
    {"name": "Everything that moves the pitch", "color": [230, 175, 90], "title": [660, 60], "areas": [[600, 45, 40, 390]], "hint": "Keys, octave switch, tuning and vibrato meet on this wire, each as a current, and simply add up.", "times": [], "tries": [{"parts": ["R104"], "times": 2, "says": "the keys move the pitch half as far"}, {"parts": ["R90"], "times": 0.2, "says": "the tuning knob reaches five times as far"}]},

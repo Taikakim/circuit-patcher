@@ -948,13 +948,18 @@ impl<const W: usize> Voices for Bank<W> {
         std::mem::swap(&mut self.ic, &mut self.ic_t);
         let n_in = self.x_was.len() / W;
         let jump: [bool; W] = std::array::from_fn(|l| self.lane[l].turn.sign != 0.0 && super::jumped(&self.x_was[l * n_in..][..n_in], &self.x_now[l * n_in..][..n_in]));
+        let mut most = [0.0f64; W];
+        for (now, was) in self.v.iter().zip(&self.old) {
+            (0..W).for_each(|l| most[l] = most[l].max((now.0[l] - was.0[l]).abs()));
+        }
+        let leap: [bool; W] = std::array::from_fn(|l| self.lane[l].turn.sign == 0.0 && most[l] > super::LEAP);
         std::mem::swap(&mut self.x_was, &mut self.x_now);
         self.k_was.copy_from_slice(&self.knobs);
         for l in (0..W).filter(|l| self.by_hand[*l]) {
             self.lane[l].failed += !self.lane[l].ok as u64;
         }
         for (l, c) in self.lane.iter_mut().enumerate() {
-            if c.turn.fell || jump[l] {
+            if c.turn.fell || jump[l] || leap[l] {
                 self.old.iter_mut().zip(&self.v).for_each(|(o, v)| o.0[l] = v.0[l]); // nothing carries on in the direction of a fall
             }
             c.turn.commit();

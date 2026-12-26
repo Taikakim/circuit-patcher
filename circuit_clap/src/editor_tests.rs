@@ -450,7 +450,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
+    for kind in ["sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -798,6 +798,85 @@ fn what_the_arp_hints_promise_is_true() {
     assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
 }
 
+/// The SH-101's envelope, and its slow oscillator with the noise.
+#[test]
+fn what_the_sh101_modulators_hints_promise_is_true() {
+    use circuit_engine::{block::Block, circuit::expr};
+    const SR: f64 = 96e3;
+    let run = |kind: &str, seconds: f64, jacks: &dyn Fn(f64) -> [f64; 2], knobs: &[(&str, f64)], (names, factor): (&str, f64)| -> Vec<Vec<f64>> {
+        let spec = blocks::spec(kind).unwrap();
+        let bom = names.split_whitespace().map(|r| (r.to_string(), format!("{:e}", expr::value(&spec.parts.iter().find(|p| p.id == r).unwrap().value).unwrap() * factor))).collect();
+        let mut c = circuit_engine::circuit::Circuit::build(&spec, &bom).unwrap();
+        c.prepare(SR);
+        let k: Vec<f64> = spec.knobs.iter().map(|q| knobs.iter().find(|k| k.0 == q.id).map_or(q.default, |k| k.1)).collect();
+        let mut o = vec![0.0; spec.outputs.len()];
+        (0..(seconds * SR) as usize).map(|i| { c.eval(&jacks(i as f64 / SR)[..spec.inputs.len()], &k, &mut o); c.commit(); o.clone() }).collect()
+    };
+    let none = ("", 1.0);
+    // a key held from 10 ms to 2.01 s, again (for the memory) from 2.3 s on: height of the top, when it is reached, time to a tenth above
+    // the sustain level, level held, time to a tenth after the key goes up, height of the second top
+    let note = |knobs: &[(&str, f64)], p| {
+        let y: Vec<f64> = run("sh101_env", 2.8, &|t| [if (0.01..2.01).contains(&t) || t > 2.3 { 5.0 } else { 0.0 }, 0.0], knobs, p).iter().map(|o| o[0]).collect();
+        let at = |t: f64| (t * SR) as usize;
+        let held = &y[at(0.01)..at(2.01)];
+        let (when, top) = held.iter().enumerate().fold((0, 0.0), |m, (i, v)| if *v > m.1 { (i, *v) } else { m });
+        let level = held[held.len() - 1];
+        let fall = held[when..].iter().position(|v| *v <= level + 0.1 * (top - level)).unwrap();
+        let end = y[at(2.01)..].iter().position(|v| *v < 0.1 * level).unwrap_or(0);
+        (top, when as f64 / SR, fall as f64 / SR, level, end as f64 / SR, y[at(2.3)..].iter().copied().fold(0.0, f64::max))
+    };
+    let within = |x: f64, want: f64| (x / want - 1.0).abs() < 0.25;
+    let set = |a, d, s, r| [("attack", a), ("decay", d), ("sustain", s), ("release", r)];
+    let quick = note(&set(0.0, 0.0, 0.5, 0.0), none);
+    let usual = note(&set(0.05, 0.4, 0.5, 0.1), none);
+    let slow = note(&set(0.2, 0.2, 1.0, 0.1), none);
+    println!("envelope: {quick:?} {usual:?} {slow:?}");
+    assert!(within(quick.1, 1e-3) && within(quick.2, 2e-3) && within(quick.4, 3e-3));
+    assert!(within(usual.1, 13e-3) && within(usual.2, 0.6) && within(usual.4, 0.08) && within(usual.3, 2.5));
+    assert!(within(slow.1, 0.07) && slow.3 > 4.8);
+    assert!([quick, usual, slow].iter().all(|n| (4.9..5.1).contains(&n.0) && (4.9..5.1).contains(&n.5)), "a top missed");
+    // jumps of "mod", turns a second, and the noise: loudness and how much of it is above some 5 kHz
+    let turns = |knobs: &[(&str, f64)], seconds: f64, p| {
+        let y: Vec<f64> = run("sh101_lfo", seconds, &|_| [0.0; 2], knobs, p).iter().map(|o| o[1]).collect();
+        let ups: Vec<usize> = (1..y.len()).filter(|i| y[i - 1] < 0.0 && y[*i] >= 0.0).collect();
+        assert!(ups.len() > 1, "{knobs:?} {p:?}: {:?}", y.iter().step_by(y.len() / 12).collect::<Vec<_>>());
+        SR * (ups.len() - 1) as f64 / (ups[ups.len() - 1] - ups[0]) as f64
+    };
+    let speeds = [turns(&[], 2.0, none), turns(&[("rate", 1.0)], 0.5, none), turns(&[("rate", 1.0), ("speed", 2.0)], 0.1, none), turns(&[("rate", 0.6), ("speed", 1.0)], 2.0, none)];
+    println!("turns a second: {speeds:?}");
+    assert!(within(speeds[0], 5.4) && within(speeds[1], 37.0) && within(speeds[2], 1000.0) && within(speeds[3], 5.4 / 2.25));
+    let held = run("sh101_lfo", 1.0, &|t| [if t > 0.5 { 5.0 } else { 0.0 }, 0.0], &[], none);
+    assert!(held[(0.8 * SR) as usize..].iter().all(|o| o[1] < -4.0), "not held at the bottom");
+    let steps = run("sh101_lfo", 1.0, &|_| [0.0; 2], &[("rate", 1.0), ("wave", 2.0)], none);
+    let level: Vec<f64> = steps[1000..].iter().step_by(480).map(|o| o[3]).collect(); // looked at every 5 ms, five times a turn
+    let jumps = level.windows(2).filter(|w| (w[1] - w[0]).abs() > 0.02).count();
+    assert!((30..=38).contains(&jumps) && steps.iter().all(|o| o[3].abs() <= 5.1), "{jumps} random steps");
+    let hiss = |p| {
+        let y: Vec<f64> = run("sh101_lfo", 1.0, &|_| [0.0; 2], &[], p)[4800..].iter().map(|o| o[4]).collect();
+        let mean = y.iter().sum::<f64>() / y.len() as f64;
+        let rms = (y.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / y.len() as f64).sqrt();
+        (rms, (y.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum::<f64>() / y.len() as f64).sqrt() / rms)
+    };
+    let start = run("sh101_lfo", 0.3, &|_| [0.0; 2], &[], none);
+    let most = start.iter().map(|o| o[4].abs()).fold(0.0, f64::max);
+    assert!(start[960][1] != start[1920][1] && (start[960][1] - start[1920][1]).abs() > 0.02 && most < 12.0, "no turning at the start, or a thump: {most} V");
+    let (rush, twice) = (hiss(none), note(&set(0.05, 0.4, 0.5, 0.1), ("C59", 2.0)));
+    println!("noise {rush:?}; C59 twice: {twice:?}");
+    assert!((0.8..3.5).contains(&rush.0), "noise {rush:?}");
+    assert!(within(twice.1, 2.0 * usual.1) && within(twice.2, 2.0 * usual.2));
+    let measured = [
+        ("sh101_env", "C59", 2.0, twice.4 / usual.4, 1.8, 2.2),
+        ("sh101_env", "R158", 2.0, note(&set(0.05, 0.4, 0.0, 0.1), ("R158", 2.0)).0 / usual.0, 0.62, 0.72),
+        ("sh101_lfo", "C9", 2.0, turns(&[], 2.0, ("C9", 2.0)) / speeds[0], 0.48, 0.52),
+        ("sh101_lfo", "C31", 0.2, hiss(("C31", 0.2)).1 / rush.1, 1.3, 9.0),
+        ("sh101_lfo", "R88", 2.0, hiss(("R88", 2.0)).0 / rush.0, 0.4, 0.65),
+    ];
+    let offered: Vec<(&str, String, f64)> = ["sh101_env", "sh101_lfo"].iter().flat_map(|k| schematic::drawings(k).iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (*k, t.parts.join(" "), t.times))).collect();
+    println!("{measured:?}");
+    assert!(offered.iter().all(|o| measured.iter().any(|m| (m.0, m.1, m.2) == (o.0, &o.1, o.2))) && offered.len() == measured.len(), "{offered:?}");
+    assert!(measured.iter().all(|m| (m.4..=m.5).contains(&m.3)), "{measured:?}");
+}
+
 /// The SH-101's oscillator.
 #[test]
 fn what_the_sh101_oscillators_hints_promise_is_true() {
@@ -831,11 +910,12 @@ fn what_the_sh101_oscillators_hints_promise_is_true() {
     let by = |w: f64, p| width([2.0, 0.0, 0.0], &[("width", w)], p);
     let (tune, half, full) = (tunes(none), shakes(0.5), shakes(1.0));
     println!("tuning knob {tune}, vibrato {half} {full} semitones; width {} {}", by(0.0, none), by(1.0, none));
-    assert!((1.2..1.4).contains(&tune) && (-0.75..-0.6).contains(&half) && (-7.6..-6.8).contains(&full));
+    assert!((1.2..1.4).contains(&tune) && (-0.5..-0.4).contains(&half) && (-5.1..-4.5).contains(&full));
     assert!((0.495..0.505).contains(&by(0.0, none)) && (0.02..0.04).contains(&by(1.0, none)));
     for from in [0.0, 2.0] { // both move it, and with the slider down neither does
         let at = |w, v| width([2.0, v, v], &[("width_from", from), ("width", w)], none);
-        assert!((at(0.0, 4.0) - 0.5).abs() < 0.01 && at(1.0, 0.0) - at(1.0, 4.0) > 0.1, "width from {from}");
+        let low = if from == 0.0 { -5.0 } else { 0.0 }; // the slow oscillator swings both ways, the envelope only up
+        assert!((at(0.0, 5.0) - 0.5).abs() < 0.01 && at(1.0, low) - at(1.0, 5.0) > 0.1, "width from {from}: {} {}", at(1.0, low), at(1.0, 5.0));
     }
     let plain = note(2.0, &[], none);
     for (wave, below, up) in [(0.0, 2.0, 0.5), (1.0, 4.0, 0.5), (2.0, 4.0, 0.75)] {
@@ -1799,6 +1879,9 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Punchy Mono", "26_punchy", [("Cutoff control", "IC2b"), ("Resonance and output", "R240"), ("Stages 1 and 2", "RN2")]),
         ("SH-101 voice", "71_sh", [("What sets the pitch", "R104"), ("Oscillator chip", "C41"), ("Pulse width", "R94")]),
         ("SH-101 voice", "72_sh", [("Pulse and sawtooth", "R92"), ("Sub-oscillator", "D38"), ("Pulse width", "VR12")]),
+        ("SH-101 voice", "73_sh", [("Key and release", "TR31"), ("Attack and decay", "C59"), ("Top reached?", "D34")]),
+        ("SH-101 voice", "74_sh", [("Slow oscillator", "C9"), ("Restart", "TR4"), ("Noise", "TR23")]),
+        ("SH-101 voice", "75_sh", [("Random and noise steps", "IC6"), ("Waveform", "R170"), ("Restart", "TR6")]),
         ("SH-101 with", "68_sh", [("Mixer", "R112"), ("Stages 1 and 2", "C48"), ("Resonance", "D30")]),
         ("SH-101 with", "69_sh", [("Stages 3 and 4", "C51"), ("Volume", "R133"), ("Cutoff", "R125")]),
         ("SH-101 with", "70_sh", [("What moves the cutoff", "R_FM"), ("Resonance", "R129"), ("Volume", "TR28")]),
@@ -1848,7 +1931,7 @@ fn the_three_newer_filters_open_page_by_page() {
         w.player.install(Some(rig), 48e3);
         (0..3).for_each(|_| w.step(vec![]));
         w.shot(&format!("{shot}_patch"));
-        w.click("open", 0);
+        w.click("open", match shot { "73_sh" => 3, "74_sh" | "75_sh" => 1, _ => 0 }); // the block whose pages these are
         for (n, (page, sign)) in pages.into_iter().enumerate() {
             if page != "Distortion" { // the only page has no button
                 w.click(page, 0);

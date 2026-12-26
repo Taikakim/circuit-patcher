@@ -46,7 +46,7 @@
   },
   {
    "id": "vibrato",
-   "about": "How much the jack \"lfo\" moves the pitch. Gentle in the lower half: at 0.5 one volt there is two thirds of a semitone, at 1 seven semitones. A rising voltage lowers the pitch.",
+   "about": "How much the jack \"lfo\" moves the pitch. Gentle in the lower half: at 0.5 the full swing of the slow oscillator is two semitones each way, at 1 two octaves. A rising voltage lowers the pitch.",
    "min": 0,
    "max": 1,
    "default": 0
@@ -85,7 +85,7 @@
   {"ref": "R99", "kind": "res", "value": "97.6k", "nodes": ["r1", "ex"], "role": "pitch: octave switch", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
   {"ref": "VR9", "kind": "pot", "value": "100k", "nodes": ["0", "tw", "r5"], "role": "tuning knob", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "tune"},
   {"ref": "R90", "kind": "res", "value": "4.7Meg", "nodes": ["tw", "em"], "role": "tuning", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
-  {"ref": "LFO", "kind": "volts", "value": "5+0.6*lfo", "nodes": ["lv"], "role": "slow oscillator", "source": "ours; 2 to 8 V assumed", "status": "ASSUMED"},
+  {"ref": "LFO", "kind": "volts", "value": "5+0.4*lfo", "nodes": ["lv"], "role": "slow oscillator", "source": "ours; 3 to 7 V, what the waveform switch gives with all it has to feed", "status": "OURS"},
   {"ref": "VR11", "kind": "pot", "value": "100k", "nodes": ["lv", "mw", "r5"], "role": "vibrato slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "vibrato", "taper": "audio"},
   {"ref": "R91", "kind": "res", "value": "100k", "nodes": ["mw", "em"], "role": "vibrato; the wire runs over the pitch bender's board, which is left out", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
   {"ref": "IC12b", "kind": "opamp", "value": "570 +15 V", "nodes": ["r5", "em", "eo"], "role": "vibrato and tuning", "source": "stand-in for the IR9022: another small op-amp on one supply", "status": "GENERIC"},

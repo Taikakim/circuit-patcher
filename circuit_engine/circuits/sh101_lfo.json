@@ -1,0 +1,132 @@
+{
+ "type": "sh101_lfo",
+ "what": "Slow oscillator and noise of the Roland SH-101, part by part: triangle, square, random steps and noise, with the slow and fast speeds of a well-known modification.",
+ "inputs": [
+  {
+   "id": "reset",
+   "signal": "gate"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "mod",
+   "signal": "cv"
+  },
+  {
+   "id": "triangle",
+   "signal": "cv"
+  },
+  {
+   "id": "square",
+   "signal": "cv"
+  },
+  {
+   "id": "random",
+   "signal": "cv"
+  },
+  {
+   "id": "noise",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "rate",
+   "about": "Speed. With \"speed\" at 0: one turn in 12 seconds at 0, 5 a second at 0.6, 37 a second at 1.",
+   "min": 0,
+   "max": 1,
+   "default": 0.6
+  },
+  {
+   "id": "wave",
+   "about": "What the jack \"mod\" gives. 0: triangle, 1: square, 2: a new random voltage every turn, 3: noise. The other jacks always give their own shape.",
+   "min": 0,
+   "max": 3,
+   "default": 0
+  },
+  {
+   "id": "speed",
+   "about": "Range of \"rate\". 0: as Roland built it. 1: slow, up to half a minute per turn. 2: fast, up to 1000 turns a second, for bell-like sounds.",
+   "min": 0,
+   "max": 2,
+   "default": 0
+  }
+ ],
+ "runs_alone": true,
+ "nudge": "m",
+ "parts": [
+  {"ref": "IC1b", "kind": "volts", "value": "15", "nodes": ["v15"], "role": "+15 V supply", "source": "Roland SH-101 service notes (1982), p. 7", "status": "IDEAL"},
+  {"ref": "TR3", "kind": "volts", "value": "14.4", "nodes": ["vpp"], "role": "supply behind TR3", "source": "Roland SH-101 service notes (1982), p. 7", "status": "IDEAL"},
+  {"ref": "IC2a", "kind": "volts", "value": "5", "nodes": ["r5"], "role": "the 5 V that everything rests on", "source": "Roland SH-101 service notes (1982), p. 7", "status": "IDEAL"},
+  {"ref": "BAT", "kind": "volts", "value": "9", "nodes": ["v9"], "role": "9 V, battery or adaptor", "source": "Roland SH-101 service notes (1982), p. 7", "status": "IDEAL"},
+  {"ref": "VR10", "kind": "pot", "value": "100k", "nodes": ["sq", "rw", "rb"], "role": "rate slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "rate", "taper": "audio"},
+  {"ref": "R168", "kind": "res", "value": "220", "nodes": ["rb", "r5"], "role": "slow oscillator: slowest speed", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R_LOW", "kind": "res", "value": "150k", "nodes": ["rw", "ra"], "role": "low speed", "source": "\"Nova\" modification (2001): 150 kohm in series; a cycle of 30 seconds", "status": "OK"},
+  {"ref": "S_LOW", "kind": "switch", "value": "min(abs(speed-1),1)", "nodes": ["rw", "ra"], "role": "bridges R_LOW, except in low", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R15", "kind": "res", "value": "120k", "nodes": ["ra", "m"], "role": "slow oscillator: fills and empties the capacitor", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R_HIGH", "kind": "res", "value": "3.6k", "nodes": ["ra", "hx"], "role": "high speed", "source": "ours: the modification sheet gives no value, only up to 1200 Hz", "status": "ASSUMED"},
+  {"ref": "S_HIGH", "kind": "switch", "value": "max(1-abs(speed-2),0)", "nodes": ["hx", "m"], "role": "high speed", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C9", "kind": "cap", "value": ".1u", "nodes": ["m", "tri"], "role": "slow oscillator: its voltage is the triangle", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "IC3a", "kind": "opamp", "value": "LM358 -5/+15 V", "nodes": ["r5", "m", "tri"], "role": "slow oscillator: straight slopes", "source": "stand-in for Roland's IR9022, whose data sheet we do not have", "status": "GENERIC"},
+  {"ref": "R30", "kind": "res", "value": "10k", "nodes": ["tri", "p3"], "role": "slow oscillator", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R29", "kind": "res", "value": "10k", "nodes": ["hy", "n3"], "role": "slow oscillator", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "IC3b", "kind": "opamp", "value": "LM358 -5/+15 V", "nodes": ["p3", "n3", "sq"], "role": "slow oscillator: top or bottom reached?", "source": "stand-in for Roland's IR9022, whose data sheet we do not have", "status": "GENERIC"},
+  {"ref": "R28", "kind": "res", "value": "220k", "nodes": ["sq", "b5"], "role": "slow oscillator: turning point", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R25", "kind": "res", "value": "33k", "nodes": ["b5", "0"], "role": "slow oscillator: turning point", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TR5", "kind": "npn", "value": "BC547C", "nodes": ["hy", "b5", "0"], "role": "slow oscillator: turning point", "source": "stand-in for the 2SC1815-GR", "status": "GENERIC"},
+  {"ref": "R_TR6", "kind": "res", "value": "47k", "nodes": ["v15", "hy"], "role": "slow oscillator: upper turning point", "source": "value not printed in the diagram; 47k puts it at 10.0 V, as far from 5 V as the lower one, and gives Roland's 0.1 to 30 Hz", "status": "ASSUMED"},
+  {"ref": "R_TR5", "kind": "res", "value": "47k", "nodes": ["hy", "sqo"], "role": "square", "source": "value not printed in the diagram; see R_TR6", "status": "ASSUMED"},
+  {"ref": "R27", "kind": "res", "value": "56k", "nodes": ["hy", "w4"], "role": "slow oscillator: load of the lamp's comparator", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R37", "kind": "res", "value": "120k", "nodes": ["w4", "w5"], "role": "slow oscillator: load of the lamp's comparator", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R38", "kind": "res", "value": "12k", "nodes": ["w5", "0"], "role": "slow oscillator: load of the lamp's comparator", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "RESET", "kind": "volts", "value": "5-min(max(reset,0),5)", "nodes": ["rs"], "role": "restart: 0 V holds it down", "source": "ours: the machine's processor gives this signal", "status": "OURS"},
+  {"ref": "R36", "kind": "res", "value": "100k", "nodes": ["rs", "b7"], "role": "restart", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TR7", "kind": "npn", "value": "BC547C", "nodes": ["c7", "b7", "0"], "role": "restart", "source": "stand-in for the 2SC1815-GR", "status": "GENERIC"},
+  {"ref": "R_TR7", "kind": "res", "value": "47k", "nodes": ["v15", "c7"], "role": "restart", "source": "value not printed in the diagram; the same as its neighbours", "status": "ASSUMED"},
+  {"ref": "R26", "kind": "res", "value": "220k", "nodes": ["c7", "b6"], "role": "restart", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TR6", "kind": "npn", "value": "BC547C", "nodes": ["hy", "b6", "0"], "role": "restart", "source": "stand-in for the 2SC1815-GR", "status": "GENERIC"},
+  {"ref": "D10", "kind": "diode", "value": "1N4148", "nodes": ["c7", "d10"], "role": "restart", "source": "stand-in for the 1S2473", "status": "GENERIC"},
+  {"ref": "R17", "kind": "res", "value": "47k", "nodes": ["d10", "b4"], "role": "restart", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TR4", "kind": "npn", "value": "BC547C", "nodes": ["c4", "b4", "m"], "role": "restart", "source": "stand-in for the 2SC1815-GR", "status": "GENERIC"},
+  {"ref": "D9", "kind": "diode", "value": "1N4148", "nodes": ["d9", "c4"], "role": "restart", "source": "stand-in for the 1S2473", "status": "GENERIC"},
+  {"ref": "R16", "kind": "res", "value": "15k", "nodes": ["sq", "d9"], "role": "restart", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TR23", "kind": "chance", "value": "noise transistor", "nodes": ["nz", "0"], "role": "hisses", "source": "Roland SH-101 service notes (1982), p. 7; how loud: ours", "status": "ASSUMED"},
+  {"ref": "R84", "kind": "res", "value": "1Meg", "nodes": ["vpp", "nz"], "role": "noise", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C34", "kind": "cap", "value": "10u", "nodes": ["nz", "b22"], "role": "noise", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R85", "kind": "res", "value": "470k", "nodes": ["c22", "b22"], "role": "noise", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TR22", "kind": "npn", "value": "BC547C", "nodes": ["c22", "b22", "0"], "role": "noise: first amplifier", "source": "stand-in for the 2SC1815-GR", "status": "GENERIC"},
+  {"ref": "R83", "kind": "res", "value": "47k", "nodes": ["vpp", "c22"], "role": "noise", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C33", "kind": "cap", "value": "10u", "nodes": ["c22", "pn"], "role": "noise", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C31", "kind": "cap", "value": ".01u", "nodes": ["pn", "0"], "role": "noise: softer highs", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R87", "kind": "res", "value": "47k", "nodes": ["pn", "0"], "role": "noise", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R88", "kind": "res", "value": "10k", "nodes": ["mn", "0"], "role": "noise", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R86", "kind": "res", "value": "220k", "nodes": ["mn", "no"], "role": "noise", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C32", "kind": "cap", "value": "240p", "nodes": ["mn", "no"], "role": "noise: softer highs", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "IC12a", "kind": "opamp", "value": "LM358 +14.4 V", "nodes": ["pn", "mn", "no"], "role": "noise: second amplifier, only upwards from 0 V", "source": "stand-in for Roland's IR9022, whose data sheet we do not have", "status": "GENERIC"},
+  {"ref": "R32", "kind": "res", "value": "220k", "nodes": ["sq", "b8"], "role": "random: clock", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R34", "kind": "res", "value": "33k", "nodes": ["b8", "0"], "role": "random: clock", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TR8", "kind": "npn", "value": "BC547C", "nodes": ["c8", "b8", "0"], "role": "random: clock", "source": "stand-in for the 2SC1815-GR", "status": "GENERIC"},
+  {"ref": "R33", "kind": "res", "value": "100k", "nodes": ["v9", "c8"], "role": "random: clock", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "IC6", "kind": "chance", "value": "random voltage", "nodes": ["rn", "0", "c8"], "role": "a new voltage every cycle", "source": "Roland SH-101 service notes (1982), p. 7; the processor, IC10 and IC11a", "status": "IDEAL"},
+  {"ref": "R175", "kind": "res", "value": "33k", "nodes": ["rn", "rx"], "role": "random", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C61", "kind": "cap", "value": "10u", "nodes": ["no", "nw"], "role": "noise as a waveform", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R173", "kind": "res", "value": "100k", "nodes": ["nw", "r5"], "role": "noise as a waveform", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R174", "kind": "res", "value": "2.2Meg", "nodes": ["nw", "0"], "role": "noise as a waveform", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R172", "kind": "res", "value": "1k", "nodes": ["nw", "nx"], "role": "noise as a waveform", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C60", "kind": "cap", "value": ".01u", "nodes": ["nx", "0"], "role": "noise as a waveform", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R170", "kind": "res", "value": "47k", "nodes": ["tri", "tx"], "role": "waveform: triangle", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R169", "kind": "res", "value": "47k", "nodes": ["sqx", "r5"], "role": "waveform: keeps the square loaded", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "S2a", "kind": "switch", "value": "min(abs(wave-1),1)", "nodes": ["sqo", "sqx"], "role": "waveform: keeps the square loaded", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "S2_1", "kind": "switch", "value": "max(1-abs(wave-0),0)", "nodes": ["tx", "mo"], "role": "waveform: triangle", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "S2_2", "kind": "switch", "value": "max(1-abs(wave-1),0)", "nodes": ["sqo", "mo"], "role": "waveform: square", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "S2_3", "kind": "switch", "value": "max(1-abs(wave-2),0)", "nodes": ["rx", "mo"], "role": "waveform: random", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "S2_4", "kind": "switch", "value": "max(1-abs(wave-3),0)", "nodes": ["nx", "mo"], "role": "waveform: noise", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R188", "kind": "res", "value": "47k", "nodes": ["mo", "r5"], "role": "waveform: load of the filter's buffer", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "VR11", "kind": "res", "value": "100k", "nodes": ["mo", "r5"], "role": "waveform: load of the vibrato slider", "source": "Roland SH-101 service notes (1982), p. 7; the slider itself is in the oscillator's block", "status": "OK"},
+  {"ref": "OUT_mod", "kind": "volts", "value": "(mo-5)/0.4", "nodes": ["mod"], "role": "chosen waveform", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages; 5 V here are 2 V in the machine", "status": "OURS"},
+  {"ref": "OUT_tri", "kind": "volts", "value": "tri-5", "nodes": ["triangle"], "role": "triangle", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
+  {"ref": "OUT_square", "kind": "volts", "value": "(sqo-5)/0.5", "nodes": ["square"], "role": "square", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
+  {"ref": "OUT_random", "kind": "volts", "value": "rn-5", "nodes": ["random"], "role": "random", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
+  {"ref": "OUT_noise", "kind": "volts", "value": "(no-1)/0.5", "nodes": ["noise"], "role": "noise", "source": "ours: as loud as the filter's block takes it", "status": "OURS"}
+ ]
+}

@@ -62,19 +62,20 @@ fn the_drum_shell_sounds_the_same_from_every_solver() {
 
 /// A free oscillator's first turn after switching on may land a tenth of a sample apart, and from then on a square's edge falls into one sample or
 /// the next. So the notes are compared, not the samples. Name, which wave is the triangle, and which one a level is taken of.
-const FREE: &[(&str, usize, usize)] = &[("prism", 0, 2), ("vco555", 1, 2), ("jp8_vco", 0, 1), ("sh101_vco", 0, 1)];
+const FREE: &[(&str, usize, usize)] = &[("prism", 0, 2), ("vco555", 1, 2), ("jp8_vco", 0, 1), ("sh101_vco", 0, 1), ("sh101_lfo", 1, 2)];
 
 #[test]
 fn a_free_oscillator_plays_the_same_note_from_every_solver() {
     for &(kind, tri, sine) in FREE {
         let spec = blocks::spec(kind).unwrap();
         let (ni, no) = (spec.inputs.len(), spec.outputs.len());
-        let knobs: Vec<f64> = spec.knobs.iter().map(|k| k.default).collect();
+        let slow = kind == "sh101_lfo"; // no pitch jack, and its first jack stops it: all voices at the original's highest speed instead
+        let knobs: Vec<f64> = spec.knobs.iter().map(|k| if slow && k.id == "rate" { k.max } else { k.default }).collect();
         let period = |y: &[f64]| {
             let up: Vec<f64> = (1..y.len()).filter(|i| y[i - 1] < 0.0 && y[*i] >= 0.0).map(|i| i as f64 - y[i] / (y[i] - y[i - 1])).collect();
             (up[up.len() - 1] - up[0]) / (up.len() - 1) as f64
         };
-        let input = |v: usize| (0..ni).map(move |i| if i == 0 { v as f64 * 0.7 } else { 0.0 });
+        let input = |v: usize| (0..ni).map(move |i| if i == 0 && !slow { v as f64 * 0.7 } else { 0.0 });
         let alone: Vec<(f64, f64)> = std::thread::scope(|s| (0..8).map(|v| { let (knobs, period) = (&knobs, &period); s.spawn(move || {
             let mut c = voice(kind, v);
             let (mut o, x) = (vec![0.0; no], input(v).collect::<Vec<_>>());
@@ -319,8 +320,8 @@ fn frozen_and_general_agree_while_every_knob_moves() {
                 }
                 let off = (off / sum).sqrt();
                 println!("{kind}: {off:.1e} apart, passes {} and {}", two[0].passes(), two[1].passes());
-                // the drum's trigger pulse ends a hair sooner in one of them, and the stick is up to 19 mV apart for a moment
-                assert!(off < if kind == "basspp" { 2e-3 } else if FREE.iter().any(|f| f.0 == kind) { f64::INFINITY } else { 1e-4 } && sum > 1.0, "{kind}: {off} apart");
+                // the drum's trigger pulse ends a hair sooner in one of them, and the stick is up to 19 mV apart for a moment; the slow oscillator turns a hair sooner
+                assert!(off < if kind == "basspp" || kind == "sh101_lfo" { 2e-3 } else if FREE.iter().any(|f| f.0 == kind) { f64::INFINITY } else { 1e-4 } && sum > 1.0, "{kind}: {off} apart");
                 assert!(two.iter().all(|b| b.failures() == 0));
                 // two free oscillators run apart, and turns fall differently
                 let more = if FREE.iter().any(|f| f.0 == kind) { 1.05 } else { 1.02 };

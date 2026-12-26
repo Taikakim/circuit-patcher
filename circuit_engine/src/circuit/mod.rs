@@ -8,6 +8,7 @@
 //!   ota [in+, in-, out, control, supply, low supply]  the control pin's current sets how strongly out follows in+ minus in- (LM13700, CA3080)
 //!   sawcore, 11 pins, see `sawcore::PINS`: a sawtooth oscillator chip that follows each corner exactly inside a sample
 //!   flipflops [clock, output, output, supply, ground]  a CMOS 4013 as a divider: one octave down, two octaves down
+//!   chance [out, ground (, clock)]  a hissing transistor, or a new random voltage at every rise of the clock, see `chance`
 //!   inverter [in, out, supply, low supply]  one gate of a CMOS chip without buffers (CD4069UB), used as an amplifier
 //!   switch [a, b] formula: 0 = open (1 Gohm), 1 = closed (300 ohm, a CMOS switch), gradual in between
 //!   volts [a] formula: node a is held at this voltage     amps [a, b] formula: this current flows from a to b
@@ -71,6 +72,9 @@ const TOL_NOISY: f64 = 3e-4;
 const TOL_LOOP: f64 = 1e-7;
 const RAIL: f64 = 12.0;
 const NUDGE: f64 = 1.05;
+/// Volts within a sample. A node that went further did not slide, it switched. A circuit with a memory could be thrown into its other state by
+/// a first guess that goes on in that direction (the SH-101's envelope, whose attack was then over before it began).
+const LEAP: f64 = 2.0;
 const GMIN: f64 = 1e-12;
 // Junction capacitances, of diodes and transistors, are taken as constant, and always step with backward Euler. They hardly
 // change the sound, except an LED's across a big resistor, but without them a node between switched-off transistors has nothing that
@@ -108,6 +112,7 @@ struct Opamp {
 
 mod bbd;
 mod tape;
+mod chance;
 mod chip;
 mod flipflops;
 pub(crate) mod sawcore;
@@ -145,13 +150,14 @@ pub mod models {
             "npn" => &["2N3904", "2N5088", "BC547C", "CA3046", "LM13700", "MC1496", "2SC1623"],
             "pnp" => &["2N3906", "BC557C"],
             "diode" => &["1N4148", "1N270", "BAT85", "red LED", "yellow LED", "green LED", "VTL5C3 LED"],
-            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "4558 +-15 V", "4558 0/-15 V", "570 0/-15 V", "570 +15 V", "1458 +-15 V", "UA741 9 V", "LM308 9 V", "AN6550 5 V", "CA3160 +-6 V"],
+            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "4558 +-15 V", "4558 0/-15 V", "570 0/-15 V", "570 +15 V", "1458 +-15 V", "UA741 9 V", "LM308 9 V", "AN6550 5 V", "LM358 +14.4 V", "LM358 -5/+15 V", "CA3160 +-6 V"],
             "norton" => &["LM3900"],
             "ota" => &["LM13700", "CA3080"],
             "inverter" => &["CD4069 5 V"],
             "vco" => &["AS3340"],
             "sawcore" => super::sawcore::NAMES,
             "flipflops" => super::flipflops::NAMES,
+            "chance" => super::chance::NAMES,
             "bbd" => &["MN3004", "MN3005", "MN3007", "MN3205"],
             "tape" => super::tape::NAMES,
             _ => &[],
@@ -231,6 +237,9 @@ pub mod models {
             // On +-6 V; 25 mV less here, because the limit of this model gives a little
             "CA3160 +-6 V" => Opamp { gm: 0.754e-3, imax: 0.3e-3, cc: 30e-12, a0: 3.2e5, top: 5.975, low: 5.975, hiss: 40e-9, flip: NEVER },
             "LM358" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 1e5, top: 10.5, low: 10.5, hiss: 40e-9, flip: NEVER },
+            // on one supply, or two unlike ones: 1.5 V short of the upper end, 20 mV (0.7 V when it has to sink more) of the lower (data sheet)
+            "LM358 +14.4 V" => Opamp { top: 12.9, low: -0.02, ..opamp("LM358")? },
+            "LM358 -5/+15 V" => Opamp { top: 13.5, low: 4.3, ..opamp("LM358")? },
             "UA741" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 2e5, top: 10.5, low: 10.5, hiss: 22e-9, flip: NEVER },
             // two of the 741 in one case; +-14 V is typical in its data sheet
             "1458 +-15 V" => Opamp { top: 14.0, low: 14.0, ..opamp("UA741")? },
@@ -325,6 +334,7 @@ pub struct Circuit {
     tips: Option<usize>, // the unknown its file says tips over
     patience: f64,  // seconds it may take to settle, 1.5 unless its file says otherwise: big coupling capacitors take longer
     alone: bool,    // its file says that it oscillates by itself
+    nudge: Option<usize>, // the one node to push at the start, if its file names it
     restless: bool, // so, or it found no rest while it was built
     by_dense: bool, // the last pass went through `dense`, which leaves no pivots
     failed: u64,
@@ -712,6 +722,12 @@ impl Circuit {
                     refs.push(p.id.clone());
                     last
                 }
+                "chance" => {
+                    let c = chance::Chance::new(&text, spread.draw(voice, id, &p.id).to_bits()).ok_or_else(unknown)?;
+                    want(c.pins())?;
+                    chips.push(Chip::new(&n, devs.len(), What::Chance(c)));
+                    Dev::Res { a: n[0], b: n[1], g: 1.0 / c.ohms(), j: [0; 4] }
+                }
                 "bbd" => {
                     want(bbd::PINS)?;
                     let kind = bbd::kind(&text).ok_or_else(unknown)?;
@@ -741,7 +757,7 @@ impl Circuit {
         }
         let off = |percent: f64, part: &str, what: &str| 1.0 + percent / 100.0 * spread.draw(voice, id, &format!("{part}{what}"));
         // transistors on one chip are alike
-        let alike: Vec<&String> = spec.parts.iter().filter(|p| ["norton", "ota", "inverter", "vco", "sawcore", "flipflops", "bbd", "tape"].contains(&p.kind.as_str())).map(|p| &p.id).collect();
+        let alike: Vec<&String> = spec.parts.iter().filter(|p| ["norton", "ota", "inverter", "vco", "sawcore", "flipflops", "chance", "bbd", "tape"].contains(&p.kind.as_str())).map(|p| &p.id).collect();
         for (d, r) in devs.iter_mut().zip(&refs).filter(|(_, r)| !alike.contains(r)) {
             match d {
                 Dev::Res { g, .. } => *g /= off(spread.resistors, r, ""),
@@ -808,6 +824,10 @@ impl Circuit {
             None => None,
         };
         let tip = tips.map(|t: usize| unknown[t]);
+        let nudge = match &spec.nudge {
+            Some(t) => Some(names.iter().position(|n| n == t).ok_or(format!("'{t}' is not a node that can be nudged"))?),
+            None => None,
+        };
         let reach = unknown.iter().map(|n| if held[*n] || !bent(*n) || on_junction(*n) && !names[*n].ends_with(".x") { f64::INFINITY } else { 24.0 }).collect();
         // What an amplifier's inner node can reach. A pass that aims past it would only have to come back.
         let mut range = vec![(f64::NEG_INFINITY, f64::INFINITY); n];
@@ -822,7 +842,7 @@ impl Circuit {
         let (xs, ks): (Vec<f64>, Vec<f64>) = (vec![0.0; spec.inputs.len()], spec.knobs.iter().map(|k| k.default).collect());
         let mut c = Circuit {
             names, refs, devs, otas, noise: spread.noise, drift: spread.drift, luck: spread.draw(voice, id, "noise").to_bits(), chips, n_cap, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
-            turn: Turn { tip, ..Turn::default() }, alone: spec.runs_alone, patience: spec.settles.unwrap_or(1.5), tips, restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
+            turn: Turn { tip, ..Turn::default() }, alone: spec.runs_alone, nudge, patience: spec.settles.unwrap_or(1.5), tips, restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
             lim: vec![0.0; n_lim], args: vec![0.0; n_lim], exps: vec![0.0; n_lim], reach, range, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, tol: if spread.noise { TOL_NOISY } else { TOL }, ok: true, failed: 0, passes: 0,
         };
         c.slots();
@@ -1000,7 +1020,10 @@ impl Circuit {
         self.power = 1.0;
         if self.alone && !self.restless {
             // It found the point where the oscillator is balanced like a pencil on its tip. A real one leaves it by its own noise.
-            self.start.v.iter_mut().skip(3).for_each(|v| *v *= NUDGE);
+            match self.nudge {
+                Some(n) => self.start.v[n] *= NUDGE,
+                None => self.start.v.iter_mut().skip(3).for_each(|v| *v *= NUDGE),
+            }
             self.restless = true;
         }
         self.turn.sign = if self.restless { sound } else { 0.0 };
@@ -1767,7 +1790,7 @@ impl Block for Circuit {
         }
         // nothing carries on in the direction of a fall
         let jump = self.turn.sign != 0.0 && jumped(&self.x_was, &self.x_now);
-        self.old_v.copy_from_slice(if self.turn.fell || jump { &self.t.v } else { &self.s.v });
+        self.old_v.copy_from_slice(if self.turn.fell || jump || self.turn.sign == 0.0 && self.t.v.iter().zip(&self.s.v).any(|(t, s)| (t - s).abs() > LEAP) { &self.t.v } else { &self.s.v });
         self.turn.commit();
         if jump {
             self.turn.start_over();
