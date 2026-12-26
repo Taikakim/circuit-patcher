@@ -2597,6 +2597,51 @@ fn a_modulated_knob_can_be_turned() {
     }
 }
 
+/// Copies: a tab each, whose knobs show and change only how far that copy is from the first. Turning copy 1 takes the others along.
+#[test]
+fn copies_have_tabs_with_their_own_settings() {
+    let mut w = Screen::new();
+    w.click("Mono  v", 0);
+    w.click("2 copies", 0);
+    w.shot("90_copies_menu");
+    w.step(vec![egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }]);
+    (0..3).for_each(|_| w.step(vec![]));
+    assert_eq!(w.doc().play.copies, 2);
+    let t = Target::Knob { block: "flt".into(), knob: "cutoff".into() }; // on a macro
+    let rail = Target::Knob { block: "flt".into(), knob: "rail".into() }; // on none
+    let m = w.doc().macros.iter().position(|m| m.as_ref() == Some(&t)).unwrap();
+    let host = |w: &Screen| w.p.macros[m].pos.unmodulated_normalized_value();
+    w.host.1.store(true, Relaxed);
+    let (start, stored) = (host(&w), w.doc().lookup(&rail).unwrap().1);
+    let drag = |w: &mut Screen, name: &str, up: f32| { let at = w.find(name)[0] - egui::vec2(0.0, 23.0); w.press(at, at - egui::vec2(0.0, up), egui::PointerButton::Primary) };
+    w.click("Copy 2", 0);
+    drag(&mut w, "cutoff", 20.0);
+    drag(&mut w, "rail", -30.0);
+    let d = w.doc();
+    println!("cutoff {} rail {} from copy 1", d.shift(1, &t), d.shift(1, &rail));
+    assert!((d.shift(1, &t) - 0.1).abs() < 0.01 && (d.shift(1, &rail) + 0.15).abs() < 0.01);
+    assert_eq!((host(&w), d.lookup(&rail).unwrap().1), (start, stored), "copy 1 stays");
+    assert_eq!(d.patch_of(0), d.patch);
+    w.step(vec![egui::Event::PointerMoved(w.find("2 settings of its own")[0])]);
+    w.shot("91_copy_2");
+    // stored and read back, and it plays in stereo
+    assert_eq!(Doc::parse(&serde_json::to_string(&d).unwrap()).unwrap(), d);
+    w.player.begin_block(&w.p.positions());
+    assert!(w.player.wide());
+    // copy 1 takes the second along
+    w.click("Copy 1", 0);
+    drag(&mut w, "cutoff", 20.0);
+    assert!((host(&w) - start - 0.1).abs() < 0.01 && (w.doc().shift(1, &t) - 0.1).abs() < 0.01);
+    w.shot("92_copy_1");
+    w.view.as_list = true;
+    w.click("Copy 2", 0);
+    w.step(vec![]);
+    w.shot("93_copy_list");
+    w.click("Like copy 1", 0);
+    assert!(w.doc().apart.is_empty());
+    assert!(w.shared.error.lock().unwrap().is_empty());
+}
+
 /// Modulation of single notes: a line for every voice, all inside the sector, and nothing left when the notes are over. The knob itself stays put.
 #[test]
 fn every_voice_shows_where_its_note_is() {

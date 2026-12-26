@@ -13,6 +13,8 @@ use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, Ordering::*};
 use std::sync::Arc;
 
 pub const COUNTS: [usize; 4] = [1, 2, 4, 8];
+/// Copies of every voice, side by side between left and right, each with its own settings.
+pub const COPIES: [usize; 3] = [1, 2, 4];
 /// Longest stretch `render` does in one go.
 pub const LONGEST: usize = 1024;
 const TEAM: usize = 4;
@@ -49,8 +51,8 @@ const FADE_S: f64 = 0.005;
 struct Nap {
     asleep: bool,
     level: f64, // fades the sound out before sleep, and in again
-    low: f64,
-    high: f64,
+    low: [f64; 2], // left and right
+    high: [f64; 2],
     done: usize, // samples of the current window
     swings: [f64; WINDOWS],
     quiet: usize, // windows in a row without anything going in
@@ -73,18 +75,21 @@ impl Nap {
     fn is_deep(&self) -> bool {
         self.asleep && self.level == 0.0
     }
-    fn listen(&mut self, out: &mut [f64], rate: f64) {
-        for v in out {
+    fn listen(&mut self, out: &mut [f64], mut right: Option<&mut [f64]>, rate: f64) {
+        for (i, v) in out.iter_mut().enumerate() {
+            let now = [*v, right.as_ref().map_or(*v, |r| r[i])];
             if !self.asleep {
                 if self.done == 0 {
-                    (self.low, self.high) = (*v, *v);
+                    (self.low, self.high) = (now, now);
                 }
-                (self.low, self.high) = (self.low.min(*v), self.high.max(*v));
+                for (c, v) in now.into_iter().enumerate() {
+                    (self.low[c], self.high[c]) = (self.low[c].min(v), self.high[c].max(v));
+                }
                 self.done += 1;
                 if self.done as f64 >= WINDOW_S * rate {
                     self.done = 0;
                     self.swings.rotate_left(1);
-                    self.swings[WINDOWS - 1] = self.high - self.low;
+                    self.swings[WINDOWS - 1] = (self.high[0] - self.low[0]).max(self.high[1] - self.low[1]);
                     self.quiet += 1;
                     let (least, most) = self.swings.iter().fold((f64::MAX, 0.0f64), |s, v| (s.0.min(*v), s.1.max(*v)));
                     self.asleep = self.quiet >= WINDOWS && (most < SILENT_V || (most < HISS_V && most < STEADY * least));
@@ -93,15 +98,31 @@ impl Nap {
             let step = if self.asleep { -1.0 / (0.3 * rate) } else { 1.0 / (0.005 * rate) };
             self.level = (self.level + step).clamp(0.0, 1.0);
             *v *= self.level;
+            if let Some(r) = &mut right {
+                r[i] *= self.level;
+            }
         }
     }
+}
+
+/// What a team needs besides, to play in stereo.
+struct Wide {
+    down: Down,
+    out: Vec<f64>,
+    /// per voice: how loud it is left and right, and how much of the right side it hears
+    gain: Vec<[f64; 2]>,
+    hears: Vec<f64>,
+    ear: Option<Up>,
+    heard: Vec<f64>,
 }
 
 struct Team {
     nap: Nap,
     rate: f64,
     voices: Vec<Engine>,
-    keys: Vec<Key>,
+    keys: Vec<Key>, // `copies` voices one after the other have one key
+    copies: usize,
+    wide: Option<Wide>,
     tune: Vec<f64>,
     bend: f64,
     /// Do the voices' knobs differ? Set by `set_knob_of`.
@@ -118,7 +139,7 @@ struct Team {
 }
 
 impl Team {
-    fn step(&mut self) -> f64 {
+    fn step(&mut self) {
         self.voices.iter_mut().for_each(Engine::glide);
         for (g, bank) in self.banks.iter().enumerate() {
             let Some(b) = bank.map(|i| &mut self.shared[i]) else {
@@ -160,18 +181,29 @@ impl Team {
                 v.slots[at..at + no].copy_from_slice(&b.y[i * no..][..no]);
             }
         }
-        self.voices.iter().map(|v| v.slots[v.out]).sum()
+        match &mut self.wide {
+            Some(w) => {
+                let two = self.voices.iter().zip(&w.gain).fold([0.0; 2], |s, (v, g)| std::array::from_fn(|c| s[c] + g[c] * v.slots[v.out]));
+                self.down.push(two[0]);
+                w.down.push(two[1]);
+            }
+            None => self.down.push(self.voices.iter().map(|v| v.slots[v.out]).sum()),
+        }
     }
 
     /// `n` samples into `out`. `look` gets the voltages inside one block of one voice after every sample.
     fn render(&mut self, mut look: Option<(usize, usize, &mut dyn FnMut(&[f64]))>) {
-        let busy = look.is_some() || self.keys.iter().any(|k| k.gate || k.gap || k.strike) || (self.ear.is_some() && self.heard[..self.n].iter().any(|v| v.abs() > HEARD));
+        let busy = look.is_some() || self.keys.iter().any(|k| k.gate || k.gap || k.strike) || (self.ear.is_some() && self.heard[..self.n].iter().chain(self.wide.iter().flat_map(|w| &w.heard[..self.n])).any(|v| v.abs() > HEARD));
         if busy {
             self.nap.stir();
         }
         if self.nap.is_deep() {
             self.heard[..self.n].fill(0.0);
             self.out[..self.n].fill(0.0);
+            if let Some(w) = &mut self.wide {
+                w.heard[..self.n].fill(0.0);
+                w.out[..self.n].fill(0.0);
+            }
             return;
         }
         if self.apart {
@@ -179,35 +211,47 @@ impl Team {
             self.apart = !others.iter().all(|v| v.stands_like(first));
         }
         for i in 0..self.n {
-            for ((v, k), t) in self.voices.iter_mut().zip(&mut self.keys).zip(&self.tune) {
-                v.set_bend(self.bend + t);
-                if std::mem::take(&mut k.strike) {
-                    v.strike();
+            for ((voices, k), tune) in self.voices.chunks_mut(self.copies).zip(&mut self.keys).zip(self.tune.chunks(self.copies)) {
+                let (strike, gap) = (std::mem::take(&mut k.strike), std::mem::take(&mut k.gap));
+                for (v, t) in voices.iter_mut().zip(tune) {
+                    v.set_bend(self.bend + t);
+                    if strike {
+                        v.strike();
+                    }
+                    v.set_host(k.pitch, k.gate && !gap, k.velocity);
                 }
-                let gap = std::mem::take(&mut k.gap);
-                v.set_host(k.pitch, k.gate && !gap, k.velocity);
             }
             if let Some(up) = &mut self.ear {
                 up.push(std::mem::take(&mut self.heard[i]));
             }
+            if let Some((up, heard)) = self.wide.as_mut().and_then(|w| Some((w.ear.as_mut()?, &mut w.heard))) {
+                up.push(std::mem::take(&mut heard[i]));
+            }
             for o in 0..self.os {
                 if let Some(up) = &self.ear {
                     let x = up.out(o);
-                    self.voices.iter_mut().for_each(|v| v.hear(x));
+                    match self.wide.as_ref().and_then(|w| Some((w.ear.as_ref()?.out(o), &w.hears))) {
+                        Some((right, share)) => self.voices.iter_mut().zip(share).for_each(|(v, s)| v.hear(x + s * (right - x))),
+                        None => self.voices.iter_mut().for_each(|v| v.hear(x)),
+                    }
                 }
-                let v = self.step();
-                self.down.push(v);
+                self.step();
             }
             self.out[i] = self.down.out();
-            if !self.out[i].is_finite() {
+            let right = self.wide.as_mut().map_or(0.0, |w| {
+                w.out[i] = w.down.out();
+                w.out[i]
+            });
+            if !(self.out[i] + right).is_finite() {
                 self.reset();
                 self.out[i] = 0.0;
+                self.wide.iter_mut().for_each(|w| w.out[i] = 0.0);
             }
             if let Some((voice, block, f)) = &mut look {
                 f(self.inside(*voice, *block));
             }
         }
-        self.nap.listen(&mut self.out[..self.n], self.rate);
+        self.nap.listen(&mut self.out[..self.n], self.wide.as_mut().map(|w| &mut w.out[..self.n]), self.rate);
     }
 
     /// Nothing for a circuit that runs as Draft or HQ: its nodes are not those of the drawing.
@@ -226,6 +270,10 @@ impl Team {
         self.shared.iter_mut().for_each(|s| s.bank.reset());
         self.down.hist.fill(0.0);
         self.ear.iter_mut().for_each(Up::reset);
+        if let Some(w) = &mut self.wide {
+            w.down.hist.fill(0.0);
+            w.ear.iter_mut().for_each(Up::reset);
+        }
         self.nap = Nap::new();
     }
 
@@ -251,6 +299,12 @@ impl Team {
         if let (Some(new), Some(old)) = (&mut self.ear, &old.ear) {
             new.follow(old);
         }
+        if let (Some(new), Some(old)) = (&mut self.wide, &old.wide) {
+            new.down.follow(&old.down);
+            if let (Some(new), Some(old)) = (&mut new.ear, &old.ear) {
+                new.follow(old);
+            }
+        }
     }
 }
 
@@ -259,7 +313,8 @@ pub struct Poly {
     size: usize, // voices per team
     rate: (f64, usize),
     spread: Spread,
-    helper: Option<Helper>,
+    copies: usize,
+    helpers: Vec<Helper>, // one for every team but the first
 }
 
 impl Poly {
@@ -269,12 +324,22 @@ impl Poly {
     }
     /// `build` with other models of the circuits.
     pub fn build_at(patch: &Patch, sample_rate: f64, oversample: usize, voices: usize, spread: &Spread, detail: Detail) -> Result<Poly, String> {
+        Self::build_copies(std::slice::from_ref(patch), 0.0, sample_rate, oversample, voices, spread, detail)
+    }
+    /// Every voice as often as there are patches, which differ in their settings only. They stand side by side: `width` 0 = all in the middle, 1 = the first one
+    /// all left, the last one all right.
+    pub fn build_copies(patches: &[Patch], width: f64, sample_rate: f64, oversample: usize, voices: usize, spread: &Spread, detail: Detail) -> Result<Poly, String> {
+        let copies = patches.len();
         if !COUNTS.contains(&voices) {
             return Err(format!("{voices} voices are not possible: choose 1, 2, 4 or 8"));
         }
+        if !COPIES.contains(&copies) {
+            return Err(format!("{copies} copies are not possible: choose 1, 2 or 4"));
+        }
+        let voices = voices * copies;
         // finding each voice's resting point is most of the work
         let mut built: Vec<_> = std::thread::scope(|s| {
-            let all: Vec<_> = (0..voices).map(|v| s.spawn(move || Engine::build_voice(patch, sample_rate, oversample, v, spread, detail))).collect();
+            let all: Vec<_> = (0..voices).map(|v| s.spawn(move || Engine::build_voice(&patches[v % copies], sample_rate, oversample, v, spread, detail))).collect();
             all.into_iter().map(|t| t.join().unwrap_or_else(|_| Err("a voice could not be built".into()))).collect::<Result<_, String>>()
         })?;
         let size = voices.min(TEAM);
@@ -290,17 +355,32 @@ impl Poly {
             let banks = voices[0].groups.iter().map(|g| shared.iter().position(|s| g.nodes == [s.node])).collect();
             let tune = (0..size).map(|v| spread.tuning / 1200.0 * spread.draw(t * size + v, "", "tuning")).collect();
             let ear = voices[0].listens().then(|| Up::new(oversample.max(1)));
-            teams.push(Team { nap: Nap::new(), rate: sample_rate, ear, heard: vec![0.0; LONGEST], voices, keys: vec![Key::default(); size], tune, bend: 0.0, apart: false, banks, shared, down: Down::new(oversample.max(1)), os: oversample.max(1), out: vec![0.0; LONGEST], n: 0 });
+            let wide = (copies > 1).then(|| {
+                let place = |i: usize| width.clamp(0.0, 1.0) * (2.0 * (i % copies) as f64 / (copies - 1) as f64 - 1.0);
+                let raw: Vec<[f64; 2]> = (0..size).map(|i| [(1.0 - place(i)).min(1.0), (1.0 + place(i)).min(1.0)]).collect();
+                let all = raw[..copies].iter().map(|g| g[0] * g[0]).sum::<f64>().sqrt(); // as loud as one, if they are out of step
+                Wide {
+                    down: Down::new(oversample.max(1)), out: vec![0.0; LONGEST], gain: raw.iter().map(|g| g.map(|g| g / all)).collect(), hears: (0..size).map(|i| 0.5 + 0.5 * place(i)).collect(),
+                    ear: ear.is_some().then(|| Up::new(oversample.max(1))), heard: vec![0.0; LONGEST],
+                }
+            });
+            teams.push(Team { nap: Nap::new(), rate: sample_rate, ear, heard: vec![0.0; LONGEST], voices, keys: vec![Key::default(); size / copies], copies, wide, tune, bend: 0.0, apart: copies > 1, banks, shared, down: Down::new(oversample.max(1)), os: oversample.max(1), out: vec![0.0; LONGEST], n: 0 });
         }
-        let helper = (teams.len() > 1).then(Helper::new);
-        Ok(Poly { teams, size, rate: (sample_rate, oversample), spread: *spread, helper })
+        let helpers = (1..teams.len()).map(|_| Helper::new()).collect();
+        Ok(Poly { teams, size, rate: (sample_rate, oversample), spread: *spread, copies, helpers })
     }
 
+    /// How many keys can sound at once.
     pub fn voices(&self) -> usize {
-        self.teams.len() * self.size
+        self.teams.len() * self.size / self.copies
+    }
+    /// Copies of each. The functions for "one voice" count all copies of the first voice, then those of the second...
+    pub fn copies(&self) -> usize {
+        self.copies
     }
     pub fn key(&mut self, voice: usize) -> &mut Key {
-        &mut self.teams[voice / self.size].keys[voice % self.size]
+        let keys = self.size / self.copies;
+        &mut self.teams[voice / keys].keys[voice % keys]
     }
     pub fn set_bend(&mut self, volts: f64) {
         self.teams.iter_mut().for_each(|t| t.bend = volts);
@@ -368,16 +448,19 @@ impl Poly {
     /// A voice about to start takes over the place in the pattern from another one (sequencer, "carry on").
     pub fn join(&mut self, voice: usize, from: usize) {
         let clock = |e: &Engine| -> Option<Clock> { e.nodes[e.host?].block.clock() };
-        let Some(c) = clock(&self.teams[from / self.size].voices[from % self.size]) else { return };
-        let e = &mut self.teams[voice / self.size].voices[voice % self.size];
-        if let Some(h) = e.host {
-            e.nodes[h].block.join(c);
+        for c in 0..self.copies {
+            let (voice, from) = (voice * self.copies + c, from * self.copies + c);
+            let Some(c) = clock(&self.teams[from / self.size].voices[from % self.size]) else { return };
+            let e = &mut self.teams[voice / self.size].voices[voice % self.size];
+            if let Some(h) = e.host {
+                e.nodes[h].block.join(c);
+            }
         }
     }
 
     /// As `Engine::adopt`. Also false if the number of voices differs.
     pub fn adopt(&mut self, old: &mut Poly) -> bool {
-        if self.rate != old.rate || self.voices() != old.voices() {
+        if self.rate != old.rate || (self.voices(), self.copies) != (old.voices(), old.copies) {
             return false;
         }
         let same = self.spread == old.spread;
@@ -389,44 +472,64 @@ impl Poly {
 
     /// What comes in during the next `render`, 1.0 = full scale; as long as that will be. Without it a patch hears silence.
     pub fn hear(&mut self, x: &[f32]) {
+        self.hear_both(x, x);
+    }
+    /// Copies hear the side they stand on; without copies only the left counts.
+    pub fn hear_both(&mut self, left: &[f32], right: &[f32]) {
+        let take = |to: &mut Vec<f64>, x: &[f32]| to.iter_mut().zip(x).for_each(|(a, b)| *a = if b.is_finite() { *b as f64 } else { 0.0 });
         for t in self.teams.iter_mut().filter(|t| t.ear.is_some()) {
-            t.heard.iter_mut().zip(x).for_each(|(a, b)| *a = if b.is_finite() { *b as f64 } else { 0.0 });
+            take(&mut t.heard, left);
+            t.wide.iter_mut().for_each(|w| take(&mut w.heard, right));
         }
     }
 
     /// Up to `LONGEST` samples in volts, all voices added up. `look` = (voice, block, what to do with the voltages inside it).
     pub fn render(&mut self, out: &mut [f64], look: Option<(usize, usize, &mut dyn FnMut(&[f64]))>) {
-        assert!(out.len() <= LONGEST);
-        self.teams.iter_mut().for_each(|t| t.n = out.len());
+        self.run(out.len(), look);
+        out.fill(0.0);
+        let half = if self.copies > 1 { 0.5 } else { 1.0 };
+        for t in &self.teams {
+            out.iter_mut().zip(&t.out).for_each(|(o, v)| *o += half * v);
+            t.wide.iter().for_each(|w| out.iter_mut().zip(&w.out).for_each(|(o, v)| *o += half * v));
+        }
+    }
+    /// The same in stereo.
+    pub fn render_both(&mut self, left: &mut [f64], right: &mut [f64], look: Option<(usize, usize, &mut dyn FnMut(&[f64]))>) {
+        self.run(left.len(), look);
+        left.fill(0.0);
+        right.fill(0.0);
+        for t in &self.teams {
+            left.iter_mut().zip(&t.out).for_each(|(o, v)| *o += v);
+            right.iter_mut().zip(t.wide.as_ref().map_or(&t.out, |w| &w.out)).for_each(|(o, v)| *o += v);
+        }
+    }
+    fn run(&mut self, n: usize, look: Option<(usize, usize, &mut dyn FnMut(&[f64]))>) {
+        assert!(n <= LONGEST);
+        self.teams.iter_mut().for_each(|t| t.n = n);
         let watched = look.as_ref().map_or(0, |l| l.0 / self.size);
         let look = look.map(|(v, b, f)| (v % self.size, b, f));
-        match (&mut self.teams[..], &self.helper) {
-            ([a, b], _) if a.nap.is_deep() || b.nap.is_deep() => { // not worth waking the helper, unless both have to play
-                let (mine, other) = if watched == 0 { (a, b) } else { (b, a) };
-                mine.render(look);
-                other.render(None);
-            }
-            ([a, b], helper) => {
-                let (mine, other) = if watched == 0 { (a, b) } else { (b, a) };
-                match helper {
-                    Some(h) if out.len() >= WORTH_SHARING => h.share(other, || mine.render(look)),
-                    _ => {
-                        mine.render(look);
-                        other.render(None);
-                    }
-                }
-            }
-            (all, _) => all[0].render(look),
-        }
-        out.copy_from_slice(&self.teams[0].out[..out.len()]);
-        for t in &self.teams[1..] {
-            out.iter_mut().zip(&t.out).for_each(|(o, v)| *o += v);
-        }
+        let (before, rest) = self.teams.split_at_mut(watched);
+        let (mine, after) = rest.split_first_mut().unwrap();
+        let free = mine.nap.is_deep(); // then this thread has time for another team, and no helper need be woken for that one
+        together(mine, look, &mut before.iter_mut().chain(after), &self.helpers, free);
     }
 
     /// Stretches the helper thread took over, for tests.
     pub fn helped(&self) -> u64 {
-        self.helper.as_ref().map_or(0, |h| h.job.helped.load(Relaxed))
+        self.helpers.iter().map(|h| h.job.helped.load(Relaxed)).sum()
+    }
+}
+
+/// `mine` on this thread, the others on a helper each. Teams that are asleep need nobody.
+fn together<'a>(mine: &mut Team, look: Option<(usize, usize, &mut dyn FnMut(&[f64]))>, others: &mut dyn Iterator<Item = &'a mut Team>, helpers: &[Helper], free: bool) {
+    let Some(team) = others.next() else { return mine.render(look) };
+    match helpers.split_first() {
+        Some((h, more)) if !free && !team.nap.is_deep() && team.n >= WORTH_SHARING => h.share(team, || together(mine, look, others, more, free)),
+        _ => {
+            let free = free && team.nap.is_deep();
+            together(mine, look, others, helpers, free);
+            team.render(None);
+        }
     }
 }
 

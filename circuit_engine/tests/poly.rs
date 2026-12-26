@@ -183,3 +183,43 @@ fn one_voice_can_have_its_own_settings() {
         assert!(off(&own, &all) < 2e-3 && off(&own, &plain) > 0.1 && off(&other, &plain) < 2e-3);
     }
 }
+
+/// Copies of a voice stand side by side: all left is the first alone, all right the last, and each plays with its own settings.
+#[test]
+fn copies_stand_side_by_side() {
+    let (one, mut two) = (board(), board());
+    two.blocks[2].knobs.insert("cutoff".into(), 0.8);
+    let none = Spread::default();
+    let run = |p: &mut Poly, block: usize| {
+        let (mut l, mut r) = (vec![0.0; 8192], vec![0.0; 8192]);
+        for (i, (l, r)) in l.chunks_mut(block).zip(r.chunks_mut(block)).enumerate() {
+            let k = p.key(0);
+            (k.pitch, k.gate, k.velocity) = (0.5, i * block < 4096, 0.5);
+            p.render_both(l, r, None);
+        }
+        assert_eq!(p.troubles(), 0);
+        (l, r)
+    };
+    let alone = |patch: &Patch| { let (l, r) = run(&mut Poly::build(patch, 48e3, 2, 1, &none).unwrap(), 256); assert_eq!(l, r); l };
+    let (a, b) = (alone(&one), alone(&two));
+    assert!(off(&b, &a) > 0.1);
+    let copies = |patches: &[Patch], width, voices| Poly::build_copies(patches, width, 48e3, 2, voices, &none, Default::default()).unwrap();
+    let pair = [one.clone(), two.clone()];
+    let mut p = copies(&pair, 1.0, 1);
+    assert_eq!((p.voices(), p.copies()), (1, 2));
+    let (l, r) = run(&mut p, 256);
+    println!("wide: {:.1e} {:.1e}", off(&l, &a), off(&r, &b));
+    assert!(off(&l, &a) < 1e-4 && off(&r, &b) < 1e-4);
+    // no width: both in the middle, together as loud as one if they are out of step
+    let (l, r) = run(&mut copies(&pair, 0.0, 1), 256);
+    let mid: Vec<f64> = a.iter().zip(&b).map(|(a, b)| (a + b) / 2f64.sqrt()).collect();
+    assert!(off(&l, &mid) < 1e-4 && l == r);
+    // eight voices of four copies, on eight threads: the block size changes nothing, and voice 1 is heard as when it is alone
+    let four = [one.clone(), two.clone(), one.clone(), two.clone()];
+    let mut p = copies(&four, 1.0, 8);
+    assert_eq!(p.voices(), 8);
+    let (l, r) = run(&mut p, 512);
+    println!("helpers took {} stretches", p.helped());
+    let (l2, r2) = run(&mut copies(&four, 1.0, 8), 8);
+    assert!(off(&l2, &l) < 1e-9 && off(&r2, &r) < 1e-9);
+}

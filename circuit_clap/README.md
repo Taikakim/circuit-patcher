@@ -53,6 +53,11 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   notes while that note sounds, its release included; the knob then shows a line for every voice. A voice that is taken or has died away is reported to the host. With one voice
   (mono) the note that sounds decides. Tests: `tests/player.rs`, and `tests/note_modulation.c`, a host that plays the built plugin. Eight notes modulated one by one cost the same as all
   modulated together (`MOVE=each` and `MOVE=all` in `examples/bench_presets.rs`).
+- Stereo copies (voices menu): 2 or 4 circuits for every voice, from left to right, `play.copies` and `play.width` in the patch. In the effect version each copy hears the side it
+  stands on. A tab per copy shows the same patch with that copy's settings; stored is only how far each is from copy 1 (`apart`, in knob travel), so turning or automating copy 1
+  moves all. Grey lines on a knob are the other copies. `play.rendering` = other numbers of voices and copies while the host writes a file, on up to eight threads.
+  Copies are lanes of the same solver: four RE-501s cost about twice one. Average / 99 % of blocks at 48 kHz, 1, 2 and 4 copies: RE-501 in Draft 35/53, 49/70, 73/103 %, in Normal 69/104,
+  95/137, 138/197 %; Memory Man in Normal 22/40, 45/68, 79/111 % (`COPIES=2` with `examples/bench_presets.rs`).
 - Size: the "100 %" menu, 75 to 250 %, remembered for all projects in `scale.txt` in the data folder. 100 % means the same on every screen: the
   system's own scaling is taken out again. All sizes are in pixels, because the host asks before that scaling is known. The window tests feed egui
   directly and never see that layer: after touching it, run `tests/window_test.c`.

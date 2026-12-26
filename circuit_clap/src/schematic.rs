@@ -294,7 +294,7 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, p: &PatcherParams, shared:
 }
 
 /// Tell the audio side what to watch and take in what it measured.
-fn listen(_: &Ui, d: &Doc, st: &mut State, p: &PatcherParams, shared: &Shared, at: usize, spec: &BlockSpec) {
+fn listen(ui: &Ui, d: &Doc, st: &mut State, p: &PatcherParams, shared: &Shared, at: usize, spec: &BlockSpec) {
     let Some((.., c)) = &st.built else { return };
     shared.probe.block.store(at + 1, Relaxed);
     if let Pick::Node(n) = &st.pick {
@@ -303,7 +303,9 @@ fn listen(_: &Ui, d: &Doc, st: &mut State, p: &PatcherParams, shared: &Shared, a
     st.knobs = spec.knobs.iter().map(|k| {
         let t = Target::Knob { block: st.block.clone(), knob: k.id.clone() };
         let on = d.macros.iter().position(|m| m.as_ref() == Some(&t));
-        on.map_or_else(|| d.lookup(&t).map_or(k.default, |l| l.1), |m| k.from_unit(p.macros[m].pos.value() as f64))
+        let shift = d.shift(crate::editor::copy_shown(ui, d), &t);
+        let v = on.map_or_else(|| d.lookup(&t).map_or(k.default, |l| l.1), |m| k.from_unit(p.macros[m].pos.value() as f64));
+        if shift == 0.0 { v } else { k.from_unit((k.to_unit(v) + shift).clamp(0.0, 1.0)) }
     }).collect();
     let Some(new) = shared.probe.read().filter(|r| st.seen.as_ref().is_none_or(|s| s.seq != r.seq)) else { return };
     let v: Vec<f64> = (0..c.nodes().len()).map(|i| new.nodes.get(i).map_or(0.0, |n| n[3] as f64)).collect();

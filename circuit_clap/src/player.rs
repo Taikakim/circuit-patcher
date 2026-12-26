@@ -15,7 +15,7 @@ enum Slot {
 pub struct Rig {
     engine: Poly,
     restart: bool, // see `doc::Play`
-    macros: Vec<(usize, Slot, Knob)>, // (macro number, what it turns, range)
+    macros: Vec<(usize, Slot, Knob, [f32; 4])>, // (macro number, what it turns, range, how far each copy is from there)
     pub oversample: usize,
     shape: u64,                       // blocks, their parts and cables, without knob values
 }
@@ -56,8 +56,9 @@ impl Rig {
         let play = &doc.play;
         // one voice plays the printed values, but its parts live like all others
         let Spread { noise, drift, seed, .. } = play.spread;
-        let spread = if play.voices > 1 { play.spread } else { Spread { noise, drift, seed, ..Spread::default() } };
-        let engine = Poly::build_at(&doc.patch, sample_rate, os, play.voices, &spread, detail)?;
+        let (voices, copies) = doc.size_when(rendering);
+        let spread = if voices * copies > 1 { play.spread } else { Spread { noise, drift, seed, ..Spread::default() } };
+        let engine = Poly::build_copies(&(0..copies).map(|c| doc.patch_of(c)).collect::<Vec<_>>(), play.width, sample_rate, os, voices, &spread, detail)?;
         let mut macros = Vec::new();
         for (i, t) in doc.macros.iter().take(MACROS).enumerate() {
             let Some(t) = t else { continue };
@@ -67,12 +68,12 @@ impl Rig {
                 Target::Knob { block, knob } => Slot::Knob(engine.knob_index(block, knob).ok_or_else(gone)?),
                 Target::Cable { from, to } => Slot::Cable(doc.patch.cables.iter().position(|c| &c.from == from && &c.to == to).ok_or_else(gone)?),
             };
-            macros.push((i, slot, range));
+            macros.push((i, slot, range, std::array::from_fn(|c| doc.shift(c, t) as f32)));
         }
         let mut h = DefaultHasher::new();
         doc.patch.blocks.iter().for_each(|b| (&b.id, &b.kind, &b.bom).hash(&mut h));
         doc.patch.cables.iter().for_each(|c| (&c.from, &c.to).hash(&mut h));
-        (os, play.voices, format!("{spread:?}{detail:?}")).hash(&mut h);
+        (os, voices, copies, format!("{spread:?}{detail:?}")).hash(&mut h);
         Ok(Rig { engine, restart: play.restart, macros, shape: h.finish(), oversample: os })
     }
 }
@@ -83,6 +84,8 @@ const WINDOW: u32 = 1024;
 
 /// A look inside one circuit block while it plays: the window says what to watch, the audio side fills in the readings.
 pub struct Probe {
+    /// Which copy of the voice to look into.
+    pub copy: AtomicUsize,
     pub block: AtomicUsize, // number of the block in the patch + 1; 0 = nothing
     pub node: AtomicUsize,  // whose waveform to record
     seq: AtomicU32,         // odd while being written
@@ -101,7 +104,7 @@ pub struct Readings {
 
 impl Default for Probe {
     fn default() -> Self {
-        Probe { block: 0.into(), node: 0.into(), seq: 0.into(), data: std::array::from_fn(|_| 0.into()), scope: std::array::from_fn(|_| 0.into()) }
+        Probe { copy: 0.into(), block: 0.into(), node: 0.into(), seq: 0.into(), data: std::array::from_fn(|_| 0.into()), scope: std::array::from_fn(|_| 0.into()) }
     }
 }
 
@@ -262,9 +265,9 @@ pub struct Player {
     latest: usize, // the voice that started last: the one the window shows
     bend: f64,
     tempo: f64,
-    volts: Vec<f64>,
-    last: f64,
-    offset: f64, // what is left of the jump after re-patching
+    volts: [Vec<f64>; 2],
+    last: [f64; 2],
+    offset: [f64; 2], // what is left of the jump after re-patching
     swapped: bool,
     pub probe: Arc<Probe>,
     meter: Meter,
@@ -274,7 +277,7 @@ impl Player {
     pub fn new() -> (Player, Sender) {
         let (tx, inbox) = TripleBuffer::new(&Parcel(None)).split();
         let p = Player { rig: None, inbox, sample_rate: 48e3, held: [(0, 0.0); 16], n_held: 0, voices: Default::default(), tones: [NO_TONE; TONES], ended: [(0, 0, 0); 2 * TONES], n_ended: 0, base: [0.0; MACROS], all: [0.0; MACROS], shown: false, events: 0, latest: 0, bend: 0.0, tempo: 120.0,
-                         volts: vec![0.0; LONGEST], last: 0.0, offset: 0.0, swapped: false, probe: Arc::default(), meter: Meter::new() };
+                         volts: [vec![0.0; LONGEST], vec![0.0; LONGEST]], last: [0.0; 2], offset: [0.0; 2], swapped: false, probe: Arc::default(), meter: Meter::new() };
         (p, tx)
     }
 
@@ -294,7 +297,7 @@ impl Player {
         (self.voices, self.latest) = Default::default();
         self.tones.iter_mut().for_each(|t| t.down = false);
         self.tidy_tones();
-        (self.n_held, self.bend, self.last, self.offset, self.swapped) = (0, 0.0, 0.0, 0.0, false);
+        (self.n_held, self.bend, self.last, self.offset, self.swapped) = (0, 0.0, [0.0; 2], [0.0; 2], false);
     }
 
     /// Once per block: take over a new patch if one arrived, and follow the macro knobs. Returns true after a swap.
@@ -335,11 +338,22 @@ impl Player {
         if (0..self.voices.len()).any(|v| self.moved(v) != 0) {
             (0..self.voices()).for_each(|v| self.aim(v, u64::MAX, 0));
         } else if let Some(r) = &mut self.rig {
-            for (i, slot, range) in &r.macros {
-                let v = range.from_unit(macros[*i] as f64);
-                match slot {
-                    Slot::Knob(at) => r.engine.set_knob(*at, v),
-                    Slot::Cable(c) => r.engine.set_cable(*c, v),
+            let copies = r.engine.copies();
+            for (i, slot, range, by) in &r.macros {
+                if by[..copies] == [0.0; 4][..copies] {
+                    let v = range.from_unit(macros[*i] as f64);
+                    match slot {
+                        Slot::Knob(at) => r.engine.set_knob(*at, v),
+                        Slot::Cable(c) => r.engine.set_cable(*c, v),
+                    }
+                    continue;
+                }
+                for i_voice in 0..r.engine.voices() * copies {
+                    let v = range.from_unit((macros[*i] + by[i_voice % copies]).clamp(0.0, 1.0) as f64);
+                    match slot {
+                        Slot::Knob(at) => r.engine.set_knob_of(i_voice, *at, v, false),
+                        Slot::Cable(c) => r.engine.set_cable_of(i_voice, *c, v, false),
+                    }
                 }
             }
         }
@@ -362,11 +376,15 @@ impl Player {
     /// Sets the macros `which` of one voice; those in `now` do not glide there.
     fn aim(&mut self, voice: usize, which: u64, now: u64) {
         let Some(mut rig) = self.rig.take() else { return };
-        for (m, slot, range) in rig.macros.iter().filter(|m| which >> m.0 & 1 == 1) {
-            let (v, now) = (range.from_unit(self.position(voice, *m) as f64), now >> m & 1 == 1);
-            match slot {
-                Slot::Knob(at) => rig.engine.set_knob_of(voice, *at, v, now),
-                Slot::Cable(c) => rig.engine.set_cable_of(voice, *c, v, now),
+        let copies = rig.engine.copies();
+        for (m, slot, range, by) in rig.macros.iter().filter(|m| which >> m.0 & 1 == 1) {
+            let now = now >> m & 1 == 1;
+            for (c, by) in by[..copies].iter().enumerate() {
+                let (i, v) = (voice * copies + c, range.from_unit((self.position(voice, *m) + by).clamp(0.0, 1.0) as f64));
+                match slot {
+                    Slot::Knob(at) => rig.engine.set_knob_of(i, *at, v, now),
+                    Slot::Cable(cable) => rig.engine.set_cable_of(i, *cable, v, now),
+                }
             }
         }
         self.rig = Some(rig);
@@ -527,43 +545,63 @@ impl Player {
     }
 
     /// The next samples, 1.0 = 10 V. Long stretches are cheaper than single samples: eight voices then share two processor cores.
+    /// Is there more to hear in stereo than in mono?
+    pub fn wide(&self) -> bool {
+        self.rig.as_ref().is_some_and(|r| r.engine.copies() > 1)
+    }
     pub fn render(&mut self, out: &mut [f32]) {
-        self.run(out, false);
+        self.run(out, None, false);
     }
-    /// The same for the effect version: in goes what came in, out comes what goes out.
     pub fn treat(&mut self, sound: &mut [f32]) {
-        self.run(sound, true);
+        self.run(sound, None, true);
     }
-    fn run(&mut self, out: &mut [f32], listen: bool) {
+    pub fn render_both(&mut self, left: &mut [f32], right: &mut [f32]) {
+        self.run(left, Some(right), false);
+    }
+    pub fn treat_both(&mut self, left: &mut [f32], right: &mut [f32]) {
+        self.run(left, Some(right), true);
+    }
+    fn run(&mut self, left: &mut [f32], mut right: Option<&mut [f32]>, listen: bool) {
         self.voices.iter_mut().for_each(|v| v.fresh = false);
-        for out in out.chunks_mut(LONGEST) {
+        for (part, left) in left.chunks_mut(LONGEST).enumerate() {
+            let mut right = right.as_mut().map(|r| &mut r[part * LONGEST..][..left.len()]);
             let Some(r) = &mut self.rig else {
-                out.fill(0.0);
+                left.fill(0.0);
+                right.iter_mut().for_each(|r| r.fill(0.0));
                 continue;
             };
-            let volts = &mut self.volts[..out.len()];
+            let [a, b] = &mut self.volts;
+            let (a, b) = (&mut a[..left.len()], &mut b[..left.len()]);
             r.engine.set_bend(self.bend);
             if listen {
-                r.engine.hear(out);
+                r.engine.hear_both(left, right.as_deref().unwrap_or(left));
             }
             let (meter, probe) = (&mut self.meter, &self.probe);
-            match probe.block.load(Relaxed) {
-                0 => r.engine.render(volts, None),
-                b => r.engine.render(volts, Some((self.latest, b - 1, &mut |v| if !v.is_empty() { meter.sample(probe, v) }))),
+            let mut inside = |v: &[f64]| if !v.is_empty() { meter.sample(probe, v) };
+            let copies = r.engine.copies();
+            let look = match probe.block.load(Relaxed) {
+                0 => None,
+                b => Some((self.latest * copies + probe.copy.load(Relaxed).min(copies - 1), b - 1, &mut inside as &mut dyn FnMut(&[f64]))),
+            };
+            match right {
+                Some(_) => r.engine.render_both(a, b, look),
+                None => r.engine.render(a, look),
             }
-            for (o, v) in out.iter_mut().zip(volts) {
-                let mut v = *v / 10.0;
-                if std::mem::take(&mut self.swapped) {
-                    self.offset = self.last - v;
+            let fresh = std::mem::take(&mut self.swapped);
+            for (c, (out, volts)) in [(Some(left), a), (right, b)].into_iter().enumerate() {
+                for (i, (o, v)) in out.into_iter().flatten().zip(volts).enumerate() {
+                    let mut v = *v / 10.0;
+                    if fresh && i == 0 {
+                        self.offset[c] = self.last[c] - v;
+                    }
+                    v += self.offset[c];
+                    self.offset[c] *= 1.0 - 1.0 / (DECLICK_S * self.sample_rate);
+                    self.last[c] = v;
+                    *o = v as f32;
                 }
-                v += self.offset;
-                self.offset *= 1.0 - 1.0 / (DECLICK_S * self.sample_rate);
-                self.last = v;
-                *o = v as f32;
             }
         }
     }
-
     pub fn sample(&mut self) -> f32 {
         let mut v = [0.0];
         self.render(&mut v);

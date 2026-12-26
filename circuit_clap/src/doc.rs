@@ -31,6 +31,26 @@ pub struct Doc {
     /// Where each block sits in the drawn view.
     #[serde(default)]
     pub layout: BTreeMap<String, [f32; 2]>,
+    /// Where the second, third and fourth copy differ from the first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub apart: Vec<Apart>,
+}
+
+/// One setting of a copy: so far from the first copy's, in knob travel. When that one is turned or automated, all move along.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Apart {
+    /// 2, 3 or 4, as the window counts them.
+    pub copy: usize,
+    pub of: Target,
+    pub by: f64,
+}
+
+fn is_one(n: &usize) -> bool {
+    *n == 1
+}
+fn is_full(w: &f64) -> bool {
+    *w == 1.0
 }
 
 /// How keys become voices.
@@ -39,6 +59,15 @@ pub struct Doc {
 pub struct Play {
     /// 1 = mono; 2, 4 or 8.
     pub voices: usize,
+    /// 1, 2 or 4 circuits for every voice, side by side in stereo.
+    #[serde(skip_serializing_if = "is_one")]
+    pub copies: usize,
+    /// How far apart they stand: 0 = all in the middle, 1 = from the far left to the far right.
+    #[serde(skip_serializing_if = "is_full")]
+    pub width: f64,
+    /// Voices and copies while the host writes a file, if not the same.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rendering: Option<[usize; 2]>,
     /// Mono: a key pressed while another is down starts the envelopes anew.
     pub restart: bool,
     /// Poly: how much the parts differ from voice to voice. Mono plays the printed values. Noise and drift are for both.
@@ -46,7 +75,7 @@ pub struct Play {
 }
 impl Default for Play {
     fn default() -> Self {
-        Play { voices: 1, restart: false, spread: Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: 1, ..Spread::default() } }
+        Play { voices: 1, copies: 1, width: 1.0, rendering: None, restart: false, spread: Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: 1, ..Spread::default() } }
     }
 }
 
@@ -107,7 +136,7 @@ pub fn title(kind: &str) -> &str {
     ];
     TITLES.iter().find(|t| t.0 == kind).map_or(kind, |t| t.1)
 }
-const FACTORY: [(&str, &str); 58] = [
+const FACTORY: [(&str, &str); 59] = [
     ("Patches", include_str!("../patches/growler_feedback.json")),
     ("Patches", include_str!("../patches/growler_acid.json")),
     ("Patches", include_str!("../patches/sh101_voice.json")),
@@ -164,6 +193,7 @@ const FACTORY: [(&str, &str); 58] = [
     ("Echo", include_str!("../patches/effect_rackdelay.json")),
     ("Echo", include_str!("../patches/acid_rackdelay.json")),
     ("Echo", include_str!("../patches/effect_tapeecho.json")),
+    ("Echo", include_str!("../patches/effect_twotapes.json")),
     ("Echo", include_str!("../patches/effect_tapechorus.json")),
     ("Echo", include_str!("../patches/acid_tapeecho.json")),
 ];
@@ -295,6 +325,39 @@ impl Doc {
 
     pub fn quality_when(&self, rendering: bool) -> Quality {
         if rendering && self.render_high { Quality::High } else { self.quality }
+    }
+
+    /// Voices and copies.
+    pub fn size_when(&self, rendering: bool) -> (usize, usize) {
+        match self.play.rendering {
+            Some([voices, copies]) if rendering => (voices, copies),
+            _ => (self.play.voices, self.play.copies),
+        }
+    }
+    /// How many copies there are to set.
+    pub fn copies(&self) -> usize {
+        self.play.copies.max(self.play.rendering.map_or(1, |r| r[1]))
+    }
+    /// How far copy `c` (0 = the first) is from the first one, in knob travel.
+    pub fn shift(&self, c: usize, t: &Target) -> f64 {
+        self.apart.iter().find(|a| a.copy == c + 1 && &a.of == t).map_or(0.0, |a| a.by)
+    }
+    pub fn set_shift(&mut self, c: usize, t: &Target, by: f64) {
+        self.apart.retain(|a| a.copy != c + 1 || &a.of != t);
+        let by = (1e6 * by).round() / 1e6;
+        if c > 0 && by != 0.0 {
+            self.apart.push(Apart { copy: c + 1, of: t.clone(), by });
+        }
+    }
+    /// What copy `c` plays.
+    pub fn patch_of(&self, c: usize) -> Patch {
+        let mut d = self.clone();
+        for a in self.apart.iter().filter(|a| a.copy == c + 1) {
+            if let Some((k, v)) = self.lookup(&a.of) {
+                d.set(&a.of, k.from_unit((k.to_unit(v) + a.by).clamp(0.0, 1.0)));
+            }
+        }
+        d.patch
     }
 
     /// Range and current value of a target, or None if it no longer exists.
@@ -487,6 +550,9 @@ impl Doc {
                 self.macros[i] = None;
             }
         }
+        let known: Vec<bool> = self.apart.iter().map(|a| self.lookup(&a.of).is_some()).collect();
+        let mut known = known.into_iter();
+        self.apart.retain(|_| known.next().unwrap());
         self.layout.retain(|id, _| self.patch.blocks.iter().any(|b| &b.id == id));
         self.place();
     }

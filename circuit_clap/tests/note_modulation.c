@@ -18,7 +18,7 @@ static void mod(clap_id p,int id,double by){in[nin++].m=(clap_event_param_mod_t)
 #define N 256
 int main(int c,char**v){
  void*d=dlopen(v[1],RTLD_NOW);if(!d){puts(dlerror());return 2;}const clap_plugin_entry_t*e=dlsym(d,"clap_entry");e->init(v[1]);const clap_plugin_factory_t*f=e->get_factory(CLAP_PLUGIN_FACTORY_ID);
- static float y[6][200*N];int bad=0;clap_id id=0;
+ static float y[6][200*N];int bad=0;double apart=0;clap_id id=0;
  // 0: note A; 1: A moved; 2: note B; 3: both, A moved; 4: nothing; 5: A, moved for all notes instead
  for(int run=0;run<6;run++){
   const clap_plugin_t*p=f->create_plugin(f,&host,f->get_plugin_descriptor(f,0)->id);p->init(p);
@@ -30,10 +30,11 @@ int main(int c,char**v){
   for(b=0;b<200+2000;b++){
    nin=0;if(b==1){if(run!=2&&run!=4)note(CLAP_EVENT_NOTE_ON,100,40);if(run==2||run==3)note(CLAP_EVENT_NOTE_ON,101,47);if(run==1||run==3)mod(id,100,0.4);if(run==5)mod(id,-1,0.4);}
    if(b==150){if(run!=2&&run!=4)note(CLAP_EVENT_NOTE_OFF,100,40);if(run==2||run==3)note(CLAP_EVENT_NOTE_OFF,101,47);}
-   ch[0]=b<200?y[run]+b*N:r;float r2[N];ch[1]=r2;clap_audio_buffer_t o={ch,0,2,0,0};clap_input_events_t ie={0,sz,gt};clap_output_events_t oe={0,push};clap_process_t q={b*N,N,0,0,&o,0,1,&ie,&oe};p->process(p,&q);
+   ch[0]=b<200?y[run]+b*N:r;float r2[N];ch[1]=r2;clap_audio_buffer_t o={ch,0,2,0,0};clap_input_events_t ie={0,sz,gt};clap_output_events_t oe={0,push};clap_process_t q={b*N,N,0,0,&o,0,1,&ie,&oe};p->process(p,&q);if(b<200)for(int i=0;i<N;i++)apart=fmax(apart,fabs(ch[0][i]-r2[i]));
    if(b==199&&nend){printf("run %d: a note ended while it could be heard\n",run);bad=1;} if(b>=200&&(run!=3||nend==2))break;}
   if(run==3){printf("ended after %.1f s: %d notes (%d, %d)\n",b*N/48000.0,nend,ended[0],ended[1]);bad|=nend!=2||ended[0]+ended[1]!=201;}
   p->stop_processing(p);p->deactivate(p);p->destroy(p);}
+ printf("left and right differ by up to %.3f\n",apart); // 0 without stereo copies
  double off[3]={0},all=0;for(int i=0;i<200*N;i++){double A=y[1][i],s=A+y[2][i]-y[4][i];all+=A*A;off[0]+=pow(A-y[0][i],2);off[1]+=pow(y[3][i]-s,2);off[2]+=pow(A-y[5][i],2);}
  for(int k=0;k<3;k++)off[k]=sqrt(off[k]/all);
  printf("moved note differs from the plain one by %.3f; two notes with one moved from the two alone by %.1e; one note moved from all moved by %.1e\n",off[0],off[1],off[2]);

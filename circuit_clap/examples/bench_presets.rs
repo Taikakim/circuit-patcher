@@ -1,5 +1,6 @@
 //! cargo run --release --example bench_presets [part of a name] [block]    what each factory preset costs at 48 kHz in 256-sample blocks, as shares of the time available
 //! With `block`, that block keeps its Normal model at every quality, for comparison. Knobs as saved. Mono: short notes over two octaves. 8 voices: chords of eight, two threads. The best of three runs, since the machine is shared.
+//! COPIES=1, 2 or 4: so many stereo copies of every voice.
 //! MOVE=all: the first macro moves in every block; MOVE=each: for every note differently.
 use circuit_clap::{doc::{factory, Quality, MACROS}, player::{Player, Rig}};
 use std::time::Instant;
@@ -16,6 +17,7 @@ fn main() {
         for (quality, voices) in [(Quality::Draft, 1), (Quality::Normal, 1), (Quality::High, 1), (Quality::Draft, 8)] {
             let mut d = d.clone();
             (d.quality, d.play.voices) = (quality, voices);
+            d.play.copies = std::env::var("COPIES").ok().and_then(|c| c.parse().ok()).unwrap_or(d.play.copies);
             let m: [f32; MACROS] = d.macro_positions().map(|p| p.unwrap_or(0.5));
             let mut best = [f64::MAX; 3];
             for _ in 0..3 {

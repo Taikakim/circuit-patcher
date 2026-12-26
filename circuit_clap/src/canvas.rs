@@ -2,6 +2,7 @@
 //! Drag a title to move a block. Drag from jack to jack to connect; pull a cable out of an input to move or drop it. Every cable
 //! carries a small amount knob. Right-click a knob, cable knob, title or the background for its menu.
 use super::*;
+use crate::editor;
 use crate::doc::{columns, panel_size, CELL, HEAD, JACK};
 use circuit_engine::{block::{Part, Port}, BlockSpec, Instance};
 use egui::{pos2, vec2, Align2, FontId, Pos2, Rect, Response, Sense, Stroke};
@@ -188,19 +189,25 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
     let (k, stored) = d.lookup(t)?;
     let on = d.macros.iter().position(|m| m.as_ref() == Some(t));
     // The knob is where the hand left it; what the host's modulators add is drawn, but never taken for the knob's own position.
-    let own = on.map_or(k.to_unit(stored), |m| p.macros[m].pos.unmodulated_normalized_value() as f64);
+    let first = on.map_or(k.to_unit(stored), |m| p.macros[m].pos.unmodulated_normalized_value() as f64);
+    // Another copy than the first: its knobs say how far it is from there, and never touch the host's parameter.
+    let copy = editor::copy_shown(ui, d);
+    let place = |c: usize, u: f64| (u + d.shift(c, t)).clamp(0.0, 1.0);
+    let own = place(copy, first);
+    let others: Vec<f64> = (0..d.copies()).filter(|c| *c != copy).map(|c| place(c, first)).filter(|u| (u - own).abs() > 1e-4).collect();
+    let shift = d.shift(copy, t);
     let r = ui.interact(Rect::from_center_size(c, vec2(2.0 * radius + 4.0, 2.0 * radius + 4.0)), ui.scope_id().with(("dial", format!("{t:?}"))), Sense::click_and_drag());
     // While it is held it follows the hand alone, even if the host goes on setting it.
     let held = ui.data(|d| d.get_temp::<f64>(r.id)).filter(|_| r.dragged_by(egui::PointerButton::Primary));
     let u = held.unwrap_or(own);
-    let v = if on.is_none() { stored } else { k.from_unit(u) };
+    let v = if on.is_none() && shift == 0.0 && held.is_none() { stored } else { k.from_unit(u) };
     let mut new = None;
     if k.switch {
         new = r.clicked().then_some(1.0 - u.round());
     } else if let Some(v) = value::typed(ui, &r, &number(v)) {
         new = Some(k.to_unit(v));
     } else if r.double_clicked() {
-        new = Some(k.to_unit(k.default));
+        new = Some(if copy > 0 { first } else { k.to_unit(k.default) });
     } else if r.dragged_by(egui::PointerButton::Primary) {
         let started = r.drag_started_by(egui::PointerButton::Primary);
         let by = if started { r.total_drag_delta().unwrap_or_default().y } else { r.drag_delta().y } as f64;
@@ -208,24 +215,26 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
         let to = (u - by * if fine { 0.0005 } else { 0.005 }).clamp(0.0, 1.0);
         ui.data_mut(|d| d.insert_temp(r.id, to));
         // to the host the whole drag is one gesture, so it can stop its automation meanwhile
-        let hand = on.map(|m| &p.macros[m].pos);
+        let hand = on.filter(|_| copy == 0).map(|m| &p.macros[m].pos);
         if let Some(pos) = hand.filter(|_| started) {
             setter.begin_set_parameter(pos);
         }
         if to != u {
             match hand {
                 Some(pos) => setter.set_parameter(pos, to as f32),
+                None if copy > 0 => d.set_shift(copy, t, to - first),
                 None => d.set(t, k.from_unit(to)),
             }
         }
     }
     if r.drag_stopped_by(egui::PointerButton::Primary) && !k.switch && ui.data_mut(|d| d.remove_temp::<f64>(r.id)).is_some() {
-        if let Some(m) = on {
+        if let Some(m) = on.filter(|_| copy == 0) {
             setter.end_set_parameter(&p.macros[m].pos);
         }
     }
     if let Some(u) = new {
         match on {
+            _ if copy > 0 => d.set_shift(copy, t, u - first),
             Some(m) => turn(setter, &p.macros[m].pos, u as f32),
             None => d.set(t, k.from_unit(u)),
         }
@@ -249,7 +258,7 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
         let a = (-0.75 + 1.5 * u as f32) * std::f32::consts::PI; // 0 = straight up
         c + r * vec2(a.sin(), -a.cos())
     };
-    let swing = on.and_then(|m| swing(ui, m, p));
+    let swing = on.and_then(|m| swing(ui, m, p)).map(|(lo, hi, now)| { let at = |u: f64| (u + shift).clamp(0.0, 1.0); (at(lo), at(hi), now.into_iter().map(at).collect::<Vec<_>>()) });
     if let Some((lo, hi, now)) = swing.clone() {
         let mut sector = egui::Mesh::default();
         sector.colored_vertex(c, SWING.gamma_multiply(0.35));
@@ -269,6 +278,7 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
         let arc = (0..=20).map(|i| point(zero + (u - zero) * i as f64 / 20.0, radius)).collect();
         paint.add(egui::Shape::line(arc, Stroke::new(if radius > 10.0 { 3.0_f32 } else { 2.0 }, ink)));
         paint.line_segment([point(u, radius * 0.25), point(u, radius * 0.8)], Stroke::new(2.0_f32, ink));
+        others.iter().for_each(|u| { paint.line_segment([point(*u, radius * 0.3), point(*u, radius + 2.0)], Stroke::new(1.0_f32, editor::OTHERS)); });
     }
     let value = if k.switch { if u >= 0.5 { "on".into() } else { "off".into() } } else { number(v) };
     let told = swing.map_or(value.clone(), |s| format!("{value}, modulated to {}", s.2.iter().map(|u| number(k.from_unit(*u))).collect::<Vec<_>>().join(", ")));

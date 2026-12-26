@@ -668,3 +668,59 @@ fn the_host_hears_which_notes_have_ended() {
         assert_eq!(rest, if voices == 1 { vec![1, 2] } else { vec![1, 2, 3] });
     }
 }
+
+/// Copies in stereo: the first copy plays left, the second right, each as if it were alone with its settings; macros and modulation per note reach both.
+#[test]
+fn copies_play_left_and_right() {
+    let far = |a: &[f32], b: &[f32]| { let (e, p) = a.iter().zip(b).fold((0.0, 0.0), |(e, p), (a, b)| (e + (a - b).powi(2), p + b * b)); (e / p).sqrt() };
+    for (name, knob) in [("TB-303 filter, part by part", "cutoff"), ("RE-501 tape echo", "rate")] {
+        let Some(mut d) = factory().into_iter().find(|d| d.name.contains(name) && (knob != "rate" || d.is_effect())) else { panic!("{name}") };
+        let effect = d.is_effect();
+        d.play.spread = circuit_engine::circuit::Spread { noise: false, drift: 0.0, resistors: 0.0, capacitors: 0.0, transistors: 0.0, tuning: 0.0, ..d.play.spread };
+        for b in &mut d.patch.blocks {
+            for (k, v) in [("hiss", 0.0), ("wow", 0.0), ("jitter", 0.0)] {
+                if b.knobs.contains_key(k) { b.knobs.insert(k.into(), v); }
+            }
+        }
+        let (m, t) = d.macros.iter().enumerate().find_map(|(m, t)| match t { Some(Target::Knob { knob: k, .. }) if k == knob => Some((m, t.clone().unwrap())), _ => None }).unwrap_or_else(|| panic!("{name}: {:?}", d.macros.iter().flatten().collect::<Vec<_>>()));
+        let base = { let mut b = positions(&d); b[m] = 0.3; b };
+        let run = |d: &Doc, at: f32, by: f32| {
+            let (mut p, _tx) = start(d, 48e3);
+            let (mut l, mut r) = (vec![], vec![]);
+            let mut now = base;
+            now[m] = at;
+            for block in 0..70usize {
+                p.begin_block(&now);
+                if block == 10 { p.note_on_as(40, 0.5, Some(5), 0); }
+                if block == 10 && by != 0.0 { p.move_for_note(5, m, by); }
+                let tone = |c: usize| -> Vec<f32> { (0..256).map(|i| if block < 10 { 0.0 } else { 0.1 * ((block * 256 + i) as f32 * 0.03 * (1 + c) as f32).sin() }).collect() };
+                let (mut a, mut b) = (tone(0), tone(1));
+                if effect { p.treat_both(&mut a, &mut b) } else { p.render_both(&mut a, &mut b) }
+                l.extend(a);
+                r.extend(b);
+            }
+            (l, r)
+        };
+        let mut two = d.clone();
+        two.play.copies = 2;
+        two.set_shift(1, &t, 0.25);
+        let (l, r) = run(&two, 0.3, 0.0);
+        let left = run(&d, 0.3, 0.0).0;
+        println!("{name}: left {:.1e}, right against left {:.2}", far(&l, &left), far(&r, &l));
+        assert!(far(&l, &left) < 0.02 && far(&r, &l) > 0.05);
+        if !effect {
+            assert!(far(&r, &run(&d, 0.55, 0.0).0) < 0.05, "{}", far(&r, &run(&d, 0.55, 0.0).0));
+            let (l, r) = run(&two, 0.3, 0.2);
+            // the second one alone, set to where it stands before it starts, as the copy is
+            let mut second = d.clone();
+            second.patch = two.patch_of(1);
+            let (left, right) = (far(&l, &run(&d, 0.3, 0.2).0), far(&r, &run(&second, 0.55, 0.2).0));
+            println!("one note moved: left {left:.1e}, right {right:.1e}; without the same start {:.1e}", far(&r, &run(&d, 0.55, 0.2).0));
+            assert!(left < 1e-3 && right < 1e-3);
+        }
+        // other numbers while a file is written
+        two.play.rendering = Some([if effect { 1 } else { 8 }, 4]);
+        assert_eq!((two.size_when(false), two.size_when(true)), ((1, 2), (if effect { 1 } else { 8 }, 4)));
+        Rig::build(&two, 48e3, true).unwrap();
+    }
+}

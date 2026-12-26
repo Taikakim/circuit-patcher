@@ -296,28 +296,31 @@ impl<const FX: bool> Plugin for Machine<FX> {
             // the effect's untouched sound goes round the circuits, in stretches as long as this store
             let end = end.min(at + STRETCH);
             let first = &mut first[..end - at];
+            // copies of the voices stand left and right; without them the circuits are mono
+            let wide = self.player.wide() && !others.is_empty();
             let mut dry = [[0.0f32; 2]; STRETCH];
             if FX {
                 for (i, d) in dry[..first.len()].iter_mut().enumerate() {
                     *d = self.dry.pass([first[i], others.first().map_or(first[i], |c| c[at + i])], late);
                 }
             }
-            if FX {
-                // the circuits are mono
+            if wide {
+                let right = &mut others[0][at..end];
+                if FX { self.player.treat_both(first, right) } else { self.player.render_both(first, right) }
+            } else if FX {
                 let share = 1.0 / (1 + others.len()) as f32;
                 first.iter_mut().enumerate().for_each(|(i, v)| *v = (*v + others.iter().map(|c| c[at + i]).sum::<f32>()) * share);
                 self.player.treat(first);
             } else {
                 self.player.render(first);
             }
-            for v in first.iter_mut() {
-                *v = (*v * util::db_to_gain_fast(self.params.volume.smoothed.next())).clamp(-LOUDEST, LOUDEST);
-            }
             for (i, v) in first.iter_mut().enumerate() {
+                let gain = util::db_to_gain_fast(self.params.volume.smoothed.next());
+                let sound = [*v, if wide { others[0][at + i] } else { *v }].map(|v| (v * gain).clamp(-LOUDEST, LOUDEST));
                 self.away = (self.away + if off { step } else { -step }).clamp(0.0, 1.0);
-                let wet = *v * (1.0 - self.away);
-                *v = wet + self.away * dry[i][0];
-                others.iter_mut().for_each(|c| c[at + i] = wet + self.away * dry[i][1]);
+                let [left, right] = [0, 1].map(|c| sound[c] * (1.0 - self.away) + self.away * dry[i][c]);
+                *v = left;
+                others.iter_mut().for_each(|c| c[at + i] = right);
             }
             if off && self.away == 1.0 {
                 self.player.reset(); // no old echoes when it comes back

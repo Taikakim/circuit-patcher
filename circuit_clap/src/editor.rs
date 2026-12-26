@@ -314,7 +314,7 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
                 ui.selectable_value(&mut d.quality, q, format!("{}: {about}", q.name()));
             }
         }).response.tip("Quality", "How finely the circuits are worked out while you play. Draft: half the CPU or less. HQ offline: twice or more, for rendering. The Jupiter-8 and SH-101 filters and the vintage VCA also switch to simpler or more detailed models of their parts; while their drawing is open they play as in Normal.");
-        voices_menu(ui, &mut d.play);
+        voices_menu(ui, d);
         let last = shared.rendered.load(Relaxed);
         ui.checkbox(&mut d.render_high, if last > 0 { format!("Render HQ (last {last}x)") } else { "Render HQ".into() })
             .tip("Render HQ", "Switches to HQ offline while the host renders to a file. Afterwards it says how much oversampling was really used; if nothing, the host did not say it was rendering.");
@@ -362,6 +362,7 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
     if !error.is_empty() {
         ui.label(RichText::new(error).color(WARN));
     }
+    copy_tabs(ui, d, shared);
     ui.separator();
     if let Some((id, name)) = &mut view.canvas.save {
         let kind = d.patch.blocks.iter().find(|b| &b.id == id).map(|b| b.kind.clone());
@@ -422,9 +423,45 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
     undone
 }
 
-fn voices_menu(ui: &mut Ui, play: &mut doc::Play) {
+const COPY: &str = "copy shown";
+/// Whose settings the knobs show: 0 = the first copy's.
+pub fn copy_shown(ui: &Ui, d: &Doc) -> usize {
+    ui.data(|m| m.get_temp::<usize>(egui::Id::unique(COPY))).unwrap_or(0).min(d.copies() - 1)
+}
+
+/// One tab per copy. All show the same patch, each with its copy's settings.
+fn copy_tabs(ui: &mut Ui, d: &mut Doc, shared: &Shared) {
+    let now = copy_shown(ui, d);
+    shared.probe.copy.store(now, Relaxed);
+    if d.copies() < 2 {
+        return;
+    }
+    ui.horizontal(|ui| {
+        for c in 0..d.copies() {
+            let name = format!("Copy {}", c + 1);
+            let about = if c == 0 { "What you turn here, or automate, moves the other copies along." } else { "What you turn here is kept as the distance from copy 1. Double-click a knob: like copy 1." };
+            if ui.selectable_label(now == c, &name).tip(&name, about).clicked() {
+                ui.data_mut(|m| m.insert_temp(egui::Id::unique(COPY), c));
+            }
+        }
+        if now > 0 {
+            let own = d.apart.iter().filter(|a| a.copy == now + 1).count();
+            if ui.add_enabled(own > 0, egui::Button::new("Like copy 1").small()).tip("Like copy 1", "Puts all knobs of this copy where those of the first copy are.").clicked() {
+                d.apart.retain(|a| a.copy != now + 1);
+            }
+            ui.label(RichText::new(match own { 0 => "same settings as copy 1".into(), 1 => "1 setting of its own".into(), n => format!("{n} settings of its own") }).weak());
+        } else {
+            ui.label(RichText::new("grey lines on a knob: where the other copies are").weak());
+        }
+    });
+}
+
+fn voices_menu(ui: &mut Ui, d: &mut Doc) {
+    let effect = d.is_effect();
+    let play = &mut d.play;
     let name = |n: usize| if n == 1 { "Mono".into() } else { format!("Poly {n}") };
-    value::menu(ui, format!("{}  v", name(play.voices)), |ui| {
+    let title = if play.copies > 1 { format!("{} x{}  v", name(play.voices), play.copies) } else { format!("{}  v", name(play.voices)) };
+    value::menu(ui, title, |ui| {
         ui.set_min_width(300.0);
         ui.horizontal(|ui| {
             for n in circuit_engine::poly::COUNTS {
@@ -450,6 +487,43 @@ fn voices_menu(ui: &mut Ui, play: &mut doc::Play) {
             if ui.button("Other parts from the same bins").clicked() {
                 s.seed = s.seed.wrapping_add(1);
             }
+        }
+        ui.separator();
+        ui.label(if effect { "Stereo copies: each hears its side, and has a tab with its own settings" } else { "Stereo copies of every voice, each with a tab for its own settings" });
+        ui.horizontal(|ui| {
+            for n in circuit_engine::poly::COPIES {
+                ui.selectable_value(&mut play.copies, n, if n == 1 { "none".into() } else { format!("{n} copies") });
+            }
+        });
+        if play.copies > 1 || play.rendering.is_some_and(|r| r[1] > 1) {
+            let mut width = 100.0 * play.width;
+            let bar = ui.add(egui::Slider::new(&mut width, 0.0..=100.0).suffix(" %").max_decimals(0).text("width"));
+            if let Some(new) = value::over(ui, &bar, &format!("{width:.0}")) {
+                width = new.clamp(0.0, 100.0);
+            }
+            if bar.changed() || width != 100.0 * play.width {
+                play.width = width / 100.0;
+            }
+        }
+        let mut other = play.rendering.is_some();
+        if ui.checkbox(&mut other, "Other numbers while rendering")
+            .tip("Other numbers while rendering", "More voices and copies when the host writes a file, where it does not matter how long that takes. Up to eight processor cores work side by side.").changed() {
+            play.rendering = other.then_some([play.voices, play.copies]);
+        }
+        if let Some([voices, copies]) = &mut play.rendering {
+            ui.horizontal(|ui| {
+                for n in circuit_engine::poly::COUNTS {
+                    ui.selectable_value(voices, n, if n == 1 { "1 voice".into() } else { format!("{n}") });
+                }
+                ui.separator();
+                for n in circuit_engine::poly::COPIES {
+                    ui.selectable_value(copies, n, if n == 1 { "1 copy".into() } else { format!("x{n}") });
+                }
+            });
+        }
+        let circuits = play.voices * play.copies;
+        if circuits > 8 {
+            ui.label(RichText::new(format!("{circuits} circuits at once: probably too many to play live")).color(WARN));
         }
         ui.separator();
         let s = &mut play.spread;
@@ -633,6 +707,8 @@ fn automate(d: &mut Doc, ts: Vec<Target>, p: &PatcherParams, setter: &ParamSette
 }
 
 /// The colour of what the host's modulators do.
+/// The other copies' settings on a knob.
+pub const OTHERS: Color32 = Color32::from_rgba_premultiplied(120, 130, 140, 140);
 const SWING: Color32 = Color32::from_rgb(255, 224, 110);
 
 /// How far the host's modulation has lately taken this macro down and up, and where it is now: positions from 0 to 1. The host says only where it is, so
@@ -702,7 +778,10 @@ fn blocks_ui(ui: &mut Ui, d: &mut Doc, p: &PatcherParams, setter: &ParamSetter) 
 fn row(ui: &mut Ui, d: &mut Doc, t: &Target, label: &str, p: &PatcherParams, setter: &ParamSetter) {
     let Some((k, stored)) = d.lookup(t) else { return };
     let on = d.macros.iter().position(|m| m.as_ref() == Some(t));
-    let mut v = on.map_or(stored, |m| k.from_unit(p.macros[m].pos.unmodulated_normalized_value() as f64));
+    let copy = copy_shown(ui, d);
+    let first = on.map_or(k.to_unit(stored), |m| p.macros[m].pos.unmodulated_normalized_value() as f64);
+    let shift = d.shift(copy, t);
+    let mut v = if on.is_none() && shift == 0.0 { stored } else { k.from_unit((first + shift).clamp(0.0, 1.0)) };
     ui.horizontal(|ui| {
         let slider = egui::Slider::new(&mut v, k.min..=k.max)
             .logarithmic(k.log)
@@ -711,22 +790,27 @@ fn row(ui: &mut Ui, d: &mut Doc, t: &Target, label: &str, p: &PatcherParams, set
             .custom_formatter(|v, _| number(v))
             .text(label);
         let bar = ui.add(slider);
+        let inset = bar.rect.height() / 2.5; // the handle's radius: the rail's ends
+        let wide = ui.spacing().slider_width - 2.0 * inset;
+        let x = |u: f64| bar.rect.left() + inset + (u + shift).clamp(0.0, 1.0) as f32 * wide;
+        let y = bar.rect.y_range();
+        for by in (0..d.copies()).filter(|c| *c != copy).map(|c| d.shift(c, t) - shift).filter(|by| by.abs() > 1e-4) {
+            ui.painter().vline(x(first + by), y, egui::Stroke::new(1.0_f32, OTHERS));
+        }
         if let Some((lo, hi, now)) = on.and_then(|m| swing(ui, m, p)) {
-            let inset = bar.rect.height() / 2.5; // the handle's radius: the rail's ends
-            let x = |u: f64| bar.rect.left() + inset + u as f32 * (ui.spacing().slider_width - 2.0 * inset);
-            let y = bar.rect.y_range();
             ui.painter().rect_filled(egui::Rect::from_x_y_ranges(x(lo)..=x(hi), y.shrink(3.0)), 0.0, SWING.gamma_multiply(0.3));
             now.iter().for_each(|now| { ui.painter().vline(x(*now), y, egui::Stroke::new(1.0_f32, SWING)); });
         }
         help::knob(&bar, d, t, &k, &number(v), on);
         let new = value::over(ui, &bar, &number(v)).map(|v| k.from_unit(k.to_unit(v)));
-        let hand = on.filter(|_| bar.dragged() || bar.drag_stopped()).map(|m| &p.macros[m].pos);
+        let hand = on.filter(|_| copy == 0 && (bar.dragged() || bar.drag_stopped())).map(|m| &p.macros[m].pos);
         if let Some(pos) = hand.filter(|_| bar.drag_started()) {
             setter.begin_set_parameter(pos);
         }
         if bar.changed() || new.is_some() {
             v = new.unwrap_or(v);
             match (on, hand) {
+                _ if copy > 0 => d.set_shift(copy, t, k.to_unit(v) - first),
                 (_, Some(pos)) => setter.set_parameter(pos, k.to_unit(v) as f32),
                 (Some(m), None) => turn(setter, &p.macros[m].pos, k.to_unit(v) as f32),
                 _ => d.set(t, v),
