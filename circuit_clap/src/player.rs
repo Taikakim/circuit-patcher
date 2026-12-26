@@ -9,7 +9,9 @@ use triple_buffer::{Input, Output, TripleBuffer};
 enum Slot {
     Knob((usize, usize)),
     Cable(usize),
+    /// how far apart the copies stand, if there are any, or else the voices
     Spread,
+    Idle,
 }
 
 /// A ready-to-play patch, built off the audio thread.
@@ -59,7 +61,7 @@ impl Rig {
         let Spread { noise, drift, seed, .. } = play.spread;
         let (voices, copies) = doc.size_when(rendering);
         let spread = if voices * copies > 1 { play.spread } else { Spread { noise, drift, seed, ..Spread::default() } };
-        let engine = Poly::build_copies(&(0..copies).map(|c| doc.patch_of(c)).collect::<Vec<_>>(), play.width, sample_rate, os, voices, &spread, detail)?;
+        let engine = Poly::build_copies(&(0..copies).map(|c| doc.patch_of(c)).collect::<Vec<_>>(), if copies > 1 { play.width } else { play.fan }, sample_rate, os, voices, &spread, detail)?;
         let mut macros = Vec::new();
         for (i, t) in doc.macros.iter().take(MACROS).enumerate() {
             let Some(t) = t else { continue };
@@ -67,7 +69,7 @@ impl Rig {
             let (range, _) = doc.lookup(t).ok_or_else(gone)?;
             let slot = match t {
                 Target::Knob { block, knob } => Slot::Knob(engine.knob_index(block, knob).ok_or_else(gone)?),
-                Target::Spread => Slot::Spread,
+                Target::Spread | Target::Fan => if (*t == Target::Spread) == (copies > 1) { Slot::Spread } else { Slot::Idle },
                 Target::Cable { from, to } => Slot::Cable(doc.patch.cables.iter().position(|c| &c.from == from && &c.to == to).ok_or_else(gone)?),
             };
             macros.push((i, slot, range, std::array::from_fn(|c| doc.shift(c, t) as f32)));
@@ -350,7 +352,7 @@ impl Player {
                     match slot {
                         Slot::Knob(at) => r.engine.set_knob(*at, v),
                         Slot::Cable(c) => r.engine.set_cable(*c, v),
-                        Slot::Spread => {} // done above, for all voices at once
+                        Slot::Spread | Slot::Idle => {} // done above, for all voices at once
                     }
                     continue;
                 }
@@ -359,7 +361,7 @@ impl Player {
                     match slot {
                         Slot::Knob(at) => r.engine.set_knob_of(i_voice, *at, v, false),
                         Slot::Cable(c) => r.engine.set_cable_of(i_voice, *c, v, false),
-                        Slot::Spread => {}
+                        Slot::Spread | Slot::Idle => {}
                     }
                 }
             }
@@ -391,7 +393,7 @@ impl Player {
                 match slot {
                     Slot::Knob(at) => rig.engine.set_knob_of(i, *at, v, now),
                     Slot::Cable(cable) => rig.engine.set_cable_of(i, *cable, v, now),
-                    Slot::Spread => {}
+                    Slot::Spread | Slot::Idle => {}
                 }
             }
         }
@@ -555,7 +557,7 @@ impl Player {
     /// The next samples, 1.0 = 10 V. Long stretches are cheaper than single samples: eight voices then share two processor cores.
     /// Is there more to hear in stereo than in mono?
     pub fn wide(&self) -> bool {
-        self.rig.as_ref().is_some_and(|r| r.engine.copies() > 1)
+        self.rig.as_ref().is_some_and(|r| r.engine.wide())
     }
     pub fn render(&mut self, out: &mut [f32]) {
         self.run(out, None, false);

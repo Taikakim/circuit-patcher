@@ -14,7 +14,7 @@ Free, for Linux and Windows, as CLAP and VST3. There are two plugins: an instrum
 - **Look inside.** 42 circuits open as schematics with live voltages and waveforms.
 - **Change the parts.** Another value, another transistor, and you hear it at once. Hints suggest changes worth trying.
 - **Play it.** Mono with slides, or up to eight voices whose parts differ a little, like those of real units.
-- **Widen it.** Two or four stereo copies of the whole circuit, each with its own settings: two tape echoes at different speeds, one left, one right. A spread knob takes them from mono to fully apart, and can be automated.
+- **Widen it.** Two or four stereo copies of the whole circuit, each with its own settings: two tape echoes at different speeds, one left, one right. A spread knob takes them from mono to fully apart, and can be automated. Voices of a chord or an arpeggio can stand apart too.
 - **Sequence it.** Patterns with accents, slides and ties, picked or transposed from the keys.
 - **Automate it.** 64 macros that you assign to any knob; the host shows them by the knob's name. In CLAP hosts every note can have its own modulation.
 

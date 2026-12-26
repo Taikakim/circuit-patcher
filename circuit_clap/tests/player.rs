@@ -809,3 +809,65 @@ fn the_output_has_a_soft_ceiling() {
     assert!(all.windows(2).all(|w| w[1] >= w[0] && w[1] - w[0] < 0.0101) && *all.last().unwrap() <= 2.0);
     assert_eq!(ceiling(-5.0), -ceiling(5.0));
 }
+
+/// Voices without copies can stand apart too. Off, nothing changes; on, one note after the other changes sides, and the knob glides.
+#[test]
+fn voices_fan_out() {
+    let mut d = Doc::default();
+    d.play.voices = 8;
+    assert!(!serde_json::to_string(&d).unwrap().contains("fan"), "older versions still open a patch that does not use it");
+    d.play.spread = circuit_engine::circuit::Spread { resistors: 0.0, capacitors: 0.0, transistors: 0.0, tuning: 0.0, noise: false, drift: 0.0, ..d.play.spread };
+    d.automate(vec![Target::Fan]);
+    let m = d.macros.iter().position(|m| m.as_ref() == Some(&Target::Fan)).unwrap();
+    let run = |fan: f32, both: bool| {
+        let (mut p, _tx) = start(&d, 48e3);
+        let mut at = positions(&d);
+        at[m] = fan;
+        let mut sides = vec![];
+        let mut all = vec![];
+        for note in 0..8u8 {
+            let mut e = [0.0f32; 2];
+            for block in 0..60 {
+                p.begin_block(&at);
+                if block == 0 { p.note_on(48 + note, 0.8); }
+                if block == 30 { p.note_off(48 + note); }
+                let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
+                if both { p.render_both(&mut l, &mut r) } else { p.render(&mut l); r.copy_from_slice(&l) }
+                if (10..30).contains(&block) { for (l, r) in l.iter().zip(&r) { e[0] += l * l; e[1] += r * r; } }
+                all.extend(l);
+            }
+            sides.push((e[1].sqrt() - e[0].sqrt()) / e[0].max(e[1]).sqrt());
+        }
+        (sides, all)
+    };
+    let ((none, plain), (_, mono), (full, _)) = (run(0.0, true), run(0.0, false), run(1.0, true));
+    println!("off {none:?}\nfull {full:?}");
+    assert!(none.iter().all(|s| *s == 0.0) && plain == mono);
+    assert!(full.windows(2).all(|w| w[0] * w[1] < 0.0), "neighbours on opposite sides");
+    assert!(full.iter().any(|s| *s < -0.9) && full.iter().any(|s| *s > 0.9));
+    // an effect hears the middle of its input as before
+    let mut fx = factory().into_iter().find(|d| d.is_effect()).unwrap();
+    fx.play.voices = 8;
+    assert!(!fx.fans());
+    // swept while a chord sounds: no steps
+    let (mut p, _tx) = start(&d, 48e3);
+    let mut at = positions(&d);
+    let step = |p: &mut Player, at: &[f32; MACROS]| {
+        let (mut most, mut last) = (0.0f32, None::<f32>);
+        for _ in 0..20 {
+            p.begin_block(at);
+            let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
+            p.render_both(&mut l, &mut r);
+            for r in r { most = most.max((r - last.unwrap_or(r)).abs()); last = Some(r); }
+        }
+        most
+    };
+    at[m] = 0.0;
+    [48, 55, 60].iter().for_each(|n| p.note_on(*n, 0.8));
+    step(&mut p, &at);
+    let smooth = step(&mut p, &at);
+    at[m] = 1.0;
+    let swept = step(&mut p, &at);
+    println!("steps {smooth} {swept}");
+    assert!(swept < 1.3 * smooth);
+}

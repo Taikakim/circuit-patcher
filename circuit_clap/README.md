@@ -58,6 +58,8 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   moves all. Grey lines on a knob are the other copies. `play.rendering` = other numbers of voices and copies while the host writes a file, on up to eight threads.
   Copies are lanes of the same solver: four RE-501s cost about twice one. Average / 99 % of blocks at 48 kHz, 1, 2 and 4 copies: RE-501 in Draft 35/53, 49/70, 73/103 %, in Normal 69/104,
   95/137, 138/197 %; Memory Man in Normal 22/40, 45/68, 79/111 % (`COPIES=2` with `examples/bench_presets.rs`).
+- Voice spread (`play.fan`, `Target::Fan`): several voices without copies stand apart, 0 = mono and the default. Each new note takes the voice unused for longest, and neighbours stand on
+  opposite sides (`seat` in `poly.rs`), so arpeggios jump about and chords stay balanced. A voice at the far side is as loud there as in the middle.
 - An effect without a keys block always has one voice: more would hear the same input and only add level and noise.
 - Way out: untouched up to full scale, bent softly above, never past +6 dB (`ceiling` in `lib.rs`). A circuit that feeds itself may be far louder than its input: the RE-501 with all heads
   howls from an intensity of about 0.7, some 20 dB above full scale, and only hiss is needed to start it.

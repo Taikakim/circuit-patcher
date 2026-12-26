@@ -49,6 +49,9 @@ pub struct Apart {
 fn is_one(n: &usize) -> bool {
     *n == 1
 }
+fn is_none(v: &f64) -> bool {
+    *v == 0.0
+}
 fn is_full(w: &f64) -> bool {
     *w == 1.0
 }
@@ -65,6 +68,9 @@ pub struct Play {
     /// How far apart they stand: 0 = all in the middle, 1 = from the far left to the far right.
     #[serde(skip_serializing_if = "is_full")]
     pub width: f64,
+    /// How far apart the voices stand where there are no copies.
+    #[serde(skip_serializing_if = "is_none")]
+    pub fan: f64,
     /// Voices and copies while the host writes a file, if not the same.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rendering: Option<[usize; 2]>,
@@ -75,7 +81,7 @@ pub struct Play {
 }
 impl Default for Play {
     fn default() -> Self {
-        Play { voices: 1, copies: 1, width: 1.0, rendering: None, restart: false, spread: Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: 1, ..Spread::default() } }
+        Play { voices: 1, copies: 1, width: 1.0, fan: 0.0, rendering: None, restart: false, spread: Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: 1, ..Spread::default() } }
     }
 }
 
@@ -111,6 +117,8 @@ pub enum Target {
     Cable { from: String, to: String },
     /// How far apart the stereo copies stand.
     Spread,
+    /// How far apart the voices stand.
+    Fan,
 }
 
 /// The folders of the preset menu.
@@ -341,6 +349,10 @@ impl Doc {
         };
         (if self.has_keys() { voices } else { 1 }, copies)
     }
+    /// Do voices without copies play, now or while rendering?
+    pub fn fans(&self) -> bool {
+        [false, true].iter().any(|r| { let (voices, copies) = self.size_when(*r); voices > 1 && copies == 1 })
+    }
     /// How many copies there are to set.
     pub fn copies(&self) -> usize {
         self.play.copies.max(self.play.rendering.map_or(1, |r| r[1]))
@@ -380,6 +392,8 @@ impl Doc {
                 let c = self.patch.cables.iter().find(|c| &c.from == from && &c.to == to)?;
                 Some((cable_range(), c.amount))
             }
+            Target::Fan => Some((Knob { id: "fan".into(), min: 0.0, max: 1.0, default: 0.0, log: false, switch: false,
+                about: "How far apart the voices stand. 0: mono. 1: from far left to far right. Every new note takes the next voice, on the other side, so chords fan out and arpeggios jump about.".into() }, self.play.fan)),
             Target::Spread => Some((Knob { id: "spread".into(), min: 0.0, max: 1.0, default: 1.0, log: false, switch: false,
                 about: "How far apart the stereo copies stand. 0: mono, all in the middle. 1: full separation, the first copy left and the last one right. In an effect each copy also hears that much of its own side only.".into() }, self.play.width)),
         }
@@ -408,6 +422,7 @@ impl Doc {
             Target::Knob { block, knob } => format!("{block} {knob}"),
             Target::Cable { from, to } => format!("{from} > {to}"),
             Target::Spread => "stereo spread".into(),
+            Target::Fan => "voice spread".into(),
         })
     }
 
@@ -455,6 +470,7 @@ impl Doc {
                 self.patch.cables.iter_mut().filter(|c| &c.from == from && &c.to == to).for_each(|c| c.amount = v);
             }
             Target::Spread => self.play.width = v,
+            Target::Fan => self.play.fan = v,
         }
     }
 

@@ -430,10 +430,22 @@ pub fn copy_shown(ui: &Ui, d: &Doc) -> usize {
 }
 
 /// One tab per copy. All show the same patch, each with its copy's settings.
+/// A small knob for how far apart copies or voices stand, with its value beside it.
+fn spread_knob(ui: &mut Ui, d: &mut Doc, t: &Target, name: &str, p: &PatcherParams, setter: &ParamSetter) {
+    let (at, _) = ui.allocate_exact_size(egui::vec2(22.0, 22.0), egui::Sense::hover());
+    canvas::dial(ui, d, t, at.center(), 9.0, None, p, setter);
+    let stored = d.lookup(t).map_or(0.0, |l| l.1);
+    let now = d.macros.iter().position(|m| m.as_ref() == Some(t)).map_or(stored, |m| p.macros[m].pos.unmodulated_normalized_value() as f64);
+    ui.label(format!("{name} {:.0} %", 100.0 * now));
+}
+
 fn copy_tabs(ui: &mut Ui, d: &mut Doc, p: &PatcherParams, setter: &ParamSetter, shared: &Shared) {
     let now = copy_shown(ui, d);
     shared.probe.copy.store(now, Relaxed);
     if d.copies() < 2 {
+        if d.fans() {
+            ui.horizontal(|ui| spread_knob(ui, d, &Target::Fan, "voices spread", p, setter));
+        }
         return;
     }
     ui.horizontal(|ui| {
@@ -445,10 +457,10 @@ fn copy_tabs(ui: &mut Ui, d: &mut Doc, p: &PatcherParams, setter: &ParamSetter, 
             }
         }
         ui.separator();
-        let (at, _) = ui.allocate_exact_size(egui::vec2(22.0, 22.0), egui::Sense::hover());
-        canvas::dial(ui, d, &Target::Spread, at.center(), 9.0, None, p, setter);
-        let width = d.macros.iter().position(|m| m.as_ref() == Some(&Target::Spread)).map_or(d.play.width, |m| p.macros[m].pos.unmodulated_normalized_value() as f64);
-        ui.label(format!("spread {:.0} %", 100.0 * width));
+        spread_knob(ui, d, &Target::Spread, "spread", p, setter);
+        if d.fans() {
+            spread_knob(ui, d, &Target::Fan, "voices", p, setter);
+        }
         ui.separator();
         if now > 0 {
             let own = d.apart.iter().filter(|a| a.copy == now + 1).count();

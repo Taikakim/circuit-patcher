@@ -109,8 +109,10 @@ impl Nap {
 struct Wide {
     down: Down,
     out: Vec<f64>,
-    copies: usize,
-    /// How far apart the copies stand, 0 to 1: where it is going, and where it is now (it glides, so that it can be swept).
+    /// Where each stands at full spread, -1 = left; and what to multiply all with.
+    places: Vec<f64>,
+    level: Level,
+    /// How far apart they stand, 0 to 1: where it is going, and where it is now (it glides, so that it can be swept).
     spread: [f64; 2],
     /// per voice: how loud it is left and right, and how much of the right side it hears
     gain: Vec<[f64; 2]>,
@@ -119,13 +121,31 @@ struct Wide {
     heard: Vec<f64>,
 }
 
+/// Copies share the loudness of one and hear the side they stand on. Voices are as loud as in the middle and hear both sides alike.
+#[derive(Clone, Copy, PartialEq)]
+enum Level {
+    Copies(usize),
+    Voices,
+}
+
+/// Where voice `i` of `n` stands at full spread. Voices are taken in turn, so neighbours stand on opposite sides: the notes of an arpeggio jump about, and any
+/// few of them are about as loud left as right.
+fn seat(i: usize, n: usize) -> f64 {
+    let from_outside = [0, 2, 1, 3][i / 2 % 4].min((n / 2).max(1) - 1);
+    let far = 1.0 - 2.0 * if n == 4 { i / 2 } else { from_outside } as f64 / (n - 1) as f64;
+    if i % 2 == 0 { -far } else { far }
+}
+
 impl Wide {
     fn place(&mut self) {
         let raw = |i: usize| {
-            let at = self.spread[1] * (2.0 * (i % self.copies) as f64 / (self.copies - 1) as f64 - 1.0);
-            ([(1.0 - at).min(1.0), (1.0 + at).min(1.0)], 0.5 + 0.5 * at)
+            let at = self.spread[1] * self.places[i];
+            ([(1.0 - at).min(1.0), (1.0 + at).min(1.0)], if self.level == Level::Voices { 0.5 } else { 0.5 + 0.5 * at })
         };
-        let all = (0..self.copies).map(|i| raw(i).0[0].powi(2)).sum::<f64>().sqrt(); // as loud as one, if they are out of step
+        let all = match self.level {
+            Level::Copies(n) => (0..n).map(|i| raw(i).0[0].powi(2)).sum::<f64>().sqrt(), // as loud as one, if they are out of step
+            Level::Voices => 1.0,
+        };
         for i in 0..self.gain.len() {
             let (gain, hears) = raw(i);
             (self.gain[i], self.hears[i]) = (gain.map(|g| g / all), hears);
@@ -357,7 +377,7 @@ impl Poly {
         Self::build_copies(std::slice::from_ref(patch), 0.0, sample_rate, oversample, voices, spread, detail)
     }
     /// Every voice as often as there are patches, which differ in their settings only. They stand side by side: `width` 0 = all in the middle, 1 = the first one
-    /// all left, the last one all right.
+    /// all left, the last one all right. With a single patch it is the voices that stand apart (`seat`).
     pub fn build_copies(patches: &[Patch], width: f64, sample_rate: f64, oversample: usize, voices: usize, spread: &Spread, detail: Detail) -> Result<Poly, String> {
         let copies = patches.len();
         if !COUNTS.contains(&voices) {
@@ -372,7 +392,7 @@ impl Poly {
             let all: Vec<_> = (0..voices).map(|v| s.spawn(move || Engine::build_voice(&patches[v % copies], sample_rate, oversample, v, spread, detail))).collect();
             all.into_iter().map(|t| t.join().unwrap_or_else(|_| Err("a voice could not be built".into()))).collect::<Result<_, String>>()
         })?;
-        let size = voices.min(TEAM);
+        let (count, size) = (voices, voices.min(TEAM));
         let mut teams = Vec::new();
         for t in 0..voices / size {
             let (voices, mut circuits): (Vec<Engine>, Vec<_>) = built.drain(..size).unzip();
@@ -385,9 +405,11 @@ impl Poly {
             let banks = voices[0].groups.iter().map(|g| shared.iter().position(|s| g.nodes == [s.node])).collect();
             let tune = (0..size).map(|v| spread.tuning / 1200.0 * spread.draw(t * size + v, "", "tuning")).collect();
             let ear = voices[0].listens().then(|| Up::new(oversample.max(1)));
-            let wide = (copies > 1).then(|| {
+            let wide = (count > 1).then(|| {
+                let side = |i: usize| if copies > 1 { 2.0 * (i % copies) as f64 / (copies - 1) as f64 - 1.0 } else { seat(t * size + i, count) };
                 let mut w = Wide {
-                    down: Down::new(oversample.max(1)), out: vec![0.0; LONGEST], copies, spread: [width.clamp(0.0, 1.0); 2], gain: vec![[0.0; 2]; size], hears: vec![0.0; size],
+                    places: (0..size).map(side).collect(), level: if copies > 1 { Level::Copies(copies) } else { Level::Voices },
+                    down: Down::new(oversample.max(1)), out: vec![0.0; LONGEST], spread: [width.clamp(0.0, 1.0); 2], gain: vec![[0.0; 2]; size], hears: vec![0.0; size],
                     ear: ear.is_some().then(|| Up::new(oversample.max(1))), heard: vec![0.0; LONGEST],
                 };
                 w.place();
@@ -406,6 +428,10 @@ impl Poly {
     /// Copies of each. The functions for "one voice" count all copies of the first voice, then those of the second...
     pub fn copies(&self) -> usize {
         self.copies
+    }
+    /// Can left and right differ?
+    pub fn wide(&self) -> bool {
+        self.teams[0].wide.is_some()
     }
     pub fn key(&mut self, voice: usize) -> &mut Key {
         let keys = self.size / self.copies;
@@ -429,7 +455,7 @@ impl Poly {
     pub fn set_cable(&mut self, index: usize, amount: f64) {
         self.turn(|e| e.set_cable(index, amount));
     }
-    /// 0 = all copies in the middle, 1 = from the far left to the far right.
+    /// 0 = all copies (or voices, without copies) in the middle, 1 = from the far left to the far right.
     pub fn set_spread(&mut self, to: f64) {
         self.teams.iter_mut().flat_map(|t| &mut t.wide).for_each(|w| w.spread[0] = to.clamp(0.0, 1.0));
     }
@@ -507,7 +533,7 @@ impl Poly {
     pub fn hear(&mut self, x: &[f32]) {
         self.hear_both(x, x);
     }
-    /// Copies hear the side they stand on; without copies only the left counts.
+    /// Copies hear the side they stand on, voices without copies the middle, a single voice only the left.
     pub fn hear_both(&mut self, left: &[f32], right: &[f32]) {
         let take = |to: &mut Vec<f64>, x: &[f32]| to.iter_mut().zip(x).for_each(|(a, b)| *a = if b.is_finite() { *b as f64 } else { 0.0 });
         for t in self.teams.iter_mut().filter(|t| t.ear.is_some()) {
@@ -520,8 +546,8 @@ impl Poly {
     pub fn render(&mut self, out: &mut [f64], look: Option<(usize, usize, &mut dyn FnMut(&[f64]))>) {
         self.run(out.len(), look);
         out.fill(0.0);
-        let half = if self.copies > 1 { 0.5 } else { 1.0 };
         for t in &self.teams {
+            let half = if t.wide.is_some() { 0.5 } else { 1.0 };
             out.iter_mut().zip(&t.out).for_each(|(o, v)| *o += half * v);
             t.wide.iter().for_each(|w| out.iter_mut().zip(&w.out).for_each(|(o, v)| *o += half * v));
         }

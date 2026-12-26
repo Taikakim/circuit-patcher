@@ -2651,6 +2651,25 @@ fn copies_have_tabs_with_their_own_settings() {
     assert!(w.shared.error.lock().unwrap().is_empty());
 }
 
+/// Several voices bring the knob that spreads them, and a single one takes it away.
+#[test]
+fn voices_have_a_spread_knob() {
+    let mut w = Screen::new();
+    assert!(!w.texts().iter().any(|t| t.starts_with("voices spread")));
+    w.click("Mono  v", 0);
+    w.click("Poly 8", 0);
+    w.step(vec![egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }]);
+    (0..3).for_each(|_| w.step(vec![]));
+    let text = w.find("voices spread 0 %")[0];
+    let at = egui::pos2(19.0, text.y);
+    w.press(at, at - egui::vec2(0.0, 100.0), egui::PointerButton::Primary);
+    assert!((w.doc().play.fan - 0.5).abs() < 0.02, "{}", w.doc().play.fan);
+    w.step(vec![egui::Event::PointerMoved(at)]);
+    w.shot("94_voice_spread");
+    w.player.begin_block(&w.p.positions());
+    assert!(w.player.wide() && w.shared.error.lock().unwrap().is_empty());
+}
+
 /// Modulation of single notes: a line for every voice, all inside the sector, and nothing left when the notes are over. The knob itself stays put.
 #[test]
 fn every_voice_shows_where_its_note_is() {

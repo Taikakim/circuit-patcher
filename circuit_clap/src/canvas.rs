@@ -191,7 +191,7 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
     // The knob is where the hand left it; what the host's modulators add is drawn, but never taken for the knob's own position.
     let first = on.map_or(k.to_unit(stored), |m| p.macros[m].pos.unmodulated_normalized_value() as f64);
     // Another copy than the first: its knobs say how far it is from there, and never touch the host's parameter.
-    let copy = if *t == Target::Spread { 0 } else { editor::copy_shown(ui, d) };
+    let copy = if matches!(t, Target::Spread | Target::Fan) { 0 } else { editor::copy_shown(ui, d) };
     let place = |c: usize, u: f64| (u + d.shift(c, t)).clamp(0.0, 1.0);
     let own = place(copy, first);
     let others: Vec<f64> = (0..d.copies()).filter(|c| *c != copy).map(|c| place(c, first)).filter(|u| (u - own).abs() > 1e-4).collect();
