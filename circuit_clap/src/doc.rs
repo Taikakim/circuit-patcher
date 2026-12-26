@@ -85,7 +85,7 @@ pub const BLOCK_FOLDERS: [(&str, &[&str]); 8] = [
     ("Echo", &["tapeecho", "rackdelay", "echo3005", "echo3205"]),
     ("Envelopes and level", &["env", "precision_adsr", "vca"]),
 ];
-const FACTORY: [(&str, &str); 48] = [
+const FACTORY: [(&str, &str); 49] = [
     ("Patches", include_str!("../patches/growler_feedback.json")),
     ("Patches", include_str!("../patches/growler_acid.json")),
     ("Patches", include_str!("../patches/cross_modulation.json")),
@@ -133,6 +133,7 @@ const FACTORY: [(&str, &str); 48] = [
     ("Echo", include_str!("../patches/effect_rackdelay.json")),
     ("Echo", include_str!("../patches/acid_rackdelay.json")),
     ("Echo", include_str!("../patches/effect_tapeecho.json")),
+    ("Echo", include_str!("../patches/effect_tapechorus.json")),
     ("Echo", include_str!("../patches/acid_tapeecho.json")),
 ];
 

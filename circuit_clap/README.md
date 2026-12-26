@@ -74,8 +74,8 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   | Effect: echo with one delay chip | 4 % | 7 % | 14 % | 14 % |
   | Effect: echo with two delay chips | 14 % | 22 % | 42 % | 39 % |
   | Effect: studio delay with five chips | 27 % | 52 % | 90 % | 53 % |
-  | Effect: tape echo with three heads | 23 % | 44 % | 85 % | 46 % |
-  | Acid sequencer with a tape echo | 38 % | 73 % | 136 % | 72 % |
+  | Effect: tape echo with three heads, with its chorus on or off | 34 % | 66 % | 131 % | 70 % |
+  | Acid sequencer with a tape echo | 48 % | 92 % | 179 % | 98 % |
   | Acid sequencer with a studio delay | 41 % | 78 % | 141 % | 83 % |
   | Acid sequencer with a long echo | 30 % | 53 % | 99 % | 69 % |
   | Three resonators, part by part | 20 % | 39 % | 70 % | 46 % |

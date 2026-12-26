@@ -1,4 +1,4 @@
-//! Bucket brigade delay chips (MN3005, MN3205): what their data sheets measure, not their 4096 transistors.
+//! Bucket brigade delay chips (MN3005, MN3007, MN3205): what their data sheets measure, not their 4096 transistors.
 //!
 //! Such a chip hands charges along a chain, two buckets per clock period, so it holds half as many samples as it has stages. When a clock
 //! period starts it takes in the voltage at its input, and the value taken in `stages / 2` periods earlier comes out: at output 1 for the
@@ -38,6 +38,10 @@ pub(super) fn kind(name: &str) -> Option<Kind> {
         // Panasonic data sheet, p. 19-22, at -15 V: input -4.2 to -11 V and output -6 to -12.2 V, gain -1 dB into 100k, 4.7 dB less at 18 kHz with a
         // 40 kHz clock, 0.4 % at 1 V rms, 5 % at 2.2 V. Noise as in its curve: 0.25 mV weighted at 40 kHz, 0.1 mV at 100 kHz
         "MN3004" => Kind { half: 256, centre: -7.6, span: 3.3, gain: 0.935, rest: -9.55, idle: 0.42, bend: 0.0057, smear: 0.035, noise: 0.25e-3 },
+        // Panasonic data sheet, p. 28-31, at -15 V: input -5.3 to -10.2 V and output -5.6 to -11.6 V, gain 0.37 dB into 100k, distortion 0.3 % at 0.7 V rms,
+        // 0.5 % at 1.05 V and 3 % at 1.9 V, least at a bias of -8.1 V. Noise as in its curve: 0.44 mV weighted at 40 kHz, 0.2 mV at 100 kHz.
+        // `idle` for the 10k + 10k and 56k it works into here
+        "MN3007" => Kind { half: 512, centre: -7.9, span: 3.0, gain: 1.094, rest: -9.2, idle: 1.6, bend: 0.0067, smear: 0.035, noise: 0.44e-3 },
         // CoolAudio's data sheet of the V3205, the same chip, at 5 V: gain 1 into 100k, 0.8 % at 0.25 V rms, S/N 60 dB weighted. 2.5 % at 0.36 V is its worst
         // case; as with the MN3005 a typical one is taken to manage 1.7 times that. 3 dB less at 6 kHz with a 40 kHz clock is its worst case too:
         // half of that is taken here. `centre` and `rest` are guesses

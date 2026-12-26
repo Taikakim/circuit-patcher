@@ -136,7 +136,7 @@ pub mod models {
             "ota" => &["LM13700", "CA3080"],
             "inverter" => &["CD4069 5 V"],
             "vco" => &["AS3340"],
-            "bbd" => &["MN3004", "MN3005", "MN3205"],
+            "bbd" => &["MN3004", "MN3005", "MN3007", "MN3205"],
             "tape" => super::tape::NAMES,
             _ => &[],
         }

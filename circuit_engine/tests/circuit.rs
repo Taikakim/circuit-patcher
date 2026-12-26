@@ -445,7 +445,7 @@ fn delay_chips_keep_to_their_data_sheets() {
         assert!((g - want).abs() < 0.7);
     }
     for (value, bias, rms, lo, hi) in [("MN3005", -8.1, 0.45, 0.001, 0.003), ("MN3005", -8.1, 1.0, 0.0025, 0.005), ("MN3005", -8.1, 1.5, 0.004, 0.012), ("MN3005", -9.5, 0.775, 0.006, 0.025),
-        ("MN3205", 2.5, 0.25, 0.006, 0.01), ("MN3205", 2.5, 0.36, 0.008, 0.025)] {
+        ("MN3007", -7.9, 0.78, 0.002, 0.007), ("MN3007", -7.9, 1.9, 0.01, 0.045), ("MN3205", 2.5, 0.25, 0.006, 0.01), ("MN3205", 2.5, 0.36, 0.008, 0.025)] {
         let d = thd(&tone(&mut delay_chip(value, 0.0, bias, 40.0, 0.0), 1000.0, rms), 1000.0);
         eprintln!("{value} at {bias} V, {rms} V: {:.2} %", 100.0 * d);
         assert!(d > lo && d < hi);
@@ -460,7 +460,7 @@ fn delay_chips_keep_to_their_data_sheets() {
         assert!((at - 2.048 / khz).abs() < 1e-3 / khz + 2.0 / rate);
     }
     // silence: S/N at 100 kHz through roughly the ear's bandwidth
-    for (value, bias, full, want) in [("MN3005", -8.1, 1.0, 75.0), ("MN3205", 2.5, 0.36, 60.0)] {
+    for (value, bias, full, want) in [("MN3005", -8.1, 1.0, 75.0), ("MN3007", -7.9, 1.5, 80.0), ("MN3205", 2.5, 0.36, 60.0)] {
         let y = run(&mut delay_chip(value, 0.0, bias, 100.0, 0.0), sr, &[], 400_000, |_| 0.0);
         let (mean, k) = (y.iter().sum::<f64>() / y.len() as f64, 1.0 - (-std::f64::consts::TAU * 9e3 / sr).exp());
         let (mut low, mut e) = (0.0, 0.0);

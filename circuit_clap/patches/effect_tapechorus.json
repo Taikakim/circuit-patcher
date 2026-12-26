@@ -1,0 +1,114 @@
+{
+ "name": "Effect: tape chorus and a little echo",
+ "patch": {
+  "blocks": [
+   {
+    "id": "in",
+    "type": "input",
+    "knobs": {
+     "volts": 0.3
+    }
+   },
+   {
+    "id": "echo",
+    "type": "tapeecho",
+    "knobs": {
+     "input": 1.0,
+     "sens": 0,
+     "mode": 6,
+     "rate": 0.5,
+     "intensity": 0.3,
+     "echo": 0.25,
+     "wobble": 0.35,
+     "wear": 0.2,
+     "chorus": 1,
+     "chorus_int": 0.15,
+     "dry": 0
+    }
+   },
+   {
+    "id": "out",
+    "type": "out",
+    "knobs": {
+     "level": 1.0
+    }
+   }
+  ],
+  "cables": [
+   {
+    "from": "in.out",
+    "to": "echo.in"
+   },
+   {
+    "from": "echo.out",
+    "to": "out.in",
+    "amount": 28.0
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "chorus_int"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "dry"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "echo"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "rate"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "mode"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "intensity"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "bass"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "treble"
+   }
+  }
+ ],
+ "layout": {
+  "in": [
+   40,
+   40
+  ],
+  "echo": [
+   220,
+   40
+  ],
+  "out": [
+   600,
+   40
+  ]
+ },
+ "quality": "draft"
+}

@@ -1241,15 +1241,22 @@ fn what_the_newer_filters_hints_promise_is_true() {
     };
     let tape_left = |p: (&str, f64)| part(&tape(p, &[("intensity", 1.0)], &|id: &str, t| if id == "in" && t < 0.05 { 0.03 * (TAU * 700.0 * t).sin() } else { 0.0 }, "out", 2.2).split_off((1.8 * SR) as usize), 700.0);
     let tape_grit = |p: (&str, f64)| { let y = tape_tone(p, &[], 60.0, "out"); (2..9).map(|n| part(&y, 60.0 * n as f64).powi(2)).sum::<f64>().sqrt() / part(&y, 60.0) };
-    let tape_jobs: [Box<dyn Fn() -> f64 + Sync + '_>; 12] = [
+    // its chorus, alone: how loud, how rough, how fast it sways
+    let chorus_tone = |p: (&str, f64), hz: f64, volts: f64, node: &str| tape(p, &[("chorus", 1.0), ("sens", 0.0), ("input", 1.0), ("echo", 0.0)], &|id: &str, t| if id == "in" { volts * (TAU * hz * t).sin() } else { 0.0 }, node, 0.9).split_off((0.6 * SR) as usize);
+    let wide = |y: &[f64]| { let m = y.iter().sum::<f64>() / y.len() as f64; (y.iter().map(|v| (v - m).powi(2)).sum::<f64>() / y.len() as f64).sqrt() };
+    let chorus_rough = |p: (&str, f64)| { let y = chorus_tone(p, 100.0, 1.0, "q1a"); let m = y.iter().sum::<f64>() / y.len() as f64; let y: Vec<f64> = y.iter().map(|v| v - m).collect(); (2..9).map(|n| part(&y, 100.0 * n as f64).powi(2)).sum::<f64>().sqrt() / part(&y, 100.0) };
+    let chorus_sway = |p: (&str, f64)| { let y = tape(p, &[("chorus", 1.0), ("chorus_int", 1.0)], &|_, _| 0.0, "lt2", 2.6).split_off((0.6 * SR) as usize); let ups: Vec<usize> = (1..y.len()).filter(|i| y[i - 1] < 0.0 && y[*i] >= 0.0).collect(); (ups[ups.len() - 1] - ups[0]) as f64 / (ups.len() - 1) as f64 / SR };
+    let tape_jobs: [Box<dyn Fn() -> f64 + Sync + '_>; 17] = [
         Box::new(|| tape_loud(("R304", 3.0), &[], 700.0, "io")), Box::new(|| tape_react(("C35", 5.0)) / tape_react(none)), Box::new(|| tape_loud(("C43", 0.2), &[("rate", 0.0)], 5000.0, "ro")), Box::new(|| tape_loud(("C43", 0.2), &[("rate", 1.0)], 5000.0, "ro")),
         Box::new(|| tape_glide(("INERTIA", 0.1)) / tape_glide(none)), Box::new(|| tape_loud(("C65", 10.0), &[("mode", 2.0)], 5000.0, "po")), Box::new(|| tape_loud(("R112", 3.0), &[], 5000.0, "po")), Box::new(|| tape_loud(("R112", 3.0), &[], 100.0, "po")),
         Box::new(|| tape_grit(("C88", 0.1)) / tape_grit(none)), Box::new(|| tape_left(("VR11", 2.0)) / tape_left(none)), Box::new(|| tape_loud(("C411 C412", 0.3), &[("bass", 1.0)], 300.0, "zo")), Box::new(|| tape_loud(("R139", 3.0), &[], 700.0, "out")),
+        Box::new(|| wide(&chorus_tone(("R14", 0.3), 1000.0, 3.0, "go")) / wide(&chorus_tone(none, 1000.0, 3.0, "go"))), Box::new(|| chorus_rough(("VR3b", 2.0)) / chorus_rough(none)), Box::new(|| wide(&chorus_tone(("C11 C12 C13 C17 C18 C19", 0.5), 8000.0, 0.3, "cq")) / wide(&chorus_tone(none, 8000.0, 0.3, "cq"))),
+        Box::new(|| chorus_sway(("C25", 3.0)) / chorus_sway(none)), Box::new(|| chorus_sway(none)),
     ];
     let taped: Vec<f64> = std::thread::scope(|s| { let h: Vec<_> = tape_jobs.iter().map(|f| s.spawn(f)).collect(); h.into_iter().map(|h| h.join().unwrap()).collect() });
     println!("tape echo: {taped:.3?}");
     // the motor is only part of the way to either speed by then; settled, it is 0.45 against 0.73
-    assert!(taped[2] < 0.9 * taped[3] && (taped[7] - 1.0).abs() < 0.05);
+    assert!(taped[2] < 0.9 * taped[3] && (taped[7] - 1.0).abs() < 0.05 && (0.25..0.35).contains(&taped[16]));
     test("tapeecho", &[
         ("R304", 3.0, taped[0], 0.48, 0.54),
         ("C35", 5.0, taped[1], 4.0, 6.0),
@@ -1261,6 +1268,10 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("VR11", 2.0, taped[9], 0.0, 0.05),
         ("C411 C412", 0.3, taped[10], 1.8, 2.5),
         ("R139", 3.0, taped[11], 0.3, 0.36),
+        ("R14", 0.3, taped[12], 1.8, 2.6),
+        ("VR3b", 2.0, taped[13], 5.0, 200.0),
+        ("C11 C12 C13 C17 C18 C19", 0.5, taped[14], 2.5, 8.0),
+        ("C25", 3.0, taped[15], 2.8, 3.2),
     ]);
     // the big echo, all runs side by side: they are long
     let echo = |p: (&str, f64), k: &[(&str, f64)], hz: f64, long: f64, node: &str| {
@@ -1564,6 +1575,7 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Effect: tape", "56_tape", [("Input", "R304"), ("Compressor", "C35"), ("Tape", "TAPE")]),
         ("Effect: tape", "57_tape", [("Three heads", "C65"), ("Playback amplifier", "R112"), ("Expander and repeats", "VR11")]),
         ("Effect: tape", "58_tape", [("Tone and mix", "R139"), ("Tape", "INERTIA"), ("Input", "Q1")]),
+        ("Effect: tape chorus", "59_chorus", [("Chorus in", "PH1_led"), ("Chorus chip", "IC5"), ("Chorus oscillator", "VR201")]),
         ("Effect: studio", "53_rack", [("Input", "R9"), ("Tone and repeats", "R17"), ("Into the chips", "C27")]),
         ("Effect: studio", "54_rack", [("Short chip, chip 1", "R60"), ("Chips 2 and 3", "R63"), ("Chip 4 and range", "SW1_2")]),
         ("Effect: studio", "55_rack", [("Expander", "R112"), ("Mix", "C83"), ("Sway, clock, supply", "R138")]),

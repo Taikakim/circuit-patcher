@@ -88,7 +88,7 @@ The names are ours, and none of this is made or endorsed by the makers of the or
 | Echo with one delay chip | example circuit in CoolAudio's data sheet of the V3205 |
 | Echo with two delay chips | analog echo pedal, values from its factory drawing |
 | Studio delay with five chips | rack unit of around 1980, values from its service manual |
-| Tape echo with three heads | tape machine of 1980, 206 parts, values from its service notes; the tape is a model of our own |
+| Tape echo with three heads | tape machine of 1980 with its chorus, 290 parts, values from its service notes; the tape is a model of our own |
 
 ### Whole voices and envelopes
 
@@ -110,7 +110,7 @@ The names are ours, and none of this is made or endorsed by the makers of the or
 - **Echo with one delay chip:** the knobs for time and mix are ours.
 - **Echo with two delay chips:** one resistor is connected otherwise than drawn, because as drawn the second chip would be overdriven 10 to 30 times.
 - **Studio delay:** R112 is 4.7k, not the printed 47k: only then is the treble boost before the chips undone after them. The level meter is left out.
-- **Tape echo:** the tape itself is fitted to the data sheet of a studio tape, not to the cartridge the machine uses. The inside of its field-effect transistors, how heavy the motor is, how unsteady it runs, how loud the tape hisses and the settings of the trimmers are our choice. Knobs for bias, wear and unsteadiness are additions. Chorus, reverb, sound on sound and the meter are left out.
+- **Tape echo:** the tape itself is fitted to the data sheet of a studio tape, not to the cartridge the machine uses. The inside of its field-effect transistors, how heavy the motor is, how unsteady it runs, how loud the tape hisses and the settings of the trimmers are our choice. Knobs for bias, wear and unsteadiness are additions. The chorus is built part by part, but its clock chip is a formula, a lamp and light-dependent resistor of a common kind stand in for its own, and one tone control does the work of the two in the machine. Reverb, sound on sound and the meter are left out.
 - **All echoes with chips:** how unsteady the clock is, is our guess.
 
 </details>
@@ -119,7 +119,7 @@ The names are ours, and none of this is made or endorsed by the makers of the or
 <summary><b>Data sheets and papers behind the chips</b></summary>
 
 - **Vactrols:** VTL5C3 and VTL5C3/2 data sheets (PerkinElmer); [Najnudel, Müller, Hélie and Roze, DAFx 2023](https://hal.science/hal-04452215) (CC BY).
-- **Delay chips:** MN3004 and MN3005 (Panasonic), V3205 (CoolAudio); C. Raffel and J. Smith, "Practical Modeling of Bucket-Brigade Device Circuits", DAFx 2010; L. Gabrielli and others, DAFx 2025 (CC BY 4.0).
+- **Delay chips:** MN3004, MN3005, MN3007 and the clock chip MN3101 (Panasonic), V3205 (CoolAudio); C. Raffel and J. Smith, "Practical Modeling of Bucket-Brigade Device Circuits", DAFx 2010; L. Gabrielli and others, DAFx 2025 (CC BY 4.0).
 - **Tape:** LPR35 data sheet (RTM); J. Chowdhury, "Real-time Physical Modelling for Analog Tape Machines", DAFx 2019; H. N. Bertram, "Long Wavelength AC Bias Recording Theory", IEEE Trans. Magn. 1974; motor times from J. Downing and C. Terjesen, University of Rochester, 2016.
 - **Compander:** NE570 (Philips). **Ring modulator:** [MC1496](https://www.onsemi.com/pdf/datasheet/mc1496-d.pdf) (onsemi).
 - **Buzzy Filter:** CD4069UB (Texas Instruments), CA3080 (Intersil).
