@@ -118,6 +118,13 @@
    "min": 0,
    "max": 1,
    "default": 0.2
+  },
+  {
+   "id": "hiss",
+   "about": "How much the machine hisses by itself: tape, chorus chip and all other parts. 0: silent. 1: like a real one. The echo sounds the same. A knob of ours.",
+   "min": 0,
+   "max": 1,
+   "default": 0
   }
  ],
  "parts": [
@@ -200,7 +207,9 @@
   {"ref": "WOBBLE", "kind": "volts", "value": "2*wobble*wobble", "nodes": ["unst"], "role": "its unsteadiness, percent", "source": "ours: recordings of a real one wander less than 0.3 %", "status": "OURS"},
   {"ref": "BIAS", "kind": "volts", "value": "18*bias-9", "nodes": ["bdb"], "role": "bias, dB over right", "source": "ours: at the middle as adjusted in the works", "status": "OURS"},
   {"ref": "WEAR", "kind": "volts", "value": "6*wear", "nodes": ["far"], "role": "worn heads, micrometres", "source": "ours: recordings of a machine 36 years old sound like 2 to 3", "status": "OURS"},
-  {"ref": "TAPE", "kind": "tape", "value": "3 heads", "nodes": ["rh", "h1", "h2", "h3", "0", "spd", "unst", "bdb", "far"], "role": "tape and its heads", "source": "head distances from recordings of a real machine; magnetics fitted to a tape's data sheet", "status": "FITTED"},
+  {"ref": "HISS", "kind": "volts", "value": "hiss", "nodes": ["his"], "role": "how much of its hiss", "source": "ours: 1 is all of it, as estimated from tapes of the time", "status": "OURS"},
+  {"ref": "CALM", "kind": "volts", "value": "1-hiss", "nodes": ["calm"], "role": "how much less it hisses", "source": "ours", "status": "OURS"},
+  {"ref": "TAPE", "kind": "tape", "value": "3 heads", "nodes": ["rh", "h1", "h2", "h3", "0", "spd", "unst", "bdb", "far", "his"], "role": "tape and its heads", "source": "head distances from recordings of a real machine; magnetics fitted to a tape's data sheet", "status": "FITTED"},
   {"ref": "R184", "kind": "res", "value": "2.2k", "nodes": ["pos", "vh"], "role": "supply of the head amplifiers", "source": "Roland RE-501 service notes", "status": "OK"},
   {"ref": "C60", "kind": "cap", "value": "220u", "nodes": ["vh", "0"], "role": "supply of the head amplifiers", "source": "Roland RE-501 service notes", "status": "OK"},
   {"ref": "Q17", "kind": "amps", "value": "4.8m*(pwr(max(h1-s1+0.5,0),2)-pwr(max(h1-a1+0.5,0),2))", "nodes": ["a1", "s1"], "role": "amplifier of head 1", "source": "ours: a 2SK68A as the square law with 1.2 mA and -0.5 V, which gives the 0.1 V the service notes ask for", "status": "GENERIC"},
@@ -323,7 +332,7 @@
   {"ref": "R23", "kind": "res", "value": "47k", "nodes": ["bi", "bv"], "role": "chorus: resting voltage", "source": "Roland RE-501 service notes", "status": "OK"},
   {"ref": "VR3a", "kind": "res", "value": "52.7k", "nodes": ["bv", "0"], "role": "chorus: resting voltage (trimmer)", "source": "Roland RE-501 service notes, set by its adjustment", "status": "TRIMMED"},
   {"ref": "VR3b", "kind": "res", "value": "47.3k", "nodes": ["neg", "bv"], "role": "chorus: resting voltage (trimmer)", "source": "Roland RE-501 service notes, set by its adjustment", "status": "TRIMMED"},
-  {"ref": "IC5", "kind": "bbd", "value": "MN3007", "nodes": ["bi", "q1a", "q1b", "0", "khz", "cj"], "role": "1024 buckets", "source": "Roland RE-501 service notes", "status": "OK"},
+  {"ref": "IC5", "kind": "bbd", "value": "MN3007", "nodes": ["bi", "q1a", "q1b", "0", "khz", "cj", "calm"], "role": "1024 buckets", "source": "Roland RE-501 service notes", "status": "OK"},
   {"ref": "VR2a", "kind": "res", "value": "10k", "nodes": ["q1a", "qm"], "role": "chorus: mixes both outputs", "source": "Roland RE-501 service notes", "status": "TRIMMED"},
   {"ref": "VR2b", "kind": "res", "value": "10k", "nodes": ["q1b", "qm"], "role": "chorus: mixes both outputs", "source": "Roland RE-501 service notes", "status": "TRIMMED"},
   {"ref": "R24", "kind": "res", "value": "56k", "nodes": ["qm", "0"], "role": "chorus: mixes both outputs", "source": "Roland RE-501 service notes", "status": "OK"},

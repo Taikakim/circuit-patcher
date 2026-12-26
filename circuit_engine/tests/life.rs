@@ -13,8 +13,12 @@ fn voices(s: &BlockSpec, spread: &Spread, sr: f64) -> Box<dyn Voices> {
 }
 /// Volts rms around the mean at the first output, over four voices, with nothing at the inputs; and the first voice's samples.
 fn hiss(s: &BlockSpec, spread: &Spread, n: usize) -> (f64, Vec<f64>, u64) {
+    hiss_at(s, spread, n, 1.0)
+}
+/// With the knob "hiss" at `loud`, in circuits that have it.
+fn hiss_at(s: &BlockSpec, spread: &Spread, n: usize, loud: f64) -> (f64, Vec<f64>, u64) {
     let mut b = voices(s, spread, SR);
-    let knobs: Vec<f64> = s.knobs.iter().map(|k| k.default).collect();
+    let knobs: Vec<f64> = s.knobs.iter().map(|k| if k.id == "hiss" { loud } else { k.default }).collect();
     let (x, mut y) = (vec![0.0; 4 * s.inputs.len()], vec![0.0; 4 * s.outputs.len()]);
     let mut all = vec![vec![]; 4];
     for i in 0..n + n / 4 {
@@ -76,6 +80,17 @@ fn every_circuit_hisses_quietly() {
             assert!((0.6..1.5).contains(&(loud * 1e6 / want)), "{kind}: {:.2} uV instead of {want}", loud * 1e6);
         }
     }); });
+}
+
+/// The tape echo's knob "hiss" turns off tape, chorus chip and every other part: as still as with noise switched off, and the sound passes as before.
+#[test]
+fn a_tape_echo_can_be_silent() {
+    let mut s = blocks::spec("tapeecho").unwrap();
+    for k in &mut s.knobs { if k.id == "chorus" { k.default = 1.0 } }
+    let run = |noise: bool, loud: f64| hiss_at(&s, &Spread { noise, ..NOISY }, 60_000, loud).0 * 1e6;
+    let (off, silent, some, all) = (run(false, 0.0), run(true, 0.0), run(true, 0.3), run(true, 1.0));
+    println!("no noise {off:.3} uV, knob at 0 {silent:.3}, at 0.3 {some:.1}, at 1 {all:.1}");
+    assert!(silent < 1.05 * off + 0.05 && silent < 0.02 * all && some < 0.5 * all && some > 0.1 * all);
 }
 
 /// The two oscillators of a voice drift each its own way, by about as much as asked for.

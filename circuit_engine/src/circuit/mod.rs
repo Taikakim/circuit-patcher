@@ -311,6 +311,7 @@ pub struct Circuit {
     devs: Vec<Dev>,
     otas: Vec<(usize, usize, usize, f64, f64)>, // output, control pin, low supply, and `control_pin`
     noise: bool,
+    calm: Option<usize>, // the knob "hiss", if there is one: how much of the parts' noise there is
     drift: f64,
     luck: u64, // where this voice's random numbers start
     chips: Vec<Chip>,
@@ -803,7 +804,7 @@ impl Circuit {
                     Dev::Res { a: n[0], b: n[1], g: 1.0 / c.ohms(), j: [0; 4] }
                 }
                 "bbd" => {
-                    want(bbd::PINS)?;
+                    if n.len() != bbd::PINS + 1 { want(bbd::PINS)?; } // one more: how much of its noise is taken away
                     let kind = bbd::kind(&text).ok_or_else(unknown)?;
                     let seed = |what: &str| spread.draw(voice, id, what).to_bits();
                     chips.push(Chip::new(&n, devs.len(), What::Bbd(bbd::Bbd::new(kind, seed(&format!("{} clock", p.nodes[4])), seed(&format!("{} noise", p.id))))));
@@ -919,7 +920,7 @@ impl Circuit {
         let zero = State { v: vec![0.0; nn], ic: vec![0.0; n_cap + chip::STATE * chips.len()] };
         let (xs, ks): (Vec<f64>, Vec<f64>) = (vec![0.0; spec.inputs.len()], spec.knobs.iter().map(|k| k.default).collect());
         let mut c = Circuit {
-            names, refs, devs, otas, noise: spread.noise, drift: spread.drift, luck: spread.draw(voice, id, "noise").to_bits(), chips, n_cap, values, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
+            names, refs, devs, otas, noise: spread.noise, calm: spec.knobs.iter().position(|k| k.id == "hiss"), drift: spread.drift, luck: spread.draw(voice, id, "noise").to_bits(), chips, n_cap, values, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
             turn: Turn { tip, ..Turn::default() }, alone: spec.runs_alone, nudge, patience: spec.settles.unwrap_or(1.5), tips, restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
             lim: vec![0.0; n_lim], args: vec![0.0; n_lim], exps: vec![0.0; n_lim], reach, range, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, tol: if spread.noise { TOL_NOISY } else { TOL }, ok: true, failed: 0, passes: 0,
         };

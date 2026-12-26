@@ -14,9 +14,10 @@ use super::bbd::chance;
 use super::chip::{Out, STATE};
 use std::sync::OnceLock;
 
-/// Pins: record head, playback heads 1 to 3, ground, then four that a real one does not have: speed in cm/s, unsteadiness in percent, bias in dB
-/// over what is right for this tape, and how many micrometres wear and dirt keep the tape away from the playback heads, as volts.
-pub(super) const PINS: usize = 9;
+/// Pins: record head, playback heads 1 to 3, ground, then five that a real one does not have: speed in cm/s, unsteadiness in percent, bias in dB
+/// over what is right for this tape, how many micrometres wear and dirt keep the tape away from the playback heads, and how much of the
+/// tape's hiss there is (1 = all), as volts.
+pub(super) const PINS: usize = 10;
 /// Ohms of a head's winding.
 pub(super) const INSIDE: f64 = 300.0;
 
@@ -202,14 +203,14 @@ impl Tape {
         self.now.mix(&sets()[i], &sets()[i + 1], (x - i as f64) as f32, to[1]);
     }
     /// Cell `n` has passed the record gap under the mean field `q`.
-    fn write(&mut self, n: u64, q: f64) {
+    fn write(&mut self, n: u64, q: f64, hiss: f64) {
         let x = (q.abs() / HIGHEST).min(1.0).sqrt() * CURVE as f64;
         let i = (x as usize).min(CURVE - 1);
         // the table is even in the root of the field
         let (lo, hi) = (i as f64 * i as f64, (i as f64 + 1.0) * (i as f64 + 1.0));
         let part = ((x * x - lo) / (hi - lo)) as f32;
         let (a, b) = (self.now.curve[i], self.now.curve[i + 1]);
-        let hiss = (self.kind.hiss * FULL * chance(self.seed, n)[0]) as f32;
+        let hiss = (hiss * self.kind.hiss * FULL * chance(self.seed, n)[0]) as f32;
         let sign = q.signum() as f32;
         let at = n as usize % LATELY;
         for l in 0..LAYERS {
@@ -281,7 +282,7 @@ impl Tape {
             let middle = (0.5 * (at + to) - begin) / cells;
             sum += (to - at) * self.field * (s[1] + (now - s[1]) * middle);
             if to == edge {
-                self.write(at as u64, sum);
+                self.write(at as u64, sum, v[9].clamp(0.0, 4.0));
                 sum = 0.0;
             }
             at = to;
@@ -391,7 +392,7 @@ mod tests {
         let run = |hz: f64, amps: f64, unsteady: f64, stop: f64, seconds: f64| {
             let mut t = Tape::new("3 heads", 1).unwrap();
             let mut v = [0.0; 16];
-            (v[5], v[6]) = (20.0, unsteady);
+            (v[5], v[6], v[9]) = (20.0, unsteady, 1.0);
             let mut s = t.run(&v, [0.0; STATE], 0.0, 1.0).1;
             (0..(seconds * sr) as usize).map(|i| {
                 let at = i as f64 / sr;

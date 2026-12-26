@@ -212,7 +212,7 @@
   "name": "Tape",
   "size": [960, 585],
   "inspector": [480, 470, 460, 107],
-  "knobs": {"rate": [110, 460], "wobble": [560, 415], "bias": [720, 415], "wear": [880, 415]},
+  "knobs": {"rate": [110, 460], "wobble": [560, 415], "bias": [720, 415], "wear": [880, 415], "hiss": [425, 505]},
   "parts": {
    "C38": {"at": [70, 120], "turn": true},
    "R123": {"at": [130, 120], "turn": true},
@@ -223,6 +223,7 @@
    "C42": {"at": [420, 130], "turn": true},
    "R218": {"at": [500, 130], "turn": true},
    "TAPE": {"at": [690, 130]},
+   "HISS": {"at": [425, 440], "boxed": true},
    "C43": {"at": [70, 240], "turn": true},
    "R126": {"at": [130, 240], "turn": true},
    "R127": {"at": [180, 280]},
@@ -251,6 +252,7 @@
    {"node": "ro", "path": [[260, 130], [400, 130]]},
    {"node": "r6", "path": [[440, 130], [480, 130]]},
    {"node": "rh", "path": [[520, 130], [580, 130]]},
+   {"node": "his", "path": [[425, 420], [425, 405]]},
    {"node": "h1", "path": [[800, 100], [815, 100]]},
    {"node": "h2", "path": [[800, 130], [815, 130]]},
    {"node": "h3", "path": [[800, 160], [815, 160]]},
@@ -277,6 +279,8 @@
    {"node": "co", "at": [30, 120], "side": "left"},
    {"node": "0", "at": [200, 140], "side": "down"},
    {"node": "rt", "at": [240, 28], "side": "left"},
+   {"node": "his", "at": [580, 160], "side": "left"},
+   {"node": "his", "at": [425, 405], "side": "up"},
    {"node": "h1", "at": [815, 100], "side": "right"},
    {"node": "h2", "at": [815, 130], "side": "right"},
    {"node": "h3", "at": [815, 160], "side": "right"},
@@ -309,6 +313,7 @@
    {"name": "Record amplifier", "color": [110, 165, 235], "title": [350, 40], "areas": [[115, 8, 225, 147]], "hint": "Drives the record head, twice as loud as the compressor gave it. High notes get more, from the chip below. Played too loud, the tape gives in long before this amplifier does.", "times": [], "tries": []},
    {"name": "More treble on slow tape", "color": [175, 145, 235], "title": [30, 185], "areas": [[50, 180, 245, 135]], "hint": "The slower the tape, the shorter the waves of a high note on it, and the more of it is lost. So this chip records the treble louder, the slower the motor turns.", "times": [], "tries": [{"parts": ["C43"], "times": 0.2, "says": "duller echoes, most of all at slow speed"}]},
    {"name": "The tape", "color": [230, 175, 90], "title": [590, 50], "areas": [[588, 78, 205, 104]], "hint": "Not a part to solder but a model of one, worked out from a tape's data sheet: magnetic particles that turn over or do not, five layers deep. The three playback heads sit 22, 51 and 83 mm behind the record head. Loud notes round off, high notes first.", "times": [], "tries": []},
+   {"name": "Hiss", "color": [110, 165, 235], "title": [458, 395], "areas": [[353, 418, 144, 44]], "hint": "On tape some particles point the wrong way by chance, and that is heard as hiss. This knob, which the real machine does not have, also turns down the hiss of all other parts.", "times": [], "tries": []},
    {"name": "The motor", "color": [125, 200, 130], "title": [210, 340], "areas": [[38, 378, 270, 95]], "hint": "The knob sets the motor's speed, 11 to 34 cm a second. A motor is heavy: turn the knob and the pitch of what is on the tape glides after it for a second or two. How heavy is our guess.", "times": [], "tries": [{"parts": ["INERTIA"], "times": 0.1, "says": "the pitch follows ten times faster"}]},
    {"name": "What time does to a machine", "color": [230, 130, 165], "title": [500, 283], "areas": [[488, 328, 464, 44]], "hint": "Three knobs the real one does not have. Unsteady: the motor and the rubber roller. Bias: too little is loud and gritty, too much is dull. Wear: worn or dirty heads touch the tape less well, and the treble goes.", "times": [], "tries": []}
   ]
@@ -759,6 +764,7 @@
   "parts": {
    "C14": {"at": [70, 150], "turn": true},
    "IC5": {"at": [250, 150]},
+   "CALM": {"at": [100, 450], "boxed": true},
    "R23": {"at": [130, 190]},
    "VR3a": {"at": [90, 260]},
    "VR3b": {"at": [170, 260], "up": true},
@@ -794,6 +800,7 @@
   "wires": [
    {"node": "f4", "path": [[30, 150], [50, 150]]},
    {"node": "bi", "path": [[90, 150], [180, 150]]},
+   {"node": "calm", "path": [[170, 450], [185, 450]]},
    {"node": "bi", "path": [[130, 150], [130, 170]]},
    {"node": "bv", "path": [[130, 210], [130, 230]]},
    {"node": "bv", "path": [[90, 230], [170, 230]]},
@@ -843,6 +850,8 @@
    {"node": "0", "at": [250, 200], "side": "down"},
    {"node": "khz", "at": [220, 200], "side": "down"},
    {"node": "cj", "at": [280, 200], "side": "down"},
+   {"node": "calm", "at": [310, 200], "side": "down"},
+   {"node": "calm", "at": [185, 450], "side": "right"},
    {"node": "0", "at": [90, 280], "side": "down"},
    {"node": "neg", "at": [170, 280], "side": "down"},
    {"node": "q1a", "at": [335, 100], "side": "up"},
@@ -868,6 +877,7 @@
    {"node": "vo", "at": [480, 375], "side": "right"}
   ],
   "zones": [
+   {"name": "Without its hiss", "color": [125, 200, 130], "title": [30, 415], "areas": [[28, 428, 144, 44]], "hint": "Not a real part: tells the chip how much of its own hiss to leave out. It follows the knob \"hiss\" on the page \"Tape\".", "times": [], "tries": []},
    {"name": "The delay chip", "color": [230, 175, 90], "title": [210, 70], "areas": [[178, 85, 144, 100]], "hint": "1024 small capacitors in a row pass the sound along like a chain of buckets. That takes 2.5 to 5.7 milliseconds, and as the clock speeds up and slows down, the pitch sways.", "times": [], "tries": []},
    {"name": "Resting voltage", "color": [230, 130, 165], "title": [25, 320], "areas": [[70, 170, 120, 115]], "hint": "Puts the sound in the middle of what the buckets can hold. In the works this trimmer was set by eye on a scope.", "times": [], "tries": [{"parts": ["VR3b"], "times": 2, "says": "one half of each wave is cut off: rough"}]},
    {"name": "Filter after the chip", "color": [110, 165, 235], "title": [650, 60], "areas": [[642, 100, 305, 175]], "hint": "Smooths the steps of the chip. Two of these filters are why the chorus sounds darker than the direct sound: 15 dB less at 8 kHz.", "times": [], "tries": [{"parts": ["C11", "C12", "C13", "C17", "C18", "C19"], "times": 0.5, "says": "brighter, with highs up to twice as far"}]},

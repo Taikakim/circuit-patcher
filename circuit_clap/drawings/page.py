@@ -13,10 +13,10 @@ PINS["ota"] = [(-30, -10), (-30, 10), (30, 0), (10, 20), (-10, -20), (-10, 20)]
 PINS["inverter"] = [(-30, 0), (30, 0), (0, -20), (0, 20)]
 PINS["vco"] = [(-70, 30), (-70, 60), (30, 90), (70, 0), (70, 30), (-30, -90), (70, 60), (70, -30),
                (30, -90), (70, -60), (-30, 90), (0, 90), (-70, -60), (-70, 0), (-70, -30), (0, -90)]
-# input, outputs, ground, clock, unsteadiness
-PINS["bbd"] = [(-70, 0), (70, -20), (70, 20), (0, 50), (-30, 50), (30, 50)]
-# record head, playback heads 1 to 3, ground, speed, unsteadiness, bias, wear
-PINS["tape"] = [(-110, 0), (110, -30), (110, 0), (110, 30), (0, 60), (-80, 60), (-40, 60), (40, 60), (80, 60)]
+# input, outputs, ground, clock, unsteadiness, and in the tape echo how calm it is
+PINS["bbd"] = [(-70, 0), (70, -20), (70, 20), (0, 50), (-30, 50), (30, 50), (60, 50)]
+# record head, playback heads 1 to 3, ground, speed, unsteadiness, bias, wear, hiss
+PINS["tape"] = [(-110, 0), (110, -30), (110, 0), (110, 30), (0, 60), (-80, 60), (-40, 60), (40, 60), (80, 60), (-110, 30)]
 # current, sawtooth, threshold, ground, sync, pulse width, threshold of the square, pulse, square, fold, capacitor
 # clock, one octave down, two octaves down, supply, ground
 PINS["flipflops"] = [(-70, 0), (70, -20), (70, 20), (0, -50), (0, 50)]

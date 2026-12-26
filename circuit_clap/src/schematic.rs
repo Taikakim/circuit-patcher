@@ -107,10 +107,11 @@ const ARP_NAMES: [&str; 11] = ["current", "saw", "range", "gnd", "trim", "width"
 const FLIP_PINS: [[f32; 2]; 5] = [[-70.0, 0.0], [70.0, -20.0], [70.0, 20.0], [0.0, -50.0], [0.0, 50.0]];
 const FLIP_NAMES: [&str; 5] = ["clock", "half", "quarter", "V+", "gnd"];
 const CHANCE_PINS: [[f32; 2]; 3] = [[70.0, 0.0], [0.0, 40.0], [-70.0, 0.0]];
-const BBD_PINS: [[f32; 2]; 6] = [[-70.0, 0.0], [70.0, -20.0], [70.0, 20.0], [0.0, 50.0], [-30.0, 50.0], [30.0, 50.0]];
-const BBD_NAMES: [&str; 6] = ["in", "out 1", "out 2", "gnd", "clock", "shake"];
-const TAPE_PINS: [[f32; 2]; 9] = [[-110.0, 0.0], [110.0, -30.0], [110.0, 0.0], [110.0, 30.0], [0.0, 60.0], [-80.0, 60.0], [-40.0, 60.0], [40.0, 60.0], [80.0, 60.0]];
-const TAPE_NAMES: [&str; 9] = ["rec", "play 1", "play 2", "play 3", "gnd", "speed", "shake", "bias", "wear"];
+/// The last pin of these two is not a real one: how much of the hiss there is. Most delay chips go without.
+const BBD_PINS: [[f32; 2]; 7] = [[-70.0, 0.0], [70.0, -20.0], [70.0, 20.0], [0.0, 50.0], [-30.0, 50.0], [30.0, 50.0], [60.0, 50.0]];
+const BBD_NAMES: [&str; 7] = ["in", "out 1", "out 2", "gnd", "clock", "shake", "calm"];
+const TAPE_PINS: [[f32; 2]; 10] = [[-110.0, 0.0], [110.0, -30.0], [110.0, 0.0], [110.0, 30.0], [0.0, 60.0], [-80.0, 60.0], [-40.0, 60.0], [40.0, 60.0], [80.0, 60.0], [-110.0, 30.0]];
+const TAPE_NAMES: [&str; 10] = ["rec", "play 1", "play 2", "play 3", "gnd", "speed", "shake", "bias", "wear", "hiss"];
 
 /// The pages of a circuit; empty if it has no drawing.
 pub fn drawings(kind: &str) -> &'static [Drawing] {
@@ -132,7 +133,7 @@ pub fn pins(part: &Part, at: &Place) -> &'static [[f32; 2]] {
         "ota" => &[[-30.0, -10.0], [-30.0, 10.0], [30.0, 0.0], [10.0, 20.0], [-10.0, -20.0], [-10.0, 20.0]],
         "inverter" => &[[-30.0, 0.0], [30.0, 0.0], [0.0, -20.0], [0.0, 20.0]],
         "vco" => &VCO_PINS,
-        "bbd" => &BBD_PINS,
+        "bbd" => &BBD_PINS[..part.nodes.len()],
         "sawcore" => &SAW_PINS,
         "flipflops" => &FLIP_PINS,
         "chance" => &CHANCE_PINS[..part.nodes.len()],
@@ -466,7 +467,7 @@ fn draw(ui: &Ui, dr: &Drawing, spec: &BlockSpec, bom: &BTreeMap<String, String>,
             "bbd" => {
                 text(vec2(-4.0, -29.0), Align2::RIGHT_CENTER, &part.id, c);
                 text(vec2(4.0, -29.0), Align2::LEFT_CENTER, value, shown);
-                for ([x, y], name) in BBD_PINS.iter().zip(BBD_NAMES) {
+                for ([x, y], name) in BBD_PINS.iter().zip(BBD_NAMES).take(part.nodes.len()) {
                     let (p, a) = if y.abs() > 40.0 { (vec2(*x, 32.0), Align2::CENTER_CENTER) } else if *x < 0.0 { (vec2(-56.0, *y), Align2::LEFT_CENTER) } else { (vec2(56.0, 0.6 * *y - 2.0), Align2::RIGHT_CENTER) };
                     text(p, a, name, c.gamma_multiply(0.6));
                 }
@@ -601,7 +602,7 @@ fn symbol(paint: &egui::Painter, part: &Part, at: &Place, o: Vec2, c: Color32) {
         }
         "bbd" => {
             paint.rect(Rect::from_center_size(mid, vec2(120.0, 80.0)), 3.0, Color32::from_rgb(40, 42, 50), Stroke::new(1.5_f32, c), egui::StrokeKind::Inside);
-            for [x, y] in BBD_PINS {
+            for [x, y] in BBD_PINS.into_iter().take(part.nodes.len()) {
                 line(&[[x, y], if y.abs() > 40.0 { [x, 40.0] } else { [x.signum() * 60.0, y] }]);
             }
             // buckets in a row, each a little emptier

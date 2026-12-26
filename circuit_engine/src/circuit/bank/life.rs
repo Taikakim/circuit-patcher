@@ -6,6 +6,8 @@
 //! voltage between its inputs. Left out: flicker noise (louder below some 100 Hz), base currents, currents given by formulas, CMOS gates.
 //! Against ngspice's noise analysis: see `tests/life.rs`.
 //!
+//! A circuit with a knob "hiss" has all of its parts' noise times that knob.
+//!
 //! Drift: every transistor has its own small temperature difference that wanders about within `SLOW` seconds. Two that make an exponential
 //! converter then disagree by some cents, so oscillators and filters drift, each its own way. Chips worked out as a whole do not take part.
 use super::*;
@@ -152,6 +154,11 @@ impl<const W: usize> Life<W> {
             for (i, size) in self.amps.iter().enumerate() {
                 b.hiss[i] = chance(&mut self.random) * *size;
                 b.push[i] = b.hiss[i];
+            }
+            if let Some(k) = b.lane[0].calm {
+                let loud = b.knobs[k].map(|k| k.clamp(0.0, 1.0));
+                b.extra.iter_mut().for_each(|e| *e = *e * loud);
+                b.hiss.iter_mut().zip(b.push.iter_mut()).for_each(|(h, p)| (*h, *p) = (*h * loud, *h * loud));
             }
         }
     }

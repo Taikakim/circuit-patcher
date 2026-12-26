@@ -94,7 +94,7 @@ impl Bbd {
         x / (1.0 + y5).powf(0.1)
     }
     /// What comes out in clock period `n`.
-    fn give(&self, n: u64) -> f64 {
+    fn give(&self, n: u64, loud: f64) -> f64 {
         let k = &self.kind;
         let (len, a) = (self.past.len() as u64, k.smear);
         // each of thousands of handovers leaves a little behind: shares as in a Poisson distribution
@@ -104,7 +104,7 @@ impl Bbd {
             sum += share * self.past[at as usize] as f64;
             share *= a / (j + 1) as f64;
         }
-        k.gain * sum + k.noise * chance(self.own, n)[0]
+        k.gain * sum + loud * k.noise * chance(self.own, n)[0]
     }
 
     /// Memory: periods so far, how much of the running one is over, input voltage of the sample before, wander of the clock, and the outputs' share
@@ -130,7 +130,8 @@ impl Bbd {
             let (mut n, mut over, mut wander) = (s[0] as u64, s[1], s[3]);
             let mut late = [0.0; 2];
             let (idle, rest) = (self.kind.idle, self.kind.rest);
-            let mut out = self.give(n);
+            let loud = 1.0 - v[6].clamp(0.0, 1.0);
+            let mut out = self.give(n, loud);
             let mut t = 0.0;
             loop {
                 let speed = hz / (1.0 + shake * (chance(self.clock, n)[0] + wander)).max(0.2); // periods per second
@@ -153,7 +154,7 @@ impl Bbd {
                     let len = self.past.len() as u64;
                     wander += (chance(self.clock, n)[1] * (2.0f64 / WANDER).sqrt()) - wander / WANDER;
                     self.past[(n % len) as usize] = self.take_in(s[2] + (now - s[2]) * t / h) as f32;
-                    (over, out) = (0.0, self.give(n));
+                    (over, out) = (0.0, self.give(n, loud));
                 } else {
                     over = 0.5;
                 }
