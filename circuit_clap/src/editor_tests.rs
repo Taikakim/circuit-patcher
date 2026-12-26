@@ -450,7 +450,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
+    for kind in ["sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -795,6 +795,128 @@ fn what_the_arp_hints_promise_is_true() {
     println!("whistle {plain:?}, with 1 V into CV 1 {up:?}; {measured:?}");
     assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
     assert!((0.8..1.2).contains(&(up.0 / plain.0).log2()), "one volt is about an octave");
+    assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
+}
+
+/// The SH-101's oscillator.
+#[test]
+fn what_the_sh101_oscillators_hints_promise_is_true() {
+    use circuit_engine::{block::Block, circuit::expr};
+    const SR: f64 = 192e3;
+    // of output `wave`: pitch, lowest, highest, and how much of the time it is in the upper half
+    let run = |wave: usize, jacks: [f64; 3], knobs: &[(&str, f64)], (names, factor): (&str, f64)| {
+        let spec = blocks::spec("sh101_vco").unwrap();
+        let bom = names.split_whitespace().map(|r| (r.to_string(), format!("{:e}", expr::value(&spec.parts.iter().find(|p| p.id == r).unwrap().value).unwrap() * factor))).collect();
+        let mut c = circuit_engine::circuit::Circuit::build(&spec, &bom).unwrap();
+        c.prepare(SR);
+        let k: Vec<f64> = spec.knobs.iter().map(|q| knobs.iter().find(|k| k.0 == q.id).map_or(q.default, |k| k.1)).collect();
+        let mut o = [0.0; 3];
+        let y: Vec<f64> = (0..(0.15 * SR) as usize).map(|_| { c.eval(&jacks, &k, &mut o); c.commit(); o[wave] }).skip((0.05 * SR) as usize).collect();
+        let (low, high) = (y.iter().copied().fold(f64::MAX, f64::min), y.iter().copied().fold(f64::MIN, f64::max));
+        let middle = 0.5 * (low + high);
+        let ups: Vec<(usize, f64)> = (1..y.len()).filter(|i| y[i - 1] < middle && y[*i] >= middle).map(|i| (i, i as f64 - (y[i] - middle) / (y[i] - y[i - 1]))).collect();
+        let (first, last) = (ups[0], ups[ups.len() - 1]);
+        (SR * (ups.len() as f64 - 1.0) / (last.1 - first.1), low, high, y[first.0..last.0].iter().filter(|v| **v > middle).count() as f64 / (last.0 - first.0) as f64)
+    };
+    let none = ("", 1.0);
+    let note = |volts: f64, knobs: &[(&str, f64)], p| run(1, [volts, 0.0, 0.0], knobs, p).0;
+    let semis = |a: f64, b: f64| 12.0 * (a / b).log2();
+    for (v, range) in [(0.0, 0.0), (3.0, 0.0), (6.0, 0.0), (1.0, 2.0), (0.0, 3.0)] {
+        let off = 100.0 * semis(note(v, &[("range", range)], none), 55.0 * (v + range).exp2());
+        assert!(off.abs() < 2.0, "{v} V, range {range}: {off:+.2} cents");
+    }
+    let tunes = |p| semis(note(2.0, &[("tune", 1.0)], p), note(2.0, &[("tune", 0.0)], p));
+    let shakes = |much: f64| semis(run(1, [2.0, 1.0, 0.0], &[("vibrato", much)], none).0, note(2.0, &[], none));
+    let width = |jacks, knobs: &[(&str, f64)], p| run(1, jacks, knobs, p).3;
+    let by = |w: f64, p| width([2.0, 0.0, 0.0], &[("width", w)], p);
+    let (tune, half, full) = (tunes(none), shakes(0.5), shakes(1.0));
+    println!("tuning knob {tune}, vibrato {half} {full} semitones; width {} {}", by(0.0, none), by(1.0, none));
+    assert!((1.2..1.4).contains(&tune) && (-0.75..-0.6).contains(&half) && (-7.6..-6.8).contains(&full));
+    assert!((0.495..0.505).contains(&by(0.0, none)) && (0.02..0.04).contains(&by(1.0, none)));
+    for from in [0.0, 2.0] { // both move it, and with the slider down neither does
+        let at = |w, v| width([2.0, v, v], &[("width_from", from), ("width", w)], none);
+        assert!((at(0.0, 4.0) - 0.5).abs() < 0.01 && at(1.0, 0.0) - at(1.0, 4.0) > 0.1, "width from {from}");
+    }
+    let plain = note(2.0, &[], none);
+    for (wave, below, up) in [(0.0, 2.0, 0.5), (1.0, 4.0, 0.5), (2.0, 4.0, 0.75)] {
+        let s = run(2, [2.0, 0.0, 0.0], &[("sub_wave", wave)], none);
+        assert!((plain / s.0 / below - 1.0).abs() < 1e-3 && (s.3 - up).abs() < 0.01, "sub-oscillator {wave}: {s:?}");
+    }
+    let track = |p| semis(note(3.0, &[], p), note(1.0, &[], p)) / 2.0;
+    let size = |p| { let s = run(1, [2.0, 0.0, 0.0], &[], p); s.2 - s.1 };
+    let wider = [by(0.0, ("R94", 0.8)), by(1.0, ("R94", 0.8))];
+    assert!(wider[0] > 0.52, "{wider:?}");
+    let measured = [
+        ("R104", 2.0, track(("R104", 2.0)) / 12.0, 0.49, 0.51),
+        ("R90", 0.2, tunes(("R90", 0.2)) / tune, 4.8, 5.1),
+        ("R106", 1.1, track(("R106", 1.1)), 12.8, 13.3),
+        ("C41", 2.0, note(2.0, &[], ("C41", 2.0)) / plain, 0.49, 0.51),
+        ("R94", 0.8, wider[1], 0.08, 0.2),
+        ("R92", 2.0, size(("R92", 2.0)) / size(none), 0.8, 0.88),
+    ];
+    let offered: Vec<(String, f64)> = schematic::drawings("sh101_vco").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+    println!("{measured:?}");
+    assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
+    assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
+}
+
+/// The SH-101's mixer, filter and volume, and the Nova mod's filter FM.
+#[test]
+fn what_the_sh101_filters_hints_promise_is_true() {
+    use circuit_engine::{block::{Block, Port}, circuit::expr};
+    const SR: f64 = 192e3;
+    // size, pitch and mean of the last quarter at `node`
+    let run = |(names, factor): (&str, f64), knobs: &[(&str, f64)], node: &str, jacks: &dyn Fn(&str, f64) -> f64| {
+        let mut spec = blocks::spec("sh101_vcf").unwrap();
+        let bom = names.split_whitespace().map(|r| (r.to_string(), format!("{:e}", expr::value(&spec.parts.iter().find(|p| p.id == r).unwrap().value).unwrap() * factor))).collect();
+        spec.outputs = vec![Port { id: node.into(), signal: "audio".into() }];
+        let k: Vec<f64> = spec.knobs.iter().map(|q| knobs.iter().find(|k| k.0 == q.id).map_or(if q.id == "cutoff" { q.default } else { 0.0 }, |k| k.1)).collect();
+        spec.knobs.iter_mut().zip(&k).for_each(|(q, v)| q.default = *v); // starts at rest with these knobs: the large capacitors need long after a jump
+        let mut c = circuit_engine::circuit::Circuit::build(&spec, &bom).unwrap();
+        c.prepare(SR);
+        let mut o = [0.0];
+        let y: Vec<f64> = (0..(0.4 * SR) as usize).map(|i| {
+            let x: Vec<f64> = spec.inputs.iter().map(|p| jacks(&p.id, i as f64 / SR)).collect();
+            c.eval(&x, &k, &mut o);
+            c.commit();
+            o[0]
+        }).skip((0.3 * SR) as usize).collect();
+        let mean = y.iter().sum::<f64>() / y.len() as f64;
+        let ups: Vec<usize> = (1..y.len()).filter(|i| y[i - 1] < mean && y[*i] >= mean).collect();
+        let hz = if ups.len() > 2 { SR * (ups.len() - 1) as f64 / (ups[ups.len() - 1] - ups[0]) as f64 } else { 0.0 };
+        ((y.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / y.len() as f64).sqrt(), hz, mean)
+    };
+    let none = ("", 1.0);
+    // the filter's whistle with one volt pattern at the jacks
+    let whistle = |p: (&str, f64), knobs: &[(&str, f64)], jack: &str, volts: f64| run(p, &[knobs, &[("saw", 1.0), ("resonance", 1.0)][..]].concat(), "o4",
+        &|id, t| if id == jack { volts } else if id == "in1" && t < 1e-3 { 5.0 } else { 0.0 });
+    let moves = |p: (&str, f64), knob: &str, amount: f64, jack: &str, volts: f64| { let at = |v| whistle(p, &[("cutoff", 0.3), (knob, amount)], jack, v).1; (at(volts) / at(0.0)).log2() };
+    let sine = |p: (&str, f64), knobs: &[(&str, f64)], jack: &str, node: &str| run(p, knobs, node, &|id, t| if id == "amp" { 5.0 } else if id == jack { 2.0 * (200.0 * std::f64::consts::PI * t).sin() } else { 0.0 }).0;
+    let plain = whistle(none, &[], "", 0.0);
+    let turns = |p| (whistle(p, &[("cutoff", 0.5)], "", 0.0).1 / whistle(p, &[("cutoff", 0.3)], "", 0.0).1).log2();
+    let (keys, env, fm) = (moves(none, "follow", 1.0, "voct", 1.0), moves(none, "env_mod", 0.25, "env", 5.0), moves(none, "fm_amount", 0.5, "fm", 1.0));
+    println!("whistles at {} Hz, {} V; octaves: keys {keys}, envelope {env}, FM {fm}", plain.1, plain.0);
+    assert!(plain.0 > 0.2 && (0.97..1.03).contains(&keys));
+    let sings = |p, resonance| whistle(p, &[("resonance", resonance)], "", 0.0).0 / plain.0;
+    assert!(sings(none, 0.7) < 0.02 && sings(none, 0.85) > 0.5, "from 0.8 it whistles");
+    let loud = [("saw", 0.8), ("cutoff", 0.6), ("resonance", 0.7)];
+    let ratio = |p, knobs: &[(&str, f64)], jack: &str, node: &str| sine(p, knobs, jack, node) / sine(none, knobs, jack, node);
+    let measured = [
+        ("R112", 0.5, ratio(("R112", 0.5), &[("sub", 0.5)], "in3", "i1"), 1.85, 2.1),
+        ("R115 R116 R120 R123", 3.0, whistle(("R115 R116 R120 R123", 3.0), &[], "", 0.0).1 / plain.1, 2.1, 3.0),
+        ("C48 C47 C50 C51", 2.0, whistle(("C48 C47 C50 C51", 2.0), &[], "", 0.0).1 / plain.1, 0.48, 0.52),
+        ("R125", 0.5, turns(("R125", 0.5)) / turns(none), 0.45, 0.6),
+        ("R193", 2.0, moves(("R193", 2.0), "follow", 1.0, "voct", 1.0) / keys, 0.45, 0.55),
+        ("R189", 2.0, moves(("R189", 2.0), "env_mod", 0.25, "env", 5.0) / env, 0.45, 0.6),
+        ("R_FM", 0.5, moves(("R_FM", 0.5), "fm_amount", 0.5, "fm", 1.0) / fm, 1.6, 2.1),
+        ("R113", 2.0, sings(("R113", 2.0), 1.0), 0.0, 0.02),
+        ("R129", 0.3, sings(("R129", 0.3), 0.7), 0.5, 1.5),
+        ("R132", 10.0, ratio(("R132", 10.0), &loud, "in1", "out"), 0.3, 0.85),
+        ("R133", 2.0, ratio(("R133", 2.0), &[("saw", 0.5), ("cutoff", 0.6)], "in1", "out"), 0.48, 0.6),
+    ];
+    let offered: Vec<(String, f64)> = schematic::drawings("sh101_vcf").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+    println!("{measured:?}");
+    assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
     assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
 }
 
@@ -1675,6 +1797,11 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Bass++", "20_basspp", [("Trigger", "Q1"), ("Shell", "C2"), ("Loudness", "R22")]),
         ("Punchy Mono", "25_punchy", [("Stages 1 and 2", "IC_in2"), ("Stages 3 and 4", "C4"), ("Resonance and output", "R3k")]),
         ("Punchy Mono", "26_punchy", [("Cutoff control", "IC2b"), ("Resonance and output", "R240"), ("Stages 1 and 2", "RN2")]),
+        ("SH-101 voice", "71_sh", [("What sets the pitch", "R104"), ("Oscillator chip", "C41"), ("Pulse width", "R94")]),
+        ("SH-101 voice", "72_sh", [("Pulse and sawtooth", "R92"), ("Sub-oscillator", "D38"), ("Pulse width", "VR12")]),
+        ("SH-101 with", "68_sh", [("Mixer", "R112"), ("Stages 1 and 2", "C48"), ("Resonance", "D30")]),
+        ("SH-101 with", "69_sh", [("Stages 3 and 4", "C51"), ("Volume", "R133"), ("Cutoff", "R125")]),
+        ("SH-101 with", "70_sh", [("What moves the cutoff", "R_FM"), ("Resonance", "R129"), ("Volume", "TR28")]),
         ("Jupiter-8 sync", "64_jp8v", [("Pitch 1", "R46"), ("Current 1", "R13"), ("Sawtooth 1", "R20")]),
         ("Jupiter-8 sync", "65_jp8v", [("Pitch 2", "R47"), ("Current 2", "R65"), ("Sawtooth 2", "R72")]),
         ("Jupiter-8 sync", "66_jp8v", [("Waves 1", "R29"), ("Waves 2", "D9"), ("Cross-modulation", "R101")]),

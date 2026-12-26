@@ -1,0 +1,150 @@
+{
+ "type": "sh101_vco",
+ "what": "Oscillator of the Roland SH-101 with its CEM3340 chip, part by part: sawtooth, pulse and a sub-oscillator one or two octaves down. 0 V at 1 V per octave is A1 (55 Hz).",
+ "inputs": [
+  {
+   "id": "voct",
+   "signal": "cv"
+  },
+  {
+   "id": "lfo",
+   "signal": "cv"
+  },
+  {
+   "id": "env",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "saw",
+   "signal": "audio"
+  },
+  {
+   "id": "pulse",
+   "signal": "audio"
+  },
+  {
+   "id": "sub",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "range",
+   "about": "Octave. 0: as played, 1, 2 and 3: so many octaves up. On the machine this is the switch 16, 8, 4, 2 feet. In between it plays in between.",
+   "min": 0,
+   "max": 3,
+   "default": 0
+  },
+  {
+   "id": "tune",
+   "about": "Fine tuning, about two thirds of a semitone each way.",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "vibrato",
+   "about": "How much the jack \"lfo\" moves the pitch. Gentle in the lower half: at 0.5 one volt there is two thirds of a semitone, at 1 seven semitones. A rising voltage lowers the pitch.",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  {
+   "id": "width",
+   "about": "How thin the pulse is. 0: a square, hollow. 1: 3 % of the wave, thin and nasal. With \"width_from\" at 0 or 2 it is how far the jack \"lfo\" or \"env\" moves it.",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "width_from",
+   "about": "Who moves the pulse width. 0: the slow oscillator at the jack \"lfo\". 1: only you, with \"width\". 2: the envelope at the jack \"env\".",
+   "min": 0,
+   "max": 2,
+   "default": 1
+  },
+  {
+   "id": "sub_wave",
+   "about": "The sub-oscillator. 0: a square one octave down. 1: a square two octaves down. 2: a pulse two octaves down, thinner and brighter.",
+   "min": 0,
+   "max": 2,
+   "default": 0
+  }
+ ],
+ "parts": [
+  {"ref": "IC1b", "kind": "volts", "value": "15", "nodes": ["v15"], "role": "+15 V supply", "source": "Roland SH-101 service notes (1982), p. 7", "status": "IDEAL"},
+  {"ref": "TR3", "kind": "volts", "value": "14.4", "nodes": ["vpp"], "role": "supply behind TR3", "source": "Roland SH-101 service notes (1982), p. 7", "status": "IDEAL"},
+  {"ref": "IC2a", "kind": "volts", "value": "5", "nodes": ["r5"], "role": "the 5 V that everything rests on", "source": "Roland SH-101 service notes (1982), p. 7", "status": "IDEAL"},
+  {"ref": "IC2b", "kind": "volts", "value": "0-5", "nodes": ["v5n"], "role": "-5 V supply", "source": "Roland SH-101 service notes (1982), p. 7", "status": "IDEAL"},
+  {"ref": "IC9b", "kind": "volts", "value": "2+voct", "nodes": ["kv"], "role": "keyboard, 1 V per octave", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
+  {"ref": "IC11b", "kind": "volts", "value": "range", "nodes": ["rv"], "role": "octave switch: 0 to 3 V", "source": "ours: the machine's processor reads the switch and gives out this voltage; that it is 1 V per octave follows from R99 and VR5", "status": "ASSUMED"},
+  {"ref": "R104", "kind": "res", "value": "100k", "nodes": ["kv", "ex"], "role": "pitch: keys", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "VR5", "kind": "res", "value": "2.4k", "nodes": ["rv", "r1"], "role": "pitch: range width (trimmer)", "source": "Roland SH-101 service notes (1982), p. 7, set by its adjustment", "status": "TRIMMED"},
+  {"ref": "R99", "kind": "res", "value": "97.6k", "nodes": ["r1", "ex"], "role": "pitch: octave switch", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "VR9", "kind": "pot", "value": "100k", "nodes": ["0", "tw", "r5"], "role": "tuning knob", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "tune"},
+  {"ref": "R90", "kind": "res", "value": "4.7Meg", "nodes": ["tw", "em"], "role": "tuning", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "LFO", "kind": "volts", "value": "5+0.6*lfo", "nodes": ["lv"], "role": "slow oscillator", "source": "ours; 2 to 8 V assumed", "status": "ASSUMED"},
+  {"ref": "VR11", "kind": "pot", "value": "100k", "nodes": ["lv", "mw", "r5"], "role": "vibrato slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "vibrato", "taper": "audio"},
+  {"ref": "R91", "kind": "res", "value": "100k", "nodes": ["mw", "em"], "role": "vibrato; the wire runs over the pitch bender's board, which is left out", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "IC12b", "kind": "opamp", "value": "570 +15 V", "nodes": ["r5", "em", "eo"], "role": "vibrato and tuning", "source": "stand-in for the IR9022: another small op-amp on one supply", "status": "GENERIC"},
+  {"ref": "R89", "kind": "res", "value": "100k", "nodes": ["em", "eo"], "role": "vibrato", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C35", "kind": "cap", "value": "680p", "nodes": ["em", "eo"], "role": "vibrato", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R103", "kind": "res", "value": "100k", "nodes": ["eo", "ex"], "role": "vibrato", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "VR7", "kind": "res", "value": "51.49k", "nodes": ["0", "tn"], "role": "trimmer: tuning, upper part", "source": "Roland SH-101 service notes (1982), p. 7, set by its adjustment", "status": "TRIMMED"},
+  {"ref": "VR7b", "kind": "res", "value": "48.51k", "nodes": ["tn", "v5n"], "role": "trimmer: tuning, lower part", "source": "Roland SH-101 service notes (1982), p. 7, set by its adjustment", "status": "TRIMMED"},
+  {"ref": "R108", "kind": "res", "value": "470k", "nodes": ["tn", "ex"], "role": "tuning", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R107", "kind": "res", "value": "560", "nodes": ["ex", "c44"], "role": "keeps the chip's input calm", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C44", "kind": "cap", "value": ".01u", "nodes": ["c44", "0"], "role": "keeps the chip's input calm", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R100", "kind": "res", "value": "1.5Meg", "nodes": ["hf", "ex"], "role": "tuning of the highest notes", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R99b", "kind": "res", "value": "10k", "nodes": ["hf", "0"], "role": "tuning of the highest notes", "source": "Roland SH-101 service notes (1982), p. 7 (printed R99 a second time)", "status": "OK"},
+  {"ref": "R98", "kind": "res", "value": "28k", "nodes": ["p1", "v5n"], "role": "octave scale", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R97", "kind": "res", "value": "5.6k", "nodes": ["p2", "v5n"], "role": "octave scale", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R106", "kind": "res", "value": "1.69k", "nodes": ["mu", "mt"], "role": "octave scale", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "VR6", "kind": "res", "value": "201", "nodes": ["mt", "0"], "role": "octave scale (trimmer)", "source": "Roland SH-101 service notes (1982), p. 7, set by its adjustment", "status": "TRIMMED"},
+  {"ref": "R101", "kind": "res", "value": "1.5Meg", "nodes": ["v15", "li"], "role": "10 uA that every pitch is a multiple of", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R105", "kind": "res", "value": "560", "nodes": ["li", "c43"], "role": "keeps the chip's input calm", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C43", "kind": "cap", "value": ".01u", "nodes": ["c43", "0"], "role": "keeps the chip's input calm", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C38", "kind": "cap", "value": ".01u", "nodes": ["hs", "0"], "role": "sync, not used", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C42", "kind": "cap", "value": ".01u", "nodes": ["ss", "0"], "role": "soft sync, not used", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C41", "kind": "cap", "value": "1000p", "nodes": ["ct", "0"], "role": "timing capacitor: filled and emptied once per wave", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "IC13", "kind": "vco", "value": "AS3340", "nodes": ["p1", "p2", "v5n", "pq", "pw", "hs", "hf", "w1", "ss", "tri", "ct", "0", "li", "mu", "ex", "v15"], "role": "oscillator chip", "source": "the AS3340 is the same chip as the CEM3340", "status": "OK"},
+  {"ref": "ENV", "kind": "volts", "value": "5+1.04*env", "nodes": ["ev"], "role": "envelope, 5 to 10.2 V", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
+  {"ref": "R176", "kind": "res", "value": "82k", "nodes": ["lv", "sl"], "role": "pulse width: slow oscillator", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R177", "kind": "res", "value": "150k", "nodes": ["vpp", "sl"], "role": "pulse width: slow oscillator", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R178", "kind": "res", "value": "120k", "nodes": ["vpp", "sm"], "role": "pulse width: by hand", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R190", "kind": "res", "value": "18k", "nodes": ["ev", "se"], "role": "pulse width: envelope", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "S4_1", "kind": "switch", "value": "max(1-abs(width_from-0),0)", "nodes": ["sl", "pt"], "role": "pulse width: slow oscillator", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "S4_2", "kind": "switch", "value": "max(1-abs(width_from-1),0)", "nodes": ["sm", "pt"], "role": "pulse width: by hand", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "S4_3", "kind": "switch", "value": "max(1-abs(width_from-2),0)", "nodes": ["se", "pt"], "role": "pulse width: envelope", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "VR12", "kind": "pot", "value": "100k", "nodes": ["pt", "pp", "r5"], "role": "pulse width slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "width"},
+  {"ref": "TR25", "kind": "npn", "value": "BC547C", "nodes": ["vpp", "pp", "pe"], "role": "pulse width", "source": "stand-in for the 2SC1815-GR", "status": "GENERIC"},
+  {"ref": "R96", "kind": "res", "value": "100k", "nodes": ["pe", "pw"], "role": "pulse width", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R94", "kind": "res", "value": "100k", "nodes": ["pw", "p4"], "role": "pulse width", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "VR4", "kind": "res", "value": "25k", "nodes": ["p4", "0"], "role": "pulse width (trimmer)", "source": "Roland SH-101 service notes (1982), p. 7, set by its adjustment", "status": "TRIMMED"},
+  {"ref": "C37", "kind": "cap", "value": ".01u", "nodes": ["pw", "0"], "role": "pulse width", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R95", "kind": "res", "value": "10k", "nodes": ["pq", "pb"], "role": "pulse", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R93", "kind": "res", "value": "1k", "nodes": ["pb", "0"], "role": "pulse", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TR24", "kind": "npn", "value": "BC547C", "nodes": ["w2", "pb", "0"], "role": "pulse: turns it over", "source": "stand-in for the 2SC1815-GR", "status": "GENERIC"},
+  {"ref": "R92", "kind": "res", "value": "68k", "nodes": ["vpp", "w2"], "role": "pulse", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R179", "kind": "res", "value": "220k", "nodes": ["w1", "sb"], "role": "sub-oscillator: listens to the sawtooth", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R180", "kind": "res", "value": "33k", "nodes": ["sb", "0"], "role": "sub-oscillator: listens to the sawtooth", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TR41", "kind": "npn", "value": "BC547C", "nodes": ["ck", "sb", "0"], "role": "sub-oscillator: clock", "source": "stand-in for the 2SC1815-GR", "status": "GENERIC"},
+  {"ref": "R183", "kind": "res", "value": "68k", "nodes": ["vpp", "ck"], "role": "sub-oscillator: clock", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "IC17", "kind": "flipflops", "value": "4013", "nodes": ["ck", "q1", "q2", "vpp", "0"], "role": "divides by two, and by two again", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R181", "kind": "res", "value": "47k", "nodes": ["q1", "u1"], "role": "sub-oscillator: one octave down", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R182", "kind": "res", "value": "47k", "nodes": ["q2", "u2"], "role": "sub-oscillator: two octaves down", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "D38", "kind": "diode", "value": "1N4148", "nodes": ["u1", "u3"], "role": "sub-oscillator: the wide pulse", "source": "stand-in for the 1S2473", "status": "GENERIC"},
+  {"ref": "D39", "kind": "diode", "value": "1N4148", "nodes": ["u2", "u3"], "role": "sub-oscillator: the wide pulse", "source": "stand-in for the 1S2473", "status": "GENERIC"},
+  {"ref": "S5_1", "kind": "switch", "value": "max(1-abs(sub_wave-0),0)", "nodes": ["u1", "w3"], "role": "sub-oscillator: one octave down", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "S5_2", "kind": "switch", "value": "max(1-abs(sub_wave-1),0)", "nodes": ["u2", "w3"], "role": "sub-oscillator: two octaves down", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "S5_3", "kind": "switch", "value": "max(1-abs(sub_wave-2),0)", "nodes": ["u3", "w3"], "role": "sub-oscillator: two octaves down, wide pulse", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "VR14", "kind": "res", "value": "100k", "nodes": ["w1", "r5"], "role": "the sawtooth slider of the mixer, as a load", "source": "Roland SH-101 service notes (1982), p. 7; the slider itself is in the filter's block", "status": "OK"},
+  {"ref": "VR13", "kind": "res", "value": "100k", "nodes": ["w2", "r5"], "role": "the pulse slider of the mixer, as a load", "source": "Roland SH-101 service notes (1982), p. 7; the slider itself is in the filter's block", "status": "OK"},
+  {"ref": "VR15", "kind": "res", "value": "100k", "nodes": ["w3", "r5"], "role": "the sub slider of the mixer, as a load", "source": "Roland SH-101 service notes (1982), p. 7; the slider itself is in the filter's block", "status": "OK"},
+  {"ref": "OUT_saw", "kind": "volts", "value": "w1-5", "nodes": ["saw"], "role": "sawtooth", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
+  {"ref": "OUT_pulse", "kind": "volts", "value": "w2/1.06-5", "nodes": ["pulse"], "role": "pulse", "source": "ours: the other way round in the filter's block", "status": "OURS"},
+  {"ref": "OUT_sub", "kind": "volts", "value": "(w3-1.6)/0.98-5", "nodes": ["sub"], "role": "sub-oscillator", "source": "ours: the other way round in the filter's block", "status": "OURS"}
+ ]
+}

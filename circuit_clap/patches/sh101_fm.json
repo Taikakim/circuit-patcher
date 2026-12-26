@@ -1,0 +1,270 @@
+{
+ "name": "SH-101 with the Nova filter FM, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.05,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "flt",
+    "type": "sh101_vcf",
+    "knobs": {
+     "saw": 0.8,
+     "pulse": 0,
+     "sub": 0,
+     "noise": 0,
+     "cutoff": 0.3,
+     "resonance": 0.7,
+     "env_mod": 0.25,
+     "mod": 0,
+     "follow": 0.5,
+     "fm_amount": 0.35
+    }
+   },
+   {
+    "id": "osc",
+    "type": "sh101_vco",
+    "knobs": {
+     "range": 0,
+     "width": 0.4,
+     "sub_wave": 1
+    }
+   },
+   {
+    "id": "lfo",
+    "type": "vco",
+    "knobs": {
+     "f0": 5.0
+    }
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.5,
+     "sustain": 0.0,
+     "release": 1.0
+    }
+   },
+   {
+    "id": "amp",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.25,
+     "sustain": 0.8,
+     "release": 0.1
+    }
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "osc.voct"
+   },
+   {
+    "from": "lfo.tri",
+    "to": "osc.lfo"
+   },
+   {
+    "from": "osc.saw",
+    "to": "flt.in1"
+   },
+   {
+    "from": "osc.pulse",
+    "to": "flt.in2"
+   },
+   {
+    "from": "osc.sub",
+    "to": "flt.in3"
+   },
+   {
+    "from": "env.out",
+    "to": "osc.env"
+   },
+   {
+    "from": "lfo.tri",
+    "to": "flt.lfo"
+   },
+   {
+    "from": "osc.sub",
+    "to": "flt.fm"
+   },
+   {
+    "from": "keys.pitch",
+    "to": "flt.voct"
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "keys.gate",
+    "to": "amp.gate"
+   },
+   {
+    "from": "env.out",
+    "to": "flt.env"
+   },
+   {
+    "from": "amp.out",
+    "to": "flt.amp"
+   },
+   {
+    "from": "flt.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "env_mod"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "fm_amount"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "saw"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "pulse"
+   }
+  },
+  {
+   "knob": {
+    "block": "osc",
+    "knob": "sub_wave"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "env": [
+   215,
+   400
+  ],
+  "amp": [
+   375,
+   400
+  ],
+  "flt": [
+   560,
+   20
+  ],
+  "out": [
+   862,
+   20
+  ],
+  "osc": [
+   215,
+   20
+  ],
+  "lfo": [
+   20,
+   250
+  ]
+ },
+ "play": {
+  "voices": 1,
+  "spread": {
+   "resistors": 1.0,
+   "capacitors": 5.0,
+   "transistors": 10.0,
+   "tuning": 3.0,
+   "noise": true,
+   "drift": 2.0,
+   "seed": 1
+  }
+ },
+ "quality": "draft"
+}

@@ -18,6 +18,8 @@ PINS["bbd"] = [(-70, 0), (70, -20), (70, 20), (0, 50), (-30, 50), (30, 50)]
 # record head, playback heads 1 to 3, ground, speed, unsteadiness, bias, wear
 PINS["tape"] = [(-110, 0), (110, -30), (110, 0), (110, 30), (0, 60), (-80, 60), (-40, 60), (40, 60), (80, 60)]
 # current, sawtooth, threshold, ground, sync, pulse width, threshold of the square, pulse, square, fold, capacitor
+# clock, one octave down, two octaves down, supply, ground
+PINS["flipflops"] = [(-70, 0), (70, -20), (70, 20), (0, -50), (0, 50)]
 PINS["sawcore"] = [(-70, 0), (70, 0), (-70, -30), (30, 90), (-70, -60), (-70, 30), (-70, 60), (70, 30), (70, 60), (70, -30), (-30, 90)]
 pages = []
 

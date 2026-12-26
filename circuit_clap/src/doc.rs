@@ -78,16 +78,18 @@ pub const FOLDERS: [&str; 8] = ["Patches", "Acid Bassline", "Oscillators", "Filt
 pub const BLOCK_FOLDERS: [(&str, &[&str]); 8] = [
     ("Keys and input", &["host", "control", "input"]),
     ("Whole voices", &["acid_bassline", "basspp"]),
-    ("Oscillators", &["vco", "jp8_vco", "chip_vco", "vco555", "prism", "trisine"]),
-    ("Filters", &["jp8_vcf", "growler", "growler_parts", "shared_vcf", "acid_filter", "paired_ladder", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "punchy_filter", "chip_vcf"]),
+    ("Oscillators", &["vco", "sh101_vco", "jp8_vco", "chip_vco", "vco555", "prism", "trisine"]),
+    ("Filters", &["sh101_vcf", "jp8_vcf", "growler", "growler_parts", "shared_vcf", "acid_filter", "paired_ladder", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "punchy_filter", "chip_vcf"]),
     ("Wavefolders and ring modulators", &["wavefolder", "west_folder", "ringmod", "metalizer"]),
     ("Distortion", &["fuzz4", "opdist", "filtdist", "monotropa"]),
     ("Echo", &["tapeecho", "rackdelay", "echo3005", "echo3205"]),
     ("Envelopes and level", &["env", "precision_adsr", "vca"]),
 ];
-const FACTORY: [(&str, &str); 52] = [
+const FACTORY: [(&str, &str); 54] = [
     ("Patches", include_str!("../patches/growler_feedback.json")),
     ("Patches", include_str!("../patches/growler_acid.json")),
+    ("Patches", include_str!("../patches/sh101_voice.json")),
+    ("Patches", include_str!("../patches/sh101_fm.json")),
     ("Patches", include_str!("../patches/jp8_voice.json")),
     ("Patches", include_str!("../patches/jp8_sync.json")),
     ("Patches", include_str!("../patches/cross_modulation.json")),

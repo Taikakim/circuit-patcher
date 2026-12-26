@@ -48,60 +48,70 @@
  "knobs": [
   {
    "id": "saw",
+   "about": "Volume of the sound at the jack \"in1\", meant for a sawtooth. Two or three sliders up at once also drive the filter harder.",
    "min": 0,
    "max": 1,
    "default": 0.8
   },
   {
    "id": "pulse",
+   "about": "Volume of the sound at the jack \"in2\", meant for a square or pulse wave.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "sub",
+   "about": "Volume of the sound at the jack \"in3\", meant for a square one or two octaves lower: the weight of the bass.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "noise",
+   "about": "Volume of the sound at the jack \"in4\", meant for noise: breath, wind, snares.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "cutoff",
+   "about": "How bright. About 110 Hz at 0.2, 760 Hz at 0.4, 5 kHz at 0.6, wide open from 0.8. Nearly three octaves for every fifth of the way.",
    "min": 0,
    "max": 1,
    "default": 0.45
   },
   {
    "id": "resonance",
+   "about": "Sharpness at the cutoff. From 0.8 on the filter whistles by itself; two diodes keep the whistle in bounds, so it sings and does not scream.",
    "min": 0,
    "max": 1,
    "default": 0.3
   },
   {
    "id": "env_mod",
+   "about": "How far the envelope at the jack \"env\" opens the filter. At 0.25 a full envelope moves it two octaves, at 0.5 four, at 1 all the way.",
    "min": 0,
    "max": 1,
    "default": 0.4
   },
   {
    "id": "mod",
+   "about": "How much a slow oscillator at the jack \"lfo\" sways the cutoff. The first half is gentle: half an octave at 0.5, nearly six at 1.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "follow",
+   "about": "How much the cutoff follows the keyboard. 1: exactly, so that a whistling filter plays in tune. It also opens the filter, by up to two octaves on the lowest note.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "fm_amount",
+   "about": "From the Nova mod: how much a sound at the jack \"fm\" shakes the cutoff. A little is rough, a lot is metal and bells. 0: as Roland built it.",
    "min": 0,
    "max": 1,
    "default": 0
@@ -109,11 +119,11 @@
  ],
  "parts": [
   {"ref": "IC1b", "kind": "volts", "value": "15", "nodes": ["v15"], "role": "+15 V supply", "source": "Roland SH-101 service notes (1982), p. 7", "status": "IDEAL"},
-  {"ref": "TR3", "kind": "volts", "value": "14.4", "nodes": ["vpp"], "role": "supply behind TR3, about 14.4 V", "source": "Roland SH-101 service notes (1982), p. 7", "status": "IDEAL"},
+  {"ref": "TR3", "kind": "volts", "value": "14.4", "nodes": ["vpp"], "role": "supply behind TR3", "source": "Roland SH-101 service notes (1982), p. 7", "status": "IDEAL"},
   {"ref": "IC2a", "kind": "volts", "value": "5", "nodes": ["r5"], "role": "the 5 V that everything rests on", "source": "Roland SH-101 service notes (1982), p. 7", "status": "IDEAL"},
   {"ref": "SRC_saw", "kind": "volts", "value": "in1+5", "nodes": ["w1"], "role": "sawtooth, 0 to 10 V", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
-  {"ref": "SRC_pulse", "kind": "volts", "value": "1.06*(in2+5)", "nodes": ["w2"], "role": "pulse, 0 to 10.6 V: TR24 and R92 with the slider as load, worked out by hand", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
-  {"ref": "SRC_sub", "kind": "volts", "value": "0.98*(in3+5)+1.6", "nodes": ["w3"], "role": "sub-oscillator, 1.6 to 11.4 V: IC17 and R181 with the slider as load, worked out by hand", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
+  {"ref": "SRC_pulse", "kind": "volts", "value": "1.06*(in2+5)", "nodes": ["w2"], "role": "pulse, 0 to 10.6 V", "source": "ours: what TR24 and R92 give with the slider as load, worked out by hand", "status": "OURS"},
+  {"ref": "SRC_sub", "kind": "volts", "value": "0.98*(in3+5)+1.6", "nodes": ["w3"], "role": "sub, 1.6 to 11.4 V", "source": "ours: what IC17 and R181 give with the slider as load, worked out by hand", "status": "OURS"},
   {"ref": "SRC_noise", "kind": "volts", "value": "0.5*in4+5", "nodes": ["w4"], "role": "noise", "source": "ours; the level of the machine's noise is not in the notes", "status": "ASSUMED"},
   {"ref": "VR14", "kind": "pot", "value": "100k", "nodes": ["w1", "x1", "r5"], "role": "sawtooth slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "saw"},
   {"ref": "R111", "kind": "res", "value": "470k", "nodes": ["x1", "mx"], "role": "mixer, sawtooth", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
@@ -158,8 +168,8 @@
   {"ref": "R126", "kind": "res", "value": "1.8k", "nodes": ["ft", "fh"], "role": "cutoff", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
   {"ref": "TH1", "kind": "res", "value": "1k", "nodes": ["fh", "fc"], "role": "cutoff, resistor that follows the temperature, at 25 degrees", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
   {"ref": "R125", "kind": "res", "value": "820", "nodes": ["fc", "r5"], "role": "cutoff", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
-  {"ref": "CV", "kind": "volts", "value": "2+voct", "nodes": ["kv"], "role": "keyboard voltage, 1 V per octave", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
-  {"ref": "VR8", "kind": "res", "value": "34.4k", "nodes": ["kv", "kt"], "role": "key follow (trimmer)", "source": "Roland SH-101 service notes (1982), p. 7, set by its adjustment", "status": "TRIMMED"},
+  {"ref": "CV", "kind": "volts", "value": "2+voct", "nodes": ["kv"], "role": "keyboard, 1 V per octave", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
+  {"ref": "VR8", "kind": "res", "value": "34.4k", "nodes": ["kv", "kt"], "role": "key follow (trimmer)", "source": "Roland SH-101 service notes (1982), p. 7, set by its adjustment. Both scans draw it on the wire of the vibrato (pin 72); we connect it to the keyboard voltage (pin 73), as its name and the adjustment ask", "status": "TRIMMED"},
   {"ref": "VR21", "kind": "pot", "value": "100k", "nodes": ["kt", "kb", "0"], "role": "key follow slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "follow"},
   {"ref": "TR42", "kind": "pnp", "value": "BC557C", "nodes": ["0", "kb", "ke"], "role": "key follow", "source": "stand-in for the 2SA1015-GR", "status": "GENERIC"},
   {"ref": "R_TR42", "kind": "res", "value": "10k", "nodes": ["vpp", "ke"], "role": "key follow", "source": "no value on the drawing", "status": "ASSUMED"},
@@ -193,7 +203,7 @@
   {"ref": "R138", "kind": "res", "value": "1k", "nodes": ["vm1", "r5"], "role": "volume", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
   {"ref": "IC15", "kind": "ota", "value": "CA3080", "nodes": ["vp1", "vm1", "va", "vc", "vpp", "0"], "role": "volume", "source": "stand-in for the BA662: the same kind of amplifier", "status": "GENERIC"},
   {"ref": "R140", "kind": "res", "value": "47k", "nodes": ["va", "r5"], "role": "volume", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
-  {"ref": "IC15_b", "kind": "volts", "value": "va-r5", "nodes": ["out"], "role": "volume: buffer inside the BA662", "source": "the 5 V taken off here", "status": "OURS"},
+  {"ref": "IC15_b", "kind": "volts", "value": "va-r5", "nodes": ["out"], "role": "buffer inside the BA662", "source": "the 5 V taken off here", "status": "OURS"},
   {"ref": "ENV2", "kind": "volts", "value": "5+1.04*amp", "nodes": ["av"], "role": "envelope, 5 to 10.2 V", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
   {"ref": "R197", "kind": "res", "value": "3.3k", "nodes": ["av", "ac"], "role": "volume: envelope", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
   {"ref": "R196", "kind": "res", "value": "120k", "nodes": ["vpp", "ac"], "role": "volume: envelope", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},

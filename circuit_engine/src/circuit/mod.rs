@@ -7,6 +7,7 @@
 //!   norton [in+, in-, out, supply, ground]  an op-amp for currents (LM3900): out rises while more current flows into in+ than into in-
 //!   ota [in+, in-, out, control, supply, low supply]  the control pin's current sets how strongly out follows in+ minus in- (LM13700, CA3080)
 //!   sawcore, 11 pins, see `sawcore::PINS`: a sawtooth oscillator chip that follows each corner exactly inside a sample
+//!   flipflops [clock, output, output, supply, ground]  a CMOS 4013 as a divider: one octave down, two octaves down
 //!   inverter [in, out, supply, low supply]  one gate of a CMOS chip without buffers (CD4069UB), used as an amplifier
 //!   switch [a, b] formula: 0 = open (1 Gohm), 1 = closed (300 ohm, a CMOS switch), gradual in between
 //!   volts [a] formula: node a is held at this voltage     amps [a, b] formula: this current flows from a to b
@@ -108,6 +109,7 @@ struct Opamp {
 mod bbd;
 mod tape;
 mod chip;
+mod flipflops;
 pub(crate) mod sawcore;
 mod vco3340;
 use chip::{Chip, What};
@@ -149,6 +151,7 @@ pub mod models {
             "inverter" => &["CD4069 5 V"],
             "vco" => &["AS3340"],
             "sawcore" => super::sawcore::NAMES,
+            "flipflops" => super::flipflops::NAMES,
             "bbd" => &["MN3004", "MN3005", "MN3007", "MN3205"],
             "tape" => super::tape::NAMES,
             _ => &[],
@@ -698,6 +701,17 @@ impl Circuit {
                     }
                     last
                 }
+                "flipflops" => {
+                    want(flipflops::PINS)?;
+                    if !flipflops::NAMES.contains(&text.as_str()) {
+                        return Err(unknown());
+                    }
+                    chips.push(Chip::new(&n, devs.len(), What::FlipFlops));
+                    let [first, last] = flipflops::INSIDE.map(|(a, b, ohms)| Dev::Res { a: n[a], b: n[b], g: 1.0 / ohms, j: [0; 4] });
+                    devs.push(first);
+                    refs.push(p.id.clone());
+                    last
+                }
                 "bbd" => {
                     want(bbd::PINS)?;
                     let kind = bbd::kind(&text).ok_or_else(unknown)?;
@@ -727,7 +741,7 @@ impl Circuit {
         }
         let off = |percent: f64, part: &str, what: &str| 1.0 + percent / 100.0 * spread.draw(voice, id, &format!("{part}{what}"));
         // transistors on one chip are alike
-        let alike: Vec<&String> = spec.parts.iter().filter(|p| ["norton", "ota", "inverter", "vco", "sawcore", "bbd", "tape"].contains(&p.kind.as_str())).map(|p| &p.id).collect();
+        let alike: Vec<&String> = spec.parts.iter().filter(|p| ["norton", "ota", "inverter", "vco", "sawcore", "flipflops", "bbd", "tape"].contains(&p.kind.as_str())).map(|p| &p.id).collect();
         for (d, r) in devs.iter_mut().zip(&refs).filter(|(_, r)| !alike.contains(r)) {
             match d {
                 Dev::Res { g, .. } => *g /= off(spread.resistors, r, ""),
