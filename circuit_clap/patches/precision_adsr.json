@@ -18,10 +18,20 @@
     "id": "adsr",
     "type": "precision_adsr",
     "knobs": {
-     "attack": 0.05,
-     "decay": 0.45,
-     "sustain": 0.35,
-     "release": 0.35
+     "attack": 0.025,
+     "decay": 0.515,
+     "sustain": 0.0,
+     "release": 0.66
+    }
+   },
+   {
+    "id": "amp",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.25,
+     "sustain": 0.8,
+     "release": 0.1
     }
    },
    {
@@ -59,6 +69,10 @@
     "to": "adsr.gate"
    },
    {
+    "from": "keys.gate",
+    "to": "amp.gate"
+   },
+   {
     "from": "adsr.out",
     "to": "flt.cv1",
     "amount": 0.5
@@ -68,9 +82,8 @@
     "to": "vca.in"
    },
    {
-    "from": "adsr.out",
-    "to": "vca.cv",
-    "amount": 0.6
+    "from": "amp.out",
+    "to": "vca.cv"
    },
    {
     "from": "vca.out",
@@ -100,6 +113,30 @@
   {
    "knob": {
     "block": "adsr",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
     "knob": "release"
    }
   },
@@ -164,6 +201,10 @@
   "out": [
    862,
    20
+  ],
+  "amp": [
+   420,
+   300
   ]
  }
 }

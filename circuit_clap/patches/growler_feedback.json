@@ -21,7 +21,23 @@
    },
    {
     "id": "env",
-    "type": "env"
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.5,
+     "sustain": 0.0,
+     "release": 1.0
+    }
+   },
+   {
+    "id": "amp",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.25,
+     "sustain": 0.8,
+     "release": 0.1
+    }
    },
    {
     "id": "vca",
@@ -56,12 +72,16 @@
     "to": "env.gate"
    },
    {
+    "from": "keys.gate",
+    "to": "amp.gate"
+   },
+   {
     "from": "flt.lp",
     "to": "vca.in",
     "amount": 0.4
    },
    {
-    "from": "env.out",
+    "from": "amp.out",
     "to": "vca.cv"
    },
    {
@@ -122,6 +142,30 @@
   {
    "knob": {
     "block": "env",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
     "knob": "release"
    }
   },

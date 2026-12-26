@@ -30,10 +30,20 @@
     "id": "env",
     "type": "env",
     "knobs": {
-     "attack": 0.01,
-     "decay": 0.8,
-     "sustain": 0.6,
-     "release": 0.4
+     "attack": 0.002,
+     "decay": 0.5,
+     "sustain": 0.0,
+     "release": 1.0
+    }
+   },
+   {
+    "id": "amp",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.25,
+     "sustain": 0.8,
+     "release": 0.1
     }
    },
    {
@@ -87,12 +97,17 @@
     "amount": 1
    },
    {
+    "from": "keys.gate",
+    "to": "amp.gate",
+    "amount": 1
+   },
+   {
     "from": "flt.lp",
     "to": "vca.in",
     "amount": 0.4
    },
    {
-    "from": "env.out",
+    "from": "amp.out",
     "to": "vca.cv",
     "amount": 1
    },
@@ -166,9 +181,67 @@
   },
   {
    "knob": {
+    "block": "amp",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
     "block": "b",
     "knob": "semi"
    }
   }
- ]
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "a": [
+   236,
+   20
+  ],
+  "b": [
+   236,
+   200
+  ],
+  "env": [
+   236,
+   380
+  ],
+  "amp": [
+   452,
+   380
+  ],
+  "flt": [
+   452,
+   20
+  ],
+  "vca": [
+   668,
+   20
+  ],
+  "out": [
+   838,
+   20
+  ]
+ }
 }

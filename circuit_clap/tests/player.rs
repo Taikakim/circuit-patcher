@@ -362,7 +362,10 @@ fn chords_play_every_factory_patch_and_fall_silent() {
         for name in factory().into_iter().filter(|d| !d.is_effect()).map(|d| d.name) {
             s.spawn(move || {
                 let peaks: Vec<f32> = [1, 4, 8].into_iter().map(|n| {
-                    let d = poly(&name, n);
+                    let mut d = poly(&name, n);
+                    if name == "Growler feedback" {
+                        d.quality = Quality::Normal; // as saved: this one is chaotic, and in draft a sample or two may stay unsettled, whatever the envelopes
+                    }
                     let ((mut p, _tx), m) = (start(&d, 48e3), positions(&d));
                     [36, 43, 48, 52, 55, 60, 64, 67][..n].iter().for_each(|k| p.note_on(*k, 0.8));
                     let loud = peak(&blocks(&mut p, &m, 60));

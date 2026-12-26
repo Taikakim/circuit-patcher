@@ -30,10 +30,10 @@
     "id": "env",
     "type": "env",
     "knobs": {
-     "attack": 0.003,
-     "decay": 0.5,
-     "sustain": 0.25,
-     "release": 0.2
+     "attack": 0.002,
+     "decay": 0.25,
+     "sustain": 0.8,
+     "release": 0.1
     }
    },
    {

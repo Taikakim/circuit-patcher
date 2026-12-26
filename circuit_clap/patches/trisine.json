@@ -22,10 +22,10 @@
     "id": "env",
     "type": "env",
     "knobs": {
-     "attack": 0.005,
-     "decay": 0.8,
-     "sustain": 0.5,
-     "release": 0.3
+     "attack": 0.002,
+     "decay": 0.25,
+     "sustain": 0.8,
+     "release": 0.1
     }
    },
    {

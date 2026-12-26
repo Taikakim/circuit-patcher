@@ -412,8 +412,8 @@ fn knobs_turn_and_go_on_macros_and_undo_brings_a_block_back() {
     w.press(knob, knob, egui::PointerButton::Secondary);
     w.shot("7_macro_menu");
     w.click("Choose macro", 0);
-    w.click("Macro 11", 0);
-    assert!(matches!(&w.doc().macros[10], Some(Target::Knob { knob, .. }) if knob == "rail"));
+    w.click("Macro 15", 0);
+    assert!(matches!(&w.doc().macros[14], Some(Target::Knob { knob, .. }) if knob == "rail"));
     let before = w.doc();
     let title = w.find("flt")[0];
     w.press(title, title, egui::PointerButton::Secondary);
@@ -441,7 +441,7 @@ fn blocks_are_added_where_you_click() {
     let mut w = Screen::new();
     w.press(EMPTY - egui::vec2(200.0, 120.0), EMPTY - egui::vec2(200.0, 120.0), egui::PointerButton::Secondary);
     w.click("Envelopes and level", 0);
-    w.click("env", 1); // after the existing block's title
+    w.click("env", 2); // after the title of the first envelope and the kind of the second
     let at = w.doc().layout["env1"];
     assert!((at[0] - 750.0).abs() < 30.0 && at[1] > 350.0, "{at:?}");
 }
