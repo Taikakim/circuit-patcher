@@ -42,6 +42,7 @@ const TABLE: &[(&str, &str, Make)] = &[
     ("opdist", include_str!("../../circuits/opdist.json"), Parts),
     ("west_folder", include_str!("../../circuits/west_folder.json"), Parts),
     ("tapeecho", include_str!("../../circuits/tapeecho.json"), Parts),
+    ("sh101_vcf", include_str!("../../circuits/sh101_vcf.json"), Parts),
     ("jp8_vcf", include_str!("../../circuits/jp8_vcf.json"), Parts),
     ("jp8_vco", include_str!("../../circuits/jp8_vco.json"), Parts),
     ("rackdelay", include_str!("../../circuits/rackdelay.json"), Parts),

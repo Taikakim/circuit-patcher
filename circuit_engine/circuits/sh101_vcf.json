@@ -1,0 +1,203 @@
+{
+ "type": "sh101_vcf",
+ "what": "Mixer, filter and volume of the Roland SH-101, part by part, with the filter FM of the Nova mod. A rubbery 24 dB low-pass whose resonance is held by two diodes and gives level back.",
+ "inputs": [
+  {
+   "id": "in1",
+   "signal": "audio"
+  },
+  {
+   "id": "in2",
+   "signal": "audio"
+  },
+  {
+   "id": "in3",
+   "signal": "audio"
+  },
+  {
+   "id": "in4",
+   "signal": "audio"
+  },
+  {
+   "id": "fm",
+   "signal": "audio"
+  },
+  {
+   "id": "voct",
+   "signal": "cv"
+  },
+  {
+   "id": "env",
+   "signal": "cv"
+  },
+  {
+   "id": "lfo",
+   "signal": "cv"
+  },
+  {
+   "id": "amp",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "saw",
+   "min": 0,
+   "max": 1,
+   "default": 0.8
+  },
+  {
+   "id": "pulse",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  {
+   "id": "sub",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "noise",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  {
+   "id": "cutoff",
+   "min": 0,
+   "max": 1,
+   "default": 0.45
+  },
+  {
+   "id": "resonance",
+   "min": 0,
+   "max": 1,
+   "default": 0.3
+  },
+  {
+   "id": "env_mod",
+   "min": 0,
+   "max": 1,
+   "default": 0.4
+  },
+  {
+   "id": "mod",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  {
+   "id": "follow",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "fm_amount",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  }
+ ],
+ "parts": [
+  {"ref": "IC1b", "kind": "volts", "value": "15", "nodes": ["v15"], "role": "+15 V supply", "source": "Roland SH-101 service notes (1982), p. 7", "status": "IDEAL"},
+  {"ref": "TR3", "kind": "volts", "value": "14.4", "nodes": ["vpp"], "role": "supply behind TR3, about 14.4 V", "source": "Roland SH-101 service notes (1982), p. 7", "status": "IDEAL"},
+  {"ref": "IC2a", "kind": "volts", "value": "5", "nodes": ["r5"], "role": "the 5 V that everything rests on", "source": "Roland SH-101 service notes (1982), p. 7", "status": "IDEAL"},
+  {"ref": "SRC_saw", "kind": "volts", "value": "in1+5", "nodes": ["w1"], "role": "sawtooth, 0 to 10 V", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
+  {"ref": "SRC_pulse", "kind": "volts", "value": "1.06*(in2+5)", "nodes": ["w2"], "role": "pulse, 0 to 10.6 V: TR24 and R92 with the slider as load, worked out by hand", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
+  {"ref": "SRC_sub", "kind": "volts", "value": "0.98*(in3+5)+1.6", "nodes": ["w3"], "role": "sub-oscillator, 1.6 to 11.4 V: IC17 and R181 with the slider as load, worked out by hand", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
+  {"ref": "SRC_noise", "kind": "volts", "value": "0.5*in4+5", "nodes": ["w4"], "role": "noise", "source": "ours; the level of the machine's noise is not in the notes", "status": "ASSUMED"},
+  {"ref": "VR14", "kind": "pot", "value": "100k", "nodes": ["w1", "x1", "r5"], "role": "sawtooth slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "saw"},
+  {"ref": "R111", "kind": "res", "value": "470k", "nodes": ["x1", "mx"], "role": "mixer, sawtooth", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "VR13", "kind": "pot", "value": "100k", "nodes": ["w2", "x2", "r5"], "role": "pulse slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "pulse"},
+  {"ref": "R110", "kind": "res", "value": "680k", "nodes": ["x2", "mx"], "role": "mixer, pulse", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "VR15", "kind": "pot", "value": "100k", "nodes": ["w3", "x3", "r5"], "role": "sub-oscillator slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "sub"},
+  {"ref": "R112", "kind": "res", "value": "820k", "nodes": ["x3", "mx"], "role": "mixer, sub-oscillator", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "VR16", "kind": "pot", "value": "100k", "nodes": ["w4", "x4", "r5"], "role": "noise slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "noise"},
+  {"ref": "R109", "kind": "res", "value": "150k", "nodes": ["x4", "mx"], "role": "mixer, noise", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C45", "kind": "cap", "value": "10u", "nodes": ["mx", "i1"], "role": "mixer", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R115", "kind": "res", "value": "560", "nodes": ["i1", "r5"], "role": "filter, stage 1", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R114", "kind": "res", "value": "68k", "nodes": ["i1", "o1"], "role": "filter, stage 1", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C48", "kind": "cap", "value": "240p", "nodes": ["s1", "r5"], "role": "filter, stage 1", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "IC14_g1", "kind": "amps", "value": "ica*tanh((i1-r5)/51.7m)+1m*(max(s1-7.7,0)+min(s1-1.3,0))", "nodes": ["s1", "r5"], "role": "stage 1: variable gain", "source": "inside the IR3109: four of these, a capacitor and a buffer each; numbers as in our Jupiter-8 filter. Stops 1.3 V before its 9 V supply and ground", "status": "ASSUMED"},
+  {"ref": "IC14_b1", "kind": "volts", "value": "s1", "nodes": ["o1"], "role": "stage 1: buffer", "source": "inside the IR3109: four of these, a capacitor and a buffer each; numbers as in our Jupiter-8 filter", "status": "IDEAL"},
+  {"ref": "R116", "kind": "res", "value": "560", "nodes": ["i2", "r5"], "role": "filter, stage 2", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R118", "kind": "res", "value": "68k", "nodes": ["i2", "o2"], "role": "filter, stage 2", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C47", "kind": "cap", "value": "240p", "nodes": ["s2", "r5"], "role": "filter, stage 2", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "IC14_g2", "kind": "amps", "value": "ica*tanh((i2-r5)/51.7m)+1m*(max(s2-7.7,0)+min(s2-1.3,0))", "nodes": ["s2", "r5"], "role": "stage 2: variable gain", "source": "inside the IR3109: four of these, a capacitor and a buffer each; numbers as in our Jupiter-8 filter. Stops 1.3 V before its 9 V supply and ground", "status": "ASSUMED"},
+  {"ref": "IC14_b2", "kind": "volts", "value": "s2", "nodes": ["o2"], "role": "stage 2: buffer", "source": "inside the IR3109: four of these, a capacitor and a buffer each; numbers as in our Jupiter-8 filter", "status": "IDEAL"},
+  {"ref": "R120", "kind": "res", "value": "560", "nodes": ["i3", "r5"], "role": "filter, stage 3", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R121", "kind": "res", "value": "68k", "nodes": ["i3", "o3"], "role": "filter, stage 3", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C50", "kind": "cap", "value": "240p", "nodes": ["s3", "r5"], "role": "filter, stage 3", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "IC14_g3", "kind": "amps", "value": "ica*tanh((i3-r5)/51.7m)+1m*(max(s3-7.7,0)+min(s3-1.3,0))", "nodes": ["s3", "r5"], "role": "stage 3: variable gain", "source": "inside the IR3109: four of these, a capacitor and a buffer each; numbers as in our Jupiter-8 filter. Stops 1.3 V before its 9 V supply and ground", "status": "ASSUMED"},
+  {"ref": "IC14_b3", "kind": "volts", "value": "s3", "nodes": ["o3"], "role": "stage 3: buffer", "source": "inside the IR3109: four of these, a capacitor and a buffer each; numbers as in our Jupiter-8 filter", "status": "IDEAL"},
+  {"ref": "R123", "kind": "res", "value": "560", "nodes": ["i4", "r5"], "role": "filter, stage 4", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R122", "kind": "res", "value": "68k", "nodes": ["i4", "o4"], "role": "filter, stage 4", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C51", "kind": "cap", "value": "240p", "nodes": ["s4", "r5"], "role": "filter, stage 4", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "IC14_g4", "kind": "amps", "value": "ica*tanh((i4-r5)/51.7m)+1m*(max(s4-7.7,0)+min(s4-1.3,0))", "nodes": ["s4", "r5"], "role": "stage 4: variable gain", "source": "inside the IR3109: four of these, a capacitor and a buffer each; numbers as in our Jupiter-8 filter. Stops 1.3 V before its 9 V supply and ground", "status": "ASSUMED"},
+  {"ref": "IC14_b4", "kind": "volts", "value": "s4", "nodes": ["o4"], "role": "stage 4: buffer", "source": "inside the IR3109: four of these, a capacitor and a buffer each; numbers as in our Jupiter-8 filter", "status": "IDEAL"},
+  {"ref": "R117", "kind": "res", "value": "68k", "nodes": ["o1", "i2"], "role": "filter, to the next stage", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R119", "kind": "res", "value": "68k", "nodes": ["o2", "i3"], "role": "filter, to the next stage", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R124", "kind": "res", "value": "68k", "nodes": ["o3", "i4"], "role": "filter, to the next stage", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "IC14_ic", "kind": "volts", "value": "30.5u*exp2(min(max((r5-fc)/17.92m,0-20),5))", "nodes": ["ica"], "role": "gain of all four, 1 V = 1 A", "source": "inside the IR3109: four of these, a capacitor and a buffer each; numbers as in our Jupiter-8 filter; upper end assumed", "status": "ASSUMED"},
+  {"ref": "VR17", "kind": "pot", "value": "100k", "nodes": ["v15", "fw", "0"], "role": "cutoff slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "cutoff"},
+  {"ref": "R186", "kind": "res", "value": "200k", "nodes": ["fw", "fs"], "role": "cutoff", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R187", "kind": "res", "value": "680k", "nodes": ["v15", "fs"], "role": "cutoff", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "IC18b", "kind": "opamp", "value": "570 +15 V", "nodes": ["r5", "fs", "fo"], "role": "cutoff", "source": "stand-in for the IR9022: another small op-amp on one supply", "status": "GENERIC"},
+  {"ref": "R192", "kind": "res", "value": "33k", "nodes": ["fs", "fo"], "role": "cutoff", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R128", "kind": "res", "value": "4.7k", "nodes": ["fo", "ft"], "role": "cutoff", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R127", "kind": "res", "value": "5.6k", "nodes": ["ft", "fc"], "role": "cutoff", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R126", "kind": "res", "value": "1.8k", "nodes": ["ft", "fh"], "role": "cutoff", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TH1", "kind": "res", "value": "1k", "nodes": ["fh", "fc"], "role": "cutoff, resistor that follows the temperature, at 25 degrees", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R125", "kind": "res", "value": "820", "nodes": ["fc", "r5"], "role": "cutoff", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "CV", "kind": "volts", "value": "2+voct", "nodes": ["kv"], "role": "keyboard voltage, 1 V per octave", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
+  {"ref": "VR8", "kind": "res", "value": "34.4k", "nodes": ["kv", "kt"], "role": "key follow (trimmer)", "source": "Roland SH-101 service notes (1982), p. 7, set by its adjustment", "status": "TRIMMED"},
+  {"ref": "VR21", "kind": "pot", "value": "100k", "nodes": ["kt", "kb", "0"], "role": "key follow slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "follow"},
+  {"ref": "TR42", "kind": "pnp", "value": "BC557C", "nodes": ["0", "kb", "ke"], "role": "key follow", "source": "stand-in for the 2SA1015-GR", "status": "GENERIC"},
+  {"ref": "R_TR42", "kind": "res", "value": "10k", "nodes": ["vpp", "ke"], "role": "key follow", "source": "no value on the drawing", "status": "ASSUMED"},
+  {"ref": "R193", "kind": "res", "value": "150k", "nodes": ["ke", "fs"], "role": "key follow", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "ENV1", "kind": "volts", "value": "5+1.04*env", "nodes": ["ev"], "role": "envelope, 5 to 10.2 V", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
+  {"ref": "VR19", "kind": "pot", "value": "100k", "nodes": ["ev", "ew", "r5"], "role": "envelope slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "env_mod"},
+  {"ref": "R189", "kind": "res", "value": "100k", "nodes": ["ew", "fs"], "role": "envelope to the filter", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "LFO", "kind": "volts", "value": "5+0.6*lfo", "nodes": ["lv"], "role": "LFO behind IC18a", "source": "ours; 2 to 8 V assumed", "status": "ASSUMED"},
+  {"ref": "VR20", "kind": "pot", "value": "100k", "nodes": ["lv", "lw", "r5"], "role": "LFO slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "mod", "taper": "audio"},
+  {"ref": "R191", "kind": "res", "value": "100k", "nodes": ["lw", "fs"], "role": "LFO to the filter", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "FM", "kind": "volts", "value": "5+fm", "nodes": ["mv"], "role": "what modulates the cutoff", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
+  {"ref": "VR_FM", "kind": "pot", "value": "100k", "nodes": ["mv", "mw", "r5"], "role": "FM amount", "source": "Nova mod for the SH-101, FM Mod", "status": "OK", "knob": "fm_amount"},
+  {"ref": "R_FM", "kind": "res", "value": "100k", "nodes": ["mw", "fs"], "role": "filter FM", "source": "Nova mod for the SH-101, FM Mod", "status": "OK"},
+  {"ref": "VR18", "kind": "pot", "value": "100k", "nodes": ["o4", "rw", "0"], "role": "resonance slider", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK", "knob": "resonance"},
+  {"ref": "TR26", "kind": "npn", "value": "BC547C", "nodes": ["rc", "rw", "re"], "role": "resonance", "source": "stand-in for the 2SC1815-GR", "status": "GENERIC"},
+  {"ref": "R131", "kind": "res", "value": "10k", "nodes": ["re", "0"], "role": "resonance", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R136", "kind": "res", "value": "15k", "nodes": ["rc", "rp"], "role": "resonance", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R135", "kind": "res", "value": "1k", "nodes": ["vpp", "rp"], "role": "resonance", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C54", "kind": "cap", "value": "10u", "nodes": ["rp", "0"], "role": "resonance", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TR27", "kind": "npn", "value": "BC547C", "nodes": ["rp", "rc", "rf"], "role": "resonance", "source": "stand-in for the 2SC1815-GR", "status": "GENERIC"},
+  {"ref": "R_TR27", "kind": "res", "value": "10k", "nodes": ["rf", "0"], "role": "resonance", "source": "no value on the drawing", "status": "ASSUMED"},
+  {"ref": "C52", "kind": "cap", "value": "10u", "nodes": ["rf", "rg"], "role": "resonance", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R129", "kind": "res", "value": "5.6k", "nodes": ["rg", "rd"], "role": "resonance", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "D30", "kind": "diode", "value": "1N4148", "nodes": ["r5", "rd"], "role": "resonance: keeps the whistle in bounds", "source": "stand-in for the 1S2473", "status": "GENERIC"},
+  {"ref": "D31", "kind": "diode", "value": "1N4148", "nodes": ["rd", "r5"], "role": "resonance: keeps the whistle in bounds", "source": "stand-in for the 1S2473", "status": "GENERIC"},
+  {"ref": "R113", "kind": "res", "value": "15k", "nodes": ["rd", "mx"], "role": "resonance", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R130", "kind": "res", "value": "150k", "nodes": ["o4", "vsum"], "role": "volume", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R132", "kind": "res", "value": "150k", "nodes": ["re", "vsum"], "role": "resonance: gives back level", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "C53", "kind": "cap", "value": "10u", "nodes": ["vsum", "vp1"], "role": "volume", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R139", "kind": "res", "value": "1k", "nodes": ["vp1", "r5"], "role": "volume", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R138", "kind": "res", "value": "1k", "nodes": ["vm1", "r5"], "role": "volume", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "IC15", "kind": "ota", "value": "CA3080", "nodes": ["vp1", "vm1", "va", "vc", "vpp", "0"], "role": "volume", "source": "stand-in for the BA662: the same kind of amplifier", "status": "GENERIC"},
+  {"ref": "R140", "kind": "res", "value": "47k", "nodes": ["va", "r5"], "role": "volume", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "IC15_b", "kind": "volts", "value": "va-r5", "nodes": ["out"], "role": "volume: buffer inside the BA662", "source": "the 5 V taken off here", "status": "OURS"},
+  {"ref": "ENV2", "kind": "volts", "value": "5+1.04*amp", "nodes": ["av"], "role": "envelope, 5 to 10.2 V", "source": "ours: our modules give -5 to 5 V, the machine's stages other voltages", "status": "OURS"},
+  {"ref": "R197", "kind": "res", "value": "3.3k", "nodes": ["av", "ac"], "role": "volume: envelope", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R196", "kind": "res", "value": "120k", "nodes": ["vpp", "ac"], "role": "volume: envelope", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "R133", "kind": "res", "value": "12k", "nodes": ["ac", "ae"], "role": "volume: envelope", "source": "Roland SH-101 service notes (1982), p. 7", "status": "OK"},
+  {"ref": "TR28", "kind": "pnp", "value": "BC557C", "nodes": ["vc", "r5", "ae"], "role": "volume: envelope", "source": "stand-in for the 2SA1015-GR", "status": "GENERIC"}
+ ]
+}
