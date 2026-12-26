@@ -567,12 +567,15 @@ fn a_drawing_opened_in_draft_shows_voltages() {
     std::thread::scope(|s| for (mut d, id) in staged().into_iter().filter(|d| !d.0.is_effect()) { s.spawn(move ||
         for q in [Quality::Draft, Quality::High] {
             d.quality = q;
+            // a circuit without a model for HQ plays its Normal there, which is the one that is drawn
+            let hq = circuit_engine::blocks::stage::has(circuit_engine::blocks::stage::Stage::Hq, &d.patch.blocks.iter().find(|b| b.id == id).unwrap().kind);
+            let drawn = q == Quality::High && !hq;
             let ((mut p, mut tx), m) = (start(&d, 48e3), positions(&d));
             p.note_on(45, 0.8);
             let probe = p.probe.clone();
             probe.block.store(d.patch.blocks.iter().position(|b| b.id == id).unwrap() + 1, Relaxed);
             let before = play(&mut p, &m, 14_400);
-            assert!(probe.read().is_none(), "{} {q:?}: read another circuit's nodes", d.name);
+            assert!(probe.read().is_some() == drawn, "{} {q:?}: read another circuit's nodes", d.name);
             for open in [Some(&id), None] {
                 tx.write(Parcel(Some(Box::new(Rig::build_open(&d, 48e3, false, open).unwrap()))));
                 let after = play(&mut p, &m, 14_400);
@@ -589,7 +592,7 @@ fn a_drawing_opened_in_draft_shows_voltages() {
             p.note_on(45, 0.8);
             let seq = probe.read().unwrap().seq;
             play(&mut p, &m, 9600);
-            assert_eq!(probe.read().unwrap().seq, seq);
+            assert_eq!(probe.read().unwrap().seq == seq, hq, "{} {q:?}", d.name);
         }
     ); });
 }

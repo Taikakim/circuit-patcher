@@ -1,0 +1,591 @@
+{
+"type": "arp2600_vca",
+"what": "The amplifier with its two controls and its pair as curves; solved are the op-amp behind the pair and its capacitors.",
+"parts": [
+{
+"ref": "N_rl",
+"kind": "value",
+"value": "R191",
+"nodes": [
+"rl"
+],
+"role": ""
+},
+{
+"ref": "N_pl",
+"kind": "value",
+"value": "R187",
+"nodes": [
+"pl"
+],
+"role": ""
+},
+{
+"ref": "N_rg",
+"kind": "value",
+"value": "R197",
+"nodes": [
+"rg"
+],
+"role": ""
+},
+{
+"ref": "N_pg",
+"kind": "value",
+"value": "R198",
+"nodes": [
+"pg"
+],
+"role": ""
+},
+{
+"ref": "N_rf",
+"kind": "value",
+"value": "R9+R196",
+"nodes": [
+"rf"
+],
+"role": ""
+},
+{
+"ref": "N_h3",
+"kind": "value",
+"value": "1/(R12*Q3_bf)",
+"nodes": [
+"h3"
+],
+"role": ""
+},
+{
+"ref": "N_e3",
+"kind": "value",
+"value": "Q3_vaf",
+"nodes": [
+"e3"
+],
+"role": ""
+},
+{
+"ref": "N_s0",
+"kind": "value",
+"value": "0.0453153*ln((14.462/R8-14.05/R12)/2.52e-9)-0.025864926*ln(14.05/R12/Q3_is/(1+1.48/Q3_vaf))",
+"nodes": [
+"s0"
+],
+"role": ""
+},
+{
+"ref": "V_ql",
+"kind": "volts",
+"value": "1/(rl+pl*lin_amount*(1-lin_amount))",
+"nodes": [
+"ql"
+],
+"role": ""
+},
+{
+"ref": "V_qg",
+"kind": "volts",
+"value": "1/(rg+pg*gain*(1-gain))",
+"nodes": [
+"qg"
+],
+"role": ""
+},
+{
+"ref": "V_si",
+"kind": "volts",
+"value": "lin*lin_amount*ql+15*gain*qg",
+"nodes": [
+"si"
+],
+"role": "control current asked for"
+},
+{
+"ref": "V_n1",
+"kind": "volts",
+"value": "max(s0-rf*(si-s0*(ql+qg)+14.05*h3),0-13.2)",
+"nodes": [
+"n1"
+],
+"role": ""
+},
+{
+"ref": "V_s1",
+"kind": "volts",
+"value": "s0+0.025864926*ln(14.05/(14.35+n1)*(1+(1.19-n1)/e3)/(1+1.48/e3))-0.0007*(n1+0.3)",
+"nodes": [
+"s1"
+],
+"role": "the control amplifier is not quite infinite"
+},
+{
+"ref": "V_neg",
+"kind": "volts",
+"value": "max(s1-rf*(si-s1*(ql+qg)+(14.35+n1)*h3),0-13.2)",
+"nodes": [
+"neg"
+],
+"role": "control amplifier"
+},
+{
+"ref": "N_g5",
+"kind": "value",
+"value": "0.025864926/R13*Q5_bf/(Q5_bf+1.4)",
+"nodes": [
+"g5"
+],
+"role": ""
+},
+{
+"ref": "N_u5",
+"kind": "value",
+"value": "ln(1.02*Q5_is*R13/0.025864926)",
+"nodes": [
+"u5"
+],
+"role": ""
+},
+{
+"ref": "V_i5",
+"kind": "volts",
+"value": "g5*omega(u5-neg/0.025864926)",
+"nodes": [
+"i5"
+],
+"role": "straight-line control"
+},
+{
+"ref": "N_rx",
+"kind": "value",
+"value": "R192",
+"nodes": [
+"rx"
+],
+"role": ""
+},
+{
+"ref": "N_px",
+"kind": "value",
+"value": "R188",
+"nodes": [
+"px"
+],
+"role": ""
+},
+{
+"ref": "N_gx",
+"kind": "value",
+"value": "1/R2+1/R3+1/R4",
+"nodes": [
+"gx"
+],
+"role": ""
+},
+{
+"ref": "N_x0",
+"kind": "value",
+"value": "15/R2-15/R3",
+"nodes": [
+"x0"
+],
+"role": ""
+},
+{
+"ref": "V_qx",
+"kind": "volts",
+"value": "1/(rx+px*exp_amount*(1-exp_amount))",
+"nodes": [
+"qx"
+],
+"role": ""
+},
+{
+"ref": "V_xx",
+"kind": "volts",
+"value": "(x0+exp*exp_amount*qx)/(gx+qx)",
+"nodes": [
+"xx"
+],
+"role": "divider of the exponential control"
+},
+{
+"ref": "N_jj",
+"kind": "value",
+"value": "14.4/R6",
+"nodes": [
+"jj"
+],
+"role": ""
+},
+{
+"ref": "N_w1",
+"kind": "value",
+"value": "Q1_is*1.03",
+"nodes": [
+"w1"
+],
+"role": ""
+},
+{
+"ref": "N_w2",
+"kind": "value",
+"value": "Q2_is",
+"nodes": [
+"w2"
+],
+"role": ""
+},
+{
+"ref": "N_v2",
+"kind": "value",
+"value": "1/Q2_bf",
+"nodes": [
+"v2"
+],
+"role": ""
+},
+{
+"ref": "V_a1x",
+"kind": "volts",
+"value": "w1*exp(0-xx/0.025864926)+w2*v2",
+"nodes": [
+"a1x"
+],
+"role": ""
+},
+{
+"ref": "V_y1",
+"kind": "volts",
+"value": "jj/(a1x+w2*0.0076)",
+"nodes": [
+"y1"
+],
+"role": ""
+},
+{
+"ref": "V_y2",
+"kind": "volts",
+"value": "jj/(a1x+w2*pwr(y1,0-0.2057))",
+"nodes": [
+"y2"
+],
+"role": ""
+},
+{
+"ref": "V_y3",
+"kind": "volts",
+"value": "jj/(a1x+w2*pwr(y2,0-0.2057))",
+"nodes": [
+"y3"
+],
+"role": ""
+},
+{
+"ref": "N_w2e",
+"kind": "value",
+"value": "Q2_is*1.02",
+"nodes": [
+"w2e"
+],
+"role": ""
+},
+{
+"ref": "N_it",
+"kind": "value",
+"value": "0.4578*(15-1.55)/R15",
+"nodes": [
+"it"
+],
+"role": ""
+},
+{
+"ref": "N_mi",
+"kind": "value",
+"value": "0.9538*Q10_bf/(Q10_bf+1)*Q7_is/Q6_is",
+"nodes": [
+"mi"
+],
+"role": ""
+},
+{
+"ref": "V_i2",
+"kind": "volts",
+"value": "w2e*y3*(1.041-0.2*(min(xx,0.15)+0.098)-35*w2e*y3)",
+"nodes": [
+"i2"
+],
+"role": "exponential control"
+},
+{
+"ref": "V_is",
+"kind": "volts",
+"value": "i5+i2",
+"nodes": [
+"is"
+],
+"role": ""
+},
+{
+"ref": "V_i",
+"kind": "volts",
+"value": "mi*max(0.5*(is+it-sqrt((is-it)*(is-it)+0.009254*it*it))+0.002312*(it-is),0)",
+"nodes": [
+"i"
+],
+"role": "current that sets the volume: the 2 V rail gives no more than 1.3 mA"
+},
+{
+"ref": "N_r1",
+"kind": "value",
+"value": "R189",
+"nodes": [
+"r1"
+],
+"role": ""
+},
+{
+"ref": "N_p1",
+"kind": "value",
+"value": "R185",
+"nodes": [
+"p1"
+],
+"role": ""
+},
+{
+"ref": "N_r2",
+"kind": "value",
+"value": "R190",
+"nodes": [
+"r2"
+],
+"role": ""
+},
+{
+"ref": "N_p2",
+"kind": "value",
+"value": "R186",
+"nodes": [
+"p2"
+],
+"role": ""
+},
+{
+"ref": "N_z1",
+"kind": "value",
+"value": "(1/(1/R21+1/(R194a+R194b)))",
+"nodes": [
+"z1"
+],
+"role": ""
+},
+{
+"ref": "N_z2",
+"kind": "value",
+"value": "(1/(1/R17+1/R18))",
+"nodes": [
+"z2"
+],
+"role": ""
+},
+{
+"ref": "V_k1",
+"kind": "volts",
+"value": "(exp(4.394449155*level)-1)/80",
+"nodes": [
+"k1"
+],
+"role": ""
+},
+{
+"ref": "V_k2",
+"kind": "volts",
+"value": "(exp(4.394449155*level2)-1)/80",
+"nodes": [
+"k2"
+],
+"role": ""
+},
+{
+"ref": "V_va",
+"kind": "volts",
+"value": "in*k1*z1/(r1+p1*k1*(1-k1)+z1)",
+"nodes": [
+"va"
+],
+"role": ""
+},
+{
+"ref": "V_vb",
+"kind": "volts",
+"value": "in2*k2*z2/(r2+p2*k2*(1-k2)+z2)",
+"nodes": [
+"vb"
+],
+"role": ""
+},
+{
+"ref": "N_bb",
+"kind": "value",
+"value": "0.5*((R20+(1/(1/R21+1/(R194a+R194b))))/Q10_bf+(R16+(1/(1/R17+1/R18)))/Q9_bf)/0.051729852",
+"nodes": [
+"bb"
+],
+"role": ""
+},
+{
+"ref": "N_of",
+"kind": "value",
+"value": "0.5*ln(Q9_is/Q10_is)",
+"nodes": [
+"of"
+],
+"role": ""
+},
+{
+"ref": "N_qs",
+"kind": "value",
+"value": "0.5*(1+Q13_is/Q12_is)",
+"nodes": [
+"qs"
+],
+"role": ""
+},
+{
+"ref": "N_qd",
+"kind": "value",
+"value": "0.5*(Q13_is/Q12_is-1)",
+"nodes": [
+"qd"
+],
+"role": ""
+},
+{
+"ref": "V_tt",
+"kind": "volts",
+"value": "tanh(((va-vb)/0.051729852+of+db*i)/(1+bb*i))",
+"nodes": [
+"tt"
+],
+"role": "the pair"
+},
+{
+"ref": "V_th",
+"kind": "volts",
+"value": "0-0.009856-0.0012164*ln(i+1e-9)-1.0383*i",
+"nodes": [
+"th"
+],
+"role": "thump: the mirror follows the control not quite"
+},
+{
+"ref": "N_db",
+"kind": "value",
+"value": "0.5*((R20+(1/(1/R21+1/(R194a+R194b))))/Q10_bf-(R16+(1/(1/R17+1/R18)))/Q9_bf+0.0255)/0.051729852",
+"nodes": [
+"db"
+],
+"role": ""
+},
+{
+"ref": "IOUT",
+"kind": "amps",
+"value": "i*(qs*tt+qd+th)+10m*(max(n-0.57,0)+min(n+0.52,0))",
+"nodes": [
+"n",
+"0"
+],
+"role": "what the mirror leaves; its transistors stop when n moves away"
+},
+{
+"ref": "A1",
+"kind": "opamp",
+"value": "",
+"nodes": [
+"p",
+"n",
+"o"
+],
+"role": ""
+},
+{
+"ref": "R26",
+"kind": "res",
+"value": "",
+"nodes": [
+"n",
+"o"
+],
+"role": ""
+},
+{
+"ref": "C5",
+"kind": "cap",
+"value": "",
+"nodes": [
+"n",
+"o"
+],
+"role": ""
+},
+{
+"ref": "C7",
+"kind": "cap",
+"value": "",
+"nodes": [
+"p",
+"n"
+],
+"role": ""
+},
+{
+"ref": "R24",
+"kind": "res",
+"value": "",
+"nodes": [
+"p",
+"0"
+],
+"role": ""
+},
+{
+"ref": "C6",
+"kind": "cap",
+"value": "",
+"nodes": [
+"p",
+"0"
+],
+"role": ""
+},
+{
+"ref": "C3",
+"kind": "cap",
+"value": "",
+"nodes": [
+"p",
+"0"
+],
+"role": ""
+},
+{
+"ref": "N_gl",
+"kind": "value",
+"value": "RL/(RL+R199)",
+"nodes": [
+"gl"
+],
+"role": ""
+},
+{
+"ref": "V_out",
+"kind": "volts",
+"value": "gl*o",
+"nodes": [
+"out"
+],
+"role": "amplifier"
+}
+]
+}

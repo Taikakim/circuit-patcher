@@ -28,30 +28,35 @@
  "knobs": [
   {
    "id": "level",
+   "about": "Volume of the sound at the jack \"in\". The slider is gentle at the bottom, as on the machine: 0.5 is about a tenth.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "level2",
+   "about": "Volume of the sound at the jack \"in2\". It comes out upside down: the same sound at both jacks and both sliders up cancels out.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "lin_amount",
+   "about": "How far the jack \"lin\" opens the amplifier, in a straight line. 1: 5 V there is half as loud, 10 V is full. Good for long, slow fades.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "exp_amount",
+   "about": "How far the jack \"exp\" opens the amplifier, in decibels. 1: shut at 0 V, open at 4 V, beyond that it is driven into its limits. The upper half does most: at 0.8 a 5 V envelope opens it only a little.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "gain",
+   "about": "Opens the amplifier by hand. 0: only the jacks decide. 1: as loud as it came in, all the time.",
    "min": 0,
    "max": 1,
    "default": 0
@@ -101,7 +106,7 @@
   {"ref": "R16", "kind": "res", "value": "1k", "nodes": ["a2", "bm"], "role": "audio to the pair", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
   {"ref": "R17", "kind": "res", "value": "220", "nodes": ["a2", "0"], "role": "makes the audio 450 times smaller", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
   {"ref": "R18", "kind": "res", "value": "680k", "nodes": ["a2", "w14"], "role": "control rejection", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
-  {"ref": "R14", "kind": "volts", "value": "0", "nodes": ["w14"], "role": "control rejection trimmer, set for the least thump", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "TRIMMED"},
+  {"ref": "R14", "kind": "volts", "value": "0", "nodes": ["w14"], "role": "control rejection", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "TRIMMED"},
   {"ref": "CR6", "kind": "diode", "value": "1N4148", "nodes": ["bm", "tail"], "role": "protects the pair", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
   {"ref": "CR7", "kind": "diode", "value": "1N4148", "nodes": ["bp", "tail"], "role": "protects the pair", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
   {"ref": "Q9", "kind": "pnp", "value": "2N3906", "nodes": ["ca", "bm", "tail"], "role": "the amplifier itself: a pair whose current sets the volume", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "GENERIC"},

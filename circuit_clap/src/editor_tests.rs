@@ -450,7 +450,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
+    for kind in ["arp2600_vca", "vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -795,6 +795,47 @@ fn what_the_arp_hints_promise_is_true() {
     println!("whistle {plain:?}, with 1 V into CV 1 {up:?}; {measured:?}");
     assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
     assert!((0.8..1.2).contains(&(up.0 / plain.0).log2()), "one volt is about an octave");
+    assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
+}
+
+/// The ARP 2600's amplifier: loudness and third harmonic of a wave of 5 V, with its three ways of opening it.
+#[test]
+fn what_the_arp2600_vca_hints_promise_is_true() {
+    use circuit_engine::{block::Block, circuit::expr};
+    const SR: f64 = 96e3;
+    let spec = blocks::spec("arp2600_vca").unwrap();
+    // frequency, volts at the jacks lin and exp, knobs, a part and how many times its value
+    let run = |hz: f64, lin: f64, exp: f64, knobs: &[(&str, f64)], (name, factor): (&str, f64)| {
+        let bom = spec.parts.iter().filter(|p| p.id == name).map(|p| (p.id.clone(), format!("{:e}", expr::value(&p.value).unwrap() * factor))).collect();
+        let mut c = circuit_engine::circuit::Circuit::build(&spec, &bom).unwrap();
+        c.prepare(SR);
+        let k: Vec<f64> = spec.knobs.iter().map(|q| knobs.iter().find(|k| k.0 == q.id).map_or(q.default, |k| k.1)).collect();
+        let (mut o, mut sums) = ([0.0], [0.0; 4]);
+        for i in 0..(0.3 * SR) as usize {
+            let w = std::f64::consts::TAU * hz * i as f64 / SR;
+            c.eval(&[5.0 * w.sin(), 0.0, lin, exp], &k, &mut o);
+            c.commit();
+            if i as f64 >= 0.2 * SR {
+                [w.sin(), w.cos(), (3.0 * w).sin(), (3.0 * w).cos()].iter().zip(&mut sums).for_each(|(s, x)| *x += s * o[0] / (0.05 * SR));
+            }
+        }
+        (sums[0].hypot(sums[1]), sums[2].hypot(sums[3]) / sums[0].hypot(sums[1]))
+    };
+    let (none, open) = (("", 1.0), [("exp_amount", 1.0)]);
+    let (full, half, shut, knob) = (run(200.0, 10.0, 0.0, &[], none), run(200.0, 5.0, 0.0, &[], none), run(200.0, 0.0, 0.0, &[], none), run(200.0, 0.0, 0.0, &[("gain", 1.0)], none));
+    let (exp4, exp10, exp06) = (run(200.0, 0.0, 4.0, &open, none), run(200.0, 0.0, 10.0, &open, none), run(200.0, 0.0, 10.0, &[("exp_amount", 0.6)], none));
+    println!("full {full:?} half {half:?} shut {shut:?} knob {knob:?} exp 4 V {exp4:?} 10 V {exp10:?}, slider at 0.6 {exp06:?}");
+    assert!((4.7..5.4).contains(&full.0) && full.1 < 0.005 && (0.47..0.53).contains(&(half.0 / full.0)) && shut.0 < 2e-3 && (0.95..1.05).contains(&(knob.0 / full.0)));
+    assert!((3.5..5.5).contains(&exp4.0) && (3.5..7.5).contains(&exp06.0) && exp10.0 > 10.0);
+    let measured = [
+        ("R13", 2.0, run(200.0, 10.0, 0.0, &[], ("R13", 2.0)).0 / full.0, 0.45, 0.55),
+        ("R4", 0.5, run(200.0, 0.0, 4.0, &open, ("R4", 0.5)).0 / exp4.0, 0.3, 0.5),
+        ("R189", 0.2, run(200.0, 10.0, 0.0, &[], ("R189", 0.2)).1 / full.1, 10.0, 100.0),
+        ("C5", 10.0, run(3000.0, 10.0, 0.0, &[], ("C5", 10.0)).0 / full.0, 0.6, 0.75),
+    ];
+    println!("{measured:?}");
+    let offered: Vec<(String, f64)> = schematic::drawings("arp2600_vca").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+    assert!(offered.iter().all(|o| measured.iter().any(|m| (m.0, m.1) == (o.0.as_str(), o.1))) && offered.len() == measured.len(), "{offered:?}");
     assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
 }
 
@@ -1956,6 +1997,8 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Effect: Deluxe", "50_echo2", [("Input and mix", "R5"), ("Compressor", "U6A_dG"), ("Two chips", "R25")]),
         ("Effect: Deluxe", "51_echo2", [("After the chips", "R34"), ("Sway and supply", "C41"), ("Two chips", "VR8")]),
         ("Effect: echo with one", "52_echo", [("4096 buckets", "R19"), ("Into the chip", "VR1"), ("4096 buckets", "C13")]),
+        ("ARP 2600 amplifier", "76_arpvca", [("Straight-line control", "R196"), ("Exponential control", "R192"), ("The pair", "Q9")]),
+        ("ARP 2600 amplifier", "77_arpvca", [("Volts again", "C7"), ("The pair", "R19"), ("Straight-line control", "Q5")]),
         ("Effect: RAT", "24_filtdist", [("Amplifier", "U1_d1"), ("Clipping and filter", "J1"), ("Amplifier", "C8")]),
         ("Bass++", "21_basspp", [("Impact and mixer", "R14"), ("Shell", "D5"), ("Trigger", "D6")]),
     ] {

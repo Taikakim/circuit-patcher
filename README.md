@@ -11,7 +11,7 @@ Free, for Linux and Windows, as CLAP and VST3. There are two plugins: an instrum
 ## What it does
 
 - **Patch freely.** Drag cables between jacks; every cable has its own amount knob.
-- **Look inside.** 40 circuits open as schematics with live voltages and waveforms.
+- **Look inside.** 41 circuits open as schematics with live voltages and waveforms.
 - **Change the parts.** Another value, another transistor, and you hear it at once. Hints suggest changes worth trying.
 - **Play it.** Mono with slides, or up to eight voices whose parts differ a little, like those of real units.
 - **Sequence it.** Patterns with accents, slides and ties, picked or transposed from the keys.
@@ -23,7 +23,7 @@ Free, for Linux and Windows, as CLAP and VST3. There are two plugins: an instrum
 
 This is a first version. It needs a fast processor: if the sound crackles, choose "Draft" in the top bar.
 
-**Three qualities.** Draft uses half the CPU or less, Normal is the usual one, and "HQ offline" is for rendering. The Jupiter-8 and SH-101 filters and the vintage VCA also have three models:
+**Three qualities.** Draft uses half the CPU or less, Normal is the usual one, and "HQ offline" is for rendering. The Jupiter-8 and SH-101 filters and the vintage VCA also have three models (the ARP 2600 amplifier two, as it has no chips to open up):
 in Draft whole stages are curves worked out from the same parts, so changed values and each voice's tolerances still count; in HQ every transistor inside the amplifier chips is there. Draft
 is tested against Normal partial by partial, sidebands included. More circuits will follow. While you look into a circuit it plays as in Normal, so that the drawing shows its real voltages.
 
@@ -50,6 +50,7 @@ Names of instruments and makers belong to their owners and only say which circui
 |---|---|---|
 | Minimoog filter | YuSynth, after Moog | [part 7](https://www.eddybergman.com/2019/12/synthesizer-build-part-7-moog-ladder.html) |
 | ARP 2600 filter (4072) | YuSynth, after ARP | [part 21](https://www.eddybergman.com/2020/03/synthesizer-build-part-21-arp2600.html) |
+| ARP 2600 amplifier (4019) | ARP (Tonus Inc.), 1970-71 | drawing B-4019-001 from the [ARPtech archive](https://till.com/arptech/modmain.htm) and the 2600 service manual; common transistors stand in for ARP's, so where its exponential control begins to open is approximate |
 | Steiner-Parker | YuSynth, after Nyle Steiner | [part 26](https://www.eddybergman.com/2020/04/synthesizer-build-part-26-steiner-vcf.html) |
 | MS-20 filter | [René Schmitz](https://www.schmitzbits.de/ms20.html) | [part 12](https://www.eddybergman.com/2019/12/synthesizer-build-part-12-korg-ms20.html) |
 | Early MS-20 filters | Korg, 1978 | its service manual; [T. Stinchcombe's study](https://www.timstinchcombe.co.uk/index.php?pge=korg) |

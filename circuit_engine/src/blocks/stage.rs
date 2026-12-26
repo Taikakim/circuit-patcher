@@ -17,7 +17,8 @@ pub enum Stage {
     Hq,
 }
 
-const DRAFT: [(&str, &str); 3] = [
+const DRAFT: [(&str, &str); 4] = [
+    ("arp2600_vca", include_str!("../../circuits/draft/arp2600_vca.json")),
     ("jp8_vcf", include_str!("../../circuits/draft/jp8_vcf.json")),
     ("sh101_vcf", include_str!("../../circuits/draft/sh101_vcf.json")),
     ("vintage_vca", include_str!("../../circuits/draft/vintage_vca.json")),

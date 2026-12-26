@@ -93,12 +93,12 @@ pub const BLOCK_FOLDERS: [(&str, &[&str]); 8] = [
     ("Wavefolders and ring modulators", &["wavefolder", "west_folder", "ringmod", "metalizer"]),
     ("Distortion", &["fuzz4", "opdist", "filtdist", "monotropa"]),
     ("Echo", &["tapeecho", "rackdelay", "echo3005", "echo3205"]),
-    ("Envelopes and level", &["env", "sh101_env", "precision_adsr", "vca", "vintage_vca"]),
+    ("Envelopes and level", &["env", "sh101_env", "precision_adsr", "vca", "arp2600_vca", "vintage_vca"]),
 ];
 /// What the menus call a block. Files keep the type, so that old patches load; types not listed here are shown as they are.
 pub fn title(kind: &str) -> &str {
-    const TITLES: [(&str, &str); 39] = [
-        ("acid_bassline", "TB-303 sound board"), ("acid_filter", "TB-303 filter"), ("basspp", "Bass++ drum"), ("brass_filter", "Yamaha CS filter"), ("buzzy_filter", "Wasp filter"),
+    const TITLES: [(&str, &str); 40] = [
+        ("acid_bassline", "TB-303 sound board"), ("acid_filter", "TB-303 filter"), ("arp2600_vca", "ARP 2600 amplifier"), ("basspp", "Bass++ drum"), ("brass_filter", "Yamaha CS filter"), ("buzzy_filter", "Wasp filter"),
         ("chip_vcf", "Digisound 80 filter"), ("chip_vco", "Digisound 80 oscillator"), ("diode_chain", "Steiner-Parker filter"), ("echo3005", "Deluxe Memory Man"), ("echo3205", "echo with one delay chip"),
         ("filtdist", "RAT"), ("fuzz4", "Big Muff"), ("gritty_multi", "MS-20 filter"), ("gritty_twin", "early MS-20 filters"), ("growler", "Polivoks filter, fast"), ("growler_parts", "Polivoks filter"),
         ("jp8_vcf", "Jupiter-8 filter"), ("jp8_vco", "Jupiter-8 oscillators"), ("ladder", "Minimoog filter"), ("lowpass_gate", "Buchla 292 low-pass gate"), ("opdist", "Distortion+"), ("paired_ladder", "ARP 2600 filter"),
@@ -107,7 +107,7 @@ pub fn title(kind: &str) -> &str {
     ];
     TITLES.iter().find(|t| t.0 == kind).map_or(kind, |t| t.1)
 }
-const FACTORY: [(&str, &str); 55] = [
+const FACTORY: [(&str, &str); 57] = [
     ("Patches", include_str!("../patches/growler_feedback.json")),
     ("Patches", include_str!("../patches/growler_acid.json")),
     ("Patches", include_str!("../patches/sh101_voice.json")),
@@ -115,6 +115,7 @@ const FACTORY: [(&str, &str); 55] = [
     ("Patches", include_str!("../patches/jp8_voice.json")),
     ("Patches", include_str!("../patches/jp8_sync.json")),
     ("Patches", include_str!("../patches/cross_modulation.json")),
+    ("Patches", include_str!("../patches/arp2600_voice.json")),
     ("Filters", include_str!("../patches/shared_duck.json")),
     ("Filters", include_str!("../patches/shared_growl.json")),
     ("Filters", include_str!("../patches/shared_broken.json")),
@@ -144,6 +145,7 @@ const FACTORY: [(&str, &str); 55] = [
     ("Wavefolders and ring modulators", include_str!("../patches/metalizer.json")),
     ("Drums and envelopes", include_str!("../patches/precision_adsr.json")),
     ("Drums and envelopes", include_str!("../patches/vintage_vca.json")),
+    ("Drums and envelopes", include_str!("../patches/arp2600_vca.json")),
     ("TB-303", include_str!("../patches/acid_filter.json")),
     ("TB-303", include_str!("../patches/acid_board.json")),
     ("TB-303", include_str!("../patches/acid_sequencer.json")),
