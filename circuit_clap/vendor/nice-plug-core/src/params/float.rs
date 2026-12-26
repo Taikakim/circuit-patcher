@@ -53,6 +53,7 @@ pub struct FloatParam {
     step_size: Option<f32>,
     /// Metadata and conversion callbacks that are not used by the DSP hot path.
     info: Box<ParamInfo<f32>>,
+    name_now: Option<Arc<dyn Fn() -> Option<String> + Send + Sync>>,
     /// If this parameter has been marked as polyphonically modulatable, then this will be a unique
     /// integer identifying the parameter. Because this value is determined by the plugin itself,
     /// the plugin can easily map
@@ -93,6 +94,10 @@ impl Param for FloatParam {
 
     fn name(&self) -> &str {
         &self.info.name
+    }
+
+    fn name_now(&self) -> Option<String> {
+        self.name_now.as_ref().and_then(|f| f())
     }
 
     fn unit(&self) -> &'static str {
@@ -274,6 +279,7 @@ impl FloatParam {
             range,
             step_size: None,
             info: Box::new(ParamInfo::new(name)),
+            name_now: None,
             poly_modulation_id: None,
         }
     }
@@ -353,6 +359,12 @@ impl FloatParam {
     /// number.
     pub fn with_step_size(mut self, step_size: f32) -> Self {
         self.step_size = Some(step_size);
+        self
+    }
+
+    /// circuit-patcher: asked whenever the host wants the name; `None` = the fixed one.
+    pub fn with_name_now(mut self, f: Arc<dyn Fn() -> Option<String> + Send + Sync>) -> Self {
+        self.name_now = Some(f);
         self
     }
 

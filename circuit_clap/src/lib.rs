@@ -58,6 +58,7 @@ impl PatcherParams {
                 .with_step_size(0.1),
             macros: std::array::from_fn(|i| Macro {
                 pos: FloatParam::new(format!("Macro {}", i + 1), pos[i].unwrap_or(0.5), FloatRange::Linear { min: 0.0, max: 1.0 })
+                    .with_name_now({ let doc = doc.clone(); Arc::new(move || doc.lock().unwrap_or_else(|e| e.into_inner()).slot_name(i)) })
                     .with_value_to_string(shown(doc.clone(), i))
                     .with_string_to_value(typed(doc.clone(), i)),
             }),
@@ -74,8 +75,8 @@ impl PatcherParams {
     }
 }
 
-// The host fixes a parameter's name when it loads the plugin, but asks for the value's text again and again: so the text says what the
-// slot turns. `try_lock`: the host may ask from anywhere, and must never wait.
+// The value's text, in the units of what the slot turns. `try_lock`: the host may ask from anywhere, and must never wait. (Names it asks for on its main
+// thread, and would keep a wrong one, so those wait for the lock.)
 fn shown(doc: Arc<Mutex<Doc>>, i: usize) -> Arc<dyn Fn(f32) -> String + Send + Sync> {
     let percent = formatters::v2s_f32_percentage(1);
     Arc::new(move |u| doc.try_lock().ok().and_then(|d| d.slot_text(i, u)).unwrap_or_else(|| format!("{} %", percent(u))))

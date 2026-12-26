@@ -147,6 +147,31 @@ pub trait GuiContextInner: Send + Sync + 'static {
 
     /// Request the plugin to be restarted.
     fn request_restart(&self);
+
+    /// circuit-patcher: parameters are called something else now (`Param::name_now()`), so the host has to ask again.
+    fn names_changed(&self) {}
+
+    /// circuit-patcher: ask the host what it can do with this parameter. The answer comes later, through `host_menu()`.
+    fn ask_host_menu(&self, _param: ParamPtr) {}
+
+    /// The host's own menu entries for this parameter, once they are here. Empty: the host has none.
+    fn host_menu(&self, _param: ParamPtr) -> Option<Vec<HostMenuItem>> {
+        None
+    }
+
+    /// Choose one of them.
+    fn choose_host_menu(&self, _param: ParamPtr, _action: u32) {}
+}
+
+/// An entry of the host's menu for a parameter.
+#[derive(Debug, Clone, PartialEq)]
+pub enum HostMenuItem {
+    Entry { label: String, enabled: bool, checked: Option<bool>, action: u32 },
+    Title(String),
+    Separator,
+    /// What follows up to `End` belongs into a menu of this name.
+    Begin { label: String, enabled: bool },
+    End,
 }
 
 /// An way to run background tasks from the plugin's GUI, equivalent to the

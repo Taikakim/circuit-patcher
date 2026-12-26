@@ -14,7 +14,8 @@ use circuit_engine::{block::Knob, blocks};
 use egui::{Color32, RichText, Ui};
 use nice_plug::prelude::*;
 use nice_plug::editor::{dpi::{NativeSize, PhysicalSize}, HostMethods, ParentWindowHandle, SpawnedEditor};
-use nice_plug::context::gui::GuiContext;
+use nice_plug::context::gui::{GuiContext, GuiContextInner, HostMenuItem};
+use nice_plug::params::internals::ParamPtr;
 use nice_plug_egui::{baseview, create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorHandle, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier};
 use std::sync::{atomic::{AtomicU64, Ordering::Relaxed}, Arc, Mutex};
 
@@ -153,6 +154,7 @@ impl NiceEguiApp for App {
 fn frame(ui: &mut Ui, view: &mut View, p: &PatcherParams, shared: &Shared, setter: &ParamSetter) {
     let before = p.doc.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let mut d = before.clone();
+    let before_names: [Option<String>; MACROS] = std::array::from_fn(|m| before.slot_name(m));
     let all = ui.available_rect_before_wrap();
     let above = egui::Rect::from_min_max(all.min, egui::pos2(all.right(), (all.bottom() - help::HEIGHT).max(all.top())));
     let undone = ui.scope_builder(egui::UiBuilder::new().max_rect(above), |ui| {
@@ -174,6 +176,9 @@ fn frame(ui: &mut Ui, view: &mut View, p: &PatcherParams, shared: &Shared, sette
     }
     view.in_gesture &= held;
     let now = p.doc.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    if (0..MACROS).any(|m| now.slot_name(m) != before_names[m]) {
+        setter.raw_context.names_changed();
+    }
     look_into(view.inside.as_ref().map(|s| s.block.as_str()), &now, shared);
 }
 
@@ -530,12 +535,12 @@ fn macro_menu(ui: &mut Ui, d: &mut Doc, t: &Target, k: &Knob, v: f64, p: &Patche
     let mut to = None;
     let free: Vec<usize> = (0..MACROS).filter(|m| d.macros[*m].is_none()).collect();
     if let Some(m) = on {
-        ui.label(format!("Automated: \"Macro {}\" in the host", m + 1));
+        ui.label(format!("Automated: \"{}\" in the host (M{})", d.slot_name(m).unwrap_or_default(), m + 1));
         if ui.button("Stop automating").clicked() {
             to = Some(None);
         }
     } else if let Some(m) = free.first() {
-        let b = ui.button("Automate").tip("Automate", &format!("The host then sees this value as \"Macro {}\", to record, draw or modulate.", m + 1));
+        let b = ui.button("Automate").tip("Automate", "The host then sees this value under its name, to record, draw or modulate.");
         if b.clicked() {
             to = Some(Some(*m));
         }
@@ -557,8 +562,67 @@ fn macro_menu(ui: &mut Ui, d: &mut Doc, t: &Target, k: &Knob, v: f64, p: &Patche
             turn(setter, &p.macros[m].pos, k.to_unit(v) as f32);
         }
         d.set(t, v);
+        if to.is_none() {
+            ui.close();
+        } // else it stays open: now the host's own entries appear in it
+    } else if let Some(m) = on {
+        host_menu(ui, p.macros[m].pos.as_ptr(), setter.raw_context);
+    }
+}
+
+/// What the host itself can do with a parameter: map a controller or a modulator, show its automation, and whatever else it has. The answer to the
+/// question comes a moment later. Hosts without such a menu leave this empty.
+fn host_menu(ui: &mut Ui, param: ParamPtr, host: &dyn GuiContextInner) {
+    let (key, pass) = (egui::Id::unique("host's menu"), ui.ctx().cumulative_pass_nr());
+    let asked = ui.data(|d| d.get_temp::<(ParamPtr, u64)>(key)).is_some_and(|(of, seen)| of == param && pass <= seen + 2);
+    ui.data_mut(|d| d.insert_temp(key, (param, pass)));
+    if !asked {
+        host.ask_host_menu(param); // the menu was just opened
+    }
+    let Some(items) = host.host_menu(param).filter(|_| asked) else {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(20));
+        return;
+    };
+    if !items.is_empty() {
+        ui.separator();
+    }
+    if let Some(action) = host_items(ui, &items) {
+        host.choose_host_menu(param, action);
         ui.close();
     }
+}
+
+fn host_items(ui: &mut Ui, mut items: &[HostMenuItem]) -> Option<u32> {
+    let mut chosen = None;
+    while let Some((item, rest)) = items.split_first() {
+        items = rest;
+        match item {
+            HostMenuItem::Entry { label, enabled, checked, action } => {
+                let clicked = match checked {
+                    Some(on) => ui.add_enabled(*enabled, egui::Checkbox::new(&mut on.clone(), label)).clicked(),
+                    None => ui.add_enabled(*enabled, egui::Button::new(label)).clicked(),
+                };
+                if clicked {
+                    chosen = Some(*action);
+                }
+            }
+            HostMenuItem::Title(text) => { ui.label(RichText::new(text).weak()); }
+            HostMenuItem::Separator => { ui.separator(); }
+            HostMenuItem::Begin { label, enabled } => {
+                // up to the end that belongs to it
+                let mut deep = 1;
+                let end = rest.iter().position(|i| {
+                    deep += match i { HostMenuItem::Begin { .. } => 1, HostMenuItem::End => -1, _ => 0 };
+                    deep == 0
+                }).unwrap_or(rest.len());
+                let inside = ui.add_enabled_ui(*enabled, |ui| value::menu(ui, label.as_str(), |ui| host_items(ui, &rest[..end])).inner.flatten()).inner;
+                chosen = chosen.or(inside);
+                items = rest.get(end + 1..).unwrap_or_default();
+            }
+            HostMenuItem::End => {}
+        }
+    }
+    chosen
 }
 
 /// Slots for everything among `ts` that has none yet.

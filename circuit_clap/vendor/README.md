@@ -13,12 +13,18 @@ or quit (5 of 12 runs of the test host that quits at once). Now it always waits.
 **Test:** `tests/window_first_open.c`; before the fix 15 of 15 first openings were empty, after it none. Remove this folder and the `[patch.crates-io]` in
 `Cargo.toml` when a published version has both (neither is in upstream's newest code on 2026-12-26).
 
-# nice-plug-core 0.4.2 with one fix
+# nice-plug and nice-plug-core 0.4.2 with one fix and two additions
 
-[nice-plug](https://codeberg.org/BillyDM/nice-plug) is the plugin framework (ISC, text in the folder). Published version 0.4.2, unchanged except
-`src/params/float.rs` and `integer.rs`.
+[nice-plug](https://codeberg.org/BillyDM/nice-plug) is the plugin framework (ISC, text in the folders). Published version 0.4.2; what we changed is marked
+"circuit-patcher" in the source.
 
 **A knob that could not be turned:** a parameter keeps its own value and the one with the host's modulation added. When the modulated value stood at the
 end of the range, a new own value was thrown away, because the sum had not changed. **The fix:** the own value is always stored.
 
 **Test:** `a_modulated_knob_can_be_turned` in `src/editor_tests.rs`.
+
+**Names that change:** `FloatParam::with_name_now` and `GuiContextInner::names_changed`. The framework reads names once; now it asks each time, and tells the
+host to ask again (CLAP `rescan`, VST3 `kParamTitlesChanged`), also after loading a project.
+
+**The host's menu:** `ask_host_menu`, `host_menu`, `choose_host_menu` (CLAP extension `context-menu`, `src/wrapper/clap/menu.rs`). The calls go to the host's
+main thread, since on Linux the window has its own; so the entries arrive a moment after asking.
