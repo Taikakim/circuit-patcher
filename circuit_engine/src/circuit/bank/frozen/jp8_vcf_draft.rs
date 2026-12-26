@@ -3,27 +3,27 @@
 #![cfg_attr(rustfmt, rustfmt_skip)]
 use super::*;
 
-pub const FINGERPRINT: u64 = 0x21f7d43cfed7228a;
+pub const FINGERPRINT: u64 = 0x7c1b57ede526e062;
 pub const ORDER: Order = Order { ahead: 2, pivots: &[[11, 3], [10, 2], [12, 12], [3, 11], [0, 0], [8, 8], [7, 6], [2, 10], [5, 5], [9, 9], [6, 7], [1, 1], [4, 4]] };
 
 /// # Safety
 /// The processor has AVX2 and FMA, and `b` belongs to a circuit with this fingerprint.
 #[target_feature(enable = "avx2,fma")]
-pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64], knobs: &[f64]) -> [bool; W] {
-if b.knobs != knobs {
-    b.knobs_moved(knobs);
+pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64]) -> [bool; W] {
+if b.turned {
+    b.knobs_moved();
 }
 let (h, tol) = (b.lane[0].h, b.lane[0].tol);
 debug_assert!(inputs.len() == W * b.lane[0].inputs.len() && b.k.len() == 77);
-let Places { v, was, old, ic, ic_t, k, chip, extra, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
-let k0 = L::all(knobs[0]);
-let k1 = L::all(knobs[1]);
-let k2 = L::all(knobs[2]);
-let k3 = L::all(knobs[3]);
-let k4 = L::all(knobs[4]);
-let k5 = L::all(knobs[5]);
-let k6 = L::all(knobs[6]);
-let k7 = L::all(knobs[7]);
+let Places { knobs, v, was, old, ic, ic_t, k, chip, extra, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
+let k0 = g(knobs, 0);
+let k1 = g(knobs, 1);
+let k2 = g(knobs, 2);
+let k3 = g(knobs, 3);
+let k4 = g(knobs, 4);
+let k5 = g(knobs, 5);
+let k6 = g(knobs, 6);
+let k7 = g(knobs, 7);
 p(v, 0, L::all(0.0));
 p(v, 1, L::all(12.0));
 p(v, 2, L::all(-12.0));

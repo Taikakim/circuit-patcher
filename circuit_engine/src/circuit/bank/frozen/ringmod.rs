@@ -3,23 +3,23 @@
 #![cfg_attr(rustfmt, rustfmt_skip)]
 use super::*;
 
-pub const FINGERPRINT: u64 = 0x17d0496e5a13a3eb;
+pub const FINGERPRINT: u64 = 0xf49a78b8b394b9af;
 pub const ORDER: Order = Order { ahead: 9, pivots: &[[4, 4], [5, 5], [9, 9], [10, 10], [26, 26], [25, 25], [24, 24], [2, 2], [20, 21], [0, 0], [6, 6], [19, 19], [28, 28], [22, 22], [27, 27], [23, 23], [21, 20], [17, 17], [18, 18], [16, 16], [7, 7], [8, 8], [15, 15], [13, 3], [1, 1], [3, 12], [12, 14], [11, 13], [14, 11]] };
 
 /// # Safety
 /// The processor has AVX2 and FMA, and `b` belongs to a circuit with this fingerprint.
 #[target_feature(enable = "avx2,fma")]
-pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64], knobs: &[f64]) -> [bool; W] {
-if b.knobs != knobs {
-    b.knobs_moved(knobs);
+pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64]) -> [bool; W] {
+if b.turned {
+    b.knobs_moved();
 }
 let (h, tol) = (b.lane[0].h, b.lane[0].tol);
 debug_assert!(inputs.len() == W * b.lane[0].inputs.len() && b.k.len() == 36);
-let Places { v, was, old, ic, ic_t, k, chip, extra, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
-let k0 = L::all(knobs[0]);
-let k1 = L::all(knobs[1]);
-let k2 = L::all(knobs[2]);
-let k3 = L::all(knobs[3]);
+let Places { knobs, v, was, old, ic, ic_t, k, chip, extra, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
+let k0 = g(knobs, 0);
+let k1 = g(knobs, 1);
+let k2 = g(knobs, 2);
+let k3 = g(knobs, 3);
 p(v, 0, L::all(0.0));
 p(v, 1, L::all(12.0));
 p(v, 2, L::all(-12.0));

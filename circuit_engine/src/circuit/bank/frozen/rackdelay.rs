@@ -3,38 +3,38 @@
 #![cfg_attr(rustfmt, rustfmt_skip)]
 use super::*;
 
-pub const FINGERPRINT: u64 = 0x01d9747d26974a3d;
+pub const FINGERPRINT: u64 = 0xc511e29aae277661;
 pub const ORDER: Order = Order { ahead: 108, pivots: &[[0, 0], [11, 11], [51, 51], [52, 52], [53, 53], [65, 65], [66, 66], [68, 68], [69, 69], [80, 80], [81, 81], [83, 83], [84, 84], [95, 95], [96, 96], [98, 98], [99, 99], [110, 110], [111, 111], [113, 113], [114, 114], [160, 160], [163, 163], [50, 50], [55, 55], [67, 67], [70, 70], [82, 82], [85, 85], [97, 97], [100, 100], [112, 112], [115, 115], [159, 159], [162, 162], [56, 56], [64, 64], [71, 71], [79, 79], [86, 86], [94, 94], [101, 101], [109, 109], [116, 116], [158, 158], [161, 161], [49, 49], [48, 48], [8, 7], [7, 6], [157, 157], [58, 57], [73, 72], [88, 87], [103, 102], [118, 117], [127, 125], [30, 29], [139, 138], [9, 10], [45, 43], [13, 13], [15, 15], [18, 18], [20, 20], [21, 21], [24, 24], [26, 26], [35, 35], [37, 37], [39, 39], [40, 40], [131, 131], [134, 134], [135, 135], [137, 137], [146, 146], [148, 148], [168, 168], [27, 27], [41, 41], [132, 132], [138, 136], [28, 28], [36, 38], [29, 25], [144, 145], [47, 47], [62, 61], [77, 76], [92, 91], [107, 106], [122, 121], [143, 142], [34, 32], [60, 60], [75, 75], [90, 90], [105, 105], [120, 120], [141, 141], [130, 130], [32, 33], [14, 14], [19, 19], [17, 16], [12, 12], [142, 23], [54, 54], [1, 1], [46, 46], [128, 128], [151, 151], [152, 152], [153, 153], [154, 154], [155, 155], [156, 156], [180, 180], [197, 197], [178, 178], [175, 175], [176, 176], [179, 179], [182, 182], [184, 184], [186, 186], [188, 188], [190, 190], [192, 192], [195, 195], [173, 173], [196, 196], [177, 177], [174, 174], [181, 181], [57, 58], [183, 183], [72, 73], [185, 185], [87, 88], [187, 187], [102, 103], [189, 189], [117, 118], [193, 193], [126, 126], [6, 8], [125, 127], [172, 172], [170, 170], [171, 171], [191, 129], [129, 191], [59, 59], [61, 62], [63, 63], [74, 74], [76, 77], [78, 78], [89, 89], [91, 92], [93, 93], [104, 104], [106, 107], [108, 108], [119, 119], [121, 122], [123, 123], [124, 124], [136, 133], [133, 139], [44, 44], [43, 45], [194, 194], [42, 42], [38, 36], [33, 34], [31, 31], [25, 30], [140, 140], [4, 4], [150, 150], [169, 169], [2, 2], [3, 3], [5, 5], [166, 165], [167, 167], [165, 166], [16, 17], [145, 144], [10, 9], [147, 147], [23, 143], [149, 149], [22, 22], [164, 164]] };
 
 /// # Safety
 /// The processor has AVX2 and FMA, and `b` belongs to a circuit with this fingerprint.
 #[target_feature(enable = "avx2,fma")]
-pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64], knobs: &[f64]) -> [bool; W] {
-if b.knobs != knobs {
-    b.knobs_moved(knobs);
+pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64]) -> [bool; W] {
+if b.turned {
+    b.knobs_moved();
 }
 let (h, tol) = (b.lane[0].h, b.lane[0].tol);
 debug_assert!(inputs.len() == W * b.lane[0].inputs.len() && b.k.len() == 196);
-let Places { v, was, old, ic, ic_t, k, chip, extra, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
-let k0 = L::all(knobs[0]);
-let k1 = L::all(knobs[1]);
-let k2 = L::all(knobs[2]);
-let k3 = L::all(knobs[3]);
-let k4 = L::all(knobs[4]);
-let k5 = L::all(knobs[5]);
-let k6 = L::all(knobs[6]);
-let k7 = L::all(knobs[7]);
-let k8 = L::all(knobs[8]);
-let k9 = L::all(knobs[9]);
-let k10 = L::all(knobs[10]);
-let k11 = L::all(knobs[11]);
-let k12 = L::all(knobs[12]);
-let k13 = L::all(knobs[13]);
-let k14 = L::all(knobs[14]);
-let k15 = L::all(knobs[15]);
-let k16 = L::all(knobs[16]);
-let k17 = L::all(knobs[17]);
-let k18 = L::all(knobs[18]);
+let Places { knobs, v, was, old, ic, ic_t, k, chip, extra, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
+let k0 = g(knobs, 0);
+let k1 = g(knobs, 1);
+let k2 = g(knobs, 2);
+let k3 = g(knobs, 3);
+let k4 = g(knobs, 4);
+let k5 = g(knobs, 5);
+let k6 = g(knobs, 6);
+let k7 = g(knobs, 7);
+let k8 = g(knobs, 8);
+let k9 = g(knobs, 9);
+let k10 = g(knobs, 10);
+let k11 = g(knobs, 11);
+let k12 = g(knobs, 12);
+let k13 = g(knobs, 13);
+let k14 = g(knobs, 14);
+let k15 = g(knobs, 15);
+let k16 = g(knobs, 16);
+let k17 = g(knobs, 17);
+let k18 = g(knobs, 18);
 p(v, 0, L::all(0.0));
 p(v, 1, L::all(12.0));
 p(v, 2, L::all(-12.0));

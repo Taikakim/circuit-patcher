@@ -3,27 +3,27 @@
 #![cfg_attr(rustfmt, rustfmt_skip)]
 use super::*;
 
-pub const FINGERPRINT: u64 = 0x25da173c8b222ddb;
+pub const FINGERPRINT: u64 = 0xe7b21af99078a4c3;
 pub const ORDER: Order = Order { ahead: 16, pivots: &[[11, 11], [23, 23], [65, 65], [67, 67], [81, 81], [93, 93], [111, 111], [123, 123], [52, 52], [70, 69], [110, 110], [63, 63], [96, 96], [99, 99], [64, 64], [25, 25], [38, 38], [40, 41], [43, 44], [46, 47], [49, 50], [126, 126], [12, 12], [24, 24], [27, 27], [66, 66], [82, 82], [94, 94], [124, 124], [2, 2], [15, 15], [54, 54], [73, 73], [85, 85], [114, 114], [127, 127], [42, 42], [45, 45], [48, 48], [47, 46], [95, 95], [98, 98], [69, 70], [125, 125], [51, 51], [0, 0], [1, 1], [6, 6], [8, 8], [10, 10], [13, 13], [14, 14], [19, 19], [21, 21], [22, 22], [32, 32], [33, 33], [35, 35], [36, 36], [59, 59], [61, 61], [62, 62], [71, 71], [72, 72], [77, 77], [79, 79], [80, 80], [83, 83], [84, 84], [89, 89], [91, 91], [92, 92], [100, 100], [101, 101], [105, 105], [107, 107], [109, 109], [112, 112], [113, 113], [118, 118], [120, 120], [122, 122], [7, 7], [20, 20], [31, 31], [34, 34], [60, 60], [78, 78], [90, 90], [104, 104], [106, 106], [116, 116], [117, 117], [76, 76], [5, 5], [88, 88], [18, 18], [119, 119], [115, 115], [121, 121], [4, 4], [3, 3], [17, 17], [16, 16], [9, 9], [75, 75], [74, 74], [87, 87], [86, 86], [68, 68], [44, 43], [50, 49], [41, 40], [108, 108], [103, 103], [102, 102], [97, 97], [56, 53], [53, 56], [26, 26], [28, 28], [29, 29], [30, 30], [37, 37], [57, 57], [55, 55], [39, 39], [58, 58]] };
 
 /// # Safety
 /// The processor has AVX2 and FMA, and `b` belongs to a circuit with this fingerprint.
 #[target_feature(enable = "avx2,fma")]
-pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64], knobs: &[f64]) -> [bool; W] {
-if b.knobs != knobs {
-    b.knobs_moved(knobs);
+pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64]) -> [bool; W] {
+if b.turned {
+    b.knobs_moved();
 }
 let (h, tol) = (b.lane[0].h, b.lane[0].tol);
 debug_assert!(inputs.len() == W * b.lane[0].inputs.len() && b.k.len() == 207);
-let Places { v, was, old, ic, ic_t, k, chip, extra, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
-let k0 = L::all(knobs[0]);
-let k1 = L::all(knobs[1]);
-let k2 = L::all(knobs[2]);
-let k3 = L::all(knobs[3]);
-let k4 = L::all(knobs[4]);
-let k5 = L::all(knobs[5]);
-let k6 = L::all(knobs[6]);
-let k7 = L::all(knobs[7]);
+let Places { knobs, v, was, old, ic, ic_t, k, chip, extra, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
+let k0 = g(knobs, 0);
+let k1 = g(knobs, 1);
+let k2 = g(knobs, 2);
+let k3 = g(knobs, 3);
+let k4 = g(knobs, 4);
+let k5 = g(knobs, 5);
+let k6 = g(knobs, 6);
+let k7 = g(knobs, 7);
 p(v, 0, L::all(0.0));
 p(v, 1, L::all(12.0));
 p(v, 2, L::all(-12.0));

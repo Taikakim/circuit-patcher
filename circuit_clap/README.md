@@ -49,6 +49,10 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   In CLAP the same menu then also shows the host's own entries for that knob (test: `tests/host_menu.c`).
 - Modulation (CLAP): a knob shows its own position; the yellow sector is where the host's modulators have taken it in the last seconds, the thin line where it is.
   In VST3 a host sends only the sum, so there the knob itself moves.
+  Every macro can also be modulated for single notes (Bitwig: a modulator set to per voice). Such an offset counts from the knob's own position and replaces the modulation of all
+  notes while that note sounds, its release included; the knob then shows a line for every voice. A voice that is taken or has died away is reported to the host. With one voice
+  (mono) the note that sounds decides. Tests: `tests/player.rs`, and `tests/note_modulation.c`, a host that plays the built plugin. Eight notes modulated one by one cost the same as all
+  modulated together (`MOVE=each` and `MOVE=all` in `examples/bench_presets.rs`).
 - Size: the "100 %" menu, 75 to 250 %, remembered for all projects in `scale.txt` in the data folder. 100 % means the same on every screen: the
   system's own scaling is taken out again. All sizes are in pixels, because the host asks before that scaling is known. The window tests feed egui
   directly and never see that layer: after touching it, run `tests/window_test.c`.

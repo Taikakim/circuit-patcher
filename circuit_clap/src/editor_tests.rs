@@ -113,6 +113,18 @@ impl Screen {
         self.out.shapes.iter().for_each(|s| walk(&s.shape, s.clip_rect, text, &mut hits));
         hits
     }
+    fn texts(&self) -> Vec<String> {
+        fn walk(s: &egui::Shape, all: &mut Vec<String>) {
+            match s {
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, all)),
+                egui::Shape::Text(t) => all.push(t.galley.text().into()),
+                _ => {}
+            }
+        }
+        let mut all = vec![];
+        self.out.shapes.iter().for_each(|s| walk(&s.shape, &mut all));
+        all
+    }
     fn click(&mut self, text: &str, nth: usize) {
         let hits = self.find(text);
         let at = *hits.get(nth).unwrap_or_else(|| panic!("'{text}' number {nth} is not on screen ({} found)", hits.len()));
@@ -2583,6 +2595,35 @@ fn a_modulated_knob_can_be_turned() {
         let (k, v) = d.lookup(&t).unwrap();
         assert!((k.to_unit(v) as f32 - base).abs() < 1e-4);
     }
+}
+
+/// Modulation of single notes: a line for every voice, all inside the sector, and nothing left when the notes are over. The knob itself stays put.
+#[test]
+fn every_voice_shows_where_its_note_is() {
+    let mut w = Screen::new();
+    let t = Target::Knob { block: "flt".into(), knob: "cutoff".into() };
+    let m = w.doc().macros.iter().position(|m| m.as_ref() == Some(&t)).unwrap();
+    unsafe { w.p.macros[m].pos.as_ptr()._internal_set_normalized_value(0.4) };
+    w.step(vec![]);
+    let at = w.find("cutoff")[0] - egui::vec2(0.0, 23.0);
+    w.step(vec![egui::Event::PointerMoved(at)]);
+    let told = |w: &Screen| w.texts().into_iter().find(|t| t.contains("modulated to"));
+    assert_eq!(told(&w), None);
+    for (v, x) in [(0, 0.2), (3, 0.5), (5, 0.8)] {
+        w.p.each.write(m, v, x);
+    }
+    w.step(vec![]);
+    w.shot("71_modulated_by_note");
+    let line = told(&w).expect("the help line names the positions");
+    println!("{line}");
+    assert_eq!(line.split("modulated to").nth(1).unwrap().matches(", ").count(), 2, "{line}");
+    (0..8).for_each(|v| w.p.each.write(m, v, f32::NAN));
+    for _ in 0..40 {
+        w.time += 1.0;
+        w.step(vec![]);
+    }
+    assert_eq!(told(&w), None);
+    assert!((w.p.macros[m].pos.unmodulated_normalized_value() - 0.4).abs() < 1e-6);
 }
 
 /// PATCHER_TIMES=1 cargo test --release --lib what_drawing_costs -- --nocapture

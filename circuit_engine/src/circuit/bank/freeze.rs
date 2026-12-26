@@ -232,7 +232,7 @@ impl<const W: usize> Bank<W> {
         let to = |n: usize| if held.contains(&n) { none } else { c.row[n].min(none) };
         let mut t = Text { out: String::new(), n: 0 };
         let mut sides: Vec<Vec<Side>> = vec![];
-        (0..c.defaults.len()).for_each(|k| t.line(format_args!("let k{k} = L::all(knobs[{k}]);")));
+        (0..c.defaults.len()).for_each(|k| t.line(format_args!("let k{k} = g(knobs, {k});")));
 
         // voltages that are given: the same in every pass
         let mut fix: Vec<Option<X>> = vec![None; c.names.len()];
@@ -599,7 +599,7 @@ pub const ORDER: Order = Order {{ ahead: {}, pivots: &[{}] }};
 /// # Safety
 /// The processor has AVX2 and FMA, and `b` belongs to a circuit with this fingerprint.
 #[target_feature(enable = \"avx2,fma\")]
-pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64], knobs: &[f64]) -> [bool; W] {{
+pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64]) -> [bool; W] {{
 {HEAD}{code}}}
 ", fingerprint(&code), self.lu.ahead, order.trim_end_matches(", "))
             .replace("SIDES", &sides.len().to_string())
@@ -607,12 +607,12 @@ pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64], kn
 }
 
 /// Where the code finds its numbers. The lists are as long as the wiring says, and the fingerprint says that this is the wiring.
-const HEAD: &str = "if b.knobs != knobs {
-    b.knobs_moved(knobs);
+const HEAD: &str = "if b.turned {
+    b.knobs_moved();
 }
 let (h, tol) = (b.lane[0].h, b.lane[0].tol);
 debug_assert!(inputs.len() == W * b.lane[0].inputs.len() && b.k.len() == SIDES);
-let Places { v, was, old, ic, ic_t, k, chip, extra, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
+let Places { knobs, v, was, old, ic, ic_t, k, chip, extra, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
 ";
 
 pub(super) fn fingerprint(code: &str) -> u64 {

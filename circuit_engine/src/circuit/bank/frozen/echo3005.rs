@@ -3,31 +3,31 @@
 #![cfg_attr(rustfmt, rustfmt_skip)]
 use super::*;
 
-pub const FINGERPRINT: u64 = 0xb1c2302598e1832f;
+pub const FINGERPRINT: u64 = 0x205991d79ba9312f;
 pub const ORDER: Order = Order { ahead: 46, pivots: &[[1, 1], [11, 11], [25, 25], [26, 26], [27, 27], [35, 35], [36, 36], [37, 37], [47, 47], [53, 53], [67, 67], [24, 24], [29, 29], [38, 38], [23, 23], [30, 30], [39, 39], [22, 22], [33, 33], [31, 32], [10, 9], [40, 41], [41, 42], [21, 19], [16, 15], [54, 50], [20, 18], [44, 43], [51, 49], [46, 45], [4, 4], [2, 3], [7, 7], [58, 58], [59, 59], [64, 64], [65, 65], [8, 8], [14, 14], [66, 66], [48, 48], [60, 60], [61, 63], [12, 12], [3, 5], [77, 77], [0, 0], [28, 28], [34, 34], [79, 79], [17, 17], [55, 55], [88, 88], [82, 82], [85, 85], [84, 84], [32, 31], [42, 40], [62, 62], [81, 81], [86, 86], [43, 44], [45, 46], [87, 87], [52, 52], [49, 51], [50, 54], [56, 56], [83, 83], [19, 21], [18, 20], [15, 16], [13, 10], [9, 13], [90, 90], [89, 89], [80, 80], [68, 68], [72, 72], [73, 73], [74, 70], [71, 71], [70, 74], [78, 78], [69, 69], [75, 75], [6, 2], [63, 61], [5, 6], [57, 57], [76, 76]] };
 
 /// # Safety
 /// The processor has AVX2 and FMA, and `b` belongs to a circuit with this fingerprint.
 #[target_feature(enable = "avx2,fma")]
-pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64], knobs: &[f64]) -> [bool; W] {
-if b.knobs != knobs {
-    b.knobs_moved(knobs);
+pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64]) -> [bool; W] {
+if b.turned {
+    b.knobs_moved();
 }
 let (h, tol) = (b.lane[0].h, b.lane[0].tol);
 debug_assert!(inputs.len() == W * b.lane[0].inputs.len() && b.k.len() == 83);
-let Places { v, was, old, ic, ic_t, k, chip, extra, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
-let k0 = L::all(knobs[0]);
-let k1 = L::all(knobs[1]);
-let k2 = L::all(knobs[2]);
-let k3 = L::all(knobs[3]);
-let k4 = L::all(knobs[4]);
-let k5 = L::all(knobs[5]);
-let k6 = L::all(knobs[6]);
-let k7 = L::all(knobs[7]);
-let k8 = L::all(knobs[8]);
-let k9 = L::all(knobs[9]);
-let k10 = L::all(knobs[10]);
-let k11 = L::all(knobs[11]);
+let Places { knobs, v, was, old, ic, ic_t, k, chip, extra, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
+let k0 = g(knobs, 0);
+let k1 = g(knobs, 1);
+let k2 = g(knobs, 2);
+let k3 = g(knobs, 3);
+let k4 = g(knobs, 4);
+let k5 = g(knobs, 5);
+let k6 = g(knobs, 6);
+let k7 = g(knobs, 7);
+let k8 = g(knobs, 8);
+let k9 = g(knobs, 9);
+let k10 = g(knobs, 10);
+let k11 = g(knobs, 11);
 p(v, 0, L::all(0.0));
 p(v, 1, L::all(12.0));
 p(v, 2, L::all(-12.0));

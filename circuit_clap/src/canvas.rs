@@ -250,7 +250,7 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
         c + r * vec2(a.sin(), -a.cos())
     };
     let swing = on.and_then(|m| swing(ui, m, p));
-    if let Some((lo, hi, now)) = swing {
+    if let Some((lo, hi, now)) = swing.clone() {
         let mut sector = egui::Mesh::default();
         sector.colored_vertex(c, SWING.gamma_multiply(0.35));
         for i in 0..=24 {
@@ -260,7 +260,7 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
             }
         }
         paint.add(sector);
-        paint.line_segment([c, point(now, radius)], Stroke::new(1.0_f32, SWING));
+        now.iter().for_each(|now| { paint.line_segment([c, point(*now, radius)], Stroke::new(1.0_f32, SWING)); });
     }
     if k.switch {
         paint.circle(c, radius * 0.5, if u >= 0.5 { ACCENT } else { Color32::from_gray(18) }, Stroke::new(1.0_f32, LINE));
@@ -271,7 +271,7 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
         paint.line_segment([point(u, radius * 0.25), point(u, radius * 0.8)], Stroke::new(2.0_f32, ink));
     }
     let value = if k.switch { if u >= 0.5 { "on".into() } else { "off".into() } } else { number(v) };
-    let told = swing.map_or(value.clone(), |s| format!("{value}, modulated to {}", number(k.from_unit(s.2))));
+    let told = swing.map_or(value.clone(), |s| format!("{value}, modulated to {}", s.2.iter().map(|u| number(k.from_unit(*u))).collect::<Vec<_>>().join(", ")));
     help::knob(&r, d, t, &k, &told, on);
     if let Some(label) = label {
         paint.text(c + vec2(0.0, radius + 9.0), Align2::CENTER_CENTER, if lit { &value } else { label }, FontId::proportional(10.0), if lit { ink } else { DIM });

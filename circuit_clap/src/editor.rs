@@ -636,19 +636,26 @@ fn automate(d: &mut Doc, ts: Vec<Target>, p: &PatcherParams, setter: &ParamSette
 const SWING: Color32 = Color32::from_rgb(255, 224, 110);
 
 /// How far the host's modulation has lately taken this macro down and up, and where it is now: positions from 0 to 1. The host says only where it is, so
-/// the edges are found by watching, and are forgotten in a few seconds. None while nothing modulates it.
-fn swing(ui: &Ui, m: usize, p: &PatcherParams) -> Option<(f64, f64, f64)> {
+/// the edges are found by watching, and are forgotten in a few seconds. None while nothing modulates it. The last ones are the positions now: one, or one
+/// for every note if the host moves it for each note on its own.
+fn swing(ui: &Ui, m: usize, p: &PatcherParams) -> Option<(f64, f64, Vec<f64>)> {
     let pos = &p.macros[m].pos;
     let (base, now) = (pos.unmodulated_normalized_value() as f64, pos.modulated_normalized_value() as f64);
-    let (off, key, time) = (now - base, egui::Id::unique(("swing", m)), ui.input(|i| i.time));
+    let mut now: Vec<f64> = Some(now).into_iter().collect();
+    if p.each.read(m).next().is_some() {
+        now = p.each.read(m).collect();
+    }
+    let (least, most) = now.iter().fold((f64::MAX, f64::MIN), |(l, h), v| (l.min(v - base), h.max(v - base)));
+    let still = least.abs().max(most.abs()) < 1e-4;
+    let (key, time) = (egui::Id::unique(("swing", m)), ui.input(|i| i.time));
     let was = ui.data(|d| d.get_temp::<(f64, f64, f64)>(key));
-    if off.abs() < 1e-4 && was.is_none() {
+    if still && was.is_none() {
         return None;
     }
-    let (lo, hi, before) = was.unwrap_or((off, off, time));
+    let (lo, hi, before) = was.unwrap_or((least, most, time));
     let fade = 1.0 - (-(time - before) / 3.0).exp();
-    let (lo, hi) = (off.min(lo + fade * (off - lo)), off.max(hi + fade * (off - hi)));
-    if off.abs() < 1e-4 && hi - lo < 0.004 {
+    let (lo, hi) = (least.min(lo + fade * (least - lo)), most.max(hi + fade * (most - hi)));
+    if still && hi - lo < 0.004 {
         ui.data_mut(|d| d.remove::<(f64, f64, f64)>(key));
         return None;
     }
@@ -709,7 +716,7 @@ fn row(ui: &mut Ui, d: &mut Doc, t: &Target, label: &str, p: &PatcherParams, set
             let x = |u: f64| bar.rect.left() + inset + u as f32 * (ui.spacing().slider_width - 2.0 * inset);
             let y = bar.rect.y_range();
             ui.painter().rect_filled(egui::Rect::from_x_y_ranges(x(lo)..=x(hi), y.shrink(3.0)), 0.0, SWING.gamma_multiply(0.3));
-            ui.painter().vline(x(now), y, egui::Stroke::new(1.0_f32, SWING));
+            now.iter().for_each(|now| { ui.painter().vline(x(*now), y, egui::Stroke::new(1.0_f32, SWING)); });
         }
         help::knob(&bar, d, t, &k, &number(v), on);
         let new = value::over(ui, &bar, &number(v)).map(|v| k.from_unit(k.to_unit(v)));

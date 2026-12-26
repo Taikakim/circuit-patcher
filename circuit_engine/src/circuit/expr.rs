@@ -301,7 +301,7 @@ impl Expr {
 
     /// `eval` for several voices at once. `st` = scratch space of `STACK` entries.
     #[inline(always)]
-    pub fn eval_v<'a, const W: usize>(&self, v: &[V<W>], knobs: &[f64], st: &'a mut [(V<W>, [V<W>; MAX_DEPS])]) -> &'a (V<W>, [V<W>; MAX_DEPS]) {
+    pub fn eval_v<'a, const W: usize>(&self, v: &[V<W>], knobs: &[V<W>], st: &'a mut [(V<W>, [V<W>; MAX_DEPS])]) -> &'a (V<W>, [V<W>; MAX_DEPS]) {
         let n = self.deps.len();
         let one = V::all(1.0);
         let cap = |x: V<W>| x.map(|x| if x < 200.0 { x } else { 200.0 });
@@ -309,7 +309,7 @@ impl Expr {
         for op in &self.code {
             let fresh = match *op {
                 Op::Num(x) => Some(V::all(x)),
-                Op::Knob(k) => Some(V::all(knobs[k])),
+                Op::Knob(k) => Some(knobs[k]),
                 Op::Dep(d) => Some(v[self.deps[d]]),
                 _ => None,
             };

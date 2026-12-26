@@ -204,6 +204,44 @@ const DECLICK_S: f64 = 0.005;
 struct Voice {
     note: Option<u8>,
     stamp: u64,
+    /// The note it plays, or played last: which of `Player::tones`.
+    tone: Option<usize>,
+    /// Began since the last sample: what the host sets for it now belongs to its beginning.
+    fresh: bool,
+}
+
+/// A note as the host knows it, and how far it moves each macro for this note alone: CLAP's modulation per note, which stands in for the modulation of
+/// all notes. It lives until its voice has died away or plays something else.
+#[derive(Clone, Copy)]
+struct Tone {
+    used: bool,
+    down: bool,
+    note: u8,
+    channel: u8,
+    id: Option<i32>,
+    moved: u64, // one bit per macro
+    by: [f32; MACROS],
+}
+const TONES: usize = 24; // as many as keys can be held, and a voice each for others that die away
+const NO_TONE: Tone = Tone { used: false, down: false, note: 0, channel: 0, id: None, moved: 0, by: [0.0; MACROS] };
+/// A note whose voice is free again: number, channel, key.
+pub type Ended = (i32, u8, u8);
+
+/// Where every voice has each macro, for the window; NaN = like all the others.
+pub struct Each([[AtomicU32; 8]; MACROS]);
+impl Default for Each {
+    fn default() -> Self {
+        Each(std::array::from_fn(|_| std::array::from_fn(|_| AtomicU32::new(f32::NAN.to_bits()))))
+    }
+}
+impl Each {
+    /// NaN = this voice is where all the others are.
+    pub fn write(&self, m: usize, voice: usize, at: f32) {
+        self.0[m][voice].store(at.to_bits(), Relaxed);
+    }
+    pub fn read(&self, m: usize) -> impl Iterator<Item = f64> + '_ {
+        self.0[m].iter().map(|v| f32::from_bits(v.load(Relaxed)) as f64).filter(|v| !v.is_nan())
+    }
 }
 
 pub struct Player {
@@ -213,6 +251,13 @@ pub struct Player {
     held: [(u8, f32); 16], // all keys that are down, in the order they were pressed
     n_held: usize,
     voices: [Voice; 8],
+    tones: [Tone; TONES],
+    ended: [Ended; 2 * TONES],
+    n_ended: usize,
+    /// where the macros stand without and with the modulation for all notes
+    base: [f32; MACROS],
+    all: [f32; MACROS],
+    shown: bool,
     events: u64,
     latest: usize, // the voice that started last: the one the window shows
     bend: f64,
@@ -228,7 +273,7 @@ pub struct Player {
 impl Player {
     pub fn new() -> (Player, Sender) {
         let (tx, inbox) = TripleBuffer::new(&Parcel(None)).split();
-        let p = Player { rig: None, inbox, sample_rate: 48e3, held: [(0, 0.0); 16], n_held: 0, voices: Default::default(), events: 0, latest: 0, bend: 0.0, tempo: 120.0,
+        let p = Player { rig: None, inbox, sample_rate: 48e3, held: [(0, 0.0); 16], n_held: 0, voices: Default::default(), tones: [NO_TONE; TONES], ended: [(0, 0, 0); 2 * TONES], n_ended: 0, base: [0.0; MACROS], all: [0.0; MACROS], shown: false, events: 0, latest: 0, bend: 0.0, tempo: 120.0,
                          volts: vec![0.0; LONGEST], last: 0.0, offset: 0.0, swapped: false, probe: Arc::default(), meter: Meter::new() };
         (p, tx)
     }
@@ -247,11 +292,18 @@ impl Player {
             r.engine.reset();
         }
         (self.voices, self.latest) = Default::default();
+        self.tones.iter_mut().for_each(|t| t.down = false);
+        self.tidy_tones();
         (self.n_held, self.bend, self.last, self.offset, self.swapped) = (0, 0.0, 0.0, 0.0, false);
     }
 
     /// Once per block: take over a new patch if one arrived, and follow the macro knobs. Returns true after a swap.
     pub fn begin_block(&mut self, macros: &[f32; MACROS]) -> bool {
+        self.begin_block_with(macros, macros)
+    }
+    /// `base` = without what the host's modulators add.
+    pub fn begin_block_with(&mut self, macros: &[f32; MACROS], base: &[f32; MACROS]) -> bool {
+        (self.all, self.base) = (*macros, *base);
         let mut swapped = false;
         if self.inbox.update() {
             if let Some(mut new) = self.inbox.output_buffer_mut().0.take() {
@@ -275,6 +327,14 @@ impl Player {
         }
         if let Some(r) = &mut self.rig {
             r.engine.set_tempo(self.tempo);
+            if r.engine.awake() == 0 {
+                self.voices.iter_mut().filter(|v| v.note.is_none()).for_each(|v| v.tone = None); // died away
+            }
+        }
+        self.tidy_tones();
+        if (0..self.voices.len()).any(|v| self.moved(v) != 0) {
+            (0..self.voices()).for_each(|v| self.aim(v, u64::MAX, 0));
+        } else if let Some(r) = &mut self.rig {
             for (i, slot, range) in &r.macros {
                 let v = range.from_unit(macros[*i] as f64);
                 match slot {
@@ -286,17 +346,103 @@ impl Player {
         swapped
     }
 
+    pub fn voices(&self) -> usize {
+        self.rig.as_ref().map_or(1, |r| r.engine.voices())
+    }
+    /// The macros the host moves for this voice's note alone.
+    fn moved(&self, voice: usize) -> u64 {
+        self.voices[voice].tone.map_or(0, |t| self.tones[t].moved)
+    }
+    fn position(&self, voice: usize, m: usize) -> f32 {
+        match self.voices[voice].tone.map(|t| &self.tones[t]) {
+            Some(t) if t.moved >> m & 1 == 1 => (self.base[m] + t.by[m]).clamp(0.0, 1.0),
+            _ => self.all[m],
+        }
+    }
+    /// Sets the macros `which` of one voice; those in `now` do not glide there.
+    fn aim(&mut self, voice: usize, which: u64, now: u64) {
+        let Some(mut rig) = self.rig.take() else { return };
+        for (m, slot, range) in rig.macros.iter().filter(|m| which >> m.0 & 1 == 1) {
+            let (v, now) = (range.from_unit(self.position(voice, *m) as f64), now >> m & 1 == 1);
+            match slot {
+                Slot::Knob(at) => rig.engine.set_knob_of(voice, *at, v, now),
+                Slot::Cable(c) => rig.engine.set_cable_of(voice, *c, v, now),
+            }
+        }
+        self.rig = Some(rig);
+    }
+    /// The voice goes over to the note on `key`, or keeps the one it had.
+    fn give(&mut self, voice: usize, key: u8, fresh: bool) {
+        let before = self.moved(voice);
+        self.voices[voice].tone = self.tones.iter().position(|t| t.used && t.down && t.note == key);
+        self.voices[voice].fresh = fresh;
+        let either = before | self.moved(voice);
+        if either != 0 {
+            self.aim(voice, either, if fresh { either } else { 0 });
+        }
+        self.tidy_tones();
+    }
+    /// Notes that are neither held nor in any voice are over.
+    fn tidy_tones(&mut self) {
+        for i in 0..TONES {
+            let t = self.tones[i];
+            if t.used && !t.down && self.voices.iter().all(|v| v.tone != Some(i)) {
+                self.tones[i] = NO_TONE;
+                if let (Some(id), true) = (t.id, self.n_ended < self.ended.len()) {
+                    self.ended[self.n_ended] = (id, t.channel, t.note);
+                    self.n_ended += 1;
+                }
+            }
+        }
+    }
+    /// Notes that ended since this was last asked.
+    pub fn take_ended(&mut self) -> ([Ended; 2 * TONES], usize) {
+        (self.ended, std::mem::take(&mut self.n_ended))
+    }
+    /// The host moves macro `m` for one note, by this much from where it stands.
+    pub fn move_for_note(&mut self, id: i32, m: usize, by: f32) {
+        let Some(t) = self.tones.iter().position(|t| t.used && t.id == Some(id)).filter(|_| m < MACROS && by.is_finite()) else { return };
+        self.tones[t].moved |= 1 << m;
+        self.tones[t].by[m] = by;
+        for v in 0..self.voices() {
+            if self.voices[v].tone == Some(t) {
+                self.aim(v, 1 << m, if self.voices[v].fresh { 1 << m } else { 0 });
+            }
+        }
+    }
+    /// For the window, once per block.
+    pub fn show(&mut self, each: &Each) {
+        let any = (0..self.voices.len()).any(|v| self.moved(v) != 0);
+        if any || self.shown {
+            for m in 0..MACROS {
+                for v in 0..self.voices.len() {
+                    each.write(m, v, if self.moved(v) >> m & 1 == 1 { self.position(v, m) } else { f32::NAN });
+                }
+            }
+        }
+        self.shown = any;
+    }
+
     /// Mono: the last key wins, and letting go of it returns to the one still held. Poly: every key gets a voice; when none is
     /// free, the one that started first is taken.
     pub fn note_on(&mut self, note: u8, velocity: f32) {
+        self.note_on_as(note, velocity, None, 0);
+    }
+    /// `id` = the host's number for this note.
+    pub fn note_on_as(&mut self, note: u8, velocity: f32, id: Option<i32>, channel: u8) {
         if self.is_mono() {
             self.note_off(note); // the same key twice
         } else {
             self.forget(note);
         }
         if self.n_held == self.held.len() {
+            self.lift(self.held[0].0);
             self.held.copy_within(1.., 0);
             self.n_held -= 1;
+        }
+        self.tidy_tones();
+        if let Some(t) = self.tones.iter_mut().find(|t| !t.used) {
+            *t = Tone { used: true, down: true, note, channel, id, ..NO_TONE };
         }
         self.held[self.n_held] = (note, velocity);
         self.n_held += 1;
@@ -312,12 +458,15 @@ impl Player {
         if r.engine.voices() == 1 {
             let k = r.engine.key(0);
             match self.held[..self.n_held].last() {
-                Some(&(n, v)) => (k.pitch, k.velocity) = (volts(n), v as f64),
+                Some(&(n, v)) => {
+                    (k.pitch, k.velocity) = (volts(n), v as f64);
+                    self.give(0, n, false);
+                }
                 None => (k.gate, k.gap) = (false, true),
             }
         } else if let Some(i) = self.voices.iter().position(|v| v.note == Some(note)) {
             self.events += 1;
-            self.voices[i] = Voice { note: None, stamp: self.events };
+            self.voices[i] = Voice { note: None, stamp: self.events, ..self.voices[i] };
             let k = r.engine.key(i);
             (k.gate, k.gap) = (false, true);
         }
@@ -327,7 +476,12 @@ impl Player {
         self.rig.as_ref().map_or(true, |r| r.engine.voices() == 1)
     }
 
+    /// The key is up; its note goes on until the voice is done with it.
+    fn lift(&mut self, note: u8) {
+        self.tones.iter_mut().filter(|t| t.note == note).for_each(|t| t.down = false);
+    }
     fn forget(&mut self, note: u8) -> bool {
+        self.lift(note);
         let at = self.held[..self.n_held].iter().position(|h| h.0 == note);
         if let Some(i) = at {
             self.held.copy_within(i + 1..self.n_held, i);
@@ -345,7 +499,7 @@ impl Player {
             let k = r.engine.key(0);
             // let go and pressed again within one sample: the gap must be long enough for a circuit to notice
             *k = Key { gap: k.gap, strike: k.gap || (legato && r.restart), ..new };
-            return;
+            return self.give(0, note, !legato);
         }
         let v = &self.voices[..n];
         let i = v.iter().position(|v| v.note == Some(note)).or_else(|| (0..n).min_by_key(|i| (v[*i].note.is_some(), v[*i].stamp))).unwrap_or(0);
@@ -358,8 +512,9 @@ impl Player {
         let taken = k.gate || k.gap; // still sounding another note
         *k = Key { gap: taken, strike: taken, ..new };
         self.events += 1;
-        self.voices[i] = Voice { note: Some(note), stamp: self.events };
+        self.voices[i] = Voice { note: Some(note), stamp: self.events, ..self.voices[i] };
         self.latest = i;
+        self.give(i, note, true);
     }
 
     /// Beats per minute, used from the next block on.
@@ -380,6 +535,7 @@ impl Player {
         self.run(sound, true);
     }
     fn run(&mut self, out: &mut [f32], listen: bool) {
+        self.voices.iter_mut().for_each(|v| v.fresh = false);
         for out in out.chunks_mut(LONGEST) {
             let Some(r) = &mut self.rig else {
                 out.fill(0.0);

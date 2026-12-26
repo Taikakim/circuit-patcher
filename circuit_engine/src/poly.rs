@@ -35,6 +35,7 @@ struct Shared {
     bank: Box<dyn Voices>,
     x: Vec<f64>,
     y: Vec<f64>,
+    k: Vec<f64>, // knobs of all voices, for when they stand apart
     /// after a change of model: what its outputs jumped by, and how much of that is left
     off: Vec<f64>,
     fade: f64,
@@ -103,6 +104,8 @@ struct Team {
     keys: Vec<Key>,
     tune: Vec<f64>,
     bend: f64,
+    /// Do the voices' knobs differ? Set by `set_knob_of`.
+    apart: bool,
     /// per group: which of `shared` it is, if any
     banks: Vec<Option<usize>>,
     shared: Vec<Shared>,
@@ -128,7 +131,13 @@ impl Team {
                 v.gather(b.node);
                 b.x[i * ni..][..ni].copy_from_slice(&v.nodes[b.node].in_buf);
             }
-            b.bank.eval(&b.x, &self.voices[0].nodes[b.node].knobs, &mut b.y);
+            if self.apart {
+                let nk = b.k.len() / w;
+                self.voices.iter().enumerate().for_each(|(i, v)| b.k[i * nk..][..nk].copy_from_slice(&v.nodes[b.node].knobs));
+                b.bank.eval(&b.x, &b.k, &mut b.y);
+            } else {
+                b.bank.eval(&b.x, &self.voices[0].nodes[b.node].knobs, &mut b.y);
+            }
             b.bank.commit();
             if b.fade > 0.0 {
                 for (i, v) in self.voices.iter().enumerate() {
@@ -164,6 +173,10 @@ impl Team {
             self.heard[..self.n].fill(0.0);
             self.out[..self.n].fill(0.0);
             return;
+        }
+        if self.apart {
+            let (first, others) = self.voices.split_first().unwrap();
+            self.apart = !others.iter().all(|v| v.stands_like(first));
         }
         for i in 0..self.n {
             for ((v, k), t) in self.voices.iter_mut().zip(&mut self.keys).zip(&self.tune) {
@@ -233,6 +246,7 @@ impl Team {
         }
         self.keys.copy_from_slice(&old.keys);
         self.bend = old.bend;
+        self.apart |= old.apart;
         self.down.follow(&old.down);
         if let (Some(new), Some(old)) = (&mut self.ear, &old.ear) {
             new.follow(old);
@@ -271,12 +285,12 @@ impl Poly {
             for _ in 0..circuits[0].len() {
                 let (nodes, lanes): (Vec<usize>, Vec<_>) = circuits.iter_mut().map(|c| c.remove(0)).unzip();
                 let n = &voices[0].nodes[nodes[0]];
-                shared.push(Shared { node: nodes[0], bank: bank(lanes), x: vec![0.0; size * n.in_buf.len()], y: vec![0.0; size * n.n_out], off: vec![0.0; size * n.n_out], fade: 0.0, hold: 0 });
+                shared.push(Shared { node: nodes[0], bank: bank(lanes), x: vec![0.0; size * n.in_buf.len()], y: vec![0.0; size * n.n_out], k: vec![0.0; size * n.knobs.len()], off: vec![0.0; size * n.n_out], fade: 0.0, hold: 0 });
             }
             let banks = voices[0].groups.iter().map(|g| shared.iter().position(|s| g.nodes == [s.node])).collect();
             let tune = (0..size).map(|v| spread.tuning / 1200.0 * spread.draw(t * size + v, "", "tuning")).collect();
             let ear = voices[0].listens().then(|| Up::new(oversample.max(1)));
-            teams.push(Team { nap: Nap::new(), rate: sample_rate, ear, heard: vec![0.0; LONGEST], voices, keys: vec![Key::default(); size], tune, bend: 0.0, banks, shared, down: Down::new(oversample.max(1)), os: oversample.max(1), out: vec![0.0; LONGEST], n: 0 });
+            teams.push(Team { nap: Nap::new(), rate: sample_rate, ear, heard: vec![0.0; LONGEST], voices, keys: vec![Key::default(); size], tune, bend: 0.0, apart: false, banks, shared, down: Down::new(oversample.max(1)), os: oversample.max(1), out: vec![0.0; LONGEST], n: 0 });
         }
         let helper = (teams.len() > 1).then(Helper::new);
         Ok(Poly { teams, size, rate: (sample_rate, oversample), spread: *spread, helper })
@@ -305,6 +319,25 @@ impl Poly {
     }
     pub fn set_cable(&mut self, index: usize, amount: f64) {
         self.turn(|e| e.set_cable(index, amount));
+    }
+    /// One voice's knob, as when the host moves it for that note only. `now` = no gliding, for a note that is just beginning.
+    pub fn set_knob_of(&mut self, voice: usize, at: (usize, usize), value: f64, now: bool) {
+        self.turn_one(voice, |e| e.set_knob(at, value), now.then_some(|e: &mut Engine| e.jump_knob(at)));
+    }
+    pub fn set_cable_of(&mut self, voice: usize, index: usize, amount: f64, now: bool) {
+        self.turn_one(voice, |e| e.set_cable(index, amount), now.then_some(|e: &mut Engine| e.jump_cable(index)));
+    }
+    fn turn_one(&mut self, voice: usize, f: impl Fn(&mut Engine) -> bool, jump: Option<impl Fn(&mut Engine)>) {
+        let t = &mut self.teams[voice / self.size];
+        let e = &mut t.voices[voice % self.size];
+        if f(e) {
+            t.nap.stir();
+            t.apart = true;
+        }
+        if let Some(jump) = jump {
+            jump(e);
+            t.apart = true;
+        }
     }
     /// A knob that moves may make a sound, so it wakes everybody.
     fn turn(&mut self, f: impl Fn(&mut Engine) -> bool) {

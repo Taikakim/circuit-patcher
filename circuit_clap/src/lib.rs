@@ -8,7 +8,7 @@ mod editor;
 pub mod player;
 
 use doc::{Doc, MACROS};
-use nice_plug::{midi::Key, prelude::*};
+use nice_plug::{midi::{Channel, Key, VoiceID}, prelude::*};
 use player::{Player, Probe, Rig, Sender};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
@@ -26,6 +26,8 @@ pub struct PatcherParams {
     pub volume: FloatParam,
     #[nested(array)]
     pub macros: [Macro; MACROS],
+    /// What the host moves for single notes, from the audio side to the window.
+    pub each: Arc<player::Each>,
 }
 
 /// The window in pixels; saved with the project.
@@ -59,10 +61,12 @@ impl PatcherParams {
             macros: std::array::from_fn(|i| Macro {
                 pos: FloatParam::new(format!("Macro {}", i + 1), pos[i].unwrap_or(0.5), FloatRange::Linear { min: 0.0, max: 1.0 })
                     .with_name_now({ let doc = doc.clone(); Arc::new(move || doc.lock().unwrap_or_else(|e| e.into_inner()).slot_name(i)) })
+                    .with_poly_modulation_id(i as u32)
                     .with_value_to_string(shown(doc.clone(), i))
                     .with_string_to_value(typed(doc.clone(), i)),
             }),
             doc,
+            each: Arc::default(),
         }
     }
     /// Where the knobs stand, without what the host's modulators add: what the hand turns and what a patch keeps.
@@ -230,6 +234,7 @@ impl<const FX: bool> Plugin for Machine<FX> {
             self.shared.rendered.store(self.player.oversampling() as u32, Relaxed);
         }
         context.set_latency_samples(self.player.latency());
+        context.set_current_voice_capacity(self.player.voices() as u32);
         true
     }
 
@@ -243,8 +248,9 @@ impl<const FX: bool> Plugin for Machine<FX> {
         if let Some(bpm) = context.transport().tempo {
             self.player.tempo(bpm);
         }
-        if self.player.begin_block(&self.params.positions()) {
+        if self.player.begin_block_with(&self.params.positions(), &self.params.bases()) {
             context.set_latency_samples(self.player.latency());
+            context.set_current_voice_capacity(self.player.voices() as u32);
         }
         let mut next = context.next_event();
         let out = buffer.as_slice();
@@ -255,7 +261,11 @@ impl<const FX: bool> Plugin for Machine<FX> {
         while at < n {
             while let Some(event) = next.filter(|e| e.timing() as usize <= at) {
                 match event {
-                    NoteEvent::NoteOn { key: Key::Number(note), velocity, .. } => self.player.note_on(note, velocity),
+                    NoteEvent::NoteOn { key: Key::Number(note), velocity, voice_id, channel, .. } => {
+                        let id = if let VoiceID::ID(id) = voice_id { Some(id) } else { None };
+                        self.player.note_on_as(note, velocity, id, if let Channel::Number(c) = channel { c } else { 0 });
+                    }
+                    NoteEvent::PolyModulation { voice_id, poly_modulation_id, normalized_offset, .. } => self.player.move_for_note(voice_id, poly_modulation_id as usize, normalized_offset),
                     NoteEvent::NoteOff { key, .. } | NoteEvent::Choke { key, .. } => match key {
                         Key::Number(note) => self.player.note_off(note),
                         Key::Wildcard => (0..128).for_each(|note| self.player.note_off(note)), // the host means every key
@@ -314,6 +324,12 @@ impl<const FX: bool> Plugin for Machine<FX> {
             }
             at = end;
         }
+        self.player.show(&self.params.each);
+        let (ended, count) = self.player.take_ended();
+        for (id, channel, key) in &ended[..count] {
+            // the host then stops working out modulation for that note
+            let _ = context.try_send_event(NoteEvent::VoiceTerminated { timing: n.saturating_sub(1) as u32, voice_id: VoiceID::ID(*id), channel: Channel::Number(*channel), key: Key::Number(*key) });
+        }
         let resting = (off && self.away == 1.0) || self.player.awake() == 0;
         self.shared.awake.store(if resting { 0 } else { self.player.awake() as u32 }, Relaxed);
         self.shared.troubles.store(self.player.troubles(), Relaxed);
@@ -337,6 +353,9 @@ impl<const FX: bool> ClapPlugin for Machine<FX> {
     } else {
         &[ClapFeature::Instrument, ClapFeature::Synthesizer, ClapFeature::Mono]
     };
+
+    /// Modulation for single notes. One key has one voice, so notes of the same key replace each other.
+    const CLAP_POLY_MODULATION_CONFIG: Option<PolyModulationConfig> = Some(PolyModulationConfig { max_voice_capacity: 8, supports_overlapping_voices: false });
 
     /// The pages of eight a controller steps through.
     fn remote_controls(&self, context: &mut impl RemoteControlsContext) {

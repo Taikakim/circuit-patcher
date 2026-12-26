@@ -288,6 +288,10 @@ fn frozen_and_general_agree_while_every_knob_moves() {
             s.spawn(move || {
                 let spec = blocks::spec(kind).unwrap();
                 let (ni, no) = (spec.inputs.len(), spec.outputs.len());
+                // two free oscillators run apart, and each run needs up to 6 % more or fewer passes than the other: only many runs together tell
+                let runs = if FREE.iter().any(|f| f.0 == kind) { 10 } else { 1 };
+                let mut passes = [0, 0];
+                for start in 0..runs {
                 let mut two = [false, true].map(|general| {
                     let mut b = bank((0..4).map(|v| voice(kind, v)).collect());
                     if general {
@@ -301,13 +305,14 @@ fn frozen_and_general_agree_while_every_knob_moves() {
                 let (mut sum, mut off) = (0.0, 0.0);
                 for i in 0..20_000 {
                     // one knob after the other glides to a new place; resonance not to the end, where the smallest difference grows
-                    let k = i / 500 % spec.knobs.len();
-                    let to = spec.knobs[k].from_unit(0.1 + 0.6 * ((i / 500 * 7919) % 101) as f64 / 101.0);
+                    let at = i / 500 + 3 * start;
+                    let k = at % spec.knobs.len();
+                    let to = spec.knobs[k].from_unit(0.1 + 0.6 * ((at * 7919) % 101) as f64 / 101.0);
                     knobs[k] += 0.02 * (to - knobs[k]);
                     quiet_shell(kind, &spec, &mut knobs);
                     for v in 0..4 {
                         for (p, port) in spec.inputs.iter().enumerate() {
-                            x[v * ni + p] = signal(&port.id, v, i);
+                            x[v * ni + p] = signal(&port.id, v, i + 37 * start);
                         }
                     }
                     for (b, y) in two.iter_mut().zip(&mut y) {
@@ -323,10 +328,40 @@ fn frozen_and_general_agree_while_every_knob_moves() {
                 // the drum's trigger pulse ends a hair sooner in one of them, and the stick is up to 19 mV apart for a moment; the slow oscillator turns a hair sooner
                 assert!(off < if kind == "basspp" || kind == "sh101_lfo" { 2e-3 } else if FREE.iter().any(|f| f.0 == kind) { f64::INFINITY } else { 1e-4 } && sum > 1.0, "{kind}: {off} apart");
                 assert!(two.iter().all(|b| b.failures() == 0));
-                // two free oscillators run apart, and turns fall differently
-                let more = if FREE.iter().any(|f| f.0 == kind) { 1.05 } else { 1.02 };
-                assert!((two[0].passes() as f64) < more * two[1].passes() as f64, "{kind} needs more passes");
+                passes.iter_mut().zip(&two).for_each(|(n, b)| *n += b.passes());
+                }
+                assert!((passes[0] as f64) < 1.02 * passes[1] as f64, "{kind} needs more passes");
             });
         }
     });
+}
+
+/// Every voice may have its own knobs: together they play what each plays with its settings for everybody. While the knobs move, too.
+#[test]
+fn voices_with_their_own_knobs() {
+    std::thread::scope(|s| for kind in ["acid_filter", "jp8_vcf", "sh101_vcf", "arp2600_vca", "paired_ladder", "growler_parts", "vintage_vca", "monotropa"] { s.spawn(move || {
+        let spec = blocks::spec(kind).unwrap();
+        let (ni, no) = (spec.inputs.len(), spec.outputs.len());
+        // voice v, at sample i: every knob somewhere else in the middle of its range, and moving
+        let knobs = |v: usize, i: usize| -> Vec<f64> { spec.knobs.iter().enumerate().map(|(n, k)| k.min + (k.max - k.min) * (0.3 + 0.1 * ((v * 7 + n * 3) % 5) as f64 + 0.05 * (i as f64 * 0.003 + v as f64).sin())).collect() };
+        let input = |i: usize| -> Vec<f64> { (0..ni).map(|n| if n == 0 { 0.5 * (i as f64 * 0.02).sin() } else if spec.inputs[n].id == "amp" { 5.0 } else { 0.0 }).collect() };
+        for (n, level, frozen) in [(4, Level::Avx512, true), (4, Level::Avx512, false), (4, Level::Avx2, false), (2, Level::Plain, false)] {
+            let build = || { let mut b = bank((0..n).map(|v| voice(kind, v)).collect()); b.set_level(level); if !frozen { b.thaw(); } b };
+            let run = |k: &dyn Fn(usize) -> Vec<f64>| {
+                let (mut b, mut o) = (build(), vec![0.0; n * no]);
+                let y: Vec<Vec<f64>> = (0..3000).map(|i| { b.eval(&input(i).repeat(n), &k(i), &mut o); b.commit(); o.clone() }).collect();
+                assert_eq!(b.failures(), 0, "{kind}");
+                y
+            };
+            let own = run(&|i| (0..n).flat_map(|v| knobs(v, i)).collect());
+            let mut apart = 0.0f64;
+            for v in 0..n {
+                let all = run(&|i| knobs(v, i));
+                let off = own.iter().zip(&all).flat_map(|(a, b)| (0..no).map(move |o| (a[v * no + o] - b[v * no + o]).abs())).fold(0.0, f64::max);
+                assert!(off < 1e-3, "{kind} x{n} {level:?} frozen {frozen} voice {v}: {off:.1e} V");
+                apart = apart.max(own.iter().map(|a| (a[v * no] - a[0]).abs()).fold(0.0, f64::max));
+            }
+            assert!(apart > 1e-2, "{kind}: the settings should be heard");
+        }
+    }); });
 }

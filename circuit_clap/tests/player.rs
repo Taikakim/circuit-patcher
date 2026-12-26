@@ -596,3 +596,75 @@ fn a_drawing_opened_in_draft_shows_voltages() {
         }
     ); });
 }
+
+/// The host moves a macro for one note (CLAP's modulation per note): that note sounds as if the macro stood there for all, the others do not change.
+#[test]
+fn a_macro_can_move_for_one_note_only() {
+    let mut d = factory().into_iter().find(|d| d.name == "TB-303 filter, part by part").unwrap();
+    d.play.voices = 4;
+    (d.play.spread.noise, d.play.spread.drift, d.play.spread.resistors, d.play.spread.capacitors, d.play.spread.transistors, d.play.spread.tuning) = (false, 0.0, 0.0, 0.0, 0.0, 0.0);
+    let m = d.macros.iter().position(|t| matches!(t, Some(Target::Knob { knob, .. }) if knob == "cutoff")).unwrap();
+    let base = { let mut b = positions(&d); b[m] = 0.3; b };
+    let with = |x: f32| { let mut b = base; b[m] = x; b };
+    // notes with their numbers; which of them the host moves, and how far; where the macro stands for all
+    let sound = |notes: &[(u8, i32)], moves: &[(i32, f32)], all: f32, stand: f32| -> Vec<f32> {
+        let (mut p, _tx) = start(&d, 48e3);
+        let mut y = vec![];
+        for block in 0..60 {
+            p.begin_block_with(&with(all), &with(stand));
+            if block == 1 {
+                notes.iter().for_each(|(n, id)| p.note_on_as(*n, 0.5, Some(*id), 0));
+                moves.iter().for_each(|(id, by)| p.move_for_note(*id, m, *by));
+            }
+            let mut o = vec![0.0; 256];
+            p.render(&mut o);
+            y.extend(o);
+        }
+        y
+    };
+    let far = |a: &[f32], b: &[f32]| { let (e, p) = a.iter().zip(b).fold((0.0, 0.0), |(e, p), (a, b)| (e + (a - b).powi(2), p + b * b)); (e / p).sqrt() };
+    let one = [(40, 7)];
+    let own = sound(&one, &[(7, 0.4)], 0.3, 0.3);
+    assert!(far(&own, &sound(&one, &[], 0.7, 0.7)) < 0.05, "{}", far(&own, &sound(&one, &[], 0.7, 0.7)));
+    assert!(far(&own, &sound(&one, &[], 0.3, 0.3)) > 0.2);
+    // it stands in for the modulation of all notes, and does not add to it
+    assert!(far(&sound(&one, &[(7, 0.4)], 0.1, 0.3), &own) < 0.05);
+    // a number nobody plays
+    assert_eq!(far(&sound(&one, &[(8, 0.4)], 0.3, 0.3), &sound(&one, &[], 0.3, 0.3)), 0.0);
+    // two notes, one moved: the sum of the two alone
+    let (a, b) = (sound(&one, &[(7, 0.4)], 0.3, 0.3), sound(&[(47, 9)], &[], 0.3, 0.3));
+    let (rest, both) = (sound(&[], &[], 0.3, 0.3), sound(&[(40, 7), (47, 9)], &[(7, 0.4)], 0.3, 0.3));
+    let sum: Vec<f32> = a.iter().zip(&b).zip(&rest).map(|((a, b), r)| a + b - r).collect();
+    println!("two notes, one moved: {:.1e} from the two alone", far(&both, &sum));
+    assert!(far(&both, &sum) < 0.05);
+}
+
+/// The host hears which notes are over: at once when a voice is taken, and when all has died away; never while a note can still be heard.
+#[test]
+fn the_host_hears_which_notes_have_ended() {
+    let mut d = factory().into_iter().find(|d| d.name == "TB-303 filter, part by part").unwrap();
+    for voices in [1, 2] {
+        d.play.voices = voices;
+        let (mut p, _tx) = start(&d, 48e3);
+        let m = positions(&d);
+        let ids = |p: &mut Player| { let (e, n) = p.take_ended(); e[..n].iter().map(|e| e.0).collect::<Vec<_>>() };
+        let play = |p: &mut Player, s: f64| (0..(s * 48e3 / 512.0) as usize).for_each(|_| { p.begin_block(&m); p.render(&mut [0.0; 512]) });
+        play(&mut p, 0.05);
+        for (n, id) in [(40, 1), (43, 2), (47, 3)] {
+            p.note_on_as(n, 0.5, Some(id), 0);
+            play(&mut p, 0.05);
+        }
+        // all three keys are down: mono goes back to the others later, with two voices the first one lost its voice but is held
+        assert!(ids(&mut p).is_empty());
+        p.note_off(47);
+        play(&mut p, 0.05);
+        assert_eq!(ids(&mut p), if voices == 1 { vec![3] } else { vec![] }, "{voices} voices");
+        p.note_off(43);
+        p.note_off(40);
+        play(&mut p, 12.0);
+        assert_eq!(p.awake(), 0);
+        let mut rest = ids(&mut p);
+        rest.sort();
+        assert_eq!(rest, if voices == 1 { vec![1, 2] } else { vec![1, 2, 3] });
+    }
+}

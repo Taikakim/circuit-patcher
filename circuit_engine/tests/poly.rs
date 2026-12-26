@@ -158,3 +158,28 @@ fn what_comes_in_is_heard_by_every_voice() {
         assert!(o[200..].iter().all(|v| v.abs() < 1e-9));
     }
 }
+
+/// The host may move a knob for one note only: the others stay, and when all are the same again the short way is taken again.
+#[test]
+fn one_voice_can_have_its_own_settings() {
+    let mut patch = board();
+    patch.cables[2].amount = 0.6;
+    let run = |notes: &[(usize, usize, f64)], set: &dyn Fn(&mut Poly)| {
+        let mut p = Poly::build(&patch, 48e3, 2, 8, &Spread::default()).unwrap();
+        set(&mut p);
+        let v = play(&mut p, notes, 8192, 256);
+        assert_eq!(p.troubles(), 0);
+        v
+    };
+    for voice in [1, 6] {
+        let notes = [(voice, 0, 0.5)];
+        // sound of the note alone: less what eight voices give at rest
+        let sound = |set: &dyn Fn(&mut Poly)| { let (a, b) = (run(&notes, set), run(&[], set)); a.iter().zip(&b).map(|(a, b)| a - b).collect::<Vec<f64>>() };
+        let plain = sound(&|_| {});
+        let all = sound(&|p| { let k = p.knob_index("b", "cutoff").unwrap(); p.set_knob(k, 0.9); p.set_cable(2, 0.2); });
+        let own = sound(&|p| { let k = p.knob_index("b", "cutoff").unwrap(); p.set_knob_of(voice, k, 0.9, false); p.set_cable_of(voice, 2, 0.2, false); });
+        let other = sound(&|p| { let k = p.knob_index("b", "cutoff").unwrap(); p.set_knob_of(voice - 1, k, 0.9, true); p.set_cable_of(voice - 1, 2, 0.2, true); });
+        println!("voice {voice}: like the setting for all {:.1e}, unlike the plain one {:.2}, not touched by its neighbour's {:.1e}", off(&own, &all), off(&own, &plain), off(&other, &plain));
+        assert!(off(&own, &all) < 2e-3 && off(&own, &plain) > 0.1 && off(&other, &plain) < 2e-3);
+    }
+}

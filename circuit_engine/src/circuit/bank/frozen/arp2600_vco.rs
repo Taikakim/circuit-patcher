@@ -3,27 +3,27 @@
 #![cfg_attr(rustfmt, rustfmt_skip)]
 use super::*;
 
-pub const FINGERPRINT: u64 = 0xef3c020b06fa6ef4;
+pub const FINGERPRINT: u64 = 0x5c40a43454852d6c;
 pub const ORDER: Order = Order { ahead: 26, pivots: &[[15, 15], [17, 17], [20, 20], [0, 0], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [11, 11], [13, 13], [14, 14], [18, 18], [33, 33], [27, 27], [29, 29], [31, 31], [36, 36], [41, 41], [12, 12], [28, 28], [30, 16], [40, 40], [34, 35], [1, 1], [26, 26], [19, 19], [32, 32], [22, 22], [10, 10], [43, 43], [7, 7], [9, 9], [8, 8], [35, 34], [42, 42], [16, 30], [44, 44], [37, 37], [39, 39], [38, 38], [23, 23], [21, 21], [24, 24], [25, 25]] };
 
 /// # Safety
 /// The processor has AVX2 and FMA, and `b` belongs to a circuit with this fingerprint.
 #[target_feature(enable = "avx2,fma")]
-pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64], knobs: &[f64]) -> [bool; W] {
-if b.knobs != knobs {
-    b.knobs_moved(knobs);
+pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64]) -> [bool; W] {
+if b.turned {
+    b.knobs_moved();
 }
 let (h, tol) = (b.lane[0].h, b.lane[0].tol);
 debug_assert!(inputs.len() == W * b.lane[0].inputs.len() && b.k.len() == 44);
-let Places { v, was, old, ic, ic_t, k, chip, extra, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
-let k0 = L::all(knobs[0]);
-let k1 = L::all(knobs[1]);
-let k2 = L::all(knobs[2]);
-let k3 = L::all(knobs[3]);
-let k4 = L::all(knobs[4]);
-let k5 = L::all(knobs[5]);
-let k6 = L::all(knobs[6]);
-let k7 = L::all(knobs[7]);
+let Places { knobs, v, was, old, ic, ic_t, k, chip, extra, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
+let k0 = g(knobs, 0);
+let k1 = g(knobs, 1);
+let k2 = g(knobs, 2);
+let k3 = g(knobs, 3);
+let k4 = g(knobs, 4);
+let k5 = g(knobs, 5);
+let k6 = g(knobs, 6);
+let k7 = g(knobs, 7);
 p(v, 0, L::all(0.0));
 p(v, 1, L::all(12.0));
 p(v, 2, L::all(-12.0));

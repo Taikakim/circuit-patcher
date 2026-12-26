@@ -249,6 +249,19 @@ impl Engine {
         std::mem::replace(&mut self.cable_target[index], amount) != amount
     }
 
+    /// Without gliding.
+    pub(crate) fn jump_knob(&mut self, at: (usize, usize)) {
+        let n = &mut self.nodes[at.0];
+        n.knobs[at.1] = n.knob_target[at.1];
+    }
+    pub(crate) fn jump_cable(&mut self, index: usize) {
+        self.cable[index] = self.cable_target[index];
+    }
+    /// Are all knobs where the other voice's are, or on the last billionth of the way there?
+    pub(crate) fn stands_like(&self, other: &Engine) -> bool {
+        self.nodes.iter().zip(&other.nodes).all(|(a, b)| a.knob_target == b.knob_target && a.knobs.iter().zip(&b.knobs).all(|(x, y)| (x - y).abs() <= 1e-9 * y.abs().max(1e-3)))
+    }
+
     /// Take over from the engine that was playing: blocks with the same id and type keep their state (filters keep ringing,
     /// oscillators keep their phase), knobs and cables glide from where they were, new cables fade in. Swaps boxes, allocates
     /// nothing. Returns false and does nothing if the two engines run at different rates.

@@ -54,7 +54,7 @@ mod brass_filter;
 pub(super) use lanes::{F64x2, F64x4, Lanes};
 use crate::circuit::lu::Order;
 
-pub(super) type Pass<const W: usize> = unsafe fn(&mut Bank<W>, &[f64], &[f64]) -> [bool; W];
+pub(super) type Pass<const W: usize> = unsafe fn(&mut Bank<W>, &[f64]) -> [bool; W];
 
 macro_rules! table {
     ($($kind:ident)*) => {
@@ -96,6 +96,7 @@ unsafe fn p<L: Lanes>(list: At<L>, i: usize, x: L) {
 }
 
 struct Places<L> {
+    knobs: At<L>,
     v: At<L>, // the trial
     was: At<L>,
     old: At<L>,
@@ -131,7 +132,7 @@ impl<L: Lanes> Places<L> {
         let list = |l: &mut List<W>| at(l.room.as_mut_ptr().cast());
         let [q0, q1, q2, q3, q4, q5] = &mut b.flat.out;
         Places {
-            v: list(&mut b.t), was: list(&mut b.v), old: list(&mut b.old), ic: list(&mut b.ic), ic_t: list(&mut b.ic_t), k: list(&mut b.k), chip: list(&mut b.chip_src), extra: list(&mut b.extra), base: list(&mut b.base),
+            knobs: list(&mut b.knobs), v: list(&mut b.t), was: list(&mut b.v), old: list(&mut b.old), ic: list(&mut b.ic), ic_t: list(&mut b.ic_t), k: list(&mut b.k), chip: list(&mut b.chip_src), extra: list(&mut b.extra), base: list(&mut b.base),
             inv: list(&mut b.inv), per_last: at(b.per_last.0.as_mut_ptr()), x: list(&mut b.x), last: list(&mut b.lim), new: list(&mut b.new), amp: b.opamps.as_ptr(),
             amp_in: b.amp_in.each_mut().map(list), amp_out: b.amp_out.each_mut().map(list), norton_in: b.norton_in.each_mut().map(list), norton_out: b.norton_out.each_mut().map(list),
             q0: at(q0.as_mut_ptr()), q1: at(q1.as_mut_ptr()), q2: at(q2.as_mut_ptr()), q3: at(q3.as_mut_ptr()), q4: at(q4.as_mut_ptr()), q5: at(q5.as_mut_ptr()), di: list(&mut b.di), dg: list(&mut b.dg),

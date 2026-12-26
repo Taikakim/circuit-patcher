@@ -278,7 +278,10 @@ pub struct Bank<const W: usize> {
     sources: Vec<Source<W>>,
     lu: Sparse,
     inv: List<W>,
-    knobs: Vec<f64>, // `base` belongs to these
+    knobs: List<W>, // `base` belongs to these
+    given: Vec<f64>, // the same as `eval` got them
+    turned: bool, // new ones since `conductances`
+    own: Vec<f64>, // room for one voice's
     base: List<W>,
     jac: List<W>,
     f0: List<W>, // right-hand side: what stays put during a sample, and all of it
@@ -293,7 +296,7 @@ pub struct Bank<const W: usize> {
     scratch: Vec<LineV<W>>,
     x_was: Vec<f64>,
     x_now: Vec<f64>,
-    k_was: Vec<f64>,
+    k_was: List<W>,
     n_bjt: usize, // transistors, rounded up to whole groups of four: places in `lim`, `args`, `exps` and `flat`
     amps: Vec<f64>, // for the frozen code: op-amps' numbers side by side, see `frozen::amplifiers`
     amp_in: [List<W>; 2],
@@ -341,7 +344,7 @@ impl Level {
 
 /// What the engine needs of a bank, whatever its width.
 pub trait Voices: Send {
-    /// `inputs` and `outputs` hold one voice after the other.
+    /// `inputs` and `outputs` hold one voice after the other, and so do `knobs`, unless they are one set for all voices.
     fn eval(&mut self, inputs: &[f64], knobs: &[f64], outputs: &mut [f64]);
     fn commit(&mut self);
     fn reset(&mut self);
@@ -447,7 +450,7 @@ impl<const W: usize> Bank<W> {
         let chips: Vec<_> = first.chips.iter().map(|o| (o.n, o.n.map(|n| first.row[n].min(none)))).collect();
         let n_chip = chips.len();
         let n_ic = first.s.ic.len();
-        let (n_in, k_was) = (first.inputs.len(), first.defaults.clone());
+        let (n_in, first_knobs) = (first.inputs.len(), first.defaults.clone());
         let z = List::<W>::new;
         let n_amp = opamps.len();
         let flips = opamps.iter().enumerate().filter(|(_, o): &(usize, &OpampV)| o.p != 0 && o.k.flip.is_finite()).map(|(i, o)| (i, o.p, o.k.flip)).collect();
@@ -464,17 +467,32 @@ impl<const W: usize> Bank<W> {
             norton_in: std::array::from_fn(|_| z(nortons.len())), norton_out: std::array::from_fn(|_| z(nortons.len())),
             diode_is, diode_per, crit, vt, new: z(n_lim), di: z(n_diode), dg: z(n_diode), sides: vec![], k: z(0), frozen: None,
             v: z(nn), old: z(nn), t: z(nn), ic: z(n_ic), ic_t: z(n_ic), chips, chip_src: z(16 * n_chip), extra: z(n + 1), none, held: held.clone(), links, pots, caps, stray, edge, edge_stray, core, range, bjts, flat, nortons, diodes, opamps, sources, lu, inv: z(n),
-            knobs: vec![f64::NAN; k_was.len()], base: z(used + 1), jac: z(used + 1), f0: z(n + 1), f: z(n + 1), x: z(n), room: z(n), moved: z(n),
+            knobs: z(first_knobs.len()), given: Vec::with_capacity(W * first_knobs.len()), turned: false, own: first_knobs.clone(), base: z(used + 1), jac: z(used + 1), f0: z(n + 1), f: z(n + 1), x: z(n), room: z(n), moved: z(n),
             lim: z(n_lim), lim_amp: z(n_amp), args: z(n_exp), exps: z(n_exp), scratch: vec![(V::ZERO, [V::ZERO; MAX_DEPS]); expr::STACK],
-            x_was: vec![0.0; W * n_in], x_now: vec![0.0; W * n_in], k_was, per_last: V::ZERO, by_hand: [false; W], level: Level::best(), handed_over: 0, passes: 0, lane,
+            x_was: vec![0.0; W * n_in], x_now: vec![0.0; W * n_in], k_was: z(first_knobs.len()), per_last: V::ZERO, by_hand: [false; W], level: Level::best(), handed_over: 0, passes: 0, lane,
         };
         let (code, sides) = b.freeze();
         (b.k, b.sides, b.frozen) = (z(sides.len()), sides, find(freeze::fingerprint(&code)));
         // so that a circuit without knobs gets its conductances too
-        b.conductances(&b.lane[0].defaults.clone());
+        b.set_knobs(&first_knobs);
+        b.conductances();
         b.life = life::Life::new(&b);
         b.reset();
         b
+    }
+
+    /// One voice after the other, or one set for all.
+    #[inline(never)]
+    fn set_knobs(&mut self, knobs: &[f64]) {
+        let n = self.knobs.len();
+        assert!(knobs.len() == n || knobs.len() == W * n);
+        let apart = if knobs.len() == n { 0 } else { n };
+        for (k, all) in self.knobs.iter_mut().enumerate() {
+            *all = V(std::array::from_fn(|l| knobs[l * apart + k]));
+        }
+        self.given.clear();
+        self.given.extend_from_slice(knobs);
+        self.turned = true;
     }
 
     /// The row of a node's equation, `none` if currents into it do not matter.
@@ -483,13 +501,13 @@ impl<const W: usize> Bank<W> {
     }
     /// Conductances, and the part of the elimination that does not depend on the signal.
     #[inline(always)]
-    fn conductances(&mut self, knobs: &[f64]) {
-        self.knobs.copy_from_slice(knobs);
+    fn conductances(&mut self) {
+        self.turned = false;
         let h = self.lane[0].h;
         for &(dev, link) in &self.pots {
             let Dev::Pot { taper, knob, .. } = &self.lane[0].devs[dev] else { unreachable!() };
-            let x = turn(knobs[*knob], *taper); // one knob turns the pots of all voices
             for l in 0..W {
+                let x = turn(self.knobs[*knob].0[l], *taper);
                 let Dev::Pot { r, end, .. } = &self.lane[l].devs[dev] else { unreachable!() };
                 self.links[link].g.0[l] = 1.0 / (end + r * (1.0 - x));
                 self.links[link + 1].g.0[l] = 1.0 / (end + r * x);
@@ -554,15 +572,15 @@ impl<const W: usize> Bank<W> {
     #[cfg(target_arch = "x86_64")]
     #[target_feature(enable = "avx2,fma")]
     #[inline(never)]
-    unsafe fn knobs_moved(&mut self, knobs: &[f64]) {
-        self.conductances(knobs);
+    unsafe fn knobs_moved(&mut self) {
+        self.conductances();
     }
 
     /// One trial sample for all lanes. True where it settled.
     #[inline(always)]
-    fn pass(&mut self, inputs: &[f64], knobs: &[f64]) -> [bool; W] {
-        if self.knobs != knobs {
-            self.conductances(knobs);
+    fn pass(&mut self, inputs: &[f64]) -> [bool; W] {
+        if self.turned {
+            self.conductances();
         }
         let c = &self.lane[0];
         let h = c.h;
@@ -581,7 +599,7 @@ impl<const W: usize> Bank<W> {
             v[*n] = V(std::array::from_fn(|l| self.lane[l].values[i].1));
         }
         for (n, f) in &c.fixed {
-            let y = f.eval_v(v, knobs, &mut self.scratch).0;
+            let y = f.eval_v(v, &self.knobs, &mut self.scratch).0;
             v[*n] = y;
         }
 
@@ -618,7 +636,7 @@ impl<const W: usize> Bank<W> {
         }
         for s in &mut self.sources {
             if let Some(line) = &mut s.line {
-                *line = *s.f.eval_v(v, knobs, &mut self.scratch);
+                *line = *s.f.eval_v(v, &self.knobs, &mut self.scratch);
                 for ((d, g), given) in s.f.deps.iter().zip(&line.1).zip(&s.given) {
                     if !given {
                         line.0 -= v[*d] * *g;
@@ -766,7 +784,7 @@ impl<const W: usize> Bank<W> {
                 let g = match &s.line {
                     Some(l) => &l.1,
                     None => {
-                        let l = s.f.eval_v(v, knobs, &mut self.scratch);
+                        let l = s.f.eval_v(v, &self.knobs, &mut self.scratch);
                         let mut y = l.0;
                         for ((d, g), given) in s.f.deps.iter().zip(&l.1).zip(&s.given) {
                             if !given {
@@ -862,13 +880,13 @@ impl<const W: usize> Bank<W> {
 
     #[cfg(target_arch = "x86_64")]
     #[target_feature(enable = "avx512f,avx512dq,avx512vl,avx2,fma")]
-    unsafe fn pass_512(&mut self, inputs: &[f64], knobs: &[f64]) -> [bool; W] {
-        self.pass(inputs, knobs)
+    unsafe fn pass_512(&mut self, inputs: &[f64]) -> [bool; W] {
+        self.pass(inputs)
     }
     #[cfg(target_arch = "x86_64")]
     #[target_feature(enable = "avx2,fma")]
-    unsafe fn pass_256(&mut self, inputs: &[f64], knobs: &[f64]) -> [bool; W] {
-        self.pass(inputs, knobs)
+    unsafe fn pass_256(&mut self, inputs: &[f64]) -> [bool; W] {
+        self.pass(inputs)
     }
 
     /// Give lane `l`'s own circuit the committed state.
@@ -879,13 +897,16 @@ impl<const W: usize> Bank<W> {
         c.old_v.iter_mut().zip(&self.old).for_each(|(a, b)| *a = b.0[l]);
         c.s.ic.iter_mut().zip(&self.ic).for_each(|(a, b)| *a = b.0[l]);
         c.x_was.copy_from_slice(&self.x_was[l * n_in..][..n_in]);
-        c.k_was.copy_from_slice(&self.k_was);
+        c.k_was.iter_mut().zip(&self.k_was).for_each(|(a, b)| *a = b.0[l]);
     }
 }
 
 impl<const W: usize> Voices for Bank<W> {
     fn eval(&mut self, inputs: &[f64], knobs: &[f64], outputs: &mut [f64]) {
         self.x_now.copy_from_slice(inputs);
+        if self.given != knobs {
+            self.set_knobs(knobs);
+        }
         let n_cap = self.caps.len();
         for (k, (nodes, _)) in self.chips.iter().enumerate() {
             for (l, c) in self.lane.iter_mut().enumerate() {
@@ -899,13 +920,13 @@ impl<const W: usize> Voices for Bank<W> {
         self.by_hand = std::array::from_fn(|l| self.lane[l].turn.is_due());
         let mut good = if self.by_hand == [true; W] { [false; W] } else { match self.level {
             // SAFETY: the processor has AVX2 and FMA at these levels, and `new` picked the code by the wiring's fingerprint
-            Level::Avx2 | Level::Avx512 if self.frozen.is_some() => unsafe { self.frozen.unwrap()(self, inputs, knobs) },
+            Level::Avx2 | Level::Avx512 if self.frozen.is_some() => unsafe { self.frozen.unwrap()(self, inputs) },
             // SAFETY: `Level::best` checked that the processor has these, and `set_level` only goes down from there
             #[cfg(target_arch = "x86_64")]
-            Level::Avx512 => unsafe { self.pass_512(inputs, knobs) },
+            Level::Avx512 => unsafe { self.pass_512(inputs) },
             #[cfg(target_arch = "x86_64")]
-            Level::Avx2 => unsafe { self.pass_256(inputs, knobs) },
-            _ => self.pass(inputs, knobs),
+            Level::Avx2 => unsafe { self.pass_256(inputs) },
+            _ => self.pass(inputs),
         } };
         for (l, good) in good.iter_mut().enumerate() {
             let turn = &mut self.lane[l].turn;
@@ -919,7 +940,8 @@ impl<const W: usize> Voices for Bank<W> {
         for l in (0..W).filter(|l| !good[*l]) {
             self.hand(l);
             self.handed_over += 1;
-            let c = &mut self.lane[l];
+            self.own.iter_mut().zip(&self.knobs).for_each(|(a, b)| *a = b.0[l]);
+            let (c, knobs) = (&mut self.lane[l], &self.own[..]);
             let x = &inputs[l * n_in..][..n_in];
             if self.by_hand[l] {
                 c.sample(x, knobs);
@@ -985,7 +1007,7 @@ impl<const W: usize> Voices for Bank<W> {
         }
         self.old.copy_from_slice(&self.v);
         self.x_was.fill(0.0);
-        self.k_was.copy_from_slice(&self.lane[0].defaults);
+        self.k_was.iter_mut().zip(&self.lane[0].defaults).for_each(|(a, b)| *a = V::all(*b));
         self.by_hand = [false; W];
     }
     fn failures(&self) -> u64 {

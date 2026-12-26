@@ -3,33 +3,33 @@
 #![cfg_attr(rustfmt, rustfmt_skip)]
 use super::*;
 
-pub const FINGERPRINT: u64 = 0x542c647c631f3b51;
+pub const FINGERPRINT: u64 = 0x28e41c22b73ae117;
 pub const ORDER: Order = Order { ahead: 72, pivots: &[[7, 7], [29, 29], [41, 41], [76, 76], [85, 85], [110, 110], [140, 140], [158, 158], [6, 6], [40, 40], [109, 109], [157, 157], [39, 39], [3, 2], [91, 90], [92, 22], [127, 126], [90, 89], [33, 33], [156, 156], [4, 5], [89, 88], [88, 87], [81, 79], [87, 86], [9, 9], [17, 17], [28, 28], [30, 30], [34, 34], [49, 49], [52, 52], [57, 57], [60, 60], [64, 64], [67, 67], [71, 71], [73, 73], [77, 77], [74, 75], [103, 103], [105, 105], [116, 116], [123, 123], [134, 134], [143, 143], [145, 145], [148, 148], [150, 150], [155, 155], [14, 15], [10, 10], [117, 117], [142, 142], [25, 27], [121, 122], [102, 104], [18, 19], [78, 78], [8, 8], [138, 138], [86, 84], [130, 132], [146, 146], [21, 21], [149, 149], [118, 118], [144, 144], [147, 147], [151, 152], [106, 106], [19, 20], [42, 42], [43, 43], [44, 44], [45, 45], [129, 129], [113, 113], [38, 38], [37, 37], [1, 1], [99, 99], [171, 171], [128, 128], [162, 162], [165, 165], [169, 169], [168, 168], [167, 167], [160, 160], [172, 172], [0, 0], [2, 3], [26, 26], [48, 48], [56, 56], [63, 63], [82, 82], [137, 137], [170, 170], [136, 136], [159, 159], [163, 163], [173, 173], [5, 4], [11, 11], [12, 12], [111, 111], [112, 112], [164, 164], [166, 166], [72, 72], [100, 100], [114, 114], [24, 24], [70, 70], [80, 80], [79, 74], [75, 81], [98, 98], [126, 127], [36, 36], [35, 35], [32, 32], [31, 31], [27, 25], [97, 97], [125, 125], [135, 135], [96, 96], [69, 69], [95, 95], [101, 101], [84, 83], [15, 14], [53, 53], [61, 61], [68, 68], [154, 154], [47, 47], [55, 55], [62, 62], [122, 121], [124, 124], [16, 16], [50, 50], [58, 58], [65, 65], [120, 120], [115, 115], [119, 119], [161, 161], [51, 51], [59, 59], [66, 66], [46, 46], [54, 54], [83, 91], [139, 139], [141, 141], [152, 151], [153, 153], [131, 131], [132, 130], [133, 133], [94, 93], [13, 13], [22, 92], [23, 23], [20, 18], [93, 94], [104, 102], [107, 107], [108, 108]] };
 
 /// # Safety
 /// The processor has AVX2 and FMA, and `b` belongs to a circuit with this fingerprint.
 #[target_feature(enable = "avx2,fma")]
-pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64], knobs: &[f64]) -> [bool; W] {
-if b.knobs != knobs {
-    b.knobs_moved(knobs);
+pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64]) -> [bool; W] {
+if b.turned {
+    b.knobs_moved();
 }
 let (h, tol) = (b.lane[0].h, b.lane[0].tol);
 debug_assert!(inputs.len() == W * b.lane[0].inputs.len() && b.k.len() == 205);
-let Places { v, was, old, ic, ic_t, k, chip, extra, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
-let k0 = L::all(knobs[0]);
-let k1 = L::all(knobs[1]);
-let k2 = L::all(knobs[2]);
-let k3 = L::all(knobs[3]);
-let k4 = L::all(knobs[4]);
-let k5 = L::all(knobs[5]);
-let k6 = L::all(knobs[6]);
-let k7 = L::all(knobs[7]);
-let k8 = L::all(knobs[8]);
-let k9 = L::all(knobs[9]);
-let k10 = L::all(knobs[10]);
-let k11 = L::all(knobs[11]);
-let k12 = L::all(knobs[12]);
-let k13 = L::all(knobs[13]);
+let Places { knobs, v, was, old, ic, ic_t, k, chip, extra, base, inv, per_last, x, last, new, amp, amp_in, amp_out, norton_in, norton_out, q0, q1, q2, q3, q4, q5, di, dg } = Places::<L>::of(b);
+let k0 = g(knobs, 0);
+let k1 = g(knobs, 1);
+let k2 = g(knobs, 2);
+let k3 = g(knobs, 3);
+let k4 = g(knobs, 4);
+let k5 = g(knobs, 5);
+let k6 = g(knobs, 6);
+let k7 = g(knobs, 7);
+let k8 = g(knobs, 8);
+let k9 = g(knobs, 9);
+let k10 = g(knobs, 10);
+let k11 = g(knobs, 11);
+let k12 = g(knobs, 12);
+let k13 = g(knobs, 13);
 p(v, 0, L::all(0.0));
 p(v, 1, L::all(12.0));
 p(v, 2, L::all(-12.0));
