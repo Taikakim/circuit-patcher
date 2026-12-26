@@ -1,0 +1,175 @@
+{
+ "type": "arp2600_vco",
+ "what": "ARP 2600 oscillator (VCO 2: module 4027-1 and the wave converters of board 2-1): sawtooth, pulse, triangle and sine at once, three pitch inputs, and a low range.",
+ "inputs": [
+  {
+   "id": "voct",
+   "signal": "cv"
+  },
+  {
+   "id": "fm",
+   "signal": "cv"
+  },
+  {
+   "id": "fm2",
+   "signal": "cv"
+  },
+  {
+   "id": "fm3",
+   "signal": "cv"
+  },
+  {
+   "id": "pwm",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "saw",
+   "signal": "audio"
+  },
+  {
+   "id": "pulse",
+   "signal": "audio"
+  },
+  {
+   "id": "tri",
+   "signal": "audio"
+  },
+  {
+   "id": "sine",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "freq",
+   "min": 0,
+   "max": 1,
+   "default": 0.22523
+  },
+  {
+   "id": "fine",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "slow",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  {
+   "id": "fm_amount",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "fm2_amount",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "fm3_amount",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "width",
+   "min": 0,
+   "max": 1,
+   "default": 0.35
+  },
+  {
+   "id": "pwm_amount",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  }
+ ],
+ "parts": [
+  {"ref": "VP", "kind": "volts", "value": "15", "nodes": ["vp15"], "role": "+15 V supply", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "IDEAL"},
+  {"ref": "VN", "kind": "volts", "value": "0-15", "nodes": ["vn15"], "role": "-15 V supply", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "IDEAL"},
+  {"ref": "S5", "kind": "volts", "value": "min(max(slow,0),1)", "nodes": ["sw"], "role": "range switch as a voltage: 1 = low", "source": "ARP 2600 service manual (1977), board 2", "status": "IDEAL"},
+  {"ref": "S5B", "kind": "volts", "value": "voct*(1-min(max(slow,0),1))", "nodes": ["key"], "role": "range switch: in the low range the keyboard is cut off", "source": "ARP 2600 service manual (1977), board 2", "status": "IDEAL"},
+  {"ref": "R78a", "kind": "res", "value": "1354.83", "nodes": ["key", "kt"], "role": "volts per octave trimmer, upper part", "source": "ARP 2600 service manual (1977), board 2", "status": "TRIMMED"},
+  {"ref": "R78b", "kind": "res", "value": "23645.2", "nodes": ["kt", "0"], "role": "volts per octave trimmer, lower part", "source": "ARP 2600 service manual (1977), board 2", "status": "TRIMMED"},
+  {"ref": "R72", "kind": "res", "value": "84.5k", "nodes": ["kt", "sum"], "role": "keyboard voltage", "source": "ARP 2600 service manual (1977), board 2", "status": "OK", "trim": "scale"},
+  {"ref": "R79", "kind": "pot", "value": "100k", "nodes": ["fm", "f1", "0"], "role": "slider of the first pitch input", "source": "ARP 2600 service manual (1977), board 2", "status": "OK", "knob": "fm_amount", "taper": "audio"},
+  {"ref": "R74", "kind": "res", "value": "100k", "nodes": ["f1", "sum"], "role": "first pitch input", "source": "ARP 2600 service manual (1977), board 2", "status": "OK"},
+  {"ref": "R80", "kind": "pot", "value": "100k", "nodes": ["fm2", "f2", "0"], "role": "slider of the second pitch input", "source": "ARP 2600 service manual (1977), board 2", "status": "OK", "knob": "fm2_amount", "taper": "audio"},
+  {"ref": "R75", "kind": "res", "value": "220k", "nodes": ["f2", "sum"], "role": "second pitch input, half as strong", "source": "ARP 2600 service manual (1977), board 2", "status": "OK"},
+  {"ref": "R81", "kind": "pot", "value": "100k", "nodes": ["fm3", "f3", "0"], "role": "slider of the third pitch input", "source": "ARP 2600 service manual (1977), board 2", "status": "OK", "knob": "fm3_amount", "taper": "audio"},
+  {"ref": "R76", "kind": "res", "value": "470k", "nodes": ["f3", "sum"], "role": "third pitch input, a fifth as strong", "source": "ARP 2600 service manual (1977), board 2", "status": "OK"},
+  {"ref": "R64", "kind": "pot", "value": "100k", "nodes": ["vp15", "fq", "0"], "role": "big pitch slider", "source": "ARP 2600 service manual (1977), board 2", "status": "OK", "knob": "freq"},
+  {"ref": "R65", "kind": "res", "value": "150k", "nodes": ["fq", "sum"], "role": "big pitch slider, 9 octaves", "source": "ARP 2600 service manual (1977), board 2", "status": "OK"},
+  {"ref": "R66", "kind": "pot", "value": "100k", "nodes": ["vp15", "fi", "vn15"], "role": "fine tuning", "source": "ARP 2600 service manual (1977), board 2", "status": "OK", "knob": "fine"},
+  {"ref": "R67", "kind": "res", "value": "3.3Meg", "nodes": ["fi", "sum"], "role": "fine tuning, about 5 semitones each way", "source": "ARP 2600 service manual (1977), board 2", "status": "OK"},
+  {"ref": "R107", "kind": "res", "value": "220k", "nodes": ["sum", "lo"], "role": "low range: lowers the pitch", "source": "ARP 2600 service manual (1977), board 2", "status": "OK"},
+  {"ref": "R71", "kind": "res", "value": "220k", "nodes": ["lo", "vn15"], "role": "low range: lowers the pitch", "source": "ARP 2600 service manual (1977), board 2", "status": "OK"},
+  {"ref": "S5A", "kind": "switch", "value": "1-min(max(slow,0),1)", "nodes": ["lo", "0"], "role": "range switch: open in the low range", "source": "ARP 2600 service manual (1977), board 2", "status": "OK"},
+  {"ref": "R68", "kind": "volts", "value": "0-8.07381", "nodes": ["ct"], "role": "frequency trimmer, set as the manual says: 8.33 kHz with the big slider at its end", "source": "ARP 2600 service manual (1977), board 2", "status": "TRIMMED"},
+  {"ref": "R1", "kind": "res", "value": "475k", "nodes": ["ct", "sum"], "role": "frequency trimmer", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK", "trim": "pitch"},
+  {"ref": "R2", "kind": "res", "value": "121k", "nodes": ["sum", "vn15"], "role": "holds the pitch down at rest", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK"},
+  {"ref": "C6", "kind": "cap", "value": "10n", "nodes": ["sum", "0"], "role": "keeps the sum quiet", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK"},
+  {"ref": "R3", "kind": "res", "value": "1k", "nodes": ["sum", "b1"], "role": "18 mV per octave", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK"},
+  {"ref": "R4", "kind": "res", "value": "1.87k", "nodes": ["b1", "0"], "role": "18 mV per octave; grows with the heat, so that warm notes stay in tune", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK"},
+  {"ref": "Q1", "kind": "pnp", "value": "2N3906", "nodes": ["0", "b1", "e1"], "role": "volts to current: cancels the drift of Q2", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "GENERIC"},
+  {"ref": "R5", "kind": "res", "value": "100k", "nodes": ["vp15", "e1"], "role": "its current", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK"},
+  {"ref": "Q2", "kind": "npn", "value": "2N3904", "nodes": ["k", "e1", "0"], "role": "volts to current: twice as much for every octave", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "GENERIC"},
+  {"ref": "R8", "kind": "res", "value": "12k", "nodes": ["k", "i"], "role": "protects Q2", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK"},
+  {"ref": "R6", "kind": "res", "value": "61.9k", "nodes": ["e1", "hf"], "role": "keeps high notes in tune", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK"},
+  {"ref": "R7", "kind": "res", "value": "61.9k", "nodes": ["hf", "rst"], "role": "keeps high notes in tune: raises the pitch by how often the core is reset", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK"},
+  {"ref": "C3", "kind": "cap", "value": "10n", "nodes": ["hf", "0"], "role": "keeps high notes in tune", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK"},
+  {"ref": "CORE", "kind": "sawcore", "value": "ARP 4027-1", "nodes": ["i", "ramp", "sw", "0", "sym", "wd", "slow_c", "pw", "rst", "fold", "cap"], "role": "core: C1 runs down, a comparator fills it again", "source": "what Q3 to Q5, Z1a, Z1b, R9, R11 to R16, C2 of the module and A15, CR14, Q1, Q2, R113, R117 of board 2-1 do together; ARP's own JFETs assumed", "status": "ASSUMED"},
+  {"ref": "C1", "kind": "cap", "value": "680p", "nodes": ["cap", "0"], "role": "the capacitor whose voltage is the sawtooth", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK"},
+  {"ref": "C41", "kind": "cap", "value": "15n", "nodes": ["slow_c", "0"], "role": "low range: added to C1, 23 times slower", "source": "ARP 2600 service manual (1977), board 2", "status": "OK"},
+  {"ref": "R10", "kind": "res", "value": "30.1k", "nodes": ["ramp", "x"], "role": "to the output amplifier", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK"},
+  {"ref": "Z1c", "kind": "npn", "value": "CA3046", "nodes": ["vp15", "bc", "u"], "role": "output amplifier, turns the sawtooth over", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "GENERIC"},
+  {"ref": "Z1d", "kind": "npn", "value": "CA3046", "nodes": ["v", "x", "u"], "role": "output amplifier", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "GENERIC"},
+  {"ref": "Z1e", "kind": "npn", "value": "CA3046", "nodes": ["vp15", "v", "ew"], "role": "output amplifier: drives the output", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "GENERIC"},
+  {"ref": "R17", "kind": "res", "value": "12k", "nodes": ["bc", "0"], "role": "output amplifier", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK"},
+  {"ref": "R18", "kind": "res", "value": "47k", "nodes": ["u", "vn15"], "role": "output amplifier: its current", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK"},
+  {"ref": "R19", "kind": "res", "value": "68k", "nodes": ["vp15", "v"], "role": "output amplifier", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK"},
+  {"ref": "R20", "kind": "res", "value": "33.2k", "nodes": ["x", "vn15"], "role": "moves the sawtooth to 0 to 10 V", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK"},
+  {"ref": "R24", "kind": "res", "value": "3.3Meg", "nodes": ["x", "vn15"], "role": "the same, picked at the factory", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK"},
+  {"ref": "R21", "kind": "res", "value": "1k", "nodes": ["ew", "so"], "role": "protects the output", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK"},
+  {"ref": "R22", "kind": "res", "value": "45.3k", "nodes": ["so", "x"], "role": "output amplifier: how much it amplifies", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK"},
+  {"ref": "R23", "kind": "res", "value": "15k", "nodes": ["ew", "vn15"], "role": "current of Z1e", "source": "ARP 4027-1 module, drawing B-4027 (1973)", "status": "OK"},
+  {"ref": "R108", "kind": "res", "value": "1k", "nodes": ["so", "saw"], "role": "sawtooth output", "source": "ARP 2600 service manual (1977), board 2", "status": "OK"},
+  {"ref": "R70", "kind": "pot", "value": "100k", "nodes": ["vn15", "wa", "wb"], "role": "pulse width slider", "source": "ARP 2600 service manual (1977), board 2", "status": "OK", "knob": "width"},
+  {"ref": "R111b", "kind": "res", "value": "15k", "nodes": ["wb", "0"], "role": "pulse width: the shortest", "source": "ARP 2600 service manual (1977), board 2", "status": "OK"},
+  {"ref": "R110", "kind": "res", "value": "193k", "nodes": ["wa", "am"], "role": "pulse width; the last digit but two is hard to read, 193k gives the 12 to 94 % the board asks for", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"},
+  {"ref": "R111", "kind": "res", "value": "121k", "nodes": ["am", "wd"], "role": "pulse width", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"},
+  {"ref": "R82", "kind": "pot", "value": "100k", "nodes": ["pwm", "pa", "0"], "role": "slider of the pulse width input", "source": "ARP 2600 service manual (1977), board 2", "status": "OK", "knob": "pwm_amount"},
+  {"ref": "R77", "kind": "res", "value": "120k", "nodes": ["pa", "ap"], "role": "pulse width input", "source": "ARP 2600 service manual (1977), board 2", "status": "OK"},
+  {"ref": "R134", "kind": "res", "value": "180k", "nodes": ["ap", "0"], "role": "pulse width input", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"},
+  {"ref": "A14", "kind": "opamp", "value": "LM301 30 pF", "nodes": ["ap", "am", "wd"], "role": "pulse width: adds slider and input", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"},
+  {"ref": "R116", "kind": "res", "value": "1k", "nodes": ["pw", "pulse"], "role": "pulse output, 10 V", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"},
+  {"ref": "R118", "kind": "res", "value": "3.9k", "nodes": ["pulse", "0"], "role": "pulse output, 10 V", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"},
+  {"ref": "R115", "kind": "volts", "value": "0.8052", "nodes": ["sy"], "role": "symmetry trimmer, set for the straightest triangle", "source": "ARP 2600 service manual (1977), board 2-1", "status": "TRIMMED"},
+  {"ref": "R114", "kind": "res", "value": "39k", "nodes": ["sy", "sym"], "role": "symmetry", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"},
+  {"ref": "R119", "kind": "res", "value": "15k", "nodes": ["vp15", "fold"], "role": "triangle: 5 to 10 V", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"},
+  {"ref": "R123", "kind": "res", "value": "30.1k", "nodes": ["fold", "0"], "role": "triangle: 5 to 10 V", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"},
+  {"ref": "R121a", "kind": "res", "value": "15k", "nodes": ["vp15", "tm"], "role": "triangle: moves it to the middle", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"},
+  {"ref": "R122", "kind": "res", "value": "30.1k", "nodes": ["tm", "0"], "role": "triangle: moves it to the middle", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"},
+  {"ref": "R126", "kind": "res", "value": "30.1k", "nodes": ["tm", "tb"], "role": "triangle: four times larger", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"},
+  {"ref": "C56", "kind": "cap", "value": "100p", "nodes": ["tm", "tb"], "role": "triangle", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"},
+  {"ref": "R125", "kind": "volts", "value": "5.8116", "nodes": ["of"], "role": "offset trimmer, set for a triangle around 0 V", "source": "ARP 2600 service manual (1977), board 2-1", "status": "TRIMMED"},
+  {"ref": "R124", "kind": "res", "value": "68k", "nodes": ["of", "tm"], "role": "offset", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"},
+  {"ref": "A16", "kind": "opamp", "value": "LM301 30 pF", "nodes": ["fold", "tm", "tb"], "role": "triangle: four times larger, 20 V peak to peak", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"},
+  {"ref": "R132", "kind": "res", "value": "2.2k", "nodes": ["tb", "tri"], "role": "triangle output, 10 V", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"},
+  {"ref": "R133", "kind": "res", "value": "2.2k", "nodes": ["tri", "0"], "role": "triangle output, 10 V", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"},
+  {"ref": "R121", "kind": "res", "value": "2384", "nodes": ["tb", "d1"], "role": "purity trimmer, set for the least overtones", "source": "ARP 2600 service manual (1977), board 2-1", "status": "TRIMMED"},
+  {"ref": "Q3a", "kind": "amps", "value": "2m*min((d1-gs)/2,1)*(2-min((d1-gs)/2,1))", "nodes": ["d1", "gs"], "role": "rounds the upper peak: a JFET gives no more than 2 mA", "source": "ARP 2600 service manual (1977), board 2-1", "status": "ASSUMED"},
+  {"ref": "Q3b", "kind": "amps", "value": "2m*min((sm-gs)/2,1)*(2-min((sm-gs)/2,1))", "nodes": ["sm", "gs"], "role": "rounds the lower peak", "source": "ARP 2600 service manual (1977), board 2-1", "status": "ASSUMED"},
+  {"ref": "R128", "kind": "res", "value": "2500", "nodes": ["sm", "sb"], "role": "gain trimmer, set for 10 V", "source": "ARP 2600 service manual (1977), board 2-1", "status": "TRIMMED"},
+  {"ref": "C53", "kind": "cap", "value": "100p", "nodes": ["sm", "sb"], "role": "sine", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"},
+  {"ref": "A17", "kind": "opamp", "value": "LM301 30 pF", "nodes": ["0", "sm", "sb"], "role": "turns the current into the sine", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"},
+  {"ref": "R131", "kind": "res", "value": "1k", "nodes": ["sb", "sine"], "role": "sine output", "source": "ARP 2600 service manual (1977), board 2-1", "status": "OK"}
+ ]
+}

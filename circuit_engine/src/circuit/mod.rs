@@ -116,6 +116,7 @@ mod tape;
 mod chance;
 mod chip;
 mod flipflops;
+mod arp4027;
 pub(crate) mod sawcore;
 mod vco3340;
 use chip::{Chip, What};
@@ -164,7 +165,7 @@ pub mod models {
             "npn" => &["2N3904", "2N5088", "BC547C", "CA3046", "LM13700", "MC1496", "2SC1623"],
             "pnp" => &["2N3906", "BC557C"],
             "diode" => &["1N4148", "1N270", "BAT85", "red LED", "yellow LED", "green LED", "VTL5C3 LED"],
-            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "4558 +-15 V", "4558 0/-15 V", "570 0/-15 V", "570 +15 V", "1458 +-15 V", "UA741 9 V", "LM308 9 V", "AN6550 5 V", "LM358 +14.4 V", "LM358 -5/+15 V", "CA3160 +-6 V", "LM301 10 pF"],
+            "opamp" => &["TL072", "NE5532", "LM358", "UA741", "TL074 +-15V", "4558 +-15 V", "4558 0/-15 V", "570 0/-15 V", "570 +15 V", "1458 +-15 V", "UA741 9 V", "LM308 9 V", "AN6550 5 V", "LM358 +14.4 V", "LM358 -5/+15 V", "CA3160 +-6 V", "LM301 10 pF", "LM301 30 pF"],
             "norton" => &["LM3900"],
             "ota" => &["LM13700", "CA3080"],
             "inverter" => &["CD4069 5 V"],
@@ -256,6 +257,8 @@ pub mod models {
             "LM358 -5/+15 V" => Opamp { top: 13.5, low: 4.3, ..opamp("LM358")? },
             "UA741" => Opamp { gm: 1e-3, imax: 80e-6, cc: 160e-12, a0: 2e5, top: 10.5, low: 10.5, hiss: 22e-9, flip: NEVER },
             // National's LM301A on +-15 V with 10 pF outside: a third of the usual 30 pF, so three times 1 MHz and 0.5 V/us (data sheet graphs)
+            // the same with the usual 30 pF: 1 MHz, 0.5 V/us
+            "LM301 30 pF" => Opamp { cc: 160e-12, ..opamp("LM301 10 pF")? },
             "LM301 10 pF" => Opamp { gm: 1e-3, imax: 80e-6, cc: 53e-12, a0: 1.6e5, top: 14.0, low: 14.0, hiss: 25e-9, flip: NEVER },
             // two of the 741 in one case; +-14 V is typical in its data sheet
             "1458 +-15 V" => Opamp { top: 14.0, low: 14.0, ..opamp("UA741")? },
@@ -729,7 +732,8 @@ impl Circuit {
                 }
                 "sawcore" => {
                     want(sawcore::PINS)?;
-                    chips.push(Chip::new(&n, devs.len(), What::Saw(sawcore::Core::new(&text).ok_or_else(unknown)?)));
+                    let core = if text == arp4027::NAME { What::Arp(arp4027::Core { c: 0.0, slow: 0.0 }) } else { What::Saw(sawcore::Core::new(&text).ok_or_else(unknown)?) };
+                    chips.push(Chip::new(&n, devs.len(), core));
                     let inside = sawcore::INSIDE.map(|(a, b, ohms)| Dev::Res { a: n[a], b: n[b], g: 1.0 / ohms, j: [0; 4] });
                     let [first @ .., last] = inside;
                     for d in first {
@@ -803,10 +807,14 @@ impl Circuit {
             }
         }
         for o in &mut chips {
+            let on = |n: usize| devs.iter().filter_map(|d| if let Dev::Cap { a, b, c, .. } = d { (*a == n || *b == n).then_some(*c) } else { None }).sum::<f64>();
+            if let Some((n, farads)) = o.more_farads() {
+                *farads = on(n);
+            }
             let n = o.n[10];
             let Some(farads) = o.farads() else { continue };
             // the chip works out this capacitor's voltage by itself, so it has to know what is there
-            *farads = devs.iter().filter_map(|d| if let Dev::Cap { a, b, c, .. } = d { (*a == n || *b == n).then_some(*c) } else { None }).sum();
+            *farads = on(n);
             if *farads <= 0.0 {
                 return Err(format!("{}: no capacitor at pin 11", refs[o.dev]));
             }
