@@ -143,6 +143,7 @@ impl NiceEguiApp for App {
         self.params.window.lock().unwrap_or_else(|e| e.into_inner()).size = (now.physical.width as u32, now.physical.height as u32);
     }
     fn editor_closed(&mut self) {
+        self.shared.probe.block.store(0, Relaxed); // nobody looks inside any more, so the circuit may sleep
         self.host = None;
     }
 }
@@ -230,8 +231,16 @@ fn size_menu(ui: &mut Ui, shared: &Shared) {
 fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &Shared, setter: &ParamSetter) -> bool {
     let mut undone = false;
     ui.horizontal(|ui| {
-        ui.label(RichText::new("CIRCUIT PATCHER").strong().color(ACCENT));
-        value::menu(ui, format!("{}  v", d.name), |ui| {
+        let off = p.bypass.value();
+        if ui.selectable_label(!off, if off { "Off" } else { "On" }).tip("On / Off", "Off: nothing is computed. The effect then lets the sound through as it came in, the instrument is silent. The same as the bypass switch of your host.").clicked() {
+            setter.begin_set_parameter(&p.bypass);
+            setter.set_parameter(&p.bypass, !off);
+            setter.end_set_parameter(&p.bypass);
+        }
+        ui.label(RichText::new("PATCHER").strong().color(ACCENT));
+        // a long name would push the window's size menu over the edge
+        let short = if d.name.chars().count() > 24 { d.name.chars().take(23).chain(['…']).collect() } else { d.name.clone() };
+        value::menu(ui, format!("{short}  v"), |ui| {
             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend); // a menu is narrow by itself
             let mut chosen = None;
             let mut offer = |ui: &mut Ui, title: &str, list: Vec<Doc>| {
@@ -292,9 +301,9 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
             turn(setter, &p.volume, (v as f32).clamp(-60.0, 24.0));
         }
         let load = 100.0 * f32::from_bits(shared.load.load(Relaxed));
-        let text = RichText::new(format!("CPU {load:.0} %"));
+        let text = RichText::new(if p.bypass.value() { "off".into() } else if shared.awake.load(Relaxed) == 0 { "asleep".into() } else { format!("CPU {load:.0} %") });
         ui.label(if load > 90.0 { text.color(WARN) } else { text.weak() })
-            .tip("CPU", "How much of the time there is goes into the sound, at the worst moment lately. At 100 % it breaks up: choose Draft, use fewer voices, or turn down a filter that whistles very high: that is the most expensive thing to solve.");
+            .tip("CPU", "How much of the time there is goes into the sound, at the worst moment lately. At 100 % it breaks up: choose Draft, use fewer voices, or turn down a filter that whistles very high: that is the most expensive thing to solve. Asleep: no key is down, nothing comes in and the last sound has died away for three seconds, so nothing is computed.");
         let n = shared.troubles.load(Relaxed);
         size_menu(ui, shared);
         if n > 0 {

@@ -404,6 +404,11 @@ impl Player {
         self.rig.as_ref().map_or(0, |r| r.engine.latency())
     }
 
+    /// Voices being computed: none when no key is down, nothing comes in and everything has died away.
+    pub fn awake(&self) -> usize {
+        self.rig.as_ref().map_or(0, |r| r.engine.awake())
+    }
+
     /// Samples on which the feedback or a block's solver did not settle.
     pub fn troubles(&self) -> u64 {
         self.rig.as_ref().map_or(0, |r| r.engine.troubles())

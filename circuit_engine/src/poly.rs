@@ -37,7 +37,62 @@ struct Shared {
     y: Vec<f64>,
 }
 
+/// Notices when there is nothing left to hear, so that a team can stop computing. Three seconds, because an echo may come back after most of one.
+#[derive(Default)]
+struct Nap {
+    asleep: bool,
+    level: f64, // fades the sound out before sleep, and in again
+    low: f64,
+    high: f64,
+    done: usize, // samples of the current window
+    swings: [f64; WINDOWS],
+    quiet: usize, // windows in a row without anything going in
+}
+const WINDOWS: usize = 6;
+const WINDOW_S: f64 = 0.5;
+const SILENT_V: f64 = 3e-4; // peak to peak; 10 V is full scale
+/// Delay chips and tape hiss for ever. That counts as nothing too, if it is soft and has stopped getting softer.
+const HISS_V: f64 = 0.06;
+const STEADY: f64 = 1.6;
+const HEARD: f64 = 1e-5; // what has to come in to count, 1.0 = full scale
+
+impl Nap {
+    fn new() -> Nap {
+        Nap { level: 1.0, ..Nap::default() }
+    }
+    fn stir(&mut self) {
+        (self.asleep, self.done, self.quiet) = (false, 0, 0);
+    }
+    fn is_deep(&self) -> bool {
+        self.asleep && self.level == 0.0
+    }
+    fn listen(&mut self, out: &mut [f64], rate: f64) {
+        for v in out {
+            if !self.asleep {
+                if self.done == 0 {
+                    (self.low, self.high) = (*v, *v);
+                }
+                (self.low, self.high) = (self.low.min(*v), self.high.max(*v));
+                self.done += 1;
+                if self.done as f64 >= WINDOW_S * rate {
+                    self.done = 0;
+                    self.swings.rotate_left(1);
+                    self.swings[WINDOWS - 1] = self.high - self.low;
+                    self.quiet += 1;
+                    let (least, most) = self.swings.iter().fold((f64::MAX, 0.0f64), |s, v| (s.0.min(*v), s.1.max(*v)));
+                    self.asleep = self.quiet >= WINDOWS && (most < SILENT_V || (most < HISS_V && most < STEADY * least));
+                }
+            }
+            let step = if self.asleep { -1.0 / (0.3 * rate) } else { 1.0 / (0.005 * rate) };
+            self.level = (self.level + step).clamp(0.0, 1.0);
+            *v *= self.level;
+        }
+    }
+}
+
 struct Team {
+    nap: Nap,
+    rate: f64,
     voices: Vec<Engine>,
     keys: Vec<Key>,
     tune: Vec<f64>,
@@ -79,6 +134,15 @@ impl Team {
 
     /// `n` samples into `out`. `look` gets the voltages inside one block of one voice after every sample.
     fn render(&mut self, mut look: Option<(usize, usize, &mut dyn FnMut(&[f64]))>) {
+        let busy = look.is_some() || self.keys.iter().any(|k| k.gate || k.gap || k.strike) || (self.ear.is_some() && self.heard[..self.n].iter().any(|v| v.abs() > HEARD));
+        if busy {
+            self.nap.stir();
+        }
+        if self.nap.is_deep() {
+            self.heard[..self.n].fill(0.0);
+            self.out[..self.n].fill(0.0);
+            return;
+        }
         for i in 0..self.n {
             for ((v, k), t) in self.voices.iter_mut().zip(&mut self.keys).zip(&self.tune) {
                 v.set_bend(self.bend + t);
@@ -108,6 +172,7 @@ impl Team {
                 f(self.inside(*voice, *block));
             }
         }
+        self.nap.listen(&mut self.out[..self.n], self.rate);
     }
 
     fn inside(&mut self, voice: usize, block: usize) -> &[f64] {
@@ -122,6 +187,7 @@ impl Team {
         self.shared.iter_mut().for_each(|s| s.bank.reset());
         self.down.hist.fill(0.0);
         self.ear.iter_mut().for_each(Up::reset);
+        self.nap = Nap::new();
     }
 
     fn adopt(&mut self, old: &mut Team, same_parts: bool) {
@@ -178,7 +244,7 @@ impl Poly {
             let banks = voices[0].groups.iter().map(|g| shared.iter().position(|s| g.nodes == [s.node])).collect();
             let tune = (0..size).map(|v| spread.tuning / 1200.0 * spread.draw(t * size + v, "", "tuning")).collect();
             let ear = voices[0].listens().then(|| Up::new(oversample.max(1)));
-            teams.push(Team { ear, heard: vec![0.0; LONGEST], voices, keys: vec![Key::default(); size], tune, bend: 0.0, banks, shared, down: Down::new(oversample.max(1)), os: oversample.max(1), out: vec![0.0; LONGEST], n: 0 });
+            teams.push(Team { nap: Nap::new(), rate: sample_rate, ear, heard: vec![0.0; LONGEST], voices, keys: vec![Key::default(); size], tune, bend: 0.0, banks, shared, down: Down::new(oversample.max(1)), os: oversample.max(1), out: vec![0.0; LONGEST], n: 0 });
         }
         let helper = (teams.len() > 1).then(Helper::new);
         Ok(Poly { teams, size, rate: (sample_rate, oversample), spread: *spread, helper })
@@ -203,10 +269,22 @@ impl Poly {
         self.teams[0].voices[0].knob_index(block, knob)
     }
     pub fn set_knob(&mut self, at: (usize, usize), value: f64) {
-        self.engines().for_each(|e| e.set_knob(at, value));
+        self.turn(|e| e.set_knob(at, value));
     }
     pub fn set_cable(&mut self, index: usize, amount: f64) {
-        self.engines().for_each(|e| e.set_cable(index, amount));
+        self.turn(|e| e.set_cable(index, amount));
+    }
+    /// A knob that moves may make a sound, so it wakes everybody.
+    fn turn(&mut self, f: impl Fn(&mut Engine) -> bool) {
+        for t in &mut self.teams {
+            if t.voices.iter_mut().fold(false, |any, e| f(e) | any) {
+                t.nap.stir();
+            }
+        }
+    }
+    /// How many voices are being computed: none when there is nothing to hear.
+    pub fn awake(&self) -> usize {
+        self.teams.iter().filter(|t| !t.nap.is_deep()).count() * self.size
     }
     fn engines(&mut self) -> impl Iterator<Item = &mut Engine> {
         self.teams.iter_mut().flat_map(|t| &mut t.voices)
@@ -258,6 +336,11 @@ impl Poly {
         let watched = look.as_ref().map_or(0, |l| l.0 / self.size);
         let look = look.map(|(v, b, f)| (v % self.size, b, f));
         match (&mut self.teams[..], &self.helper) {
+            ([a, b], _) if a.nap.is_deep() || b.nap.is_deep() => { // not worth waking the helper, unless both have to play
+                let (mine, other) = if watched == 0 { (a, b) } else { (b, a) };
+                mine.render(look);
+                other.render(None);
+            }
             ([a, b], helper) => {
                 let (mine, other) = if watched == 0 { (a, b) } else { (b, a) };
                 match helper {

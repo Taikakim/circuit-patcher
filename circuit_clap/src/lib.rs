@@ -19,6 +19,9 @@ pub struct PatcherParams {
     pub window: Arc<Mutex<WindowSize>>,
     #[persist = "patch"]
     pub doc: Arc<Mutex<Doc>>,
+    /// The host's own bypass switch if it has one, and the button in the window.
+    #[id = "bypass"]
+    pub bypass: BoolParam,
     #[id = "volume"]
     pub volume: FloatParam,
     #[nested(array)]
@@ -48,6 +51,7 @@ impl PatcherParams {
         let size = doc::scale();
         PatcherParams {
             window: Arc::new(Mutex::new(WindowSize { size: ((1000.0 * size) as u32, ((660.0 + help::HEIGHT) * size) as u32), bar: true })),
+            bypass: BoolParam::new("Bypass", false).with_value_to_string(formatters::v2s_bool_bypass()).with_string_to_value(formatters::s2v_bool_bypass()).make_bypass(),
             volume: FloatParam::new("Volume", 6.0, FloatRange::Linear { min: -60.0, max: 24.0 })
                 .with_unit(" dB")
                 .with_smoother(SmoothingStyle::Linear(10.0))
@@ -85,12 +89,15 @@ impl Default for PatcherParams {
 /// +12 dB: chords may pass full scale, which hosts allow inside, but nothing gets out that is far louder than meant.
 const LOUDEST: f32 = 4.0;
 
+const STRETCH: usize = 1024;
+
 /// Between the window and the audio side.
 pub struct Shared {
     pub sample_rate: AtomicU32, // f32 bits; 0 = not running yet
     pub troubles: AtomicU64,
     /// Time spent on a block over the time the block lasts, as f32 bits: the highest lately. Above 1 the host drops sound.
     pub load: AtomicU32,
+    pub awake: AtomicU32, // voices being computed
     pub rendering: AtomicBool,
     pub rendered: AtomicU32, // oversampling of the last render to a file; 0 = none yet
     pub error: Mutex<String>,
@@ -103,6 +110,24 @@ pub struct Machine<const FX: bool> {
     params: Arc<PatcherParams>,
     player: Player,
     shared: Arc<Shared>,
+    dry: Dry,
+    away: f32, // 0: playing, 1: bypassed; in between while it fades
+}
+
+/// The untouched sound for the bypass, as late as the circuits' would be.
+struct Dry {
+    kept: [[f32; 256]; 2],
+    at: usize,
+}
+impl Dry {
+    fn pass(&mut self, x: [f32; 2], late: usize) -> [f32; 2] {
+        let n = self.kept[0].len();
+        self.at = (self.at + 1) % n;
+        std::array::from_fn(|c| {
+            self.kept[c][self.at] = x[c];
+            self.kept[c][(self.at + n - late.min(n - 1)) % n]
+        })
+    }
 }
 
 pub type Patcher = Machine<false>;
@@ -111,9 +136,9 @@ pub type PatcherFx = Machine<true>;
 impl<const FX: bool> Default for Machine<FX> {
     fn default() -> Self {
         let (player, tx) = Player::new();
-        let shared = Shared { sample_rate: AtomicU32::new(0), troubles: AtomicU64::new(0), load: AtomicU32::new(0), rendering: AtomicBool::new(false), rendered: AtomicU32::new(0), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone() };
+        let shared = Shared { sample_rate: AtomicU32::new(0), troubles: AtomicU64::new(0), load: AtomicU32::new(0), awake: AtomicU32::new(0), rendering: AtomicBool::new(false), rendered: AtomicU32::new(0), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone() };
         let params = Arc::new(if FX { PatcherParams::starting_with(doc::first_effect()) } else { PatcherParams::default() });
-        Machine { params, player, shared: Arc::new(shared) }
+        Machine { params, player, shared: Arc::new(shared), dry: Dry { kept: [[0.0; 256]; 2], at: 0 }, away: 0.0 }
     }
 }
 
@@ -164,6 +189,7 @@ impl<const FX: bool> Plugin for Machine<FX> {
 
     fn reset(&mut self) {
         self.player.reset();
+        self.dry.kept = [[0.0; 256]; 2];
     }
 
     fn process(&mut self, buffer: &mut Buffer, _: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
@@ -178,6 +204,8 @@ impl<const FX: bool> Plugin for Machine<FX> {
         let out = buffer.as_slice();
         let n = out.first().map_or(0, |c| c.len());
         let mut at = 0;
+        let off = self.params.bypass.value();
+        let (late, step) = (self.player.latency() as usize, 1.0 / (0.01 * f32::from_bits(self.shared.sample_rate.load(Relaxed)).max(1.0)));
         while at < n {
             while let Some(event) = next.filter(|e| e.timing() as usize <= at) {
                 match event {
@@ -194,6 +222,30 @@ impl<const FX: bool> Plugin for Machine<FX> {
             let end = next.map_or(n, |e| n.min(e.timing() as usize));
             let (first, others) = out.split_at_mut(1);
             let first = &mut first[0][at..end];
+            if off && self.away == 1.0 {
+                // bypassed: nothing is computed
+                if FX {
+                    for i in 0..first.len() {
+                        let d = self.dry.pass([first[i], others.first().map_or(first[i], |c| c[at + i])], late);
+                        first[i] = d[0];
+                        others.iter_mut().for_each(|c| c[at + i] = d[1]);
+                    }
+                } else {
+                    first.fill(0.0);
+                    others.iter_mut().for_each(|c| c[at..end].fill(0.0));
+                }
+                at = end;
+                continue;
+            }
+            // the effect's untouched sound goes round the circuits, in stretches as long as this store
+            let end = end.min(at + STRETCH);
+            let first = &mut first[..end - at];
+            let mut dry = [[0.0f32; 2]; STRETCH];
+            if FX {
+                for (i, d) in dry[..first.len()].iter_mut().enumerate() {
+                    *d = self.dry.pass([first[i], others.first().map_or(first[i], |c| c[at + i])], late);
+                }
+            }
             if FX {
                 // the circuits are mono
                 let share = 1.0 / (1 + others.len()) as f32;
@@ -205,16 +257,27 @@ impl<const FX: bool> Plugin for Machine<FX> {
             for v in first.iter_mut() {
                 *v = (*v * util::db_to_gain_fast(self.params.volume.smoothed.next())).clamp(-LOUDEST, LOUDEST);
             }
-            others.iter_mut().for_each(|c| c[at..end].copy_from_slice(first));
+            for (i, v) in first.iter_mut().enumerate() {
+                self.away = (self.away + if off { step } else { -step }).clamp(0.0, 1.0);
+                let wet = *v * (1.0 - self.away);
+                *v = wet + self.away * dry[i][0];
+                others.iter_mut().for_each(|c| c[at + i] = wet + self.away * dry[i][1]);
+            }
+            if off && self.away == 1.0 {
+                self.player.reset(); // no old echoes when it comes back
+            }
             at = end;
         }
+        let resting = (off && self.away == 1.0) || self.player.awake() == 0;
+        self.shared.awake.store(if resting { 0 } else { self.player.awake() as u32 }, Relaxed);
         self.shared.troubles.store(self.player.troubles(), Relaxed);
         if n > 0 {
             let lasts = n as f32 / f32::from_bits(self.shared.sample_rate.load(Relaxed));
             let before = f32::from_bits(self.shared.load.load(Relaxed)) * (-lasts / 1.0).exp(); // forgotten in about a second
             self.shared.load.store((begun.elapsed().as_secs_f32() / lasts).max(before).to_bits(), Relaxed);
         }
-        ProcessStatus::KeepAlive
+        // then the host need not even call until something happens
+        if resting { ProcessStatus::Normal } else { ProcessStatus::KeepAlive }
     }
 }
 

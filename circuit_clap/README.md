@@ -56,6 +56,9 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   measured on the circuit by the tests named `what_..._hints_promise_is_true`; a new one without a line there fails the test.
 
 ## Known limits
+- Sleep: a team of up to four voices stops computing when no key is down, nothing comes in and three seconds have passed without anything to hear (steady hiss of tape and
+  delay chips below -50 dB counts as nothing; it fades out). A key, a sound or a knob that moves wakes it. An open drawing keeps it awake. `Nap` in `../circuit_engine/src/poly.rs`.
+- "On" at the top left, or the host's bypass: nothing is computed; the effect passes the sound on unchanged and equally late, the instrument is silent. Coming back it starts without old echoes.
 - CPU, factory presets with their saved knobs at 48 kHz, 256-sample blocks, average share of the time available (2026-12-24, 9900X, machine
   busy, `cargo run --release --example bench_presets`; that also prints the slowest blocks, often 1.3 to 2 times the average). In
   brackets: before the circuits were frozen (`../circuit_engine/src/circuit/bank/freeze.rs`):

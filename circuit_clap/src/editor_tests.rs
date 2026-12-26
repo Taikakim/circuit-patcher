@@ -47,7 +47,7 @@ impl Screen {
     }
     fn new() -> Screen {
         let (player, tx) = Player::new();
-        let shared = Shared { sample_rate: 48e3f32.to_bits().into(), troubles: 0.into(), load: 0.43f32.to_bits().into(), rendering: false.into(), rendered: 0.into(), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone() };
+        let shared = Shared { sample_rate: 48e3f32.to_bits().into(), troubles: 0.into(), load: 0.43f32.to_bits().into(), awake: 1.into(), rendering: false.into(), rendered: 0.into(), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone() };
         let mut w = Screen { ctx: egui::Context::default(), view: View::default(), p: PatcherParams::default(), shared, host: Host::default(), player,
                              time: 0.0, texture: (0, 0, vec![]), out: Default::default(), held: Default::default() };
         look(&w.ctx);

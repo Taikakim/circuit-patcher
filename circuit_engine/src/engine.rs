@@ -228,12 +228,13 @@ impl Engine {
         Some((n, blocks::spec(&self.nodes[n].kind)?.knobs.iter().position(|k| k.id == knob)?))
     }
 
-    pub fn set_knob(&mut self, at: (usize, usize), value: f64) {
-        self.nodes[at.0].knob_target[at.1] = value;
+    /// Whether that was a change.
+    pub fn set_knob(&mut self, at: (usize, usize), value: f64) -> bool {
+        std::mem::replace(&mut self.nodes[at.0].knob_target[at.1], value) != value
     }
 
-    pub fn set_cable(&mut self, index: usize, amount: f64) {
-        self.cable_target[index] = amount;
+    pub fn set_cable(&mut self, index: usize, amount: f64) -> bool {
+        std::mem::replace(&mut self.cable_target[index], amount) != amount
     }
 
     /// Take over from the engine that was playing: blocks with the same id and type keep their state (filters keep ringing,

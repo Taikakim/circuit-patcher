@@ -468,3 +468,64 @@ fn effects_treat_what_comes_in() {
         }
     }
 }
+
+/// Nothing to hear, nothing computed: after three seconds of silence the voices stop, a key or a sound wakes them, and an echo that is still to come is not cut off.
+#[test]
+fn silence_sends_it_to_sleep_and_a_key_wakes_it() {
+    let d = poly("Classic Ladder, part by part", 8);
+    let ((mut p, _tx), m) = (start(&d, 48e3), positions(&d));
+    let secs = |s: f64| (s * 48e3 / 256.0) as usize;
+    blocks(&mut p, &m, secs(4.0));
+    assert_eq!(p.awake(), 0, "nobody played yet");
+    p.note_on(40, 0.9);
+    let first = blocks(&mut p, &m, secs(0.3));
+    assert!(peak(&first) > 0.02 && p.awake() == 4, "one key needs one team of four, not {}", p.awake());
+    // the same note from a player that never slept: nothing of its beginning may be missing
+    let (mut q, _tq) = start(&d, 48e3);
+    q.note_on(40, 0.9);
+    let fresh = blocks(&mut q, &m, secs(0.3));
+    let loud = |v: &[f32]| (v.iter().map(|v| v * v).sum::<f32>() / v.len() as f32).sqrt();
+    assert!((loud(&first[..4800]) / loud(&fresh[..4800]) - 1.0).abs() < 0.1, "{} against {}", loud(&first[..4800]), loud(&fresh[..4800]));
+    blocks(&mut p, &m, secs(5.0));
+    assert_eq!(p.awake(), 4, "a key that is down keeps it awake");
+    p.note_off(40);
+    let mut tail = blocks(&mut p, &m, secs(12.0));
+    assert_eq!(p.awake(), 0, "still busy: {}", peak(&tail.split_off(secs(11.0) * 256)));
+}
+
+#[test]
+fn every_effect_falls_asleep_without_input_and_echoes_are_not_cut_off() {
+    let all: Vec<_> = factory().into_iter().filter(|d| d.is_effect()).collect();
+    std::thread::scope(|s| for d in all { s.spawn(move || {
+        let ((mut p, _tx), m) = (start(&d, 48e3), positions(&d));
+        let mut hear = |x: &dyn Fn(usize) -> f32, seconds: f64| -> (Vec<f32>, usize) {
+            let mut v: Vec<f32> = (0..(seconds * 48e3) as usize).map(x).collect();
+            for b in v.chunks_mut(256) { p.begin_block(&m); p.treat(b); }
+            (v, p.awake())
+        };
+        let hum = |i: usize| if i < 4800 { 0.4 * (i as f32 * 0.05).sin() } else { 0.0 };
+        let (v, _) = hear(&hum, 2.9);
+        // whatever is louder than -50 dB comes less than three seconds before the end of the sound
+        let (rest, awake) = hear(&|_| 0.0, 27.0);
+        let last = [&v[..], &rest].concat().iter().rposition(|v| v.abs() > 6e-3).unwrap_or(0) as f64 / 48e3;
+        println!("{}: last heard after {last:.2} s, {awake} awake, end {:.1e}", d.name, peak(&rest[rest.len() - 4800..]));
+        assert!(awake == 0 && peak(&rest[rest.len() - 4800..]) == 0.0, "{}: still busy, last heard after {last} s", d.name);
+        let (v, awake) = hear(&hum, 0.2);
+        assert!(awake > 0 && peak(&v) > 0.05, "{}: did not wake up", d.name);
+    }); });
+}
+
+#[test]
+fn every_instrument_falls_asleep_after_its_last_note() {
+    let all: Vec<_> = factory().into_iter().filter(|d| !d.is_effect()).collect();
+    std::thread::scope(|s| for part in all.chunks(all.len().div_ceil(8)) { s.spawn(move || for d in part {
+        let ((mut p, _tx), m) = (start(&poly(&d.name, d.play.voices), 48e3), positions(d));
+        p.note_on(36, 0.9);
+        blocks(&mut p, &m, 60);
+        p.note_off(36);
+        let until = (0..60).find(|_| { blocks(&mut p, &m, 94); p.awake() == 0 }); // half a second at a time
+        let left = blocks(&mut p, &m, 94);
+        println!("{}: asleep after {:?} s, left {:.1e}", d.name, until.map(|n| n as f64 / 2.0 + 0.5), peak(&left));
+        assert!(until.is_some(), "{}: awake for ever", d.name);
+    }); });
+}
