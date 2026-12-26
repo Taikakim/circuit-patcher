@@ -1,0 +1,129 @@
+{
+ "type": "arp2600_vca",
+ "what": "ARP 2600 amplifier (module 4019), transistor by transistor, with its sliders. One control works in a straight line, the other exponentially.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  },
+  {
+   "id": "in2",
+   "signal": "audio"
+  },
+  {
+   "id": "lin",
+   "signal": "cv"
+  },
+  {
+   "id": "exp",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "level",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "level2",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  {
+   "id": "lin_amount",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "exp_amount",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  {
+   "id": "gain",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  }
+ ],
+ "parts": [
+  {"ref": "VP", "kind": "volts", "value": "15", "nodes": ["vp15"], "role": "+15 V supply", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "IDEAL"},
+  {"ref": "VN", "kind": "volts", "value": "0-15", "nodes": ["vn15"], "role": "-15 V supply", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "IDEAL"},
+  {"ref": "R185", "kind": "pot", "value": "100k", "nodes": ["in", "s1", "0"], "role": "audio slider", "source": "ARP 2600 service manual (1977), board 4", "status": "OK", "knob": "level", "taper": "audio"},
+  {"ref": "R189", "kind": "res", "value": "100k", "nodes": ["s1", "a1"], "role": "audio in", "source": "ARP 2600 service manual (1977), board 4", "status": "OK"},
+  {"ref": "R186", "kind": "pot", "value": "100k", "nodes": ["in2", "s2", "0"], "role": "second audio slider", "source": "ARP 2600 service manual (1977), board 4", "status": "OK", "knob": "level2", "taper": "audio"},
+  {"ref": "R190", "kind": "res", "value": "100k", "nodes": ["s2", "a2"], "role": "second audio in, upside down", "source": "ARP 2600 service manual (1977), board 4", "status": "OK"},
+  {"ref": "R187", "kind": "pot", "value": "100k", "nodes": ["lin", "s3", "0"], "role": "slider of the straight-line control", "source": "ARP 2600 service manual (1977), board 4", "status": "OK", "knob": "lin_amount"},
+  {"ref": "R191", "kind": "res", "value": "100k", "nodes": ["s3", "sum"], "role": "straight-line control", "source": "ARP 2600 service manual (1977), board 4", "status": "OK"},
+  {"ref": "R198", "kind": "pot", "value": "100k", "nodes": ["vp15", "s5", "0"], "role": "initial gain slider", "source": "ARP 2600 service manual (1977), board 4", "status": "OK", "knob": "gain"},
+  {"ref": "R197", "kind": "res", "value": "150k", "nodes": ["s5", "sum"], "role": "initial gain", "source": "ARP 2600 service manual (1977), board 4", "status": "OK"},
+  {"ref": "R188", "kind": "pot", "value": "100k", "nodes": ["exp", "s4", "0"], "role": "slider of the exponential control", "source": "ARP 2600 service manual (1977), board 4", "status": "OK", "knob": "exp_amount"},
+  {"ref": "R192", "kind": "res", "value": "54.9k", "nodes": ["s4", "x"], "role": "exponential control", "source": "ARP 2600 service manual (1977), board 4", "status": "OK"},
+  {"ref": "R2", "kind": "res", "value": "470k", "nodes": ["vp15", "x"], "role": "exponential gain trimmer, turned fully up as the manual says", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "R3", "kind": "res", "value": "182k", "nodes": ["x", "vn15"], "role": "holds the exponential side shut at rest", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "R4", "kind": "res", "value": "3.3k", "nodes": ["x", "0"], "role": "divider: 18 mV make it twice as loud", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "1k", "nodes": ["x", "b1"], "role": "to the converter", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "Q1", "kind": "pnp", "value": "2N3906", "nodes": ["0", "b1", "e1"], "role": "exponential converter: cancels the drift of Q2", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "GENERIC"},
+  {"ref": "R6", "kind": "res", "value": "1.5Meg", "nodes": ["vp15", "e1"], "role": "its current", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "Q2", "kind": "npn", "value": "2N3904", "nodes": ["top", "e1", "0"], "role": "exponential converter", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "GENERIC"},
+  {"ref": "R7", "kind": "res", "value": "470", "nodes": ["sum", "b3"], "role": "to the control amplifier", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "CR1", "kind": "diode", "value": "1N4148", "nodes": ["b3", "e3"], "role": "protects Q3", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "33k", "nodes": ["vp15", "e3"], "role": "its current", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "CR2", "kind": "diode", "value": "1N4148", "nodes": ["e3", "0"], "role": "holds the emitter of Q3 at 0.6 V", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "Q3", "kind": "pnp", "value": "2N3906", "nodes": ["c3", "b3", "e3"], "role": "control amplifier, first half", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "GENERIC"},
+  {"ref": "R12", "kind": "res", "value": "180k", "nodes": ["c3", "vn15"], "role": "its load", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "Q4", "kind": "pnp", "value": "2N3906", "nodes": ["vn15", "c3", "neg"], "role": "control amplifier, second half", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "GENERIC"},
+  {"ref": "R11", "kind": "res", "value": "100k", "nodes": ["vp15", "neg"], "role": "its current", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "R9", "kind": "res", "value": "47k", "nodes": ["sum", "lg"], "role": "feedback: how strong the straight-line control is", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "R196", "kind": "res", "value": "49.7k", "nodes": ["lg", "neg"], "role": "linear gain trimmer, set as the manual says: 10 V of control pass 10 V peak to peak", "source": "ARP 2600 service manual (1977), board 4", "status": "TRIMMED"},
+  {"ref": "R13", "kind": "res", "value": "18k", "nodes": ["neg", "e5"], "role": "turns the control into a current", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "Q5", "kind": "npn", "value": "2N3904", "nodes": ["top", "0", "e5"], "role": "passes that current on", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "GENERIC"},
+  {"ref": "R15", "kind": "res", "value": "4.7k", "nodes": ["vp15", "rail"], "role": "feeds the 2 V rail", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "CR3", "kind": "diode", "value": "1N4148", "nodes": ["rail", "d3"], "role": "2 V rail", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "CR4", "kind": "diode", "value": "1N4148", "nodes": ["d3", "d4"], "role": "2 V rail", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "CR5", "kind": "diode", "value": "1N4148", "nodes": ["d4", "0"], "role": "2 V rail", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "Q6", "kind": "pnp", "value": "2N3906", "nodes": ["top", "m", "rail"], "role": "current mirror", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "GENERIC"},
+  {"ref": "Q7", "kind": "pnp", "value": "2N3906", "nodes": ["m", "m", "rail"], "role": "current mirror", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "GENERIC"},
+  {"ref": "Q8", "kind": "pnp", "value": "2N3906", "nodes": ["tail", "top", "m"], "role": "makes the mirror stiff", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "GENERIC"},
+  {"ref": "R20", "kind": "res", "value": "1k", "nodes": ["a1", "bp"], "role": "audio to the pair", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "R21", "kind": "res", "value": "220", "nodes": ["a1", "0"], "role": "makes the audio 450 times smaller", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "R16", "kind": "res", "value": "1k", "nodes": ["a2", "bm"], "role": "audio to the pair", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "R17", "kind": "res", "value": "220", "nodes": ["a2", "0"], "role": "makes the audio 450 times smaller", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "R18", "kind": "res", "value": "680k", "nodes": ["a2", "w14"], "role": "control rejection", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "R14", "kind": "volts", "value": "0", "nodes": ["w14"], "role": "control rejection trimmer, set for the least thump", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "TRIMMED"},
+  {"ref": "CR6", "kind": "diode", "value": "1N4148", "nodes": ["bm", "tail"], "role": "protects the pair", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "CR7", "kind": "diode", "value": "1N4148", "nodes": ["bp", "tail"], "role": "protects the pair", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "Q9", "kind": "pnp", "value": "2N3906", "nodes": ["ca", "bm", "tail"], "role": "the amplifier itself: a pair whose current sets the volume", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "GENERIC"},
+  {"ref": "Q10", "kind": "pnp", "value": "2N3906", "nodes": ["n", "bp", "tail"], "role": "the amplifier itself", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "GENERIC"},
+  {"ref": "CR10", "kind": "diode", "value": "1N4148", "nodes": ["ca", "c12"], "role": "balances the mirror", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "Q11", "kind": "npn", "value": "2N3904", "nodes": ["n", "ca", "m2"], "role": "mirror under the pair", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "GENERIC"},
+  {"ref": "Q12", "kind": "npn", "value": "2N3904", "nodes": ["c12", "m2", "low"], "role": "mirror under the pair", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "GENERIC"},
+  {"ref": "Q13", "kind": "npn", "value": "2N3904", "nodes": ["m2", "m2", "low"], "role": "mirror under the pair", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "GENERIC"},
+  {"ref": "CR8", "kind": "diode", "value": "1N4148", "nodes": ["0", "d8"], "role": "-1.3 V rail", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "CR9", "kind": "diode", "value": "1N4148", "nodes": ["d8", "low"], "role": "-1.3 V rail", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "R19", "kind": "res", "value": "4.7k", "nodes": ["low", "vn15"], "role": "feeds the -1.3 V rail", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "R194a", "kind": "res", "value": "5k", "nodes": ["a1", "w22"], "role": "high-frequency rejection trimmer in the middle", "source": "ARP 2600 service manual (1977), board 4", "status": "ASSUMED"},
+  {"ref": "R194b", "kind": "res", "value": "5k", "nodes": ["w22", "0"], "role": "the other half of the trimmer", "source": "ARP 2600 service manual (1977), board 4", "status": "ASSUMED"},
+  {"ref": "R23", "kind": "res", "value": "4.7k", "nodes": ["w22", "h"], "role": "high-frequency rejection", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "C3", "kind": "cap", "value": "30p", "nodes": ["h", "p"], "role": "high-frequency rejection", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "R24", "kind": "res", "value": "56k", "nodes": ["p", "0"], "role": "as R26, for the other input", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "C6", "kind": "cap", "value": "100p", "nodes": ["p", "0"], "role": "as C5, for the other input", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "C7", "kind": "cap", "value": "220p", "nodes": ["p", "n"], "role": "keeps the op-amp calm", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "A1", "kind": "opamp", "value": "LM301 10 pF", "nodes": ["p", "n", "o"], "role": "turns the current into volts", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "R26", "kind": "res", "value": "56k", "nodes": ["n", "o"], "role": "turns the current into volts", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "C5", "kind": "cap", "value": "100p", "nodes": ["n", "o"], "role": "rounds off above 28 kHz", "source": "ARP 4019 module, drawing B-4019-001 rev. C (Tonus Inc., 1970-71)", "status": "OK"},
+  {"ref": "R199", "kind": "res", "value": "1k", "nodes": ["o", "out"], "role": "protects the output", "source": "ARP 2600 service manual (1977), board 4", "status": "OK"},
+  {"ref": "RL", "kind": "res", "value": "100k", "nodes": ["out", "0"], "role": "input of the next module", "source": "ours", "status": "ASSUMED"}
+ ]
+}
