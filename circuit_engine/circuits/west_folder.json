@@ -20,12 +20,14 @@
  "knobs": [
   {
    "id": "fold",
+   "about": "How loud the wave goes in, and so how many of the five folds it reaches. 0: silence. Low: mild. 1: bright and nasal.",
    "min": 0,
    "max": 1,
    "default": 0.7
   },
   {
    "id": "symmetry",
+   "about": "Pushes the wave off centre. Middle: hollow, odd overtones only. To either side: fuller and reedy.",
    "min": 0,
    "max": 1,
    "default": 0.5

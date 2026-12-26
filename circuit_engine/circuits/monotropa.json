@@ -20,36 +20,42 @@
  "knobs": [
   {
    "id": "low",
+   "about": "Lows, around 60 Hz. Middle: unchanged. Up: louder, and with feedback it howls there.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "lowmid",
+   "about": "Low mids, around 180 Hz. Middle: unchanged. Up: louder, and with feedback it howls there.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "highmid",
+   "about": "High mids, around 930 Hz. Middle: unchanged. Up: louder, and with feedback it howls there.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "high",
+   "about": "Highs, around 2800 Hz. Middle: unchanged. Up: louder, and with feedback it howls there.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "feedback",
+   "about": "Sends the output back to the input. 0: a plain equalizer. High: distorted, and it howls at the bands you turned up.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "level",
+   "about": "Volume. It sits inside the feedback loop, so turning it down also tames the howling.",
    "min": 0,
    "max": 1,
    "default": 0.8

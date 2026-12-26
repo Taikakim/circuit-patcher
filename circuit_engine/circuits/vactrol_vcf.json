@@ -20,30 +20,35 @@
  "knobs": [
   {
    "id": "cutoff",
+   "about": "How bright. Dull at 0 and open from the middle on. The light inside is slow, so quick turns come out soft.",
    "min": 0,
    "max": 1,
    "default": 0.3
   },
   {
    "id": "resonance",
+   "about": "Sharpness at the cutoff. At the end of the knob it can whistle, but only up to about 3 kHz.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "cv_amount",
+   "about": "How far the jack \"cv\" moves the cutoff. 0: not at all, 1: fully. Plug in an envelope or a slow oscillator. Sharp envelopes come out rounded.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "range",
+   "about": "Trimmer: how far the cutoff knob and the jack can open the filter.",
    "min": 0,
    "max": 1,
    "default": 0.3
   },
   {
    "id": "offset",
+   "about": "Trimmer: how much the lamps glow at the lowest cutoff. At 0 they are dark and the filter is shut.",
    "min": 0,
    "max": 1,
    "default": 0.18

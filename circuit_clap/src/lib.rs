@@ -3,6 +3,7 @@
 //! `doc` = what is stored, `player` = the audio side, `editor` = the window, circuit_engine = the sound.
 pub mod doc;
 mod value;
+mod help;
 mod editor;
 pub mod player;
 
@@ -28,6 +29,9 @@ pub struct PatcherParams {
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct WindowSize {
     pub size: (u32, u32),
+    /// False in projects from before there was a help bar: the window then grows by its height, once.
+    #[serde(default)]
+    pub bar: bool,
 }
 
 /// A plugin cannot add parameters while it runs, so the host sees this fixed bank; the patch says what each one turns.
@@ -43,7 +47,7 @@ impl PatcherParams {
         let doc = Arc::new(Mutex::new(doc));
         let size = doc::scale();
         PatcherParams {
-            window: Arc::new(Mutex::new(WindowSize { size: ((1000.0 * size) as u32, (660.0 * size) as u32) })),
+            window: Arc::new(Mutex::new(WindowSize { size: ((1000.0 * size) as u32, ((660.0 + help::HEIGHT) * size) as u32), bar: true })),
             volume: FloatParam::new("Volume", 6.0, FloatRange::Linear { min: -60.0, max: 24.0 })
                 .with_unit(" dB")
                 .with_smoother(SmoothingStyle::Linear(10.0))

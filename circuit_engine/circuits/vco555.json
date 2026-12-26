@@ -46,66 +46,77 @@
  "knobs": [
   {
    "id": "coarse",
+   "about": "Pitch, over 24 octaves: from minutes per wave to beyond hearing. Moves fast; use \"fine\" for tuning.",
    "min": 0,
    "max": 1,
    "default": 0.312533
   },
   {
    "id": "fine",
+   "about": "Fine tuning, about four semitones up and down.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "fm_amount",
+   "about": "How far the jack \"fm\" moves the pitch, in octaves. Slow wave: vibrato. Fast wave: wild, and the note shifts.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "lin_amount",
+   "about": "How far the jack \"lin_fm\" moves the pitch, in Hz up and down alike. With another oscillator: bell tones that stay in tune.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "pulse_width",
+   "about": "Shape of the pulse output. Middle: a square, hollow. To either end: thinner and more nasal, down to a few hundredths of the wave.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "pwm_amount",
+   "about": "How far the jack \"pwm\" changes the pulse width. A slow wave there sounds like two oscillators beating.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "scale",
+   "about": "Trimmer: exactly one octave per volt. Move it and notes drift out of tune, more the further they are apart.",
    "min": 0,
    "max": 1,
    "default": 0.512
   },
   {
    "id": "high",
+   "about": "Trimmer: pulls up the highest notes a little. Turned far up, all notes go sharp.",
    "min": 0,
    "max": 1,
    "default": 0.02
   },
   {
    "id": "ramp_join",
+   "about": "Trimmer: joins the two halves of the ramp. In the middle it is one smooth slope; off it a step appears, and the sound changes.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "round",
+   "about": "Trimmer: how round the sine is. 1 is best here; lower and it gets edges.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "symmetry",
+   "about": "Trimmer: makes both halves of the sine alike. Best near 0.6.",
    "min": 0,
    "max": 1,
    "default": 0.6

@@ -32,30 +32,35 @@
  "knobs": [
   {
    "id": "cutoff",
+   "about": "How bright. Shut at 0, about 1 kHz in the middle, 16 kHz at 1.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "resonance",
+   "about": "Sharpness at the cutoff. From about three quarters on it whistles. Loud notes push the whistle aside: that is the growl.",
    "min": 0,
    "max": 1,
    "default": 0.4
   },
   {
    "id": "mode",
+   "about": "0: low-pass, lets the lows through. 1: high-pass, lets the highs through. In between, a mix.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "cv1_amount",
+   "about": "How far the jack \"cv1\" moves the cutoff. 0: not at all, 1: fully. Plug in an envelope or a slow oscillator.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "cv2_amount",
+   "about": "How far the jack \"cv2\" moves the cutoff. 0: not at all, 1: fully. Plug in an envelope or a slow oscillator.",
    "min": 0,
    "max": 1,
    "default": 1

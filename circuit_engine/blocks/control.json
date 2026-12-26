@@ -10,13 +10,13 @@
   {"id": "lane", "signal": "cv"}
  ],
  "knobs": [
-  {"id": "glide", "min": 0.001, "max": 5, "default": 0.001, "log": true},
-  {"id": "shape", "min": -1, "max": 1, "default": 0},
-  {"id": "always", "min": 0, "max": 1, "default": 0, "switch": true},
-  {"id": "accent_at", "min": 0, "max": 1, "default": 0.78},
-  {"id": "length", "min": 0.05, "max": 1, "default": 0.5},
-  {"id": "swing", "min": 0, "max": 0.6, "default": 0},
-  {"id": "root", "min": 12, "max": 72, "default": 36},
-  {"id": "pattern", "min": 1, "max": 32, "default": 1}
+  {"id": "glide", "about": "How long the pitch slides from note to note, in seconds. The lowest setting is off. Only tied notes slide, unless \"always\" is on.", "min": 0.001, "max": 5, "default": 0.001, "log": true},
+  {"id": "shape", "about": "How the slide moves. 0: evenly. Towards 1: fast at first, then settling, like an acid bassline. Towards -1: slow at first, then rushing.", "min": -1, "max": 1, "default": 0},
+  {"id": "always", "about": "On: every note slides from the last one. Off: only when you hold one key while pressing the next.", "min": 0, "max": 1, "default": 0, "switch": true},
+  {"id": "accent_at", "about": "How hard a key must be struck to count as an accent. 0: always, 1: never. Only for notes you play; steps have their own accents.", "min": 0, "max": 1, "default": 0.78},
+  {"id": "length", "about": "How long each step sounds: short is choppy, 1 lasts until the next step.", "min": 0.05, "max": 1, "default": 0.5},
+  {"id": "swing", "about": "Delays every second step, for a shuffle. 0: straight.", "min": 0, "max": 0.6, "default": 0},
+  {"id": "root", "about": "The pitch the patterns play at while each key chooses a pattern, as a MIDI note. 36 is C1, 60 is C3.", "min": 12, "max": 72, "default": 36},
+  {"id": "pattern", "about": "Which pattern plays while the keys transpose it, instead of each key choosing one.", "min": 1, "max": 32, "default": 1}
  ]
 }

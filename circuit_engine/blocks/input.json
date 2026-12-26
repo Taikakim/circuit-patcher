@@ -6,6 +6,6 @@
   {"id": "out", "signal": "audio"}
  ],
  "knobs": [
-  {"id": "volts", "min": 0.05, "max": 10, "default": 1, "log": true}
+  {"id": "volts", "about": "How many volts the incoming sound becomes at full scale. Pedals expect some tenths of a volt, synth modules about 5. Higher drives everything harder.", "min": 0.05, "max": 10, "default": 1, "log": true}
  ]
 }

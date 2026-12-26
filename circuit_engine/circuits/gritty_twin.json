@@ -32,48 +32,56 @@
  "knobs": [
   {
    "id": "hp_cutoff",
+   "about": "High-pass: how much is cut away at the bottom. 0: nothing, everything passes. Up: thinner and thinner.",
    "min": 0,
    "max": 1,
    "default": 0.1
   },
   {
    "id": "hp_peak",
+   "about": "High-pass: sharpness at its cutoff. From about three quarters on it whistles by itself.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "hp_depth",
+   "about": "How far the jack \"hp_cv\" moves the high-pass. 0: not at all, 1: fully. Plug in an envelope or a slow oscillator.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "hp_mod",
+   "about": "How far the jack \"mod\" moves the high-pass. 0: not at all, 1: fully. Plug in an envelope or a slow oscillator. \"mod\" can move both filters.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "lp_cutoff",
+   "about": "Low-pass: how bright. 0: shut, 1: open.",
    "min": 0,
    "max": 1,
    "default": 0.6
   },
   {
    "id": "lp_peak",
+   "about": "Low-pass: sharpness at its cutoff. From about three quarters on it whistles, and growls against loud notes.",
    "min": 0,
    "max": 1,
    "default": 0.6
   },
   {
    "id": "lp_depth",
+   "about": "How far the jack \"lp_cv\" moves the low-pass. 0: not at all, 1: fully. Plug in an envelope or a slow oscillator.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "lp_mod",
+   "about": "How far the jack \"mod\" moves the low-pass. 0: not at all, 1: fully. Plug in an envelope or a slow oscillator. \"mod\" can move both filters.",
    "min": 0,
    "max": 1,
    "default": 1

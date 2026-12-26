@@ -32,36 +32,42 @@
  "knobs": [
   {
    "id": "gain",
+   "about": "How hard the sound is pushed into the chips. Low: thin and clear. High: loud and buzzing, the character of this filter. 0: silence.",
    "min": 0,
    "max": 1,
    "default": 0.3
   },
   {
    "id": "cutoff",
+   "about": "How bright. The lowest quarter keeps the filter shut; about 450 Hz in the middle, 17 kHz at 1.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "resonance",
+   "about": "Sharpness at the cutoff. When the ringing gets loud it growls instead of screaming.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "cv_amount",
+   "about": "How far the jack \"cv\" moves the cutoff. 0: not at all, 1: fully. Plug in an envelope or a slow oscillator.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "mode",
+   "about": "What is let through. 0: low-pass, 1: band-pass, 2: high-pass, 3: notch, which cuts a gap at the cutoff. In between, a mix of two.",
    "min": 0,
    "max": 3,
    "default": 0
   },
   {
    "id": "dist",
+   "about": "An extra distortion after the filter that makes nearly a square of any sound. 0: off, 1: on, between: a mix.",
    "min": 0,
    "max": 1,
    "default": 0

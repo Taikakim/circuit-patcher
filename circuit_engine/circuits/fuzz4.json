@@ -16,18 +16,21 @@
  "knobs": [
   {
    "id": "sustain",
+   "about": "How hard the two clippers are driven. Low: rough. High: a wall of nearly square waves, and quiet tails are held up for long.",
    "min": 0,
    "max": 1,
    "default": 0.6
   },
   {
    "id": "tone",
+   "about": "From lows to highs. 0: dark and fat, 1: thin and biting. In the middle the mids are hollowed out, the famous sound of this circuit.",
    "min": 0,
    "max": 1,
    "default": 0.65
   },
   {
    "id": "volume",
+   "about": "Loudness at the end. It does not change the sound.",
    "min": 0,
    "max": 1,
    "default": 0.7

@@ -45,54 +45,63 @@
  "knobs": [
   {
    "id": "freq1",
+   "about": "Pitch of resonator 1, the narrow band it lets through. Three of them at different places sound like a vowel or a wooden box.",
    "min": 0,
    "max": 1,
    "default": 0.25
   },
   {
    "id": "freq2",
+   "about": "Pitch of resonator 2, the narrow band it lets through. Three of them at different places sound like a vowel or a wooden box.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "freq3",
+   "about": "Pitch of resonator 3, the narrow band it lets through. Three of them at different places sound like a vowel or a wooden box.",
    "min": 0,
    "max": 1,
    "default": 0.75
   },
   {
    "id": "lfo_speed",
+   "about": "Speed of the slow wave that moves all three. Even at its fastest it takes over a second: a breathing movement.",
    "min": 0,
    "max": 1,
    "default": 0.3
   },
   {
    "id": "lfo_depth",
+   "about": "How far that slow wave moves the three resonators. 0: they stand still.",
    "min": 0,
    "max": 1,
    "default": 0.3
   },
   {
    "id": "invert3",
+   "about": "Which way resonator 3 moves. 0: along with the others. 1: against them, so the sound opens at one end while it closes at the other.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "trim1",
+   "about": "Trimmer: where the knob \"freq1\" begins. For evening out lamps and transistors that differ.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "trim2",
+   "about": "Trimmer: where the knob \"freq2\" begins. For evening out lamps and transistors that differ.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "trim3",
+   "about": "Trimmer: where the knob \"freq3\" begins. For evening out lamps and transistors that differ.",
    "min": 0,
    "max": 1,
    "default": 0.5

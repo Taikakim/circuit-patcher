@@ -20,24 +20,28 @@
  "knobs": [
   {
    "id": "shape",
+   "about": "How hard the triangle is pressed into a sine. Near 0.55 it is cleanest. Lower: louder, with flat tops. Higher: quieter, and the corners stay.",
    "min": 0,
    "max": 1,
    "default": 0.55
   },
   {
    "id": "symmetry",
+   "about": "Bends the upper and lower half differently. 0.5: alike, a clean sine. To either side it gets fuller, with even overtones.",
    "min": 0,
    "max": 1,
    "default": 0.505
   },
   {
    "id": "offset",
+   "about": "Trimmer: takes a resting voltage off the output. You hear nothing.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "lift",
+   "about": "Trimmer: how far the output \"lifted\" is moved up, so that it never goes below zero. The output \"out\" is not affected.",
    "min": 0,
    "max": 1,
    "default": 0.39

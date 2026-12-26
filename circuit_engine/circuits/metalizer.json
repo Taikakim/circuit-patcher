@@ -24,18 +24,21 @@
  "knobs": [
   {
    "id": "shape",
+   "about": "How often the wave is folded over. Low: a few corners. High: sharp and metallic, with dozens. The volume hardly changes.",
    "min": 0,
    "max": 1,
    "default": 0.4
   },
   {
    "id": "cv1_amount",
+   "about": "How far the jack \"cv1\" moves the folding. 0: not at all, 1: fully. Plug in an envelope or a slow oscillator.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "cv2_amount",
+   "about": "How far the jack \"cv2\" moves the folding. 0: not at all, 1: fully. Plug in an envelope or a slow oscillator.",
    "min": 0,
    "max": 1,
    "default": 1

@@ -10,12 +10,12 @@
   { "id": "out", "signal": "audio" }
  ],
  "knobs": [
-  { "id": "cutoff", "min": 0, "max": 1, "default": 0.5 },
-  { "id": "resonance", "min": 0, "max": 1, "default": 0.5 },
-  { "id": "env_mod", "min": 0, "max": 1, "default": 0.5 },
-  { "id": "decay", "min": 0, "max": 1, "default": 0.5 },
-  { "id": "accent", "min": 0, "max": 1, "default": 0.5 },
-  { "id": "square", "min": 0, "max": 1, "default": 0, "switch": true }
+  { "id": "cutoff", "about": "How bright the sound is before the envelope opens it further. Low: a dull thump. High: open and buzzing.", "min": 0, "max": 1, "default": 0.5 },
+  { "id": "resonance", "about": "Sharpness at the cutoff, the squelch. High: it sings along with the sweep, and the bass gets thinner.", "min": 0, "max": 1, "default": 0.5 },
+  { "id": "env_mod", "about": "How far each note opens the filter. 0: the brightness hardly moves. High: a wide sweep that also ends darker, so the average stays put.", "min": 0, "max": 1, "default": 0.5 },
+  { "id": "decay", "about": "How long the sweep of a normal note takes. 0: a short pluck, 1: about a second or more. Accented notes always use the shortest.", "min": 0, "max": 1, "default": 0.5 },
+  { "id": "accent", "about": "What an accent does: louder and with an extra sweep. 0: accents hardly differ. Accents in a row build up. Needs accented notes.", "min": 0, "max": 1, "default": 0.5 },
+  { "id": "square", "about": "Waveform. Off: sawtooth, full and buzzing. On: a square that is not quite square, more hollow.", "min": 0, "max": 1, "default": 0, "switch": true }
  ],
  "parts": [
   { "ref": "PS", "kind": "volts", "value": "5.333", "nodes": [ "ref" ], "role": "5.333 V supply", "source": "service notes of a bass synth of 1982, p. 5", "status": "IDEAL" },

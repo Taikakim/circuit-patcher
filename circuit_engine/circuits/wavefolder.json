@@ -20,30 +20,35 @@
  "knobs": [
   {
    "id": "range",
+   "about": "How far the wave is folded over: up = more folds, richer and sharper. Together with the envelope at \"cv\" it sweeps like a filter.",
    "min": 0,
    "max": 1,
    "default": 0.6
   },
   {
    "id": "shape",
+   "about": "How much of the plain wave is mixed in. Low: rounder and calmer. High: the folds take over.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "cv_amount",
+   "about": "How far the jack \"cv\" moves the folding. 0: not at all, 1: fully. Plug in an envelope or a slow oscillator.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "symmetry",
+   "about": "Trimmer: folds the upper and lower half alike in the middle. Off it, even overtones come in.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "silence",
+   "about": "Trimmer: how much gets through at rest. Turned up the module falls silent, and only the jack \"cv\" opens it.",
    "min": 0,
    "max": 1,
    "default": 0.55

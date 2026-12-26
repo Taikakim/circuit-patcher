@@ -21,54 +21,63 @@
  "knobs": [
   {
    "id": "pitch",
+   "about": "Basic pitch of the drum. 0: bass drum, somewhat higher: toms, high: woodblock and blips.",
    "min": 0,
    "max": 1,
    "default": 0.05
   },
   {
    "id": "decay",
+   "about": "How long the drum rings: about 0.05 s at 0, 0.9 s in the middle, 1.5 s at 1.",
    "min": 0,
    "max": 1,
    "default": 0.15
   },
   {
    "id": "sweep",
+   "about": "How far the pitch starts above its resting place and falls. 0: steady. High: the electronic \"piu\".",
    "min": 0,
    "max": 1,
    "default": 0.15
   },
   {
    "id": "sensitivity",
+   "about": "How easily a hit gets through. 0: no sound at all. Up: every hit gets longer and stronger.",
    "min": 0,
    "max": 1,
    "default": 0.6
   },
   {
    "id": "range",
+   "about": "How far the jack \"cv\" moves the pitch. A steady voltage tunes it; a fast wave makes bells and noise.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "shell",
+   "about": "Volume of the tone, the ringing skin of the drum. 0: only the click is left.",
    "min": 0,
    "max": 1,
    "default": 0.8
   },
   {
    "id": "impact",
+   "about": "Volume of the stick, the click at the very start. 0: a soft drum without attack.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "impact_tone",
+   "about": "Colour of that click. 0: a dull thud, 1: a bright tick.",
    "min": 0,
    "max": 1,
    "default": 0.3
   },
   {
    "id": "level",
+   "about": "Volume of the whole drum.",
    "min": 0,
    "max": 1,
    "default": 0.8

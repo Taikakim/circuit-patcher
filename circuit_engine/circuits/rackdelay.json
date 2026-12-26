@@ -26,114 +26,133 @@
  "knobs": [
   {
    "id": "input",
+   "about": "How loud the sound goes into the delay. Too high and the chips distort, too low and their hiss comes through. 0: silence.",
    "min": 0,
    "max": 1,
    "default": 0.8
   },
   {
    "id": "bass",
+   "about": "Lows, before the delay: up to 12 dB more or less. Middle: unchanged. The repeats do not get thinner one by one.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "treble",
+   "about": "Highs, before the delay: up to 12 dB more or less. Middle: unchanged. The repeats do not get duller one by one.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "range",
+   "about": "The longest echo, in five steps: 0 = 10 ms (flanging, doubling), 1 = 75, 2 = 150, 3 = 225, 4 = 300 ms. The time knob shortens it from there.",
    "min": 0,
    "max": 4,
    "default": 4
   },
   {
    "id": "time",
+   "about": "Echo time within the range: 1 is the full length, 0 about a third of it. In range 4 that is 100 to 300 ms. Turn it while an echo sounds and the pitch bends.",
    "min": 0,
    "max": 1,
    "default": 0.8
   },
   {
    "id": "feedback",
+   "about": "How many repeats. 0: one. From about 0.8 on, each repeat comes back louder than the last and it builds up by itself.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "mix",
+   "about": "0: only the dry sound. 1: only the echo. In the middle both.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "rate",
+   "about": "Speed of the slow oscillator that sways the echo time: from one wave in three seconds to 15 a second. You only hear it with \"depth\" up.",
    "min": 0,
    "max": 1,
    "default": 0.3
   },
   {
    "id": "depth",
+   "about": "How far the echo time sways. A little on a short delay: chorus or flanger. Much on a long one: the pitch swings by several notes.",
    "min": 0,
    "max": 1,
    "default": 0.1
   },
   {
    "id": "jitter",
+   "about": "How unsteady the clock of the chips is. 0: exact. Turned up, the pitch of the echo trembles. A knob of ours.",
    "min": 0,
    "max": 1,
    "default": 0.2
   },
   {
    "id": "bias1",
+   "about": "Trimmer: resting voltage of delay chip 1. At 0.586 both halves of the wave fit. Away from it the echo distorts, then disappears.",
    "min": 0,
    "max": 1,
    "default": 0.586
   },
   {
    "id": "bias2",
+   "about": "Trimmer: resting voltage of delay chip 2. At 0.586 both halves of the wave fit. Away from it the echo distorts, then disappears.",
    "min": 0,
    "max": 1,
    "default": 0.586
   },
   {
    "id": "bias3",
+   "about": "Trimmer: resting voltage of delay chip 3. At 0.586 both halves of the wave fit. Away from it the echo distorts, then disappears.",
    "min": 0,
    "max": 1,
    "default": 0.586
   },
   {
    "id": "bias4",
+   "about": "Trimmer: resting voltage of delay chip 4. At 0.586 both halves of the wave fit. Away from it the echo distorts, then disappears.",
    "min": 0,
    "max": 1,
    "default": 0.586
   },
   {
    "id": "gain0",
+   "about": "Trimmer: loudness of the short chip, heard in range 0 only.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "gain1",
+   "about": "Trimmer: how loud chip 1 hands the sound on. Every longer range goes through it as well. Turned down, the echo gets quiet or vanishes.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "gain2",
+   "about": "Trimmer: how loud chip 2 hands the sound on. Every longer range goes through it as well. Turned down, the echo gets quiet or vanishes.",
    "min": 0,
    "max": 1,
    "default": 0.921
   },
   {
    "id": "gain3",
+   "about": "Trimmer: how loud chip 3 hands the sound on. Every longer range goes through it as well. Turned down, the echo gets quiet or vanishes.",
    "min": 0,
    "max": 1,
    "default": 0.921
   },
   {
    "id": "gain4",
+   "about": "Trimmer: how loud chip 4 hands the sound on. Every longer range goes through it as well. Turned down, the echo gets quiet or vanishes.",
    "min": 0,
    "max": 1,
    "default": 0.917

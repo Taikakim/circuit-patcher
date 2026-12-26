@@ -229,7 +229,7 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, p: &PatcherParams, shared:
                 ui.selectable_value(&mut st.page, n, &page.name);
             }
             ui.add_space(8.0);
-            ui.checkbox(&mut st.hints, "Hints").on_hover_text("Coloured areas: click one to read what it does and what to change");
+            ui.checkbox(&mut st.hints, "Hints").tip("Hints", "Coloured areas in the drawing. Click one to read what it does and what is worth changing.");
         } else {
             ui.label(RichText::new(&spec.what).weak().size(11.0));
         }
@@ -246,6 +246,19 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, p: &PatcherParams, shared:
             let z = dr.zones.iter().position(|z| st.hints && z.areas.iter().any(|a| area_of(a).contains(m - o)))?;
             Some(Pick::Zone(st.page, z))
         }));
+        match &under {
+            Some(Pick::Part(id)) => if let Some(part) = spec.parts.iter().find(|p| &p.id == id) {
+                all.clone().tip(&format!("{id}   {}", value_of(part, &inst.bom)), &format!("{}. Click to see its voltages and to change it.", part.role));
+            },
+            Some(Pick::Node(n)) => {
+                all.clone().tip(&format!("wire {n}"), "Click to see the voltage on it, live.");
+            }
+            Some(Pick::Zone(page, z)) => {
+                let z = &pages[*page].zones[*z];
+                all.clone().tip(&z.name, &z.hint);
+            }
+            None => {}
+        }
         if let (true, Some(new)) = (all.clicked(), &under) {
             st.pick = new.clone();
             st.typing = false;
@@ -674,7 +687,7 @@ fn part_ui(ui: &mut Ui, d: &mut Doc, st: &mut State, at: usize, spec: &BlockSpec
                 }
             }
         }
-        if bom.contains_key(id) && ui.button("Original").on_hover_text(&part.value).clicked() {
+        if bom.contains_key(id) && ui.button("Original").tip("Original", &format!("Puts the original value back: {}.", part.value)).clicked() {
             new = Some(part.value.clone());
         }
     });
@@ -723,7 +736,7 @@ fn zone_ui(ui: &mut Ui, d: &mut Doc, st: &State, at: usize, spec: &BlockSpec, z:
         let on = new.iter().all(|(id, v)| bom.get(*id) == Some(v));
         let by = if t.times < 1.0 { format!("/{}", (10.0 / t.times).round() / 10.0) } else { format!("x{}", t.times) };
         let r = ui.selectable_label(on, RichText::new(format!("{} {by}:  {}", t.parts.join(", "), t.says)).size(11.0));
-        if r.on_hover_text(if on { "Click to put the original back" } else { "Click to try it" }).clicked() {
+        if r.tip("Worth trying", if on { "Click to put the original parts back." } else { "Click to try it. Another click puts the original parts back." }).clicked() {
             for (id, v) in new {
                 if on { bom.remove(id); } else { bom.insert(id.clone(), v); }
             }

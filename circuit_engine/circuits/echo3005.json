@@ -26,72 +26,84 @@
  "knobs": [
   {
    "id": "level",
+   "about": "How loud the sound goes in. Synths need little, a guitar nearly all of it. High: less hiss, but the chips distort.",
    "min": 0,
    "max": 1,
    "default": 0.45
   },
   {
    "id": "time",
+   "about": "Echo time: 35 ms at 0, 220 ms in the middle, 400 ms at 1. Longer is also darker and rougher. Turn it while an echo sounds and the pitch bends.",
    "min": 0,
    "max": 1,
    "default": 0.75
   },
   {
    "id": "feedback",
+   "about": "How many repeats. 0: one. Past 0.9 each comes back louder than the last, and it howls until the chips are full.",
    "min": 0,
    "max": 1,
    "default": 0.6
   },
   {
    "id": "blend",
+   "about": "Mix. 0: only the dry sound, 1: only the echo.",
    "min": 0,
    "max": 1,
    "default": 0.45
   },
   {
    "id": "sway",
+   "about": "How far the slow oscillator moves the echo time. A little is a gentle chorus on the echo, all of it is seasick.",
    "min": 0,
    "max": 1,
    "default": 0.3
   },
   {
    "id": "vibrato",
+   "about": "Speed of that sway. 0: slow, about one wave a second (chorus). 1: more than four a second (vibrato). You need \"sway\" up to hear it.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "jitter",
+   "about": "How unsteady the clock of the chips is. 0: exact. Turned up, the pitch of the echo trembles. A knob of ours.",
    "min": 0,
    "max": 1,
    "default": 0.2
   },
   {
    "id": "bias1",
+   "about": "Trimmer: resting voltage of the first chip. Right at 0.577. Away from it the echo distorts, then disappears.",
    "min": 0,
    "max": 1,
    "default": 0.577
   },
   {
    "id": "gain1",
+   "about": "Trimmer: loudness between the two chips. Too high and the second one distorts.",
    "min": 0,
    "max": 1,
    "default": 0.51
   },
   {
    "id": "bias2",
+   "about": "Trimmer: resting voltage of the second chip. Right at 0.577. Away from it the echo distorts, then disappears.",
    "min": 0,
    "max": 1,
    "default": 0.577
   },
   {
    "id": "gain2",
+   "about": "Trimmer: loudness of the echo after the chips. It also shifts where on the feedback knob the howling begins.",
    "min": 0,
    "max": 1,
    "default": 0.2
   },
   {
    "id": "balance",
+   "about": "Trimmer: evens out the two outputs of the chip. In the middle the clock is quietest; off it, a faint high whistle comes in on long echoes.",
    "min": 0,
    "max": 1,
    "default": 0.5

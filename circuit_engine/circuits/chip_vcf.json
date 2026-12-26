@@ -28,48 +28,56 @@
  "knobs": [
   {
    "id": "cutoff",
+   "about": "How bright. Almost shut at 0, about 200 Hz in the middle, 8 kHz at 1.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "fine",
+   "about": "The same as \"cutoff\", but over a small range, for tuning the filter exactly.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "resonance",
+   "about": "Sharpness at the cutoff. The bass gets thinner as you turn it up. Only at the very top does it whistle by itself.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "level",
+   "about": "Volume of the sound at the jack \"in\", before the filter. Loud input also drives the filter harder, for a rougher sound.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "level2",
+   "about": "Volume of the sound at the jack \"in2\", before the filter. Loud input also drives the filter harder, for a rougher sound.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "cv1_amount",
+   "about": "How far the jack \"cv1\" moves the cutoff. 0: not at all, 1: fully. Plug in an envelope or a slow oscillator.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "voct_trim",
+   "about": "Trimmer: how exactly the cutoff follows the keyboard. It is set for one octave per volt; move it and a whistling filter plays out of tune.",
    "min": 0,
    "max": 1,
    "default": 0.56
   },
   {
    "id": "offset",
+   "about": "Trimmer: takes a steady voltage off the output. Set it for 0 V at rest. You hear nothing, but whatever comes after may distort if it is far off.",
    "min": 0,
    "max": 1,
    "default": 0.38

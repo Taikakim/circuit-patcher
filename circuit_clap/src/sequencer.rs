@@ -89,8 +89,8 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, save: &mut Option<(String,
             }
         });
         if s.keys != Keys::Live {
-            ui.selectable_value(&mut s.restart, true, "Restart").on_hover_text("A new key starts at step 1, at once");
-            ui.selectable_value(&mut s.restart, false, "Carry on").on_hover_text("A new key takes over from the next step, at the place the pattern had reached");
+            ui.selectable_value(&mut s.restart, true, "Restart").tip("Restart", "A new key starts at step 1, at once.");
+            ui.selectable_value(&mut s.restart, false, "Carry on").tip("Carry on", "A new key takes over from the next step, at the place the pattern had reached.");
         }
         let name = LENGTHS.iter().find(|l| (l.0 - s.step).abs() < 1e-6).map_or("other", |l| l.1);
         egui::ComboBox::from_id_salt("step").width(90.0).selected_text(name).show_ui(ui, |ui| {
@@ -114,22 +114,22 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, save: &mut Option<(String,
                 st.follow = false;
             }
         }
-        if ui.add_enabled(s.patterns.len() < MAX_PATTERNS, egui::Button::new("+ pattern")).on_hover_text("A copy of this one, at the end").clicked() {
+        if ui.add_enabled(s.patterns.len() < MAX_PATTERNS, egui::Button::new("+ pattern")).tip("+ pattern", "Adds a copy of this pattern at the end.").clicked() {
             s.patterns.push(s.patterns[st.pattern].clone());
             st.pattern = s.patterns.len() - 1;
             st.follow = false;
         }
-        if ui.add_enabled(s.patterns.len() > 1, egui::Button::new("Remove")).on_hover_text("The patterns after it move one key down").clicked() {
+        if ui.add_enabled(s.patterns.len() > 1, egui::Button::new("Remove")).tip("Remove", "Removes this pattern. The ones after it move one key down.").clicked() {
             s.patterns.remove(st.pattern);
             st.pattern = st.pattern.min(s.patterns.len() - 1);
         }
-        if ui.button("Copy").clicked() {
+        if ui.button("Copy").tip("Copy", "Remembers this pattern, for Paste.").clicked() {
             st.copied = Some(s.patterns[st.pattern].clone());
         }
-        if ui.add_enabled(st.copied.is_some(), egui::Button::new("Paste")).clicked() {
+        if ui.add_enabled(st.copied.is_some(), egui::Button::new("Paste")).tip("Paste", "Replaces this pattern with the copied one.").clicked() {
             s.patterns[st.pattern] = st.copied.clone().unwrap();
         }
-        if ui.button("Clear").clicked() {
+        if ui.button("Clear").tip("Clear", "Empties all steps of this pattern.").clicked() {
             s.patterns[st.pattern].fill(Step::default());
         }
         let mut n = s.patterns[st.pattern].len();
@@ -142,7 +142,7 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, save: &mut Option<(String,
                 s.first = first as u8;
             }
         }
-        ui.checkbox(&mut st.follow, "Follow").on_hover_text("Show the pattern that is playing");
+        ui.checkbox(&mut st.follow, "Follow").tip("Follow", "Always shows the pattern that is playing.");
     });
     if s.keys == Keys::Live {
         ui.label(RichText::new("The keys play the notes themselves now. Choose another mode above to hear the patterns.").weak());

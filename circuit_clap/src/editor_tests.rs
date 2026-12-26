@@ -36,7 +36,7 @@ struct Screen {
     out: egui::FullOutput,
 }
 
-const SIZE: (usize, usize) = (1000, 660);
+const SIZE: (usize, usize) = (1000, 660 + help::HEIGHT as usize);
 
 impl Screen {
     fn list() -> Screen {
@@ -220,10 +220,10 @@ fn an_untouched_window_changes_nothing() {
 fn knobs_and_jacks_say_what_they_belong_to() {
     let s = circuit_engine::blocks::spec("ladder").unwrap();
     let jack = |id: &str| super::canvas::about_input(&s, s.inputs.iter().find(|i| i.id == id).unwrap());
-    let knob = |id: &str| super::canvas::about_knob(&s, id).unwrap();
+    let knob = |id: &str| s.knobs.iter().find(|k| k.id == id).unwrap().about.clone();
     assert!(knob("level2").contains("\"in2\"") && jack("in2").contains("\"level2\""), "{} / {}", knob("level2"), jack("in2"));
     assert!(knob("cv2_amount").contains("\"cv2\"") && jack("cv2").contains("\"cv2_amount\""));
-    assert!(!jack("voct").contains("amount:") && !knob("cutoff").contains("jack"));
+    assert!(!jack("voct").contains("amount:") && !knob("cutoff").contains("the jack \""));
 }
 
 #[test]
@@ -1939,4 +1939,68 @@ fn a_menu_stays_open_until_something_is_chosen() {
     assert_eq!(w.find("restarts the envelopes").len(), 1);
     w.press(egui::pos2(500.0, 640.0), egui::pos2(500.0, 640.0), egui::PointerButton::Primary);
     assert!(w.find("restarts the envelopes").is_empty(), "a click elsewhere closes it");
+}
+
+/// The bar has three rows: a title and two of text. Everything has to fit, knobs also in the narrowest window, and no knob may be without.
+#[test]
+fn every_knob_has_help_that_fits_the_bar() {
+    let ctx = egui::Context::default();
+    look(&ctx);
+    let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let fits = |text: &str, window: f32| !help::rows(ui, text, Color32::WHITE, help::text_width(window - 16.0), 2).elided;
+        for kind in circuit_engine::blocks::kinds() {
+            let s = circuit_engine::blocks::spec(kind).unwrap();
+            assert!(fits(&s.what, SIZE.0 as f32), "{kind}: {}", s.what);
+            for k in &s.knobs {
+                assert!(k.about.len() >= 20 && fits(&k.about, 640.0), "{kind}, {}: '{}'", k.id, k.about);
+            }
+        }
+    });
+}
+
+#[test]
+fn the_help_bar_says_what_the_mouse_is_on() {
+    let mut w = Screen::new();
+    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.contains("tape echo") && d.is_effect()).unwrap();
+    (0..3).for_each(|_| w.step(vec![]));
+    let said = |w: &Screen, text: &str| w.out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text().contains(text)));
+    let on = |w: &mut Screen, at: egui::Pos2| (0..3).for_each(|_| w.step(vec![egui::Event::PointerMoved(at)]));
+    assert!(said(&w, "Point at a knob"));
+    let at = w.find("intensity")[0] - egui::vec2(0.0, 23.0);
+    on(&mut w, at);
+    w.shot("44_help_knob");
+    assert!(said(&w, "echo: intensity") && said(&w, "number of repeats") && !said(&w, "Point at a knob"));
+    let jack = w.jack("echo.in");
+    on(&mut w, jack);
+    assert!(said(&w, "echo: in   input"));
+    let bead = w.view.canvas.beads[0].1;
+    on(&mut w, bead);
+    assert!(said(&w, "How much of this cable arrives"));
+    on(&mut w, EMPTY);
+    assert!(said(&w, "Point at a knob"), "the text must go when the mouse leaves");
+    w.click("open", 0);
+    let at = w.find("input")[0] - egui::vec2(0.0, 23.0);
+    on(&mut w, at);
+    w.shot("44_help_inside");
+    assert!(said(&w, "How loud the sound goes onto the tape"));
+    let mut w = Screen::list();
+    let at = w.find("cutoff")[0] - egui::vec2(60.0, 0.0);
+    on(&mut w, at);
+    w.shot("44_help_list");
+    assert!(said(&w, "flt: cutoff"));
+}
+
+/// A project from before the help bar: its window grows by the bar, once, so that the patch keeps its room.
+#[test]
+fn an_older_window_makes_room_for_the_bar_once() {
+    let w = Screen::new();
+    let shared = Arc::new(w.shared);
+    let params = Arc::new(w.p);
+    *params.window.lock().unwrap() = serde_json::from_str(r#"{"size":[1000,660]}"#).unwrap();
+    let window = Window::new(params.clone(), shared);
+    let want = 660 + (help::HEIGHT * doc::scale()) as u32;
+    assert_eq!((window.pixels().height, window.pixels().height), (want, want));
+    let saved = serde_json::to_string(&*params.window.lock().unwrap()).unwrap();
+    *params.window.lock().unwrap() = serde_json::from_str(&saved).unwrap();
+    assert_eq!(window.pixels().height, want);
 }

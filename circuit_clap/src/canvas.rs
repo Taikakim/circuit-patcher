@@ -75,14 +75,15 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, p: &PatcherParams, setter:
     });
 }
 
-/// What a knob does, in the words of the parts list. Nothing for blocks without parts.
-pub(crate) fn about_knob(spec: &BlockSpec, knob: &str) -> Option<String> {
-    if let Some(k) = spec.knobs.iter().find(|k| k.id == knob && !k.about.is_empty()) {
-        return Some(k.about.clone());
-    }
-    let part = spec.parts.iter().find(|p| p.knob.as_deref() == Some(knob))?;
-    let jack = jack_behind(spec, part).map_or(String::new(), |j| format!(", for the jack \"{j}\""));
-    Some(format!("{}{jack} ({})", part.role, part.id))
+fn about_output(port: &Port) -> String {
+    let gives = match port.signal.as_str() {
+        "audio" => "Sound",
+        "gate" => "Gate: on while a key is held",
+        "node" => "A point inside the circuit",
+        _ if port.id == "pitch" => "Pitch: one volt per octave",
+        _ => "Control voltage",
+    };
+    format!("{gives}. Drag from here to an input to plug in a cable. One output can feed several inputs.")
 }
 
 /// The input jack a volume or amount pot sits right behind.
@@ -101,7 +102,7 @@ pub(crate) fn about_input(spec: &BlockSpec, port: &Port) -> String {
     };
     let knob = spec.parts.iter().find(|p| jack_behind(spec, p) == Some(&port.id)).and_then(|p| p.knob.as_ref());
     let by = knob.map_or(String::new(), |k| format!(" Its amount: the knob \"{k}\"."));
-    format!("{takes}.{by} The small knob on a cable sets how much of that cable arrives.")
+    format!("{takes}.{by} Drag a cable here from an output, or drag a plugged one away. The small knob on a cable sets how much of it arrives.")
 }
 
 fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut State, p: &PatcherParams, setter: &ParamSetter) -> Option<Rect> {
@@ -109,7 +110,7 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
     let rect = Rect::from_min_size(Pos2::from(at) + origin, panel_size(&spec).into());
     let id = ui.scope_id().with(("block", &b.id));
     ui.interact(rect, id.with("body"), Sense::hover());
-    let head = ui.interact(Rect::from_min_size(rect.min, vec2(rect.width(), HEAD)), id, Sense::click_and_drag()).on_hover_text(&spec.what);
+    let head = ui.interact(Rect::from_min_size(rect.min, vec2(rect.width(), HEAD)), id, Sense::click_and_drag()).tip(&format!("{}   {}", b.id, if b.id == b.kind { "" } else { &b.kind }), &spec.what);
     if head.dragged() {
         let to = Pos2::from(at) + head.drag_delta();
         d.layout.insert(b.id.clone(), [to.x.max(0.0), to.y.max(0.0)]);
@@ -121,11 +122,11 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
             d.patch.blocks.retain(|o| o.id != b.id);
             ui.close();
         }
-        if !spec.knobs.is_empty() && ui.button("Automate all knobs").on_hover_text("Each knob gets the next free \"Macro\" of the host").clicked() {
+        if !spec.knobs.is_empty() && ui.button("Automate all knobs").tip("Automate all knobs", "Each knob gets the next free \"Macro\" of the host.").clicked() {
             automate(d, spec.knobs.iter().map(|k| Target::Knob { block: b.id.clone(), knob: k.id.clone() }).collect(), p, setter);
             ui.close();
         }
-        if b.kind == "host" && ui.button("Make it a control board").on_hover_text("Same notes and cables, plus a step sequencer and an accent threshold").clicked() {
+        if b.kind == "host" && ui.button("Make it a control board").tip("Make it a control board", "Same notes and cables, plus a step sequencer and an accent threshold.").clicked() {
             d.patch.blocks.iter_mut().filter(|o| o.id == b.id).for_each(|o| o.kind = "control".into());
             ui.close();
         }
@@ -145,7 +146,7 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
     }
     if opens {
         let at = Rect::from_min_size(rect.right_top() + vec2(-64.0, 4.0), vec2(40.0, 16.0));
-        if ui.put(at, egui::Button::new(RichText::new("open").size(10.0)).small()).on_hover_text(if b.kind == "control" { "Patterns, and what the keys do" } else { "Look inside: the parts, live voltages, and other values" }).clicked() {
+        if ui.put(at, egui::Button::new(RichText::new("open").size(10.0)).small()).tip(&format!("{}: open", b.id), if b.kind == "control" { "Patterns, and what the keys do." } else { "Look inside: every part of the circuit, live voltages, and other values to try." }).clicked() {
             st.open = Some(b.id.clone());
         }
     }
@@ -154,9 +155,7 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
     for (n, k) in spec.knobs.iter().enumerate() {
         let c = rect.min + vec2(inset + (n % cols) as f32 * CELL[0] + CELL[0] / 2.0, HEAD + (n / cols) as f32 * CELL[1] + 18.0);
         let t = Target::Knob { block: b.id.clone(), knob: k.id.clone() };
-        if let (Some(r), Some(what)) = (dial(ui, d, &t, c, 14.0, Some(&k.id), p, setter), about_knob(&spec, &k.id)) {
-            r.on_hover_text(what);
-        }
+        dial(ui, d, &t, c, 14.0, Some(&k.id), p, setter);
     }
     let top = rect.top() + HEAD + spec.knobs.len().div_ceil(cols) as f32 * CELL[1] + JACK / 2.0;
     for (output, ports) in [(false, &spec.inputs), (true, &spec.outputs)] {
@@ -165,7 +164,7 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
             let (at, align, text) = if output { (pos2(rect.right() - 10.0, y), Align2::RIGHT_CENTER, -9.0) } else { (pos2(rect.left() + 10.0, y), Align2::LEFT_CENTER, 9.0) };
             let j = Jack { end: format!("{}.{}", b.id, port.id), at, output, signal: port.signal.clone() };
             let r = ui.interact(Rect::from_center_size(at, vec2(18.0, JACK)), id.with((output, &port.id)), Sense::drag());
-            let r = if output { r } else { r.on_hover_text(about_input(&spec, port)) };
+            let r = r.tip(&format!("{}: {}   {}", b.id, port.id, if output { "output" } else { "input" }), &if output { about_output(port) } else { about_input(&spec, port) });
             if r.drag_started() {
                 // a plugged input gives up its cable, anything else starts a new one
                 let plugged = if output { None } else { d.patch.cables.iter().rfind(|c| c.to == j.end) };
@@ -236,6 +235,7 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
         paint.line_segment([point(u, radius * 0.25), point(u, radius * 0.8)], Stroke::new(2.0_f32, ink));
     }
     let value = if k.switch { if u >= 0.5 { "on".into() } else { "off".into() } } else { number(v) };
+    help::knob(&r, d, t, &k, &value, on);
     if let Some(label) = label {
         paint.text(c + vec2(0.0, radius + 9.0), Align2::CENTER_CENTER, if lit { &value } else { label }, FontId::proportional(10.0), if lit { ink } else { DIM });
         if let Some(m) = on {

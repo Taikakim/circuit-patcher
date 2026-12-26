@@ -52,42 +52,49 @@
  "knobs": [
   {
    "id": "octave",
+   "about": "Pitch, over about eight octaves: 3 Hz at 0, 55 Hz in the middle, 880 Hz at 1, for the lowest A. Use \"fine\" for tuning.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "fine",
+   "about": "Fine tuning, about five semitones up and down.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "pulse_width",
+   "about": "Shape of the square output. Near 0.4 a true square, hollow. Lower or higher: thinner and more nasal. At the very top the pulse vanishes.",
    "min": 0,
    "max": 1,
    "default": 0.4
   },
   {
    "id": "tune",
+   "about": "Trimmer: the pitch the oscillator starts from. Set so that 0 V plays A1, 55 Hz.",
    "min": 0,
    "max": 1,
    "default": 0.0192
   },
   {
    "id": "scale",
+   "about": "Trimmer: exactly one octave per volt. Move it and notes drift out of tune, more the further they are apart.",
    "min": 0,
    "max": 1,
    "default": 0.541
   },
   {
    "id": "high",
+   "about": "Trimmer: pulls up the highest notes, which otherwise come out a little flat.",
    "min": 0,
    "max": 1,
    "default": 0.7097
   },
   {
    "id": "center",
+   "about": "Trimmer: moves the square wave up or down around 0 V. You hear nothing; it matters for what is plugged in after it.",
    "min": 0,
    "max": 1,
    "default": 0.47

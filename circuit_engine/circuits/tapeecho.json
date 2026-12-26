@@ -21,72 +21,84 @@
  "knobs": [
   {
    "id": "input",
+   "about": "How loud the sound goes onto the tape. Low: clean. High: the tape rounds off loud notes, treble first, and gets warm and rough. 0: silence, dry sound included.",
    "min": 0,
    "max": 1,
    "default": 0.4
   },
   {
    "id": "sens",
+   "about": "Matches the machine to your sound. 0: for loud synths. 1: for quiet sources such as a guitar, about 14 times louder. In between, a mix of the two.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "mode",
+   "about": "Which playback heads you hear. 1, 2, 3: one head alone, short, middle, long. 4: heads 1+2. 5: heads 2+3. 6: all three, a rhythm from a single note.",
    "min": 1,
    "max": 6,
    "default": 1
   },
   {
    "id": "rate",
+   "about": "Tape speed, and with it the echo time. Head 1: 200 ms at 0, 125 at 0.4, 65 at 1. Head 2 is 2.3 times later, head 3 3.8 times. Turn it while an echo sounds and the pitch glides along.",
    "min": 0,
    "max": 1,
    "default": 0.4
   },
   {
    "id": "intensity",
+   "about": "How much echo goes back onto the tape: the number of repeats. 0: a single one. Each repeat is duller and rougher. At the very top it howls by itself and never stops.",
    "min": 0,
    "max": 1,
    "default": 0.4
   },
   {
    "id": "echo",
+   "about": "Volume of the echo in the output. The dry sound stays as it is. It does not change how many repeats there are; that is \"intensity\".",
    "min": 0,
    "max": 1,
    "default": 0.6
   },
   {
    "id": "bass",
+   "about": "Lows of the echo. Middle: unchanged, left: thinner, right: fuller. Repeats do not change from one to the next, because this comes after the tape.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "treble",
+   "about": "Highs of the echo. Middle: unchanged, left: darker, right: brighter. The dry sound is not touched.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "dry",
+   "about": "The direct sound. 1: on, 0: off, so that only the echo is left. Use 0 when the echo sits on a send track.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "wobble",
+   "about": "How unsteady the tape runs. 0: perfectly even. A little makes the echo swim, a lot sounds like a tired machine. A knob of ours; a real one just ages.",
    "min": 0,
    "max": 1,
    "default": 0.35
   },
   {
    "id": "bias",
+   "about": "The tape's recording bias. Middle: right. Lower: louder and gritty, distorted. Higher: duller and softer. A knob of ours; on a real one it is a trimmer inside.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "wear",
+   "about": "How worn and dirty the heads are. 0: like new. Turned up, the echo loses treble, most of all with a slow tape. A knob of ours.",
    "min": 0,
    "max": 1,
    "default": 0.2

@@ -9,11 +9,11 @@
   { "id": "out", "signal": "audio" }
  ],
  "knobs": [
-  { "id": "cutoff", "min": -4, "max": 6, "default": 0 },
-  { "id": "resonance", "min": 0, "max": 1.2, "default": 0.5 },
-  { "id": "drive", "min": 0, "max": 4, "default": 1 },
-  { "id": "heat", "min": 2, "max": 200, "default": 10, "log": true },
-  { "id": "bias", "min": 1, "max": 10, "default": 4 }
+  { "id": "cutoff", "about": "How bright, in octaves; one step doubles the frequency. -4: almost shut, 6: around 8 kHz.", "min": -4, "max": 6, "default": 0 },
+  { "id": "resonance", "about": "Sharpness at the cutoff. High: it squelches and the bass gets thinner. Near 1 and above it whistles.", "min": 0, "max": 1.2, "default": 0.5 },
+  { "id": "drive", "about": "How hard the sound is pushed into the filter. 1: as in the original. 0: silence. High: loud, dense, distorted.", "min": 0, "max": 4, "default": 1 },
+  { "id": "heat", "about": "How soon the resonance runs into its limit. Low: it can grow loud and clean. High: loud notes push it aside, for a duller, rougher sound.", "min": 2, "max": 200, "default": 10, "log": true },
+  { "id": "bias", "about": "Resting voltage of the input transistors. Inside this range you will hardly hear it; it is there for experiments with the parts.", "min": 1, "max": 10, "default": 4 }
  ],
  "parts": [
   { "ref": "BIN", "kind": "volts", "value": "0.02*drive*in", "nodes": [ "bin" ], "role": "input attenuator", "source": "our own Eurorack shell", "status": "IDEAL" },

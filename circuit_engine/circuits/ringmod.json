@@ -24,24 +24,28 @@
  "knobs": [
   {
    "id": "null_a",
+   "about": "Trimmer: in the middle, input A is not heard by itself. Off it, A leaks through and mixes with the bell tones.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "null_b",
+   "about": "Trimmer: in the middle, input B is not heard by itself. Off it, B leaks through and mixes with the bell tones.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "dc_a",
+   "about": "1: input A also takes slow and steady voltages, for a tremolo or a gate. Some of the other input is then always heard. 0: sound only.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "dc_b",
+   "about": "1: input B also takes slow and steady voltages, for a tremolo or a gate. Some of the other input is then always heard. 0: sound only.",
    "min": 0,
    "max": 1,
    "default": 0

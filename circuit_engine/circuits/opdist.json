@@ -16,12 +16,14 @@
  "knobs": [
   {
    "id": "distortion",
+   "about": "How hard it distorts. As on the real one, almost everything happens in the last quarter of the knob.",
    "min": 0,
    "max": 1,
    "default": 0.93
   },
   {
    "id": "volume",
+   "about": "Loudness at the end. It does not change the sound.",
    "min": 0,
    "max": 1,
    "default": 0.85

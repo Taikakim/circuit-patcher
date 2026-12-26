@@ -20,30 +20,35 @@
  "knobs": [
   {
    "id": "attack",
+   "about": "Time to rise after a key goes down: instantly at 0, 0.1 s in the middle, a good second at 1.",
    "min": 0,
    "max": 1,
    "default": 0.05
   },
   {
    "id": "decay",
+   "about": "Time to fall from the top to the sustain level: about 0.5 s in the middle, 5 s at 1.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "sustain",
+   "about": "The level held while the key stays down, 0 to 8 V. 0: every note dies away. 1: it stays at full height.",
    "min": 0,
    "max": 1,
    "default": 0.3
   },
   {
    "id": "release",
+   "about": "Time to fall to zero after the key goes up: about 0.5 s in the middle, 5 s at 1.",
    "min": 0,
    "max": 1,
    "default": 0.4
   },
   {
    "id": "amount",
+   "about": "For the output \"scaled\" only. Right: the envelope as it is. Left: upside down. Middle: nothing.",
    "min": 0,
    "max": 1,
    "default": 1

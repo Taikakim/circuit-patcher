@@ -8,6 +8,6 @@
   {"id": "mix", "signal": "audio"}
  ],
  "knobs": [
-  {"id": "level", "min": 0, "max": 1, "default": 0.5}
+  {"id": "level", "about": "Volume of the whole patch, saved with it. For the volume of the plugin, use \"Vol\" at the top.", "min": 0, "max": 1, "default": 0.5}
  ]
 }

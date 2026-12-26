@@ -24,48 +24,56 @@
  "knobs": [
   {
    "id": "offset",
+   "about": "How far the gate stands open without any envelope. 0: shut, so only notes open it. 1: open all the time.",
    "min": 0,
    "max": 1,
    "default": 0.3
   },
   {
    "id": "resonance",
+   "about": "Sharpness, in mode 2 only. From about two thirds on it can whistle, higher the brighter the light.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "cv1_amount",
+   "about": "How far the jack \"cv1\" opens the gate. The envelope goes here. Low: dull, soft notes. High: bright ones that ring on.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "cv2_amount",
+   "about": "How far the jack \"cv2\" moves the gate. The middle is none. To the right it opens, to the left it closes.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "mode",
+   "about": "What the light controls. 0: volume only. 1: volume and brightness together, the plucked, wooden sound. 2: brightness only, with resonance.",
    "min": 0,
    "max": 2,
    "default": 1
   },
   {
    "id": "deep",
+   "about": "1: the amplifier holds itself back, so notes stay softer and duller and never open all the way. 0: off.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "glow",
+   "about": "Trimmer: how early the lamps light up. Higher: quiet envelopes open the gate too, and notes come out louder.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "depth",
+   "about": "Trimmer: how strongly \"deep\" holds back. Does nothing while \"deep\" is 0.",
    "min": 0,
    "max": 1,
    "default": 0.5

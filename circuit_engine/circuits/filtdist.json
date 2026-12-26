@@ -16,18 +16,21 @@
  "knobs": [
   {
    "id": "distortion",
+   "about": "How hard it distorts. Highs are distorted most, the bass stays clear. High: dense and singing.",
    "min": 0,
    "max": 1,
    "default": 0.6
   },
   {
    "id": "filter",
+   "about": "Darkens the distorted sound. Mind the direction: 0 is bright, 1 is dark.",
    "min": 0,
    "max": 1,
    "default": 0.3
   },
   {
    "id": "volume",
+   "about": "Loudness at the end. It does not change the sound.",
    "min": 0,
    "max": 1,
    "default": 0.8

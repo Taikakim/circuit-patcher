@@ -30,36 +30,42 @@
  "knobs": [
   {
    "id": "freq",
+   "about": "Pitch, over about 17 octaves: from a slow sweep far below hearing up to 10 kHz. Moves fast; use \"fine\" for tuning.",
    "min": 0,
    "max": 1,
    "default": 0.2504
   },
   {
    "id": "fine",
+   "about": "Fine tuning, about five semitones up and down.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "fm_amount",
+   "about": "How far the jack \"fm\" moves the pitch. Slow wave: vibrato. Fast wave: metallic tones that no longer follow the notes exactly.",
    "min": 0,
    "max": 1,
    "default": 0
   },
   {
    "id": "sine_shape",
+   "about": "Shape of the sine output. Around 0.6 the cleanest sine. Turned down it is pressed flat, towards a square.",
    "min": 0,
    "max": 1,
    "default": 0.6
   },
   {
    "id": "scale",
+   "about": "Trimmer: exactly one octave per volt. Move it and notes drift out of tune, more the further they are apart.",
    "min": 0,
    "max": 1,
    "default": 0.8608
   },
   {
    "id": "low_end",
+   "about": "Trimmer: the pitch at which the big knob begins. Turned up, everything gets lower.",
    "min": 0,
    "max": 1,
    "default": 0.5

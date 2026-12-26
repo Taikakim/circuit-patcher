@@ -9,7 +9,7 @@ mod sequencer;
 
 use crate::doc::{Quality, self, Doc, Target, MACROS};
 use crate::player::{Parcel, Rig};
-use crate::{value, PatcherParams, Shared};
+use crate::{help::{self, Tip}, value, PatcherParams, Shared};
 use circuit_engine::{block::Knob, blocks};
 use egui::{Color32, RichText, Ui};
 use nice_plug::prelude::*;
@@ -54,8 +54,11 @@ impl Window {
         Window { params, shared, view: Arc::default(), system: Arc::new(1f64.to_bits().into()) }
     }
     fn pixels(&self) -> PhysicalSize<u32> {
-        let (w, h) = self.params.window.lock().unwrap_or_else(|e| e.into_inner()).size;
-        PhysicalSize::new(w, h)
+        let mut now = self.params.window.lock().unwrap_or_else(|e| e.into_inner());
+        if !std::mem::replace(&mut now.bar, true) {
+            now.size.1 += (help::HEIGHT * doc::scale()) as u32;
+        }
+        PhysicalSize::new(now.size.0, now.size.1)
     }
     fn open(&self) -> EguiEditor<App> {
         let app = App { params: self.params.clone(), shared: self.shared.clone(), view: self.view.clone(), system: self.system.clone(), host: None, first: true };
@@ -73,7 +76,7 @@ impl Editor for Window {
         NativeSize::from_size(self.pixels().into(), f64::from_bits(self.system.load(Relaxed)))
     }
     fn resize_hint(&self) -> ResizeHint {
-        ResizeHint::resizable().with_min_physical_size(PhysicalSize::new(480, 315)) // the smallest window at 75 %
+        ResizeHint::resizable().with_min_physical_size(PhysicalSize::new(480, 360)) // the smallest window at 75 %
     }
 }
 
@@ -130,7 +133,7 @@ impl NiceEguiApp for App {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(w as f32, h as f32) / ui.ctx().pixels_per_point()));
         }
         let mut view = self.view.lock().unwrap_or_else(|e| e.into_inner());
-        ResizableWindow::new("patcher").min_size(egui::vec2(640.0, 420.0)).show(ui, |ui| {
+        ResizableWindow::new("patcher").min_size(egui::vec2(640.0, 480.0)).show(ui, |ui| {
             egui::Frame::new().inner_margin(8.0).show(ui, |ui| frame(ui, &mut view, &self.params, &self.shared, &host.param_setter()));
         });
         // knobs the host turns repaint by themselves; this is for the CPU meter and the messages
@@ -147,7 +150,13 @@ impl NiceEguiApp for App {
 fn frame(ui: &mut Ui, view: &mut View, p: &PatcherParams, shared: &Shared, setter: &ParamSetter) {
     let before = p.doc.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let mut d = before.clone();
-    let undone = draw(ui, &mut d, view, p, shared, setter);
+    let all = ui.available_rect_before_wrap();
+    let above = egui::Rect::from_min_max(all.min, egui::pos2(all.right(), (all.bottom() - help::HEIGHT).max(all.top())));
+    let undone = ui.scope_builder(egui::UiBuilder::new().max_rect(above), |ui| {
+        ui.shrink_clip_rect(above.expand(8.0)); // up to the window's edge, but not into the bar
+        draw(ui, &mut d, view, p, shared, setter)
+    }).inner;
+    help::bar(ui, egui::Rect::from_min_max(egui::pos2(all.left(), above.bottom() + 5.0), all.max));
     let held = ui.input(|i| i.pointer.any_down());
     if d != before && commit(d, &before, p, shared) && !undone {
         if !view.in_gesture {
@@ -214,7 +223,7 @@ fn size_menu(ui: &mut Ui, shared: &Shared) {
                 ui.close();
             }
         }
-    }).response.on_hover_text("Size of the window and everything in it, for all your projects");
+    }).response.tip("Size", "Size of the window and everything in it, for all your projects.");
 }
 
 /// Returns true if the change it made was an undo.
@@ -251,11 +260,11 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
                 ui.close();
             }
         });
-        if ui.button("Save as...").clicked() {
+        if ui.button("Save as...").tip("Save as", "Saves the patch with all its knobs as one of your own. It then appears in the patch menu.").clicked() {
             let folder = view.user.iter().find(|u| u.1.name == d.name).map_or("", |u| &u.0);
             view.save_as = Some(if folder.is_empty() { d.name.clone() } else { format!("{folder}/{}", d.name) });
         }
-        if ui.add_enabled(!view.undo.is_empty(), egui::Button::new("Undo")).clicked() {
+        if ui.add_enabled(!view.undo.is_empty(), egui::Button::new("Undo")).tip("Undo", "Takes back the last change to the patch, up to a hundred of them.").clicked() {
             let old = view.undo.pop().unwrap();
             if old.macros != d.macros || old.name != d.name {
                 open(d, old, p, setter); // the macros meant something else then: put them back too
@@ -264,38 +273,39 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
             }
             undone = true;
         }
-        value::menu(ui, "+ block", |ui| add_menu(ui, d, None));
-        ui.selectable_value(&mut view.as_list, false, "Patch");
-        ui.selectable_value(&mut view.as_list, true, "List");
+        value::menu(ui, "+ block", |ui| add_menu(ui, d, None)).response.tip("+ block", "Adds a filter, oscillator, effect or envelope to the patch. A right-click on the background does the same, at that place.");
+        ui.selectable_value(&mut view.as_list, false, "Patch").tip("Patch", "The patch as blocks and cables.");
+        ui.selectable_value(&mut view.as_list, true, "List").tip("List", "The same patch as a plain list of sliders.");
         egui::ComboBox::from_id_salt("quality").width(70.0).selected_text(format!("{:?}", d.quality)).show_ui(ui, |ui| {
             for (q, about) in [(Quality::Draft, "half the internal sample rate, about half the CPU"), (Quality::Normal, "at least 176 kHz inside"), (Quality::High, "twice the internal sample rate, about twice the CPU")] {
                 ui.selectable_value(&mut d.quality, q, format!("{q:?}: {about}"));
             }
-        });
+        }).response.tip("Quality", "How finely the circuits are worked out while you play. Draft: about half the CPU. Normal. High: about twice the CPU, for loud feedback and high notes.");
         voices_menu(ui, &mut d.play);
         let last = shared.rendered.load(Relaxed);
         ui.checkbox(&mut d.render_high, if last > 0 { format!("Render high (last {last}x)") } else { "Render high".into() })
-            .on_hover_text("Switch to High while the host renders to a file. Afterwards this shows the oversampling the last render really used; if it shows nothing, the host did not say it was rendering.");
+            .tip("Render high", "Switches to High while the host renders to a file. Afterwards it says how much oversampling was really used; if nothing, the host did not say it was rendering.");
         ui.label("Vol");
         let bar = ui.add(nice_plug_egui::widgets::ParamSlider::for_param(&p.volume, setter).with_width(50.0));
+        let bar = bar.tip(&format!("Vol   {:.1} dB", p.volume.value()), "Volume of the plugin. It belongs to your project, not to the patch.");
         if let Some(v) = value::over(ui, &bar, &format!("{:.1}", p.volume.value())) {
             turn(setter, &p.volume, (v as f32).clamp(-60.0, 24.0));
         }
         let load = 100.0 * f32::from_bits(shared.load.load(Relaxed));
         let text = RichText::new(format!("CPU {load:.0} %"));
         ui.label(if load > 90.0 { text.color(WARN) } else { text.weak() })
-            .on_hover_text("The slowest block lately: time spent over time it lasts. At 100 % the host starts dropping sound. Choose Draft, use fewer voices, or turn down a filter that whistles very high: that is the most expensive thing to solve.");
+            .tip("CPU", "How much of the time there is goes into the sound, at the worst moment lately. At 100 % it breaks up: choose Draft, use fewer voices, or turn down a filter that whistles very high: that is the most expensive thing to solve.");
         let n = shared.troubles.load(Relaxed);
         size_menu(ui, shared);
         if n > 0 {
             ui.label(RichText::new(format!("{n} unsettled")).color(WARN))
-                .on_hover_text("Samples on which the feedback did not settle. High quality usually helps.");
+                .tip("Unsettled", "Samples on which the feedback did not settle. High quality usually helps.");
         }
     });
     if let Some(name) = &mut view.save_as {
         let (mut done, mut save) = (false, false);
         ui.horizontal(|ui| {
-            ui.text_edit_singleline(name).on_hover_text("Write Folder/Name to put it in a folder");
+            ui.text_edit_singleline(name).tip("Name", "Write Folder/Name to put it in a folder.");
             let exists = doc::file_for(name).is_some_and(|f| f.exists());
             save = ui.button(if exists { "Replace" } else { "Save" }).clicked();
             done = ui.button("Cancel").clicked();
@@ -410,7 +420,7 @@ fn voices_menu(ui: &mut Ui, play: &mut doc::Play) {
         }
     })
     .response
-    .on_hover_text("One voice or several. Each voice costs CPU; Draft helps most.");
+    .tip("Voices", "One voice or several, and how much they differ from each other. Each voice costs CPU; Draft helps most.");
 }
 
 /// `at`: where the background was clicked. Folders then open in place, because next to a menu at the window's edge there is no room.
@@ -419,7 +429,7 @@ fn add_menu(ui: &mut Ui, d: &mut Doc, at: Option<[f32; 2]>) {
     let kinds: Vec<&str> = d.addable().collect();
     let mut list = |ui: &mut Ui, here: &[&str]| for kind in here {
         let what = blocks::spec(kind).map(|s| s.what).unwrap_or_default();
-        if ui.button(*kind).on_hover_text(what).clicked() {
+        if ui.button(*kind).tip(kind, &what).clicked() {
             d.add_block(kind, at);
             ui.close();
         }
@@ -488,7 +498,7 @@ fn macro_menu(ui: &mut Ui, d: &mut Doc, t: &Target, k: &Knob, v: f64, p: &Patche
             to = Some(None);
         }
     } else if let Some(m) = free.first() {
-        let b = ui.button("Automate").on_hover_text(format!("The host then sees this value as \"Macro {}\", to record, draw or modulate", m + 1));
+        let b = ui.button("Automate").tip("Automate", &format!("The host then sees this value as \"Macro {}\", to record, draw or modulate.", m + 1));
         if b.clicked() {
             to = Some(Some(*m));
         }
@@ -536,7 +546,7 @@ fn blocks_ui(ui: &mut Ui, d: &mut Doc, p: &PatcherParams, setter: &ParamSetter) 
                 ui.set_width(260.0);
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(&id).strong().color(ACCENT)).on_hover_text(&spec.what);
+                        ui.label(RichText::new(&id).strong().color(ACCENT)).tip(&id, &spec.what);
                         ui.label(RichText::new(&kind).weak());
                         if kind != "out" && !blocks::plays_notes(&kind) && ui.small_button("remove").clicked() {
                             remove = Some(i);
@@ -568,6 +578,7 @@ fn row(ui: &mut Ui, d: &mut Doc, t: &Target, label: &str, p: &PatcherParams, set
             .custom_formatter(|v, _| number(v))
             .text(label);
         let bar = ui.add(slider);
+        help::knob(&bar, d, t, &k, &number(v), on);
         let new = value::over(ui, &bar, &number(v)).map(|v| k.from_unit(k.to_unit(v)));
         if bar.changed() || new.is_some() {
             v = new.unwrap_or(v);

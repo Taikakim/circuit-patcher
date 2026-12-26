@@ -24,30 +24,35 @@
  "knobs": [
   {
    "id": "time",
+   "about": "Echo time: 25 ms at 0, 85 in the middle, 160 at 0.75, 300 at 1. Longer is rougher. Turn it while an echo sounds and the pitch bends.",
    "min": 0,
    "max": 1,
    "default": 0.75
   },
   {
    "id": "echo",
+   "about": "How many repeats. 0: one. At the very end each comes back a little louder than the last, and it never stops.",
    "min": 0,
    "max": 1,
    "default": 0.55
   },
   {
    "id": "mix",
+   "about": "0: only the dry sound. 1: only the echo.",
    "min": 0,
    "max": 1,
    "default": 0.45
   },
   {
    "id": "jitter",
+   "about": "How unsteady the cheap clock is. 0: exact. Turned up, the pitch of the echo swims. A knob of ours.",
    "min": 0,
    "max": 1,
    "default": 0.3
   },
   {
    "id": "bias",
+   "about": "Trimmer: resting voltage of the chip. Least distortion near the middle; to either side one half of the wave is cut first, and the echo gets quieter.",
    "min": 0,
    "max": 1,
    "default": 0.5

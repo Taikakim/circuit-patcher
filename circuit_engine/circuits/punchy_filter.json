@@ -32,30 +32,35 @@
  "knobs": [
   {
    "id": "cutoff",
+   "about": "How bright. Almost shut at 0, about 280 Hz in the middle, 12 kHz at 1.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "resonance",
+   "about": "Sharpness at the cutoff. The bass gets thinner as you turn it up. From about two thirds on it whistles by itself.",
    "min": 0,
    "max": 1,
    "default": 0.4
   },
   {
    "id": "cv1_amount",
+   "about": "How far the jack \"cv1\" moves the cutoff. 0: not at all, 1: fully. Plug in an envelope or a slow oscillator.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "cv2_amount",
+   "about": "How far the jack \"cv2\" moves the cutoff. 0: not at all, 1: fully. Plug in an envelope or a slow oscillator.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "voct_trim",
+   "about": "Trimmer: how exactly the cutoff follows the keyboard. It is set for one octave per volt; move it and a whistling filter plays out of tune.",
    "min": 0,
    "max": 1,
    "default": 0.52

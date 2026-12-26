@@ -32,54 +32,63 @@
  "knobs": [
   {
    "id": "cutoff",
+   "about": "How bright. Almost shut at 0, about 700 Hz in the middle, 8.5 kHz at 1. The jacks can open it further.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "resonance",
+   "about": "Sharpness at the cutoff. Little happens in the first half. The bass and the volume go down as you turn it up; at the very top it whistles.",
    "min": 0,
    "max": 1,
    "default": 0.5
   },
   {
    "id": "level",
+   "about": "Volume of the sound at the jack \"in\", before the filter. High: the soft, round distortion this filter is loved for. Low: clean.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "level2",
+   "about": "Volume of the sound at the jack \"in2\", before the filter. Two sounds at once push the filter harder.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "cv1_amount",
+   "about": "How far the jack \"cv1\" moves the cutoff. 0: not at all, 1: fully. Plug in an envelope or a slow oscillator.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "cv2_amount",
+   "about": "How far the jack \"cv2\" moves the cutoff. 0: not at all, 1: fully. Plug in an envelope or a slow oscillator.",
    "min": 0,
    "max": 1,
    "default": 1
   },
   {
    "id": "low_freq",
+   "about": "Trimmer: where the cutoff knob begins. Turned up, the filter is brighter over its whole range.",
    "min": 0,
    "max": 1,
    "default": 0.1
   },
   {
    "id": "voct_trim",
+   "about": "Trimmer: how exactly the cutoff follows the keyboard. It is set for one octave per volt; move it and a whistling filter plays out of tune.",
    "min": 0,
    "max": 1,
    "default": 0.6
   },
   {
    "id": "res_trim",
+   "about": "Trimmer: how early the resonance knob begins to whistle. Up: earlier and thinner.",
    "min": 0,
    "max": 1,
    "default": 0.33

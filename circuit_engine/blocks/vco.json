@@ -11,8 +11,8 @@
   {"id": "square", "signal": "audio"}
  ],
  "knobs": [
-  {"id": "f0", "min": 1, "max": 2000, "default": 55, "log": true},
-  {"id": "semi", "min": -36, "max": 36, "default": 0},
-  {"id": "fm_hz_per_v", "min": 0, "max": 500, "default": 60}
+  {"id": "f0", "about": "Basic pitch in Hz, at 0 V. 55 Hz fits the keyboard. For a slow oscillator, pull out the pitch cable and turn it down.", "min": 1, "max": 2000, "default": 55, "log": true},
+  {"id": "semi", "about": "Transposes in semitones: 12 is an octave up, 7 a fifth.", "min": -36, "max": 36, "default": 0},
+  {"id": "fm_hz_per_v", "about": "How far each volt at the jack \"lin_fm\" moves the pitch, in Hz. With another oscillator there: bell-like tones.", "min": 0, "max": 500, "default": 60}
  ]
 }
