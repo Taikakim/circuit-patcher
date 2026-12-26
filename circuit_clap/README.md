@@ -46,6 +46,7 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   through a triple buffer. Moving blocks around never touches the audio side.
 - Automation: right-click a knob, a cable's knob or a block's title: "Automate". The host sees 64 fixed macros (a plugin cannot add parameters while it runs) and the volume. A macro
   is called after what it turns ("flt cutoff"), and the host is told when that changes; a free one is "Macro 7". The host accepts typed values in the knob's own unit. Controller pages of eight.
+  When another patch brings other names the CLAP restarts itself for a moment, because Bitwig otherwise keeps the old ones (test: `tests/names.c`).
   In CLAP the same menu then also shows the host's own entries for that knob (test: `tests/host_menu.c`).
 - Modulation (CLAP): a knob shows its own position; the yellow sector is where the host's modulators have taken it in the last seconds, the thin line where it is.
   In VST3 a host sends only the sum, so there the knob itself moves.
@@ -63,6 +64,8 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
 - An effect without a keys block always has one voice: more would hear the same input and only add level and noise.
 - Way out: untouched up to full scale, bent softly above, never past +6 dB (`ceiling` in `lib.rs`). A circuit that feeds itself may be far louder than its input: the RE-501 with all heads
   howls from an intensity of about 0.7, some 20 dB above full scale, and only hiss is needed to start it.
+- Hiss: the RE-501's knob `hiss` scales its tape, its chorus chip and the noise of all its other parts; 0, the default, is silence, 1 the machine as estimated.
+  Any circuit with a knob of that name does the same (`Circuit::calm`).
 - Size: the "100 %" menu, 75 to 250 %, remembered for all projects in `scale.txt` in the data folder. 100 % means the same on every screen: the
   system's own scaling is taken out again. All sizes are in pixels, because the host asks before that scaling is known. The window tests feed egui
   directly and never see that layer: after touching it, run `tests/window_test.c`.

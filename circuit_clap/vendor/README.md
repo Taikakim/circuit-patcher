@@ -24,7 +24,9 @@ end of the range, a new own value was thrown away, because the sum had not chang
 **Test:** `a_modulated_knob_can_be_turned` in `src/editor_tests.rs`.
 
 **Names that change:** `FloatParam::with_name_now` and `GuiContextInner::names_changed`. The framework reads names once; now it asks each time, and tells the
-host to ask again (CLAP `rescan`, VST3 `kParamTitlesChanged`), also after loading a project.
+host to ask again (CLAP `rescan`, VST3 `kParamTitlesChanged`), also after loading a project. Bitwig 6 kept the first names all the same. So when more than two
+names change at once, which means another patch, the CLAP also asks for a restart and then declares everything the host knows outdated
+(`CLAP_PARAM_RESCAN_ALL`, allowed only while the plugin is not active). Test: `tests/names.c`.
 
 **The host's menu:** `ask_host_menu`, `host_menu`, `choose_host_menu` (CLAP extension `context-menu`, `src/wrapper/clap/menu.rs`). The calls go to the host's
 main thread, since on Linux the window has its own; so the entries arrive a moment after asking.

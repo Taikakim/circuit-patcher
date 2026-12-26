@@ -31,7 +31,7 @@ use clap_sys::ext::note_ports::{
 use clap_sys::ext::params::{
     CLAP_EXT_PARAMS, CLAP_PARAM_IS_AUTOMATABLE, CLAP_PARAM_IS_BYPASS, CLAP_PARAM_IS_HIDDEN,
     CLAP_PARAM_IS_MODULATABLE, CLAP_PARAM_IS_MODULATABLE_PER_NOTE_ID, CLAP_PARAM_IS_READONLY,
-    CLAP_PARAM_IS_STEPPED, CLAP_PARAM_RESCAN_INFO, CLAP_PARAM_RESCAN_TEXT, CLAP_PARAM_RESCAN_VALUES, clap_host_params, clap_param_info,
+    CLAP_PARAM_IS_STEPPED, CLAP_PARAM_RESCAN_ALL, CLAP_PARAM_RESCAN_INFO, CLAP_PARAM_RESCAN_TEXT, CLAP_PARAM_RESCAN_VALUES, clap_host_params, clap_param_info,
     clap_plugin_params,
 };
 use clap_sys::ext::remote_controls::{
@@ -170,6 +170,9 @@ pub struct Wrapper<P: ClapPlugin> {
     /// `latency_changed` needs to be called in `activate` in order to inform the host of the
     /// latency change.
     latency_changed: AtomicBool,
+    /// circuit-patcher: the parameters' own names when the host was last told to forget all it knows, and whether to tell it so at the next `activate`.
+    known_names: Mutex<Option<Vec<Option<String>>>>,
+    names_stale: AtomicBool,
     /// The current latency in samples, as set by the plugin through the
     /// [`ProcessContext`](nice_plug_core::context::process::ProcessContext). Uses the latency
     /// extension.
@@ -489,6 +492,18 @@ impl<P: ClapPlugin> MainThreadExecutor<Task<P>> for Wrapper<P> {
                     let what = CLAP_PARAM_RESCAN_INFO | CLAP_PARAM_RESCAN_TEXT | CLAP_PARAM_RESCAN_VALUES;
                     unsafe_clap_call! { host_params=>rescan(&*self.host_callback, what) };
                 }
+                // Some hosts keep the names they read first whatever this says, and only believe a rescan of everything. That is allowed only while
+                // the plugin is not active, so it takes a restart, which interrupts the sound: only when another patch came, not for one knob.
+                let now = self.names_now();
+                let changed = self.known_names.lock().as_ref().map_or(0, |old| old.iter().zip(&now).filter(|(a, b)| a != b).count());
+                if changed > 0 {
+                    self.names_stale.store(true, Ordering::SeqCst);
+                    if !self.is_activated.load(Ordering::SeqCst) {
+                        self.forget_names();
+                    } else if changed > 2 {
+                        self.request_restart();
+                    }
+                }
             }
             #[cfg(feature = "editor")]
             Task::AskHostMenu(param) => {
@@ -651,6 +666,8 @@ impl<P: ClapPlugin> Wrapper<P> {
             input_events: AtomicRefCell::new(VecDeque::with_capacity(P::INPUT_EVENT_CAPACITY)),
             last_process_status: AtomicCell::new(ProcessStatus::Normal),
             latency_changed: AtomicBool::new(false),
+            known_names: Mutex::new(None),
+            names_stale: AtomicBool::new(false),
             current_latency: AtomicU32::new(0),
             // This is initialized just before calling `Plugin::activate()` so that during the
             // process call buffers can be initialized without any allocations
@@ -1710,6 +1727,18 @@ impl<P: ClapPlugin> Wrapper<P> {
         success
     }
 
+    fn names_now(&self) -> Vec<Option<String>> {
+        self.param_hashes.iter().map(|h| unsafe { self.param_by_hash[h].name_now() }).collect()
+    }
+    /// circuit-patcher: have the host read all parameters anew, if names changed since it did. Only while not active, on the main thread.
+    fn forget_names(&self) {
+        if self.names_stale.swap(false, Ordering::SeqCst)
+            && let Some(host_params) = &*self.host_params.borrow()
+        {
+            *self.known_names.lock() = Some(self.names_now());
+            unsafe_clap_call! { host_params=>rescan(&*self.host_callback, CLAP_PARAM_RESCAN_ALL) };
+        }
+    }
     pub fn request_restart(&self) {
         unsafe_clap_call! { &*self.host_callback=>request_restart(&*self.host_callback) };
     }
@@ -1771,6 +1800,9 @@ impl<P: ClapPlugin> Wrapper<P> {
     ) -> bool {
         check_null_ptr!(false, plugin, unsafe { (*plugin).plugin_data });
         let wrapper = unsafe { &*((*plugin).plugin_data as *const Self) };
+
+        wrapper.known_names.lock().get_or_insert_with(|| wrapper.names_now());
+        wrapper.forget_names();
 
         let audio_io_layout = wrapper.current_audio_io_layout.load();
         let buffer_config = BufferConfig {
