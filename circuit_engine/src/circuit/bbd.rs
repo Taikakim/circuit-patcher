@@ -68,6 +68,7 @@ pub(super) fn mix(mut z: u64) -> u64 {
     z ^ (z >> 31)
 }
 /// Two bell-shaped random numbers of spread 1 that belong to a clock period: the same ones however often it is worked out.
+#[inline]
 pub(super) fn chance(seed: u64, period: u64) -> [f64; 2] {
     let z = mix(seed ^ mix(period.wrapping_mul(0x9e3779b97f4a7c15)));
     // the sum of 16 fair coins, made smooth by 16 more bits: near enough to a bell

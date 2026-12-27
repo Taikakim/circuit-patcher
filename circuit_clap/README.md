@@ -70,7 +70,8 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
 - An effect without a keys block always has one voice: more would hear the same input and only add level and noise.
 - Way out: untouched up to full scale, bent softly above, never past +6 dB (`ceiling` in `lib.rs`). A circuit that feeds itself may be far louder than its input: the RE-501 with all heads
   howls from an intensity of about 0.7, some 20 dB above full scale, and only hiss is needed to start it.
-- Hiss: the RE-501's knob `hiss` scales its tape, its chorus chip and the noise of all its other parts; 0, the default, is silence, 1 the machine as estimated.
+- Hiss: the RE-501's knob `hiss` scales its tape, its chorus chip and the noise of all its other parts; 0, the default, is silence, 1 the machine as estimated: the hiss of the tape from its data sheet plus 6 dB for the narrow track. Until 2026-12-27 it was 8 dB louder.
+- Tape (`tape.rs`): `3 heads` is the RE-501's, `free heads` the one of `tapedeck` and `tapeloop`, with six stocks and movable heads. Checks: `loud_treble_has_its_own_ceiling` (data sheet), `hiss_of_the_tapes`, `tapes_and_places`, `uneven_tape`; `cargo test --release --lib cost -- --ignored --nocapture` for the load.
   Any circuit with a knob of that name does the same (`Circuit::calm`).
 - Size: the "100 %" menu, 75 to 250 %, remembered for all projects in `scale.txt` in the data folder. 100 % means the same on every screen: the
   system's own scaling is taken out again. All sizes are in pixels, because the host asks before that scaling is known. The window tests feed egui

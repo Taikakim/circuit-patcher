@@ -1,0 +1,310 @@
+[
+ {
+  "name": "Onto the tape",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"drive": [110, 175], "treble": [280, 225], "bias": [760, 385]},
+  "parts": {
+   "INPUT": {"at": [110, 110], "boxed": true},
+   "SHELF": {"at": [280, 110], "boxed": true},
+   "C1": {"at": [460, 80]},
+   "REC": {"at": [420, 170], "boxed": true},
+   "R1": {"at": [530, 170], "turn": true},
+   "TAPE": {"at": [710, 170]},
+   "BIAS": {"at": [760, 320], "boxed": true}
+  },
+  "wires": [
+   {"node": "in", "path": [[40, 110], [25, 110]]},
+   {"node": "hc", "path": [[60, 130], [60, 145]]},
+   {"node": "x", "path": [[180, 110], [210, 110]]},
+   {"node": "x", "path": [[195, 110], [195, 170], [350, 170]]},
+   {"node": "lp", "path": [[350, 110], [420, 110], [420, 150]]},
+   {"node": "lp", "path": [[420, 110], [440, 110], [440, 60], [460, 60]]},
+   {"node": "r", "path": [[490, 170], [510, 170]]},
+   {"node": "rh", "path": [[550, 170], [600, 170]]},
+   {"node": "h1", "path": [[820, 140], [835, 140]]},
+   {"node": "h2", "path": [[820, 170], [835, 170]]},
+   {"node": "h3", "path": [[820, 200], [835, 200]]},
+   {"node": "stk", "path": [[630, 110], [630, 95]]},
+   {"node": "p1", "path": [[660, 110], [660, 95]]},
+   {"node": "p2", "path": [[690, 110], [690, 95]]},
+   {"node": "p3", "path": [[720, 110], [720, 95]]},
+   {"node": "rgh", "path": [[750, 110], [750, 95]]},
+   {"node": "drp", "path": [[780, 110], [780, 95]]},
+   {"node": "spd", "path": [[630, 230], [630, 245]]},
+   {"node": "unst", "path": [[670, 230], [670, 245]]},
+   {"node": "bdb", "path": [[750, 230], [750, 245]]},
+   {"node": "far", "path": [[790, 230], [790, 245]]},
+   {"node": "bdb", "path": [[760, 300], [760, 285]]}
+  ],
+  "flags": [
+   {"node": "in", "at": [25, 110], "side": "left"},
+   {"node": "hc", "at": [60, 145], "side": "down"},
+   {"node": "0", "at": [460, 100], "side": "down"},
+   {"node": "0", "at": [710, 230], "side": "down"},
+   {"node": "his", "at": [600, 200], "side": "left"},
+   {"node": "h1", "at": [835, 140], "side": "right"},
+   {"node": "h2", "at": [835, 170], "side": "right"},
+   {"node": "h3", "at": [835, 200], "side": "right"},
+   {"node": "stk", "at": [630, 95], "side": "up"},
+   {"node": "p1", "at": [660, 95], "side": "up"},
+   {"node": "p2", "at": [690, 95], "side": "up"},
+   {"node": "p3", "at": [720, 95], "side": "up"},
+   {"node": "rgh", "at": [750, 95], "side": "up"},
+   {"node": "drp", "at": [780, 95], "side": "up"},
+   {"node": "spd", "at": [630, 245], "side": "down"},
+   {"node": "unst", "at": [670, 245], "side": "down"},
+   {"node": "bdb", "at": [750, 245], "side": "down"},
+   {"node": "far", "at": [790, 245], "side": "down"},
+   {"node": "bdb", "at": [760, 285], "side": "up"}
+  ],
+  "readings": [
+   {"node": "x", "at": [200, 185], "side": "right"},
+   {"node": "rh", "at": [495, 205], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Treble first", "color": [175, 145, 235], "title": [210, 45], "areas": [[204, 55, 290, 145]], "hint": "Tape loses high notes, the more the slower it runs. So they are recorded stronger, up to four times. The knob treble shifts that; in its middle, what comes back is as bright as what went in, for every tape at its usual speeds. The price: treble is the first thing to be too loud for the tape.", "times": [], "tries": [{"parts": ["C1"], "times": 0.3, "says": "duller at slow speed"}]},
+   {"name": "The tape", "color": [230, 175, 90], "title": [590, 50], "areas": [[588, 105, 245, 130]], "hint": "Not a part to solder but a model of one: magnetic particles that turn over or do not, five layers deep. Loud notes round off. High notes have a second limit: on tape they are short magnets side by side with their poles against each other, and beyond some strength these wipe each other out. Then louder in means quieter out, and an attack loses its edge.", "times": [], "tries": []},
+   {"name": "Bias", "color": [230, 130, 165], "title": [600, 318], "areas": [[688, 296, 144, 48]], "hint": "A tone far above hearing that shakes the particles while the sound decides which way they fall. Without it tape distorts badly. Too little: brighter, gritty. Too much: it wipes the treble it has just recorded.", "times": [], "tries": []}
+  ]
+ },
+ {
+  "name": "The machine",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"speed": [110, 165], "tape": [420, 165], "hiss": [580, 165], "wear": [740, 165], "wobble": [110, 355], "age": [500, 355]},
+  "parts": {
+   "MOTOR": {"at": [110, 100], "boxed": true},
+   "FLYWHEEL": {"at": [220, 100], "turn": true},
+   "INERTIA": {"at": [270, 140]},
+   "STOCK": {"at": [420, 100], "boxed": true},
+   "HISS": {"at": [580, 100], "boxed": true},
+   "WEAR": {"at": [740, 100], "boxed": true},
+   "WOBBLE": {"at": [110, 290], "boxed": true},
+   "COAT": {"at": [420, 290], "boxed": true},
+   "DIRT": {"at": [580, 290], "boxed": true}
+  },
+  "wires": [
+   {"node": "mod", "path": [[160, 120], [160, 135]]},
+   {"node": "tgt", "path": [[180, 100], [200, 100]]},
+   {"node": "spd", "path": [[240, 100], [310, 100]]},
+   {"node": "spd", "path": [[270, 100], [270, 120]]},
+   {"node": "stk", "path": [[420, 80], [420, 65]]},
+   {"node": "his", "path": [[580, 80], [580, 65]]},
+   {"node": "far", "path": [[740, 80], [740, 65]]},
+   {"node": "unst", "path": [[110, 270], [110, 255]]},
+   {"node": "rgh", "path": [[420, 270], [420, 255]]},
+   {"node": "drp", "path": [[580, 270], [580, 255]]}
+  ],
+  "flags": [
+   {"node": "mod", "at": [160, 135], "side": "down"},
+   {"node": "spd", "at": [310, 100], "side": "right"},
+   {"node": "0", "at": [270, 160], "side": "down"},
+   {"node": "stk", "at": [420, 65], "side": "up"},
+   {"node": "his", "at": [580, 65], "side": "up"},
+   {"node": "far", "at": [740, 65], "side": "up"},
+   {"node": "unst", "at": [110, 255], "side": "up"},
+   {"node": "rgh", "at": [420, 255], "side": "up"},
+   {"node": "drp", "at": [580, 255], "side": "up"}
+  ],
+  "readings": [
+   {"node": "spd", "at": [300, 125], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Motor", "color": [125, 200, 130], "title": [40, 30], "areas": [[38, 78, 262, 100]], "hint": "Sets the speed and with it all echo times. A motor is heavy: the pitch of what is on the tape glides after the knob. The input mod adds an octave per volt.", "times": [], "tries": [{"parts": ["INERTIA"], "times": 0.1, "says": "the speed follows ten times faster"}]},
+   {"name": "Which tape", "color": [230, 175, 90], "title": [350, 25], "areas": [[348, 70, 144, 54]], "hint": "Six tapes that differ in how hard they are to magnetise, how much they hold and how thick they are. A thick one takes more level, a hard one keeps more treble. The machine is adjusted to each. A new tape starts empty.", "times": [], "tries": []},
+   {"name": "Hiss and dirt", "color": [110, 165, 235], "title": [510, 25], "areas": [[508, 70, 304, 54]], "hint": "Some particles point the wrong way by chance: hiss, set to the figures of the makers. Dirt lifts the tape off the playback heads by micrometres; that is nothing to a bass note and much to a cymbal, whose waves on slow tape are that short.", "times": [], "tries": []},
+   {"name": "Unsteady", "color": [230, 130, 165], "title": [40, 218], "areas": [[38, 260, 144, 54]], "hint": "Three things at once: the motor's turn, slow friction, and the tape rubbing over the heads like a bow on a string, three thousand times a second. The last one puts a rough edge on loud high notes.", "times": [], "tries": []},
+   {"name": "An old tape", "color": [175, 145, 235], "title": [350, 218], "areas": [[348, 260, 304, 54]], "hint": "The coating is not even: a noise that is only there together with sound. Turned further up, lumps lift the tape for a few milliseconds, and the treble drops out.", "times": [], "tries": []}
+  ]
+ },
+ {
+  "name": "Heads on a rail",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"place1": [110, 165], "place2": [110, 305], "place3": [110, 445]},
+  "parts": {
+   "PLACE1": {"at": [110, 100], "boxed": true},
+   "SLIDE1": {"at": [230, 100], "turn": true},
+   "MASS1": {"at": [290, 140]},
+   "PLACE2": {"at": [110, 240], "boxed": true},
+   "SLIDE2": {"at": [230, 240], "turn": true},
+   "MASS2": {"at": [290, 280]},
+   "PLACE3": {"at": [110, 380], "boxed": true},
+   "SLIDE3": {"at": [230, 380], "turn": true},
+   "MASS3": {"at": [290, 420]}
+  },
+  "wires": [
+   {"node": "w1", "path": [[180, 100], [210, 100]]},
+   {"node": "p1", "path": [[250, 100], [350, 100]]},
+   {"node": "p1", "path": [[290, 100], [290, 120]]},
+   {"node": "w2", "path": [[180, 240], [210, 240]]},
+   {"node": "p2", "path": [[250, 240], [350, 240]]},
+   {"node": "p2", "path": [[290, 240], [290, 260]]},
+   {"node": "w3", "path": [[180, 380], [210, 380]]},
+   {"node": "p3", "path": [[250, 380], [350, 380]]},
+   {"node": "p3", "path": [[290, 380], [290, 400]]}
+  ],
+  "flags": [
+   {"node": "p1", "at": [350, 100], "side": "right"},
+   {"node": "0", "at": [290, 160], "side": "down"},
+   {"node": "p2", "at": [350, 240], "side": "right"},
+   {"node": "0", "at": [290, 300], "side": "down"},
+   {"node": "p3", "at": [350, 380], "side": "right"},
+   {"node": "0", "at": [290, 440], "side": "down"}
+  ],
+  "readings": [
+   {"node": "p1", "at": [355, 80], "side": "right"},
+   {"node": "p2", "at": [355, 220], "side": "right"},
+   {"node": "p3", "at": [355, 360], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Echo time is distance", "color": [125, 200, 130], "title": [40, 30], "areas": [[38, 78, 282, 100], [38, 218, 282, 100], [38, 358, 282, 100]], "hint": "One volt here stands for a millimetre between the record head and this playback head. At 19 cm a second, 100 mm are half a second. While a head slides, it runs along with the tape or against it, and the pitch bends: the sound of a hand on the rail.", "times": [], "tries": [{"parts": ["MASS1"], "times": 0.1, "says": "the head gets there ten times faster"}]}
+  ]
+ },
+ {
+  "name": "Three heads",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {},
+  "parts": {
+   "IC1": {"at": [200, 50]},
+   "R11": {"at": [105, 100]},
+   "R12": {"at": [255, 95], "boxed": true},
+   "C11": {"at": [365, 95], "turn": true},
+   "R13": {"at": [255, 135], "turn": true},
+   "C12": {"at": [460, 50], "turn": true},
+   "R14": {"at": [510, 90]},
+   "IC2": {"at": [200, 195]},
+   "R21": {"at": [105, 245]},
+   "R22": {"at": [255, 240], "boxed": true},
+   "C21": {"at": [365, 240], "turn": true},
+   "R23": {"at": [255, 280], "turn": true},
+   "C22": {"at": [460, 195], "turn": true},
+   "R24": {"at": [510, 235]},
+   "IC3": {"at": [200, 340]},
+   "R31": {"at": [105, 390]},
+   "R32": {"at": [255, 385], "boxed": true},
+   "C31": {"at": [365, 385], "turn": true},
+   "R33": {"at": [255, 425], "turn": true},
+   "C32": {"at": [460, 340], "turn": true},
+   "R34": {"at": [510, 380]}
+  },
+  "wires": [
+   {"node": "h1", "path": [[100, 40], [170, 40]]},
+   {"node": "f1", "path": [[170, 60], [105, 60]]},
+   {"node": "f1", "path": [[105, 60], [105, 80]]},
+   {"node": "f1", "path": [[160, 60], [160, 95], [185, 95]]},
+   {"node": "c1", "path": [[325, 95], [345, 95]]},
+   {"node": "a1", "path": [[385, 95], [410, 95], [410, 50]]},
+   {"node": "f1", "path": [[160, 95], [160, 135], [235, 135]]},
+   {"node": "a1", "path": [[275, 135], [410, 135], [410, 95]]},
+   {"node": "a1", "path": [[230, 50], [440, 50]]},
+   {"node": "o1", "path": [[480, 50], [540, 50]]},
+   {"node": "o1", "path": [[510, 50], [510, 70]]},
+   {"node": "h2", "path": [[100, 185], [170, 185]]},
+   {"node": "f2", "path": [[170, 205], [105, 205]]},
+   {"node": "f2", "path": [[105, 205], [105, 225]]},
+   {"node": "f2", "path": [[160, 205], [160, 240], [185, 240]]},
+   {"node": "c2", "path": [[325, 240], [345, 240]]},
+   {"node": "a2", "path": [[385, 240], [410, 240], [410, 195]]},
+   {"node": "f2", "path": [[160, 240], [160, 280], [235, 280]]},
+   {"node": "a2", "path": [[275, 280], [410, 280], [410, 240]]},
+   {"node": "a2", "path": [[230, 195], [440, 195]]},
+   {"node": "o2", "path": [[480, 195], [540, 195]]},
+   {"node": "o2", "path": [[510, 195], [510, 215]]},
+   {"node": "h3", "path": [[100, 330], [170, 330]]},
+   {"node": "f3", "path": [[170, 350], [105, 350]]},
+   {"node": "f3", "path": [[105, 350], [105, 370]]},
+   {"node": "f3", "path": [[160, 350], [160, 385], [185, 385]]},
+   {"node": "c3", "path": [[325, 385], [345, 385]]},
+   {"node": "a3", "path": [[385, 385], [410, 385], [410, 340]]},
+   {"node": "f3", "path": [[160, 385], [160, 425], [235, 425]]},
+   {"node": "a3", "path": [[275, 425], [410, 425], [410, 385]]},
+   {"node": "a3", "path": [[230, 340], [440, 340]]},
+   {"node": "o3", "path": [[480, 340], [540, 340]]},
+   {"node": "o3", "path": [[510, 340], [510, 360]]}
+  ],
+  "flags": [
+   {"node": "h1", "at": [100, 40], "side": "left"},
+   {"node": "0", "at": [105, 120], "side": "down"},
+   {"node": "0", "at": [510, 110], "side": "down"},
+   {"node": "o1", "at": [540, 50], "side": "up"},
+   {"node": "h2", "at": [100, 185], "side": "left"},
+   {"node": "0", "at": [105, 265], "side": "down"},
+   {"node": "0", "at": [510, 255], "side": "down"},
+   {"node": "o2", "at": [540, 195], "side": "up"},
+   {"node": "h3", "at": [100, 330], "side": "left"},
+   {"node": "0", "at": [105, 410], "side": "down"},
+   {"node": "0", "at": [510, 400], "side": "down"},
+   {"node": "o3", "at": [540, 340], "side": "up"}
+  ],
+  "readings": [
+   {"node": "a1", "at": [300, 35], "side": "right"},
+   {"node": "a2", "at": [300, 180], "side": "right"},
+   {"node": "a3", "at": [300, 325], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Playback curve", "color": [110, 165, 235], "title": [600, 60], "areas": [[85, 20, 340, 135], [85, 165, 340, 135], [85, 310, 340, 135]], "hint": "A head does not hear the magnetism but how fast it changes, so high notes come out far too loud and low ones too soft. This amplifier turns that round again: its gain halves with every octave, and flattens out at the top, where the tape is weak. Where, is a standard for each speed.", "times": [], "tries": [{"parts": ["C11"], "times": 0.5, "says": "head 1 twice as loud, except in the highest notes"}]}
+  ]
+ },
+ {
+  "name": "Repeats",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"level1": [70, 185], "level2": [125, 185], "level3": [180, 185], "low_cut": [395, 185], "high_cut": [580, 185], "echo": [770, 185], "dry": [830, 185], "repeats": [70, 330]},
+  "parts": {
+   "MIX": {"at": [120, 120], "boxed": true},
+   "C2": {"at": [240, 120], "turn": true},
+   "R2": {"at": [290, 185], "boxed": true},
+   "BUFFER": {"at": [420, 120], "boxed": true},
+   "R3": {"at": [580, 120], "boxed": true},
+   "C3": {"at": [690, 160]},
+   "OUTPUT": {"at": [800, 120], "boxed": true},
+   "TAP1": {"at": [230, 330], "boxed": true},
+   "TAP2": {"at": [470, 330], "boxed": true},
+   "TAP3": {"at": [710, 330], "boxed": true}
+  },
+  "wires": [
+   {"node": "o1", "path": [[80, 100], [80, 85]]},
+   {"node": "o2", "path": [[120, 100], [120, 85]]},
+   {"node": "o3", "path": [[160, 100], [160, 85]]},
+   {"node": "m", "path": [[190, 120], [220, 120]]},
+   {"node": "lc", "path": [[260, 120], [350, 120]]},
+   {"node": "lc", "path": [[290, 120], [290, 165]]},
+   {"node": "lb", "path": [[490, 120], [510, 120]]},
+   {"node": "hc", "path": [[650, 120], [730, 120]]},
+   {"node": "hc", "path": [[690, 120], [690, 140]]},
+   {"node": "in", "path": [[800, 100], [800, 85]]},
+   {"node": "out", "path": [[870, 120], [900, 120]]},
+   {"node": "o1", "path": [[160, 330], [145, 330]]},
+   {"node": "head1", "path": [[300, 330], [315, 330]]},
+   {"node": "o2", "path": [[400, 330], [385, 330]]},
+   {"node": "head2", "path": [[540, 330], [555, 330]]},
+   {"node": "o3", "path": [[640, 330], [625, 330]]},
+   {"node": "head3", "path": [[780, 330], [795, 330]]}
+  ],
+  "flags": [
+   {"node": "o1", "at": [80, 85], "side": "up"},
+   {"node": "o2", "at": [120, 85], "side": "up"},
+   {"node": "o3", "at": [160, 85], "side": "up"},
+   {"node": "0", "at": [690, 180], "side": "down"},
+   {"node": "hc", "at": [690, 120], "side": "up"},
+   {"node": "in", "at": [800, 85], "side": "up"},
+   {"node": "out", "at": [900, 120], "side": "right"},
+   {"node": "o1", "at": [145, 330], "side": "left"},
+   {"node": "head1", "at": [315, 330], "side": "right"},
+   {"node": "o2", "at": [385, 330], "side": "left"},
+   {"node": "head2", "at": [555, 330], "side": "right"},
+   {"node": "o3", "at": [625, 330], "side": "left"},
+   {"node": "head3", "at": [795, 330], "side": "right"}
+  ],
+  "readings": [
+   {"node": "out", "at": [875, 105], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Every time round", "color": [230, 175, 90], "title": [40, 40], "areas": [[48, 90, 666, 115]], "hint": "What the heads hear goes back to the record head, past two filters. So the first echo is hardly changed, the fifth has been through them five times. Less bass keeps many repeats clear, less treble moves them away. The tape does its own part each time.", "times": [], "tries": [{"parts": ["C2"], "times": 4.0, "says": "fuller repeats"}, {"parts": ["C3"], "times": 4.0, "says": "darker repeats"}]},
+   {"name": "Single heads", "color": [125, 200, 130], "title": [180, 270], "areas": [[158, 305, 144, 50], [398, 305, 144, 50], [638, 305, 144, 50]], "hint": "Each head once more by itself, for its own place in the stereo picture, or a filter of its own.", "times": [], "tries": []}
+  ]
+ }
+]

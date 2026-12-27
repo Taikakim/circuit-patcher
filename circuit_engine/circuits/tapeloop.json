@@ -1,0 +1,232 @@
+{
+ "type": "tapeloop",
+ "what": "Tape echo with three playback heads you can move, ours, and six kinds of tape. Each head also has its own output, before the filters. 13 ms to 4 s. Feed it 5 V.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  },
+  {
+   "id": "mod",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  },
+  {
+   "id": "head1",
+   "signal": "audio"
+  },
+  {
+   "id": "head2",
+   "signal": "audio"
+  },
+  {
+   "id": "head3",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "drive",
+   "about": "How loud the sound goes onto the tape; the echo stays about as loud. Higher: attacks round off, treble squashes first.",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "tape",
+   "about": "Kind of tape. 1: studio tape, thick, takes the most level. 2: long-play tape, thinner. 3: a tape of the fifties, soft and noisy. 4: cassette, ferric. 5: chrome. 6: metal, the most treble.",
+   "min": 1,
+   "max": 6,
+   "default": 1
+  },
+  {
+   "id": "speed",
+   "about": "Tape speed, all echo times at once. 0: 4.76 cm/s, long and dark. 0.33: 9.5. 0.67: 19. 1: 38, short and bright. The pitch glides along when you turn it.",
+   "min": 0,
+   "max": 1,
+   "default": 0.67
+  },
+  {
+   "id": "place1",
+   "about": "Where the first playback head stands: 5 mm behind the record head at 0, 200 at 1. Echo time = distance / speed. Move it while it plays and the pitch bends.",
+   "min": 0,
+   "max": 1,
+   "default": 0.18
+  },
+  {
+   "id": "place2",
+   "about": "Where the second playback head stands: 5 mm behind the record head at 0, 200 at 1. Echo time = distance / speed. Move it while it plays and the pitch bends.",
+   "min": 0,
+   "max": 1,
+   "default": 0.38
+  },
+  {
+   "id": "place3",
+   "about": "Where the third playback head stands: 5 mm behind the record head at 0, 200 at 1. Echo time = distance / speed. Move it while it plays and the pitch bends.",
+   "min": 0,
+   "max": 1,
+   "default": 0.58
+  },
+  {
+   "id": "level1",
+   "about": "Volume of the first playback head, in the echo and in what goes back onto the tape.",
+   "min": 0,
+   "max": 1,
+   "default": 0.8
+  },
+  {
+   "id": "level2",
+   "about": "Volume of the second playback head, in the echo and in what goes back onto the tape.",
+   "min": 0,
+   "max": 1,
+   "default": 0.0
+  },
+  {
+   "id": "level3",
+   "about": "Volume of the third playback head, in the echo and in what goes back onto the tape.",
+   "min": 0,
+   "max": 1,
+   "default": 0.0
+  },
+  {
+   "id": "repeats",
+   "about": "Echo that goes back onto the tape. With one head at 0.8, 1 keeps it for half a minute. With several heads it howls much earlier, and then only the tape limits how loud.",
+   "min": 0,
+   "max": 1,
+   "default": 0.45
+  },
+  {
+   "id": "low_cut",
+   "about": "Takes lows from every repeat. 0: 20 Hz, 0.5: 140, 1: 1000.",
+   "min": 0,
+   "max": 1,
+   "default": 0.35
+  },
+  {
+   "id": "high_cut",
+   "about": "Takes highs from every repeat. 1: 16 kHz, 0.5: 4, 0: 1.",
+   "min": 0,
+   "max": 1,
+   "default": 0.8
+  },
+  {
+   "id": "echo",
+   "about": "Volume of the echo in the output.",
+   "min": 0,
+   "max": 1,
+   "default": 0.6
+  },
+  {
+   "id": "dry",
+   "about": "Volume of the direct sound in the output.",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "bias",
+   "about": "Recording bias. Middle: right for the tape. Lower: brighter and gritty, distorted. Higher: softer, duller, less treble before it gives up.",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "treble",
+   "about": "Treble of the recording amplifier. Middle: flat for this tape and speed. Higher: brighter, and loud treble squashes sooner. Lower: dark.",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "wobble",
+   "about": "How unsteady the tape runs. A little: movement. A lot: a tired machine, with a fast flutter that roughens high notes.",
+   "min": 0,
+   "max": 1,
+   "default": 0.2
+  },
+  {
+   "id": "wear",
+   "about": "Dirt that keeps the tape away from the playback heads. Takes treble, the slower the tape the more.",
+   "min": 0,
+   "max": 1,
+   "default": 0.0
+  },
+  {
+   "id": "age",
+   "about": "State of the tape. 0: new. Turned up: sound gets a rough edge, then short losses where the treble drops out. Silence stays silent.",
+   "min": 0,
+   "max": 1,
+   "default": 0.15
+  },
+  {
+   "id": "hiss",
+   "about": "Hiss of the tape. 0: none. 1: like the real tape, so it depends on tape and speed.",
+   "min": 0,
+   "max": 1,
+   "default": 0.0
+  }
+ ],
+ "parts": [
+  {"ref": "INPUT", "kind": "volts", "value": "in*0.2*exp2(6*(drive-0.5))+1.35*repeats*hc", "nodes": ["x"], "role": "input level and repeats", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "IDEAL"},
+  {"ref": "SHELF", "kind": "amps", "value": "(x-lp)/(300+1e3*exp2(3*(treble-0.5)-1.5*3*speed)*(53*max(1-abs(tape-1),0)+37*max(1-abs(tape-2),0)+60*max(1-abs(tape-3),0)+2.8*max(1-abs(tape-4),0)+8*max(1-abs(tape-5),0)+5*max(1-abs(tape-6),0)))", "nodes": ["x", "lp"], "role": "treble by tape and speed", "source": "ours: a resistor the knobs set, fitted to what each tape loses at each speed in our tape model", "status": "FITTED"},
+  {"ref": "C1", "kind": "cap", "value": "1n", "nodes": ["lp", "0"], "role": "with SHELF: where the boost begins", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "REC", "kind": "volts", "value": "x+3*(x-lp)", "nodes": ["r"], "role": "record amp, treble up", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "IDEAL"},
+  {"ref": "R1", "kind": "res", "value": "8.87k", "nodes": ["r", "rh"], "role": "1 V gives the reference flux", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "WOBBLE", "kind": "volts", "value": "5*wobble*wobble", "nodes": ["unst"], "role": "how unsteady, %", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "BIAS", "kind": "volts", "value": "12*(bias-0.5)", "nodes": ["bdb"], "role": "bias, dB over right", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "WEAR", "kind": "volts", "value": "8*wear*wear", "nodes": ["far"], "role": "dirt on the heads, um", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "HISS", "kind": "volts", "value": "hiss", "nodes": ["his"], "role": "how much hiss", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "STOCK", "kind": "volts", "value": "tape", "nodes": ["stk"], "role": "which tape", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "COAT", "kind": "volts", "value": "1+15*age*age", "nodes": ["rgh"], "role": "uneven coating, 1 = new", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "DIRT", "kind": "volts", "value": "25*pwr(max(age-0.15,0),2)", "nodes": ["drp"], "role": "dropouts per metre", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "MOTOR", "kind": "volts", "value": "min(max(4.7625*exp2(3*speed+mod),0.5),76)", "nodes": ["tgt"], "role": "wanted speed, 1 V = 1 cm/s", "source": "the standard speeds, each twice the last", "status": "IDEAL"},
+  {"ref": "FLYWHEEL", "kind": "res", "value": "1meg", "nodes": ["tgt", "spd"], "role": "the motor needs time", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "INERTIA", "kind": "cap", "value": "0.4u", "nodes": ["spd", "0"], "role": "the motor needs time", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "PLACE1", "kind": "volts", "value": "5+195*place1", "nodes": ["w1"], "role": "wanted place, 1 V = 1 mm", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "SLIDE1", "kind": "res", "value": "1meg", "nodes": ["w1", "p1"], "role": "a head on a rail does not jump", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "MASS1", "kind": "cap", "value": "0.1u", "nodes": ["p1", "0"], "role": "with SLIDE", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "PLACE2", "kind": "volts", "value": "5+195*place2", "nodes": ["w2"], "role": "wanted place, 1 V = 1 mm", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "SLIDE2", "kind": "res", "value": "1meg", "nodes": ["w2", "p2"], "role": "a head on a rail does not jump", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "MASS2", "kind": "cap", "value": "0.1u", "nodes": ["p2", "0"], "role": "with SLIDE", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "PLACE3", "kind": "volts", "value": "5+195*place3", "nodes": ["w3"], "role": "wanted place, 1 V = 1 mm", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "SLIDE3", "kind": "res", "value": "1meg", "nodes": ["w3", "p3"], "role": "a head on a rail does not jump", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "MASS3", "kind": "cap", "value": "0.1u", "nodes": ["p3", "0"], "role": "with SLIDE", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "TAPE", "kind": "tape", "value": "free heads", "nodes": ["rh", "h1", "h2", "h3", "0", "spd", "unst", "bdb", "far", "his", "stk", "p1", "p2", "p3", "rgh", "drp"], "role": "tape and its heads", "source": "magnetics fitted to the data sheet of a studio tape (RTM SM911), overload included; other tapes by their coercivity, flux and thickness", "status": "FITTED"},
+  {"ref": "IC1", "kind": "opamp", "value": "NE5532", "nodes": ["h1", "f1", "a1"], "role": "playback amplifier", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "GENERIC"},
+  {"ref": "R11", "kind": "res", "value": "120", "nodes": ["f1", "0"], "role": "sets its gain", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "R12", "kind": "amps", "value": "(f1-c1)/(100*(120-30*min(3*speed,1)-40*min(max(3*speed-1,0),1)-15*min(max(3*speed-2,0),1)-17.5*min(max(3*speed-3,0),1))*(1-0.4*max(min(tape-3,1),0)*min(3*speed+max(min(tape-4,1),0),1)))", "nodes": ["f1", "c1"], "role": "playback curve", "source": "a resistor the knobs set, for the usual time constants: 120, 90, 50, 35 and 17.5 us from the slowest speed to the fastest; shorter for cassette tapes above their own speed, and for chrome and metal", "status": "OK"},
+  {"ref": "C11", "kind": "cap", "value": "10n", "nodes": ["c1", "a1"], "role": "turns the voltage back into flux", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "R13", "kind": "res", "value": "1meg", "nodes": ["f1", "a1"], "role": "limits the lowest notes", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "C12", "kind": "cap", "value": "10u", "nodes": ["a1", "o1"], "role": "keeps steady voltage out", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "R14", "kind": "res", "value": "47k", "nodes": ["o1", "0"], "role": "load", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "IC2", "kind": "opamp", "value": "NE5532", "nodes": ["h2", "f2", "a2"], "role": "playback amplifier", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "GENERIC"},
+  {"ref": "R21", "kind": "res", "value": "120", "nodes": ["f2", "0"], "role": "sets its gain", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "R22", "kind": "amps", "value": "(f2-c2)/(100*(120-30*min(3*speed,1)-40*min(max(3*speed-1,0),1)-15*min(max(3*speed-2,0),1)-17.5*min(max(3*speed-3,0),1))*(1-0.4*max(min(tape-3,1),0)*min(3*speed+max(min(tape-4,1),0),1)))", "nodes": ["f2", "c2"], "role": "playback curve", "source": "a resistor the knobs set, for the usual time constants: 120, 90, 50, 35 and 17.5 us from the slowest speed to the fastest; shorter for cassette tapes above their own speed, and for chrome and metal", "status": "OK"},
+  {"ref": "C21", "kind": "cap", "value": "10n", "nodes": ["c2", "a2"], "role": "turns the voltage back into flux", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "R23", "kind": "res", "value": "1meg", "nodes": ["f2", "a2"], "role": "limits the lowest notes", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "C22", "kind": "cap", "value": "10u", "nodes": ["a2", "o2"], "role": "keeps steady voltage out", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "R24", "kind": "res", "value": "47k", "nodes": ["o2", "0"], "role": "load", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "IC3", "kind": "opamp", "value": "NE5532", "nodes": ["h3", "f3", "a3"], "role": "playback amplifier", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "GENERIC"},
+  {"ref": "R31", "kind": "res", "value": "120", "nodes": ["f3", "0"], "role": "sets its gain", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "R32", "kind": "amps", "value": "(f3-c3)/(100*(120-30*min(3*speed,1)-40*min(max(3*speed-1,0),1)-15*min(max(3*speed-2,0),1)-17.5*min(max(3*speed-3,0),1))*(1-0.4*max(min(tape-3,1),0)*min(3*speed+max(min(tape-4,1),0),1)))", "nodes": ["f3", "c3"], "role": "playback curve", "source": "a resistor the knobs set, for the usual time constants: 120, 90, 50, 35 and 17.5 us from the slowest speed to the fastest; shorter for cassette tapes above their own speed, and for chrome and metal", "status": "OK"},
+  {"ref": "C31", "kind": "cap", "value": "10n", "nodes": ["c3", "a3"], "role": "turns the voltage back into flux", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "R33", "kind": "res", "value": "1meg", "nodes": ["f3", "a3"], "role": "limits the lowest notes", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "C32", "kind": "cap", "value": "10u", "nodes": ["a3", "o3"], "role": "keeps steady voltage out", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "R34", "kind": "res", "value": "47k", "nodes": ["o3", "0"], "role": "load", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "MIX", "kind": "volts", "value": "o1*level1+o2*level2+o3*level3", "nodes": ["m"], "role": "the three heads", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "IDEAL"},
+  {"ref": "C2", "kind": "cap", "value": "100n", "nodes": ["m", "lc"], "role": "takes away lows", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "R2", "kind": "amps", "value": "(lc-0)/(1.59e6/(20*exp2(5.644*low_cut)))", "nodes": ["lc", "0"], "role": "to ground: 20-1000 Hz", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "BUFFER", "kind": "volts", "value": "lc", "nodes": ["lb"], "role": "between the filters", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "IDEAL"},
+  {"ref": "R3", "kind": "amps", "value": "(lb-hc)/(1.59e8/(1000*exp2(4*high_cut)))", "nodes": ["lb", "hc"], "role": "1 to 16 kHz", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "C3", "kind": "cap", "value": "1n", "nodes": ["hc", "0"], "role": "with R3", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "OURS"},
+  {"ref": "OUTPUT", "kind": "volts", "value": "min(max(dry*in+echo*hc*5.35*exp2(-6*(drive-0.5)),-13),13)", "nodes": ["out"], "role": "direct sound and echo", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "IDEAL"},
+  {"ref": "TAP1", "kind": "volts", "value": "min(max(o1*5.35*exp2(-6*(drive-0.5)),-13),13)", "nodes": ["head1"], "role": "head 1 alone", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "IDEAL"},
+  {"ref": "TAP2", "kind": "volts", "value": "min(max(o2*5.35*exp2(-6*(drive-0.5)),-13),13)", "nodes": ["head2"], "role": "head 2 alone", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "IDEAL"},
+  {"ref": "TAP3", "kind": "volts", "value": "min(max(o3*5.35*exp2(-6*(drive-0.5)),-13),13)", "nodes": ["head3"], "role": "head 3 alone", "source": "ours: nobody's machine, an ordinary tape amplifier", "status": "IDEAL"}
+ ]
+}

@@ -506,7 +506,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["arp2600_vco", "arp2600_vca", "vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
+    for kind in ["arp2600_vco", "arp2600_vca", "vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "tapedeck", "tapeloop", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -1793,6 +1793,44 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("C11 C12 C13 C17 C18 C19", 0.5, taped[14], 2.5, 8.0),
         ("C25", 3.0, taped[15], 2.8, 3.2),
     ]);
+    // the tape machine and the echo with free heads
+    let free = |kind: &str, p: (&str, f64), k: &[(&str, f64)], hz: f64, node: &str| {
+        let k: Vec<_> = [("wobble", 0.0), ("age", 0.0)].iter().chain(k).copied().collect();
+        let y = run(kind, p, &k, &|id: &str, t| if id == "in" { 0.5 * (TAU * hz * t).sin() } else { 0.0 }, node, 0.9).split_off((0.6 * SR) as usize);
+        part(&y, hz)
+    };
+    let ratio = |kind: &str, p: (&str, f64), k: &[(&str, f64)], hz: f64, node: &str| free(kind, p, k, hz, node) / free(kind, none, k, hz, node);
+    // the speed an octave up: when is it most of the way there
+    let arrives = |kind: &str, p: (&str, f64), k: &[(&str, f64)], node: &str| {
+        let y = run(kind, p, k, &|id: &str, t| if id == "mod" && t > 0.1 { 1.0 } else { 0.0 }, node, 1.9);
+        let (a, b) = (y[(0.05 * SR) as usize], y[y.len() - 1]);
+        (y.iter().position(|v| (*v - a) / (b - a) > 0.6).unwrap() as f64 / SR - 0.1).max(1e-3)
+    };
+    let slides = |factor: f64| { // head 1 from one end of the rail to the other: seconds until most of the way
+        let mut spec = blocks::spec("tapeloop").unwrap();
+        spec.outputs = vec![circuit_engine::block::Port { id: "p1".into(), signal: "audio".into() }];
+        let bom = [("MASS1".to_string(), format!("{}", 1e-7 * factor))].into_iter().collect();
+        let mut c = circuit_engine::circuit::Circuit::build(&spec, &bom).unwrap();
+        c.prepare(SR);
+        let mut k: Vec<f64> = spec.knobs.iter().map(|k| k.default).collect();
+        let place = spec.knobs.iter().position(|k| k.id == "place1").unwrap();
+        let mut y = [0.0];
+        k[place] = 0.0;
+        for _ in 0..SR as usize { c.eval(&[0.0; 2], &k, &mut y); c.commit(); }
+        assert!((y[0] - 5.0).abs() < 0.1, "{y:?}");
+        k[place] = 1.0;
+        (0..SR as usize).find(|_| { c.eval(&[0.0; 2], &k, &mut y); c.commit(); y[0] > 122.0 }).unwrap() as f64 / SR
+    };
+    let slow = [("speed", 0.25)];
+    let jobs: [Box<dyn Fn() -> f64 + Sync + '_>; 8] = [
+        Box::new(|| ratio("tapedeck", ("C1", 0.3), &slow, 6000.0, "out")), Box::new(|| arrives("tapedeck", ("INERTIA", 0.1), &[], "spd") / arrives("tapedeck", none, &[], "spd")), Box::new(|| ratio("tapedeck", ("C11", 0.5), &[], 700.0, "out")),
+        Box::new(|| arrives("tapeloop", ("INERTIA", 0.1), &[], "spd") / arrives("tapeloop", none, &[], "spd")), Box::new(|| ratio("tapeloop", ("C11", 0.5), &[("repeats", 0.0)], 700.0, "head1")), Box::new(|| ratio("tapeloop", ("C2", 4.0), &[], 60.0, "hc")), Box::new(|| ratio("tapeloop", ("C3", 4.0), &[], 5000.0, "hc")),
+        Box::new(|| ratio("tapeloop", ("C1", 0.3), &[("speed", 0.33), ("repeats", 0.0)], 6000.0, "head1")),
+    ];
+    let got: Vec<f64> = std::thread::scope(|s| { let h: Vec<_> = jobs.iter().map(|f| s.spawn(f)).collect(); h.into_iter().map(|h| h.join().unwrap()).collect() });
+    println!("tape machine and free heads: {got:.3?}");
+    test("tapedeck", &[("C1", 0.3, got[0], 0.3, 0.75), ("INERTIA", 0.1, got[1], 0.07, 0.13), ("C11", 0.5, got[2], 1.8, 2.1)]);
+    test("tapeloop", &[("C1", 0.3, got[7], 0.3, 0.75), ("INERTIA", 0.1, got[3], 0.07, 0.13), ("MASS1", 0.1, slides(0.1) / slides(1.0), 0.07, 0.13), ("C11", 0.5, got[4], 1.8, 2.1), ("C2", 4.0, got[5], 1.3, 4.0), ("C3", 4.0, got[6], 0.2, 0.6)]);
     // the big echo, all runs side by side: they are long
     let echo = |p: (&str, f64), k: &[(&str, f64)], hz: f64, long: f64, node: &str| {
         let k: Vec<_> = [("jitter", 0.0), ("sway", 0.0), ("feedback", 0.0)].iter().chain(k).copied().collect();
@@ -2112,6 +2150,9 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Effect: RE-501 tape", "57_tape", [("Three heads", "C65"), ("Playback amplifier", "R112"), ("Expander and repeats", "VR11")]),
         ("Effect: RE-501 tape", "58_tape", [("Tone and mix", "R139"), ("Tape", "INERTIA"), ("Input", "Q1")]),
         ("Effect: RE-501 chorus", "59_chorus", [("Chorus in", "PH1_led"), ("Chorus chip", "IC5"), ("Chorus oscillator", "VR201")]),
+        ("Effect: tape machine", "80_deck", [("Onto the tape", "C1"), ("The machine", "INERTIA"), ("Back from the tape", "C11")]),
+        ("Effect: tape echo", "81_loop", [("Onto the tape", "TAPE"), ("Heads on a rail", "MASS2"), ("Three heads", "R33")]),
+        ("Effect: tape echo", "82_loop", [("Repeats", "C2"), ("The machine", "MOTOR"), ("Heads on a rail", "MASS1")]),
         ("Effect: Yamaha", "53_rack", [("Input", "R9"), ("Tone and repeats", "R17"), ("Into the chips", "C27")]),
         ("Effect: Yamaha", "54_rack", [("Short chip, chip 1", "R60"), ("Chips 2 and 3", "R63"), ("Chip 4 and range", "SW1_2")]),
         ("Effect: Yamaha", "55_rack", [("Expander", "R112"), ("Mix", "C83"), ("Sway, clock, supply", "R138")]),

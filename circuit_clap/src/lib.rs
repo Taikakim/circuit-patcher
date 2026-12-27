@@ -130,7 +130,7 @@ pub struct Ahead {
     stop: Arc<AtomicBool>,
     thread: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
-pub const SLOW: [&str; 7] = ["rackdelay", "echo3005", "tapeecho", "basspp", "vco555", "resonators", "prism"];
+pub const SLOW: [&str; 9] = ["tapeloop", "tapedeck", "rackdelay", "echo3005", "tapeecho", "basspp", "vco555", "resonators", "prism"];
 impl Ahead {
     pub fn start(&self) {
         let mut thread = self.thread.lock().unwrap_or_else(|e| e.into_inner());

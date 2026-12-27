@@ -47,10 +47,12 @@
   {"name": "Distortion", "kinds": {
    "fuzz4": {"audio": ["in"], "out": {"out": "out"}, "knobs": {"drive": "sustain"}, "volts": 1.0},
    "opdist": {"audio": ["in"], "out": {"out": "out"}, "knobs": {"drive": "distortion"}, "volts": 1.0},
-   "filtdist": {"audio": ["in"], "out": {"out": "out"}, "knobs": {"drive": "distortion"}, "set": {"filter": 0.25}, "volts": 1.0}
+   "filtdist": {"audio": ["in"], "out": {"out": "out"}, "knobs": {"drive": "distortion"}, "set": {"filter": 0.25}, "volts": 1.0},
+   "tapedeck": {"audio": ["in"], "out": {"out": "out"}, "knobs": {"drive": "drive"}, "volts": 5.0}
   }},
   {"name": "Echo", "kinds": {
    "tapeecho": {"audio": ["in"], "mod": {"time": "mod"}, "out": {"out": "out"}, "knobs": {"time": "rate", "repeats": "intensity", "echo": "echo"}, "volts": 0.3, "measure": {"dry": 0.0, "intensity": 0.0}},
+   "tapeloop": {"audio": ["in"], "mod": {"time": "mod"}, "out": {"out": "out"}, "knobs": {"time": "speed", "repeats": "repeats", "echo": "echo"}, "volts": 5.0, "measure": {"dry": 0.0, "repeats": 0.0}},
    "rackdelay": {"audio": ["in"], "mod": {"time": "mod"}, "out": {"out": "out"}, "knobs": {"time": "time", "repeats": "feedback", "echo": "mix"}, "volts": 0.3, "measure": {"mix": 1.0, "feedback": 0.0, "depth": 0.0}},
    "echo3005": {"audio": ["in"], "mod": {"time": "mod"}, "out": {"out": "out"}, "knobs": {"time": "time", "repeats": "feedback", "echo": "blend"}, "volts": 0.6, "measure": {"blend": 1.0, "feedback": 0.0, "sway": 0.0}},
    "echo3205": {"audio": ["in"], "mod": {"time": "mod"}, "out": {"out": "out"}, "knobs": {"time": "time", "repeats": "echo", "echo": "mix"}, "volts": 0.6, "measure": {"mix": 1.0, "echo": 0.0}}

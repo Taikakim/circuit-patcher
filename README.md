@@ -11,7 +11,7 @@ Free, for Linux and Windows, as CLAP and VST3. There are two plugins: an instrum
 ## What it does
 
 - **Patch freely.** Drag cables between jacks; every cable has its own amount knob.
-- **Look inside.** 42 circuits open as schematics with live voltages and waveforms.
+- **Look inside.** 44 circuits open as schematics with live voltages and waveforms.
 - **Change the parts.** Another value, another transistor, and you hear it at once. Hints suggest changes worth trying.
 - **Play it.** Mono with slides, or up to eight voices whose parts differ a little, like those of real units.
 - **Widen it.** Two or four stereo copies of the whole circuit, each with its own settings: two tape echoes at different speeds, one left, one right. A spread knob takes them from mono to fully apart, and can be automated. Voices of a chord or an arpeggio can stand apart too.
@@ -94,6 +94,7 @@ Names of instruments and makers belong to their owners and only say which circui
 | Big Muff Pi, "Triangle" | Electro-Harmonix | [General Guitar Gadgets](https://generalguitargadgets.com/effects-projects/distortion/big-muff-pi); later versions: [Aion FX](https://aionfx.com) |
 | Distortion+ | MXR | [drawing by rdehaggart1](https://rdehaggart1.github.io/mxrDistortionPlus.html) |
 | RAT | ProCo | [drawing by Cushychicken](https://github.com/Cushychicken/ltspice-guitar-pedals) |
+| Tape machine | ours: studio, long-play and 1950s reel tape, ferric, chrome and metal cassettes, 4.76 to 76 cm/s; bias, dirt, dropouts, wobble |
 
 ### Echoes
 
@@ -103,6 +104,7 @@ Names of instruments and makers belong to their owners and only say which circui
 | Deluxe Memory Man | Electro-Harmonix, values from its factory drawing |
 | E1010 analog delay | Yamaha, around 1980, values from its service manual |
 | RE-501 tape echo | Roland, 1980, with its chorus, 290 parts, values from its service notes; the tape is a model of our own |
+| Tape echo, free heads | ours: three playback heads you can move along the tape, each with its own output, and six kinds of tape |
 
 ### Whole voices and envelopes
 
@@ -126,6 +128,7 @@ Names of instruments and makers belong to their owners and only say which circui
 - **Deluxe Memory Man:** one resistor is connected otherwise than drawn, because as drawn the second chip would be overdriven 10 to 30 times.
 - **E1010:** R112 is 4.7k, not the printed 47k: only then is the treble boost before the chips undone after them. The level meter is left out.
 - **RE-501:** the tape itself is fitted to the data sheet of a studio tape, not to the cartridge the machine uses. The inside of its field-effect transistors, how heavy the motor is, how unsteady it runs, how loud the tape hisses and the settings of the trimmers are our choice. Knobs for bias, wear and unsteadiness are additions. The chorus is built part by part, but its clock chip is a formula, a lamp and light-dependent resistor of a common kind stand in for its own, and one tone control does the work of the two in the machine. Reverb, sound on sound and the meter are left out.
+- **Tape machine, tape echo with free heads, RE-501:** the tape model follows the data sheet of RTM's SM911: its overload curves at 1 to 16 kHz and three speeds within 0.6 dB rms, its hiss within 0.2 dB. RTM's LPR35 is built from its data sheet too, but takes loud treble better than the sheet says: 2 dB at 10 kHz and 19 cm/s, up to 11 dB at 14 kHz and 9.5 cm/s; the ferric cassette about 3 dB. The 1950s tape, chrome and metal use typical figures, not those of one product. How uneven the coating is, dropouts and the flutter are estimates from textbooks. The amplifiers around the tape are ordinary ones of ours. Print-through is left out.
 - **All echoes with chips:** how unsteady the clock is, is our guess.
 
 </details>
@@ -135,7 +138,7 @@ Names of instruments and makers belong to their owners and only say which circui
 
 - **Vactrols:** VTL5C3 and VTL5C3/2 data sheets (PerkinElmer); [Najnudel, Müller, Hélie and Roze, DAFx 2023](https://hal.science/hal-04452215) (CC BY).
 - **Delay chips:** MN3004, MN3005, MN3007 and the clock chip MN3101 (Panasonic), V3205 (CoolAudio); C. Raffel and J. Smith, "Practical Modeling of Bucket-Brigade Device Circuits", DAFx 2010; L. Gabrielli and others, DAFx 2025 (CC BY 4.0).
-- **Tape:** LPR35 data sheet (RTM); J. Chowdhury, "Real-time Physical Modelling for Analog Tape Machines", DAFx 2019; H. N. Bertram, "Long Wavelength AC Bias Recording Theory", IEEE Trans. Magn. 1974; motor times from J. Downing and C. Terjesen, University of Rochester, 2016.
+- **Tape:** SM911, LPR35 and C90 data sheets (RTM); J. Chowdhury, "Real-time Physical Modelling for Analog Tape Machines", DAFx 2019; H. N. Bertram, "Long Wavelength AC Bias Recording Theory", IEEE Trans. Magn. 1974; motor times from J. Downing and C. Terjesen, University of Rochester, 2016.
 - **Compander:** NE570 (Philips). **Ring modulator:** [MC1496](https://www.onsemi.com/pdf/datasheet/mc1496-d.pdf) (onsemi).
 - **Wasp filter:** CD4069UB (Texas Instruments), CA3080 (Intersil).
 - **Three resonators:** checked against G. Richter's simulation (synth-diy list, 2002).

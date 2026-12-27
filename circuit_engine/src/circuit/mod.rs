@@ -815,7 +815,7 @@ impl Circuit {
                     out(2)
                 }
                 "tape" => {
-                    want(tape::PINS)?;
+                    want(tape::pins(&text))?;
                     let seed = spread.draw(voice, id, &p.id).to_bits();
                     chips.push(Chip::new(&n, devs.len(), What::Tape(Box::new(tape::Tape::new(&text, seed).ok_or_else(unknown)?))));
                     let head = |pin: usize| Dev::Res { a: n[pin], b: n[4], g: 1.0 / tape::INSIDE, j: [0; 4] };

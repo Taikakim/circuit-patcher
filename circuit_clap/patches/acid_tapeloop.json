@@ -1,0 +1,192 @@
+{
+ "name": "TB-303 sequencer with a tape echo, free heads",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "control",
+    "load": "Acid sequencer"
+   },
+   {
+    "id": "vco",
+    "type": "vco"
+   },
+   {
+    "id": "board",
+    "type": "acid_bassline",
+    "load": "Acid line"
+   },
+   {
+    "id": "tape",
+    "type": "tapeloop",
+    "knobs": {
+     "drive": 0.6,
+     "tape": 3,
+     "speed": 0.67,
+     "place1": 0.18,
+     "place2": 0.38,
+     "place3": 0.58,
+     "level2": 0.6,
+     "level3": 0.0,
+     "repeats": 0.35,
+     "echo": 0.6,
+     "wobble": 0.35,
+     "age": 0.2
+    }
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.pitch"
+   },
+   {
+    "from": "vco.saw",
+    "to": "board.saw"
+   },
+   {
+    "from": "keys.gate",
+    "to": "board.gate"
+   },
+   {
+    "from": "keys.accent",
+    "to": "board.acc"
+   },
+   {
+    "from": "board.out",
+    "to": "tape.in",
+    "amount": 1.0
+   },
+   {
+    "from": "tape.out",
+    "to": "out.in",
+    "amount": 7.5
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "board",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "env_mod"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "accent"
+   }
+  },
+  {
+   "knob": {
+    "block": "board",
+    "knob": "square"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "speed"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "place1"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "place2"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "level2"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "repeats"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "echo"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "tape"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "drive"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "semi"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  }
+ ],
+ "quality": "draft",
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "vco": [
+   20,
+   330
+  ],
+  "board": [
+   300,
+   20
+  ],
+  "out": [
+   720,
+   330
+  ],
+  "tape": [
+   180,
+   330
+  ]
+ }
+}

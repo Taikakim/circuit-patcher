@@ -263,9 +263,9 @@ fn plain(kind: &str, role: &Value, class: &str) -> Value {
         let t = role["knobs"]["time"].as_str().unwrap();
         let times: Vec<f64> = {
             let rigs: Vec<Rig> = (0..=16).map(|i| r.at(t, i as f64 / 16.0)).collect();
-            let begin = if kind == "tapeecho" { 8.0 } else { 0.25 }; // a motor takes its time
+            let begin = match kind { "tapeecho" => 8.0, "tapeloop" => 2.5, _ => 0.25 }; // a motor takes its time
             let jobs: Vec<(&Rig, Box<dyn Fn(&str, f64) -> f64>)> = rigs.iter().map(|r| (r, Box::new(move |p: &str, t: f64| if p == audio && (begin..begin + 0.005).contains(&t) { volts * (TAU * 600.0 * t).sin() } else { 0.0 }) as Box<dyn Fn(&str, f64) -> f64>)).collect();
-            Rig::run_all(&jobs, 48e3, ((begin + 0.6) * 48e3) as usize, out).iter().map(|y| { let y = &y[(begin * 48e3) as usize..]; let top = y.iter().fold(0.0f64, |a, v| a.max(v.abs())); round(y.iter().position(|v| v.abs() > 0.4 * top).unwrap() as f64 / 48e3) }).collect()
+            Rig::run_all(&jobs, 48e3, ((begin + if kind == "tapeloop" { 1.5 } else { 0.6 }) * 48e3) as usize, out).iter().map(|y| { let y = &y[(begin * 48e3) as usize..]; let top = y.iter().fold(0.0f64, |a, v| a.max(v.abs())); round(y.iter().position(|v| v.abs() > 0.4 * top).unwrap() as f64 / 48e3) }).collect()
         };
         all["time"] = json!(times);
     }

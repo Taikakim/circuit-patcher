@@ -1,0 +1,143 @@
+{
+ "name": "Effect: tape echo, free heads",
+ "patch": {
+  "blocks": [
+   {
+    "id": "in",
+    "type": "input",
+    "knobs": {
+     "volts": 5.0
+    }
+   },
+   {
+    "id": "tape",
+    "type": "tapeloop",
+    "knobs": {
+     "drive": 0.55,
+     "level2": 0.6,
+     "level3": 0.5,
+     "repeats": 0.3,
+     "speed": 0.67
+    }
+   },
+   {
+    "id": "out",
+    "type": "out",
+    "knobs": {
+     "level": 1.0
+    }
+   }
+  ],
+  "cables": [
+   {
+    "from": "in.out",
+    "to": "tape.in"
+   },
+   {
+    "from": "tape.out",
+    "to": "out.in",
+    "amount": 1.68
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "drive"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "tape"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "speed"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "place1"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "place2"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "place3"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "level1"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "level2"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "level3"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "repeats"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "echo"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "dry"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "wobble"
+   }
+  },
+  {
+   "knob": {
+    "block": "tape",
+    "knob": "age"
+   }
+  }
+ ],
+ "layout": {
+  "in": [
+   20,
+   20
+  ],
+  "tape": [
+   180,
+   20
+  ],
+  "out": [
+   720,
+   20
+  ]
+ }
+}

@@ -94,7 +94,7 @@ pub struct Flag {
     side: String,
 }
 
-const DRAWINGS: [(&str, &str); 42] = [("arp2600_vco", include_str!("../drawings/arp2600_vco.json")), ("arp2600_vca", include_str!("../drawings/arp2600_vca.json")), ("vintage_vca", include_str!("../drawings/vintage_vca.json")), ("sh101_env", include_str!("../drawings/sh101_env.json")), ("sh101_lfo", include_str!("../drawings/sh101_lfo.json")), ("sh101_vco", include_str!("../drawings/sh101_vco.json")), ("sh101_vcf", include_str!("../drawings/sh101_vcf.json")), ("jp8_vco", include_str!("../drawings/jp8_vco.json")), ("jp8_vcf", include_str!("../drawings/jp8_vcf.json")), ("tapeecho", include_str!("../drawings/tapeecho.json")), ("rackdelay", include_str!("../drawings/rackdelay.json")), ("echo3005", include_str!("../drawings/echo3005.json")), ("echo3205", include_str!("../drawings/echo3205.json")), ("vco555", include_str!("../drawings/vco555.json")), ("buzzy_filter", include_str!("../drawings/buzzy_filter.json")), ("resonators", include_str!("../drawings/resonators.json")), ("lowpass_gate", include_str!("../drawings/lowpass_gate.json")), ("gritty_twin", include_str!("../drawings/gritty_twin.json")), ("ringmod", include_str!("../drawings/ringmod.json")), ("west_folder", include_str!("../drawings/west_folder.json")), ("prism", include_str!("../drawings/prism.json")), ("trisine", include_str!("../drawings/trisine.json")), ("metalizer", include_str!("../drawings/metalizer.json")), ("punchy_filter", include_str!("../drawings/punchy_filter.json")), ("chip_vcf", include_str!("../drawings/chip_vcf.json")), ("precision_adsr", include_str!("../drawings/precision_adsr.json")), ("fuzz4", include_str!("../drawings/fuzz4.json")), ("opdist", include_str!("../drawings/opdist.json")), ("filtdist", include_str!("../drawings/filtdist.json")), ("basspp", include_str!("../drawings/basspp.json")), ("paired_ladder", include_str!("../drawings/paired_ladder.json")), ("chip_vco", include_str!("../drawings/chip_vco.json")), ("acid_filter", include_str!("../drawings/acid_filter.json")), ("ladder", include_str!("../drawings/ladder.json")), ("diode_chain", include_str!("../drawings/diode_chain.json")), ("wavefolder", include_str!("../drawings/wavefolder.json")), ("monotropa", include_str!("../drawings/monotropa.json")), ("gritty_multi", include_str!("../drawings/gritty_multi.json")), ("growler_parts", include_str!("../drawings/growler_parts.json")), ("acid_bassline", include_str!("../drawings/acid_bassline.json")), ("vactrol_vcf", include_str!("../drawings/vactrol_vcf.json")), ("brass_filter", include_str!("../drawings/brass_filter.json"))];
+const DRAWINGS: [(&str, &str); 44] = [("tapedeck", include_str!("../drawings/tapedeck.json")), ("tapeloop", include_str!("../drawings/tapeloop.json")), ("arp2600_vco", include_str!("../drawings/arp2600_vco.json")), ("arp2600_vca", include_str!("../drawings/arp2600_vca.json")), ("vintage_vca", include_str!("../drawings/vintage_vca.json")), ("sh101_env", include_str!("../drawings/sh101_env.json")), ("sh101_lfo", include_str!("../drawings/sh101_lfo.json")), ("sh101_vco", include_str!("../drawings/sh101_vco.json")), ("sh101_vcf", include_str!("../drawings/sh101_vcf.json")), ("jp8_vco", include_str!("../drawings/jp8_vco.json")), ("jp8_vcf", include_str!("../drawings/jp8_vcf.json")), ("tapeecho", include_str!("../drawings/tapeecho.json")), ("rackdelay", include_str!("../drawings/rackdelay.json")), ("echo3005", include_str!("../drawings/echo3005.json")), ("echo3205", include_str!("../drawings/echo3205.json")), ("vco555", include_str!("../drawings/vco555.json")), ("buzzy_filter", include_str!("../drawings/buzzy_filter.json")), ("resonators", include_str!("../drawings/resonators.json")), ("lowpass_gate", include_str!("../drawings/lowpass_gate.json")), ("gritty_twin", include_str!("../drawings/gritty_twin.json")), ("ringmod", include_str!("../drawings/ringmod.json")), ("west_folder", include_str!("../drawings/west_folder.json")), ("prism", include_str!("../drawings/prism.json")), ("trisine", include_str!("../drawings/trisine.json")), ("metalizer", include_str!("../drawings/metalizer.json")), ("punchy_filter", include_str!("../drawings/punchy_filter.json")), ("chip_vcf", include_str!("../drawings/chip_vcf.json")), ("precision_adsr", include_str!("../drawings/precision_adsr.json")), ("fuzz4", include_str!("../drawings/fuzz4.json")), ("opdist", include_str!("../drawings/opdist.json")), ("filtdist", include_str!("../drawings/filtdist.json")), ("basspp", include_str!("../drawings/basspp.json")), ("paired_ladder", include_str!("../drawings/paired_ladder.json")), ("chip_vco", include_str!("../drawings/chip_vco.json")), ("acid_filter", include_str!("../drawings/acid_filter.json")), ("ladder", include_str!("../drawings/ladder.json")), ("diode_chain", include_str!("../drawings/diode_chain.json")), ("wavefolder", include_str!("../drawings/wavefolder.json")), ("monotropa", include_str!("../drawings/monotropa.json")), ("gritty_multi", include_str!("../drawings/gritty_multi.json")), ("growler_parts", include_str!("../drawings/growler_parts.json")), ("acid_bassline", include_str!("../drawings/acid_bassline.json")), ("vactrol_vcf", include_str!("../drawings/vactrol_vcf.json")), ("brass_filter", include_str!("../drawings/brass_filter.json"))];
 const BOX: Vec2 = vec2(140.0, 40.0);
 /// The oscillator chip: its pins 1 to 16, sorted by what they do and not by where they are on the package, and their names.
 const VCO_PINS: [[f32; 2]; 16] = [[-70.0, 30.0], [-70.0, 60.0], [30.0, 90.0], [70.0, 0.0], [70.0, 30.0], [-30.0, -90.0], [70.0, 60.0], [70.0, -30.0], [30.0, -90.0], [70.0, -60.0], [-30.0, 90.0], [0.0, 90.0], [-70.0, -60.0], [-70.0, 0.0], [-70.0, -30.0], [0.0, -90.0]];
@@ -110,8 +110,8 @@ const CHANCE_PINS: [[f32; 2]; 3] = [[70.0, 0.0], [0.0, 40.0], [-70.0, 0.0]];
 /// The last pin of these two is not a real one: how much of the hiss there is. Most delay chips go without.
 const BBD_PINS: [[f32; 2]; 7] = [[-70.0, 0.0], [70.0, -20.0], [70.0, 20.0], [0.0, 50.0], [-30.0, 50.0], [30.0, 50.0], [60.0, 50.0]];
 const BBD_NAMES: [&str; 7] = ["in", "out 1", "out 2", "gnd", "clock", "shake", "calm"];
-const TAPE_PINS: [[f32; 2]; 10] = [[-110.0, 0.0], [110.0, -30.0], [110.0, 0.0], [110.0, 30.0], [0.0, 60.0], [-80.0, 60.0], [-40.0, 60.0], [40.0, 60.0], [80.0, 60.0], [-110.0, 30.0]];
-const TAPE_NAMES: [&str; 10] = ["rec", "play 1", "play 2", "play 3", "gnd", "speed", "shake", "bias", "wear", "hiss"];
+const TAPE_PINS: [[f32; 2]; 16] = [[-110.0, 0.0], [110.0, -30.0], [110.0, 0.0], [110.0, 30.0], [0.0, 60.0], [-80.0, 60.0], [-40.0, 60.0], [40.0, 60.0], [80.0, 60.0], [-110.0, 30.0], [-80.0, -60.0], [-50.0, -60.0], [-20.0, -60.0], [10.0, -60.0], [40.0, -60.0], [70.0, -60.0]];
+const TAPE_NAMES: [&str; 16] = ["rec", "play 1", "play 2", "play 3", "gnd", "speed", "shake", "bias", "wear", "hiss", "tape", "at 1", "at 2", "at 3", "coat", "drops"];
 
 /// The pages of a circuit; empty if it has no drawing.
 pub fn drawings(kind: &str) -> &'static [Drawing] {
@@ -137,7 +137,7 @@ pub fn pins(part: &Part, at: &Place) -> &'static [[f32; 2]] {
         "sawcore" => &SAW_PINS,
         "flipflops" => &FLIP_PINS,
         "chance" => &CHANCE_PINS[..part.nodes.len()],
-        "tape" => &TAPE_PINS,
+        "tape" => &TAPE_PINS[..part.nodes.len()],
         "pot" => &[[0.0, -20.0], [20.0, 0.0], [0.0, 20.0]],
         "volts" => &[],
         _ => &[[0.0, -20.0], [0.0, 20.0]],
@@ -473,10 +473,11 @@ fn draw(ui: &Ui, dr: &Drawing, spec: &BlockSpec, bom: &BTreeMap<String, String>,
                 }
             }
             "tape" => {
-                text(vec2(-4.0, -39.0), Align2::RIGHT_CENTER, &part.id, c);
-                text(vec2(4.0, -39.0), Align2::LEFT_CENTER, value, shown);
-                for ([x, y], name) in TAPE_PINS.iter().zip(TAPE_NAMES) {
-                    let (p, a) = if *y > 50.0 { (vec2(*x, 42.0), Align2::CENTER_CENTER) } else if *x < 0.0 { (vec2(-96.0, *y), Align2::LEFT_CENTER) } else { (vec2(96.0, 0.8 * *y), Align2::RIGHT_CENTER) };
+                let y = if part.nodes.len() > 10 { 31.0 } else { -39.0 }; // more pins take the top
+                text(vec2(-4.0, y), Align2::RIGHT_CENTER, &part.id, c);
+                text(vec2(4.0, y), Align2::LEFT_CENTER, value, shown);
+                for ([x, y], name) in TAPE_PINS.iter().zip(TAPE_NAMES).take(part.nodes.len()) {
+                    let (p, a) = if y.abs() > 50.0 { (vec2(*x, 42.0 * y.signum()), Align2::CENTER_CENTER) } else if *x < 0.0 { (vec2(-96.0, *y), Align2::LEFT_CENTER) } else { (vec2(96.0, 0.8 * *y), Align2::RIGHT_CENTER) };
                     text(p, a, name, c.gamma_multiply(0.6));
                 }
             }
@@ -614,8 +615,8 @@ fn symbol(paint: &egui::Painter, part: &Part, at: &Place, o: Vec2, c: Color32) {
         }
         "tape" => {
             paint.rect(Rect::from_center_size(mid, vec2(200.0, 100.0)), 3.0, Color32::from_rgb(40, 42, 50), Stroke::new(1.5_f32, c), egui::StrokeKind::Inside);
-            for [x, y] in TAPE_PINS {
-                line(&[[x, y], if y > 50.0 { [x, 50.0] } else { [x.signum() * 100.0, y] }]);
+            for &[x, y] in &TAPE_PINS[..part.nodes.len()] {
+                line(&[[x, y], if y.abs() > 50.0 { [x, 50.0 * y.signum()] } else { [x.signum() * 100.0, y] }]);
             }
             // the tape over four heads, the first one stands alone
             line(&[[-70.0, -14.0], [50.0, -14.0]]);
