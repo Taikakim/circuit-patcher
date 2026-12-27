@@ -26,6 +26,7 @@ const TABLE: &[(&str, &str, Make)] = &[
     ("vco", include_str!("../../blocks/vco.json"), Fast(|| Box::<basic::Vco>::default())),
     ("env", include_str!("../../blocks/env.json"), Fast(|| Box::<basic::Env>::default())),
     ("vca", include_str!("../../blocks/vca.json"), Fast(|| Box::new(basic::Vca))),
+    ("pingpong", include_str!("../../blocks/pingpong.json"), Fast(|| Box::<basic::PingPong>::default())),
     ("growler", include_str!("../../blocks/growler.json"), Fast(|| Box::<growler::Growler>::default())),
     ("shared_vcf", include_str!("../../blocks/shared_vcf.json"), Fast(|| Box::<shared::Shared>::default())),
     ("acid_filter", include_str!("../../circuits/acid_filter.json"), Parts),
@@ -69,6 +70,7 @@ const TABLE: &[(&str, &str, Make)] = &[
     ("metalizer", include_str!("../../circuits/metalizer.json"), Parts),
     ("punchy_filter", include_str!("../../circuits/punchy_filter.json"), Parts),
     ("chip_vcf", include_str!("../../circuits/chip_vcf.json"), Parts),
+    ("synthex_vcf", include_str!("../../circuits/synthex_vcf.json"), Parts),
     ("precision_adsr", include_str!("../../circuits/precision_adsr.json"), Parts),
     ("filtdist", include_str!("../../circuits/filtdist.json"), Parts),
     ("growler_parts", include_str!("../../circuits/growler_parts.json"), Parts),
@@ -87,6 +89,11 @@ pub fn spec(kind: &str) -> Option<BlockSpec> {
     static ALL: std::sync::OnceLock<Vec<BlockSpec>> = std::sync::OnceLock::new();
     let all = ALL.get_or_init(|| TABLE.iter().map(|t| serde_json::from_str(t.1).unwrap_or_else(|e| panic!("blocks/{}.json: {e}", t.0))).collect());
     all.iter().find(|s| s.kind == kind).cloned()
+}
+
+/// A block that hears its stereo copies. It gets what they said, and its input "back", one inner sample late, so that an echo around it is no loop to solve.
+pub fn meets(kind: &str) -> bool {
+    kind == "pingpong"
 }
 
 /// The kinds that hear the host's notes; a patch has at most one such block.

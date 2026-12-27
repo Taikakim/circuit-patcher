@@ -1,0 +1,192 @@
+{
+ "name": "ARP 2600 basic",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.05,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "vco",
+    "type": "vco",
+    "knobs": {}
+   },
+   {
+    "id": "flt",
+    "type": "paired_ladder",
+    "knobs": {
+     "cutoff": 0.35,
+     "resonance": 0.35,
+     "level": 0.7
+    }
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.005,
+     "decay": 0.25,
+     "sustain": 0.3,
+     "release": 0.1
+    }
+   },
+   {
+    "id": "amp",
+    "type": "env",
+    "knobs": {
+     "attack": 0.005,
+     "decay": 0.25,
+     "sustain": 0.8,
+     "release": 0.1
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vca",
+    "knobs": {}
+   },
+   {
+    "id": "out",
+    "type": "out",
+    "knobs": {}
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.pitch"
+   },
+   {
+    "from": "keys.pitch",
+    "to": "flt.voct"
+   },
+   {
+    "from": "vco.saw",
+    "to": "flt.in"
+   },
+   {
+    "from": "env.out",
+    "to": "flt.cv1",
+    "amount": 0.5
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "keys.gate",
+    "to": "amp.gate"
+   },
+   {
+    "from": "flt.out",
+    "to": "vca.in",
+    "amount": 1.0
+   },
+   {
+    "from": "amp.out",
+    "to": "vca.cv"
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "level"
+   }
+  },
+  {
+   "cable": {
+    "from": "env.out",
+    "to": "flt.cv1"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "semi"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "shape"
+   }
+  }
+ ],
+ "quality": "draft"
+}

@@ -1,0 +1,124 @@
+{
+ "name": "Effect: Memory Man ping-pong echo",
+ "patch": {
+  "blocks": [
+   {
+    "id": "in",
+    "type": "input",
+    "knobs": {
+     "volts": 0.6
+    }
+   },
+   {
+    "id": "pp",
+    "type": "pingpong",
+    "knobs": {
+     "repeats": 0.6
+    }
+   },
+   {
+    "id": "echo",
+    "type": "echo3005",
+    "knobs": {
+     "time": 0.75,
+     "feedback": 0.0,
+     "blend": 1.0,
+     "sway": 0.3,
+     "jitter": 0.2
+    }
+   },
+   {
+    "id": "out",
+    "type": "out",
+    "knobs": {
+     "level": 1.0
+    }
+   }
+  ],
+  "cables": [
+   {
+    "from": "in.out",
+    "to": "pp.in"
+   },
+   {
+    "from": "pp.out",
+    "to": "echo.in"
+   },
+   {
+    "from": "echo.out",
+    "to": "pp.back",
+    "amount": 0.68
+   },
+   {
+    "from": "echo.out",
+    "to": "out.in",
+    "amount": 8.0
+   },
+   {
+    "from": "in.out",
+    "to": "out.in",
+    "amount": 12.0
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "pp",
+    "knob": "repeats"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "time"
+   }
+  },
+  {
+   "knob": {
+    "block": "pp",
+    "knob": "cross"
+   }
+  },
+  {
+   "knob": {
+    "block": "pp",
+    "knob": "start"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "sway"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "level"
+   }
+  }
+ ],
+ "layout": {
+  "in": [
+   40,
+   40
+  ],
+  "pp": [
+   220,
+   40
+  ],
+  "echo": [
+   420,
+   40
+  ],
+  "out": [
+   800,
+   40
+  ]
+ },
+ "quality": "normal",
+ "play": {
+  "copies": 2
+ }
+}

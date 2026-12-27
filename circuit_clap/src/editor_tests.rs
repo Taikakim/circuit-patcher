@@ -69,7 +69,7 @@ impl Screen {
     fn new() -> Screen {
         let (player, tx) = Player::new();
         let shared = Shared { sample_rate: 48e3f32.to_bits().into(), troubles: 0.into(), load: 0.43f32.to_bits().into(), awake: 1.into(), rendering: false.into(), rendered: 0.into(), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone(), open: Mutex::default(), ahead: Default::default() };
-        let mut w = Screen { ctx: egui::Context::default(), view: View::default(), p: PatcherParams::default(), shared, host: Host::default(), player,
+        let mut w = Screen { ctx: egui::Context::default(), view: View::default(), p: PatcherParams::starting_with(doc::factory().into_iter().find(|d| d.name == "Polivoks feedback").unwrap()), shared, host: Host::default(), player,
                              time: 0.0, texture: (0, 0, vec![]), out: Default::default(), held: Default::default() };
         look(&w.ctx);
         (0..3).for_each(|_| w.step(vec![]));
@@ -506,7 +506,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["arp2600_vco", "arp2600_vca", "vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "tapedeck", "tapeloop", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
+    for kind in ["synthex_vcf", "arp2600_vco", "arp2600_vca", "vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "tapedeck", "tapeloop", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         let spec = blocks::spec(kind).unwrap();
         let pages = schematic::drawings(kind);
         let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
@@ -1404,13 +1404,21 @@ fn what_the_newer_filters_hints_promise_is_true() {
         ("C1 C2 C3 C4", 2.0, sings("punchy_filter", ("C1 C2 C3 C4", 2.0), 0.0).0 / one.0, 0.48, 0.52),
         ("R3k", 0.3, sings("punchy_filter", ("R3k", 0.3), 0.0).1, 0.0, 0.05),
         ("R240", 0.5, size("punchy_filter", ("R240", 0.5), &open, 1.0, "out") / size("punchy_filter", none, &open, 1.0, "out"), 0.5, 0.75),
-        ("R11", 2.0, track("punchy_filter", ("R11", 2.0)) / track("punchy_filter", none), 0.45, 0.55),
+        ("R1173", 2.0, track("punchy_filter", ("R1173", 2.0)) / track("punchy_filter", none), 0.45, 0.56),
     ]);
     test("chip_vcf", &[
         ("C8 C9 C10 C11", 2.0, sings("chip_vcf", ("C8 C9 C10 C11", 2.0), 0.0).0 / digi.0, 0.48, 0.52),
         ("R32", 2.0, sings("chip_vcf", ("R32", 2.0), 0.0).1, 0.0, 0.05),
         ("R5", 2.0, size("chip_vcf", ("R5", 2.0), &open, 1.0, "out") / size("chip_vcf", none, &open, 1.0, "out"), 1.8, 2.05),
         ("R11", 2.0, track("chip_vcf", ("R11", 2.0)) / track("chip_vcf", none), 0.45, 0.55),
+    ]);
+    let synthex = sings("synthex_vcf", none, 0.0);
+    test("synthex_vcf", &[
+        ("R1", 2.0, size("synthex_vcf", ("R1", 2.0), &open, 1.0, "out") / size("synthex_vcf", none, &open, 1.0, "out"), 0.48, 0.52),
+        ("C1 C2 C3 C4", 2.0, sings("synthex_vcf", ("C1 C2 C3 C4", 2.0), 0.0).0 / synthex.0, 0.48, 0.52),
+        ("R19", 2.0, size("synthex_vcf", ("R19", 2.0), &open, 1.0, "out") / size("synthex_vcf", none, &open, 1.0, "out"), 0.48, 0.56),
+        ("R20", 2.0, sings("synthex_vcf", ("R20", 2.0), 0.0).1, 0.0, 0.05),
+        ("R25", 2.0, track("synthex_vcf", ("R25", 2.0)) / track("synthex_vcf", none), 0.45, 0.55),
     ]);
     let first = |p: (&str, f64)| run("metalizer", p, &[("shape", 0.8)], &sine(100.0, 1.0), "f1b", 0.2).iter().skip(19200).fold(0.0f64, |m, v| m.max(v.abs()));
     test("metalizer", &[
@@ -1744,7 +1752,7 @@ fn what_the_newer_filters_hints_promise_is_true() {
     ]);
     // the tape echo
     let tape = |p: (&str, f64), k: &[(&str, f64)], input: &(dyn Fn(&str, f64) -> f64 + Sync), node: &str, long: f64| {
-        let k: Vec<_> = [("sens", 1.0), ("input", 0.5), ("rate", 0.5), ("wobble", 0.0), ("dry", 0.0), ("echo", 1.0), ("intensity", 0.0)].iter().map(|q| *k.iter().find(|o| o.0 == q.0).unwrap_or(q)).chain(k.iter().copied()).collect();
+        let k: Vec<_> = [("sens", 1.0), ("input", 0.5), ("rate", 0.5), ("wobble", 0.0), ("mix", 1.0), ("echo", 1.0), ("intensity", 0.0)].iter().map(|q| *k.iter().find(|o| o.0 == q.0).unwrap_or(q)).chain(k.iter().copied()).collect();
         run("tapeecho", p, &k, input, node, long)
     };
     let tape_tone = |p: (&str, f64), k: &[(&str, f64)], hz: f64, node: &str| tape(p, k, &|id: &str, t| if id == "in" { 0.03 * (TAU * hz * t).sin() } else { 0.0 }, node, 0.9).split_off((0.6 * SR) as usize);
@@ -2111,7 +2119,7 @@ fn the_three_newer_filters_open_page_by_page() {
         ("MS-20 filter", "19_gritty_multi", [("Filter", "O2"), ("Resonance", "D1"), ("Cutoff control", "R17")]),
         ("Bass++", "20_basspp", [("Trigger", "Q1"), ("Shell", "C2"), ("Loudness", "R22")]),
         ("Pro-One", "25_punchy", [("Stages 1 and 2", "IC_in2"), ("Stages 3 and 4", "C4"), ("Resonance and output", "R3k")]),
-        ("Pro-One", "26_punchy", [("Cutoff control", "IC2b"), ("Resonance and output", "R240"), ("Stages 1 and 2", "RN2")]),
+        ("Pro-One", "26_punchy", [("Cutoff control", "U115"), ("Resonance and output", "R240"), ("Stages 1 and 2", "RN2")]),
         ("SH-101 voice", "71_sh", [("What sets the pitch", "R104"), ("Oscillator chip", "C41"), ("Pulse width", "R94")]),
         ("SH-101 voice", "72_sh", [("Pulse and sawtooth", "R92"), ("Sub-oscillator", "D38"), ("Pulse width", "VR12")]),
         ("Vintage VCA", "76_vca", [("Vintage VCA", "R4"), ("Vintage VCA", "TR1"), ("Vintage VCA", "IC2")]),
@@ -2129,6 +2137,9 @@ fn the_three_newer_filters_open_page_by_page() {
         ("Jupiter-8 filter", "62_jp8", [("Stages 3 and 4", "R151"), ("Resonance", "R135"), ("Cutoff", "R156")]),
         ("Jupiter-8 filter", "63_jp8", [("Keys and envelope", "IC32"), ("Volume", "R189"), ("Volume", "IC28")]),
         ("Digisound 80 filter", "27_chip_vcf", [("Resonance", "R32"), ("Input and output", "RV8"), ("Cutoff control", "R15")]),
+        ("Synthex filter", "83_synthex", [("Switches at the input", "R7"), ("Stages 1 and 2", "D2"), ("Stages 3 and 4", "R10")]),
+        ("Synthex filter", "84_synthex", [("Output and resonance", "R17"), ("Cutoff control", "R28"), ("Switches at the input", "SB2")]),
+        ("Pro-One filter", "85_proone", [("Cutoff control", "R1172"), ("Resonance and output", "R51"), ("Stages 1 and 2", "RA")]),
         ("Metalizer", "28_metalizer", [("Folds 1 and 2", "Q8"), ("Folds 3 and 4", "RL"), ("How loud it goes in", "R43")]),
         ("Buchla 259", "42_west", [("Five folds", "R3_3"), ("Into the folder", "SYM"), ("Five folds", "C1")]),
         ("Ring", "43_ring", [("Inside the chip", "Q9"), ("Inputs and balance", "R12"), ("Output", "U2b")]),

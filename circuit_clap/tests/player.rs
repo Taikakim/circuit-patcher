@@ -146,7 +146,7 @@ fn a_new_note_in_the_middle_of_a_glide_starts_from_where_the_pitch_is() {
 /// Turning a macro must sound like a patch with that value stored in it. (Calm patch: a self-oscillating one never repeats.)
 #[test]
 fn macros_turn_knobs_and_cables() {
-    let d = factory().remove(1);
+    let d = factory().remove(2);
     let late = |d: &Doc, m: &[f32; MACROS]| {
         let (mut p, _tx) = start(d, 48e3);
         play(&mut p, m, 72_000); // glides take 5 ms, but the filter's coupling capacitors need about a second to settle
@@ -168,7 +168,7 @@ fn macros_turn_knobs_and_cables() {
 
 #[test]
 fn editing_while_playing_is_smooth_and_allocates_nothing() {
-    let d = Doc::parse(&serde_json::to_string(&factory()[1]).unwrap()).unwrap();
+    let d = Doc::parse(&serde_json::to_string(&factory()[2]).unwrap()).unwrap();
     let ((mut p, mut tx), m) = (start(&d, 48e3), positions(&d));
     p.note_on(40, 1.0);
     let normal = steepest(&play(&mut p, &m, 12_000));
@@ -762,6 +762,26 @@ fn the_spread_of_the_copies_sweeps() {
     assert!((ml - mr).abs() < 1e-4 * ml && ml > 0.3 * l, "mono");
     assert!(hr > 0.1 * hl && hr < 0.9 * hl);
     assert!(step < 1.5 * smooth, "it jumps");
+}
+
+/// The RE-501's switch "dry" became the knob "mix": its middle is the old sound with the switch on, its end the old sound with it off.
+#[test]
+fn an_old_tape_echo_keeps_its_sound() {
+    let dry = Target::Knob { block: "echo".into(), knob: "dry".into() };
+    let new = factory().into_iter().find(|d| d.name == "Effect: RE-501 tape echo").unwrap();
+    for (stored, macro_at, want) in [(Some(0.0), None, Some(1.0)), (Some(1.0), None, Some(0.5)), (None, None, None), (Some(1.0), Some(0.0), Some(1.0)), (None, Some(1.0), Some(0.5))] {
+        let mut d = new.clone();
+        let knobs = &mut d.patch.blocks.iter_mut().find(|b| b.id == "echo").unwrap().knobs;
+        knobs.remove("mix");
+        if let Some(v) = stored { knobs.insert("dry".into(), v); }
+        let mut at = [0.5; MACROS];
+        if let Some(u) = macro_at { (d.macros[0], at[0]) = (Some(dry.clone()), u); }
+        d.keep_old(&at);
+        d.tidy();
+        assert_eq!(d.patch.blocks.iter().find(|b| b.id == "echo").unwrap().knobs.get("mix").copied(), want);
+        assert!(!d.macros.contains(&Some(dry.clone())));
+        Rig::build(&d, 48e3, false).unwrap();
+    }
 }
 
 /// No keys, no voices: eight of them would all hear the same input and only be louder.

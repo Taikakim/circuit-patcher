@@ -191,7 +191,7 @@
    {"node": "rc", "at": [530, 365], "side": "right"}
   ],
   "zones": [
-   {"name": "The way back", "color": [230, 130, 165], "title": [600, 130], "areas": [[365, 205, 375, 95]], "hint": "The output returns to the first stage. With enough of it the filter whistles by itself, here from about two thirds of the knob. Eddy Bergman's build never did; by these values it should.", "times": [], "tries": [{"parts": ["R3k"], "times": 0.3, "says": "too little comes back: no whistle"}]},
+   {"name": "The way back", "color": [230, 130, 165], "title": [600, 130], "areas": [[365, 205, 375, 95]], "hint": "The output returns to the first stage. With enough of it the filter whistles by itself, by the data sheet's curve from about 0.4 of the knob. Chips differ: 20 % either way is normal, and Eddy Bergman's build with a newer copy never whistled.", "times": [], "tries": [{"parts": ["R3k"], "times": 0.3, "says": "too little comes back: no whistle"}]},
    {"name": "Output amplifier", "color": [125, 200, 130], "title": [60, 60], "areas": [[130, 88, 215, 160]], "hint": "Makes the wave 3.4 times bigger, before it goes out and back.", "times": [], "tries": [{"parts": ["R240"], "times": 0.5, "says": "quieter, and less resonance"}]}
   ]
  },
@@ -199,64 +199,58 @@
   "name": "Cutoff control",
   "size": [960, 585],
   "inspector": [480, 470, 460, 107],
-  "knobs": {"cutoff": [40, 80], "cv1_amount": [40, 250], "cv2_amount": [40, 330], "voct_trim": [500, 85]},
+  "knobs": {"cutoff": [40, 80], "keyboard": [40, 170], "cv1_amount": [40, 260], "cv2_amount": [40, 350]},
   "parts": {
-   "RV5": {"at": [120, 80]},
-   "R9": {"at": [230, 80], "turn": true},
-   "RV4": {"at": [120, 250]},
-   "R10": {"at": [230, 250], "turn": true},
-   "RV10": {"at": [120, 330]},
-   "R33": {"at": [230, 330], "turn": true},
-   "R12": {"at": [230, 138], "turn": true},
-   "R11": {"at": [230, 190], "turn": true},
-   "IC2b": {"at": [480, 230], "up": true},
-   "R13": {"at": [400, 150], "turn": true},
-   "RV7": {"at": [500, 150], "turn": true, "flip": true},
-   "R100c": {"at": [640, 230], "turn": true},
-   "R1k8": {"at": [710, 270]},
-   "IC_a": {"at": [820, 230], "boxed": true}
+   "R1188": {"at": [120, 80]},
+   "R1171": {"at": [230, 80], "turn": true},
+   "R1191": {"at": [120, 170]},
+   "R1173": {"at": [230, 170], "turn": true},
+   "R1190": {"at": [120, 260]},
+   "R1172": {"at": [230, 260], "turn": true},
+   "RMOD": {"at": [120, 350]},
+   "R1170": {"at": [230, 350], "turn": true},
+   "R1175": {"at": [230, 430], "turn": true},
+   "U115": {"at": [480, 230], "up": true},
+   "R1174": {"at": [480, 150], "turn": true},
+   "IC_a": {"at": [720, 230], "boxed": true}
   },
   "wires": [
    {"node": "cw", "path": [[140, 80], [210, 80]]},
-   {"node": "cs", "path": [[250, 80], [300, 80]]},
-   {"node": "v1w", "path": [[140, 250], [210, 250]]},
-   {"node": "cs", "path": [[250, 250], [300, 250]]},
-   {"node": "v2w", "path": [[140, 330], [210, 330]]},
-   {"node": "cs", "path": [[250, 330], [300, 330]]},
-   {"node": "cs", "path": [[250, 138], [300, 138]]},
-   {"node": "cs", "path": [[250, 190], [300, 190]]},
-   {"node": "cs", "path": [[300, 80], [300, 330]]},
-   {"node": "cs", "path": [[300, 220], [450, 220]]},
-   {"node": "cs", "path": [[300, 150], [380, 150]]},
-   {"node": "ct", "path": [[420, 150], [480, 150]]},
-   {"node": "co", "path": [[520, 150], [570, 150], [570, 230]]},
-   {"node": "co", "path": [[500, 130], [545, 130], [545, 150]]},
-   {"node": "co", "path": [[510, 230], [620, 230]]},
-   {"node": "fc", "path": [[660, 230], [750, 230]]},
-   {"node": "fc", "path": [[710, 230], [710, 250]]},
-   {"node": "ica", "path": [[820, 210], [820, 190]]}
+   {"node": "fs", "path": [[250, 80], [300, 80]]},
+   {"node": "kw", "path": [[140, 170], [210, 170]]},
+   {"node": "fs", "path": [[250, 170], [300, 170]]},
+   {"node": "v1w", "path": [[140, 260], [210, 260]]},
+   {"node": "fs", "path": [[250, 260], [300, 260]]},
+   {"node": "v2w", "path": [[140, 350], [210, 350]]},
+   {"node": "fs", "path": [[250, 350], [300, 350]]},
+   {"node": "fs", "path": [[250, 430], [300, 430]]},
+   {"node": "fs", "path": [[300, 80], [300, 430]]},
+   {"node": "fs", "path": [[300, 220], [450, 220]]},
+   {"node": "fs", "path": [[300, 150], [460, 150]]},
+   {"node": "fc", "path": [[500, 150], [570, 150], [570, 230]]},
+   {"node": "fc", "path": [[510, 230], [650, 230]]},
+   {"node": "ica", "path": [[720, 210], [720, 190]]}
   ],
   "flags": [
    {"node": "vp15", "at": [120, 60], "side": "up"},
    {"node": "0", "at": [120, 100], "side": "down"},
-   {"node": "cv1", "at": [120, 230], "side": "up"},
-   {"node": "0", "at": [120, 270], "side": "down"},
-   {"node": "cv2", "at": [120, 310], "side": "up"},
-   {"node": "0", "at": [120, 350], "side": "down"},
-   {"node": "vn15", "at": [210, 138], "side": "left"},
-   {"node": "voct", "at": [210, 190], "side": "left"},
+   {"node": "voct", "at": [120, 150], "side": "up"},
+   {"node": "0", "at": [120, 190], "side": "down"},
+   {"node": "cv1", "at": [120, 240], "side": "up"},
+   {"node": "0", "at": [120, 280], "side": "down"},
+   {"node": "cv2", "at": [120, 330], "side": "up"},
+   {"node": "0", "at": [120, 370], "side": "down"},
+   {"node": "vn15", "at": [210, 430], "side": "left"},
    {"node": "0", "at": [450, 240], "side": "down"},
-   {"node": "0", "at": [710, 290], "side": "down"},
-   {"node": "ica", "at": [820, 190], "side": "up"}
+   {"node": "ica", "at": [720, 190], "side": "up"}
   ],
   "readings": [
-   {"node": "co", "at": [480, 275], "side": "right"},
-   {"node": "fc", "at": [695, 290], "side": "left"}
+   {"node": "fc", "at": [590, 260], "side": "right"}
   ],
   "zones": [
-   {"name": "Everything that moves the cutoff", "color": [230, 175, 90], "title": [160, 25], "areas": [[75, 38, 240, 340]], "hint": "Not in the original drawing, which only shows the chip's pin: this part is borrowed from the Digisound 80 filter (chip_vcf), so that the filter follows a keyboard.", "times": [], "tries": [{"parts": ["R11"], "times": 2, "says": "the keyboard moves the cutoff half as far"}]},
-   {"name": "Upside down", "color": [110, 165, 235], "title": [420, 300], "areas": [[385, 110, 200, 150]], "hint": "The chip gets darker with more voltage. This amplifier turns the sum over.", "times": [], "tries": []},
-   {"name": "18 thousandths of a volt", "color": [175, 145, 235], "title": [640, 310], "areas": [[610, 180, 290, 115]], "hint": "That is one octave at the chip's pin.", "times": [], "tries": []}
+   {"name": "Everything that moves the cutoff", "color": [230, 175, 90], "title": [160, 25], "areas": [[75, 38, 240, 415]], "hint": "Four knobs, each through its own resistor. A smaller resistor moves the cutoff further: the envelope is 2.4 times as strong as one octave per volt, so a short stab of it opens the filter far.", "times": [], "tries": [{"parts": ["R1173"], "times": 2, "says": "the keyboard moves the cutoff half as far"}]},
+   {"name": "Upside down and small", "color": [110, 165, 235], "title": [420, 300], "areas": [[385, 110, 200, 150]], "hint": "The chip gets darker with more voltage, so this amplifier turns the sum over. With 2k against 100k it also makes it fifty times smaller, which is just what the chip wants.", "times": [], "tries": []},
+   {"name": "18 thousandths of a volt", "color": [175, 145, 235], "title": [620, 300], "areas": [[645, 180, 150, 80]], "hint": "That is one octave at the chip's pin.", "times": [], "tries": []}
   ]
  }
 ]

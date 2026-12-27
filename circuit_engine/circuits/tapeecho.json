@@ -56,7 +56,7 @@
   },
   {
    "id": "echo",
-   "about": "Volume of the echo in the output. The dry sound stays as it is. It does not change how many repeats there are; that is \"intensity\".",
+   "about": "Volume of the echo in the output, on top of \"mix\". The dry sound stays as it is. It does not change how many repeats there are; that is \"intensity\".",
    "min": 0,
    "max": 1,
    "default": 0.6
@@ -76,16 +76,15 @@
    "default": 0.5
   },
   {
-   "id": "dry",
-   "about": "The direct sound. 1: on, 0: off. With the chorus on, 0 gives the darker, moving sound of the chorus alone. Use 0 too when the echo sits on a send track.",
+   "id": "mix",
+   "about": "Dry and wet. 0: dry only, but still through the input amplifier, for its colour. Middle: both in full, as on the original. 1: echo and chorus only, for a send track.",
    "min": 0,
    "max": 1,
-   "default": 1,
-   "switch": true
+   "default": 0.5
   },
   {
    "id": "chorus",
-   "about": "The chorus. 1: on, 0: off. A delay of a few milliseconds that keeps moving. With dry at 1 the two mix and the sound gets wide; alone it sways in pitch and loses its highs above 6 kHz.",
+   "about": "The chorus. 1: on, 0: off. A delay of a few milliseconds that keeps moving. With mix in the middle it blends with the direct sound and gets wide; alone, with mix at 1, it sways in pitch and loses its highs above 6 kHz.",
    "min": 0,
    "max": 1,
    "default": 0,
@@ -410,8 +409,9 @@
   {"ref": "R422", "kind": "res", "value": "2.2k", "nodes": ["zf", "zo"], "role": "tone", "source": "Roland RE-501 service notes", "status": "OK"},
   {"ref": "C414", "kind": "cap", "value": "47p", "nodes": ["zm", "zo"], "role": "tone", "source": "Roland RE-501 service notes", "status": "OK"},
   {"ref": "IC201a", "kind": "opamp", "value": "TL074 +-15V", "nodes": ["0", "zm", "zo"], "role": "tone", "source": "stand-in for the LF353", "status": "GENERIC"},
-  {"ref": "R139", "kind": "res", "value": "22k", "nodes": ["zo", "mm"], "role": "echo to the mix", "source": "Roland RE-501 service notes", "status": "OK"},
-  {"ref": "SW3", "kind": "switch", "value": "dry", "nodes": ["d1", "m1"], "role": "direct sound on or off", "source": "Roland RE-501 service notes", "status": "OK"},
+  {"ref": "MIX_ECHO", "kind": "volts", "value": "zo*min(1,2*mix)", "nodes": ["zw"], "role": "mix: echo", "source": "ours", "status": "OK"},
+  {"ref": "R139", "kind": "res", "value": "22k", "nodes": ["zw", "mm"], "role": "echo to the mix", "source": "Roland RE-501 service notes", "status": "OK"},
+  {"ref": "MIX_DRY", "kind": "volts", "value": "d1*min(1,2-2*mix)", "nodes": ["m1"], "role": "mix: direct sound", "source": "ours; the original has a switch here", "status": "OK"},
   {"ref": "R142", "kind": "res", "value": "22k", "nodes": ["m1", "m2"], "role": "direct sound to the mix", "source": "Roland RE-501 service notes", "status": "OK"},
   {"ref": "R140", "kind": "res", "value": "100k", "nodes": ["m2", "mm"], "role": "direct sound to the mix", "source": "Roland RE-501 service notes", "status": "OK"},
   {"ref": "R136", "kind": "res", "value": "100k", "nodes": ["mm", "mo"], "role": "mixer", "source": "Roland RE-501 service notes", "status": "OK"},

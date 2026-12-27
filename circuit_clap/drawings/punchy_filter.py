@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lays out the punchy filter on four pages and writes punchy_filter.json next to this file; see page.py and chip3320.py."""
 from page import Page, save, start
-from chip3320 import control, rails, resonance, stage
+from chip3320 import rails, resonance, stage
 
 start("punchy_filter")
 INSPECTOR = [480, 470, 460, 107]
@@ -24,16 +24,20 @@ p.put("R51", 390, 230, "t"); p.wire("ao", (330, 230), "R51.0"); p.put("R3k", 450
 resonance(p, 660, 230, "R51.1", (520, 380)); p.put("RES", 420, 380); p.name("vp15", "RES.0"); p.ground("RES.2"); p.put("R200", 500, 380, "t"); p.wire("rw", "RES.1", "R200.0")
 rails(p, 100, 330)
 p.zone("The way back", "pink", [600, 130], [[365, 205, 375, 95]],
-       "The output returns to the first stage. With enough of it the filter whistles by itself, here from about two thirds of the knob. Eddy Bergman's build never did; by these values it should.",
+       "The output returns to the first stage. With enough of it the filter whistles by itself, by the data sheet's curve from about 0.4 of the knob. Chips differ: 20 % either way is normal, and Eddy Bergman's build with a newer copy never whistled.",
        tries=[("R3k", 0.3, "too little comes back: no whistle")])
 p.zone("Output amplifier", "green", [60, 60], [[130, 88, 215, 160]], "Makes the wave 3.4 times bigger, before it goes out and back.", tries=[("R240", 0.5, "quieter, and less resonance")])
 p.read("ao", 340, 160); p.read("rc", 530, 365)
 
-p = Page("Cutoff control", INSPECTOR, cutoff=[40, 80], cv1_amount=[40, 250], cv2_amount=[40, 330], voct_trim=[500, 85])
-control(p, (("RV5", "vp15", "cw", "R9", 80), ("RV4", "cv1", "v1w", "R10", 250), ("RV10", "cv2", "v2w", "R33", 330)), (("R12", "vn15", 138), ("R11", "voct", 190)), "R100c", "R1k8")
-p.zone("Everything that moves the cutoff", "amber", [160, 25], [[75, 38, 240, 340]],
-       "Not in the original drawing, which only shows the chip's pin: this part is borrowed from the Digisound 80 filter (chip_vcf), so that the filter follows a keyboard.",
-       tries=[("R11", 2, "the keyboard moves the cutoff half as far")])
-p.zone("Upside down", "blue", [420, 300], [[385, 110, 200, 150]], "The chip gets darker with more voltage. This amplifier turns the sum over.")
-p.zone("18 thousandths of a volt", "violet", [640, 310], [[610, 180, 290, 115]], "That is one octave at the chip's pin.")
+p = Page("Cutoff control", INSPECTOR, cutoff=[40, 80], keyboard=[40, 170], cv1_amount=[40, 260], cv2_amount=[40, 350])
+for pot, top, w, r, y in (("R1188", "vp15", "cw", "R1171", 80), ("R1191", "voct", "kw", "R1173", 170), ("R1190", "cv1", "v1w", "R1172", 260), ("RMOD", "cv2", "v2w", "R1170", 350)):
+    p.put(pot, 120, y); p.name(top, f"{pot}.0"); p.ground(f"{pot}.2"); p.put(r, 230, y, "t"); p.wire(w, f"{pot}.1", f"{r}.0"); p.wire("fs", f"{r}.1", (300, y))
+p.put("R1175", 230, 430, "t"); p.name("vn15", "R1175.0", "left"); p.wire("fs", "R1175.1", (300, 430)); p.wire("fs", (300, 80), (300, 430))
+p.put("U115", 480, 230, "u"); p.wire("fs", (300, 220), "U115.1"); p.ground("U115.0"); p.put("R1174", 480, 150, "t"); p.wire("fs", (300, 150), "R1174.0"); p.wire("fc", "R1174.1", (570, 150), (570, 230))
+p.wire("fc", "U115.2", (650, 230)); p.put("IC_a", 720, 230, "b"); p.wire("ica", (720, 210), (720, 190)); p.name("ica", (720, 190)); p.read("fc", 590, 260)
+p.zone("Everything that moves the cutoff", "amber", [160, 25], [[75, 38, 240, 415]],
+       "Four knobs, each through its own resistor. A smaller resistor moves the cutoff further: the envelope is 2.4 times as strong as one octave per volt, so a short stab of it opens the filter far.",
+       tries=[("R1173", 2, "the keyboard moves the cutoff half as far")])
+p.zone("Upside down and small", "blue", [420, 300], [[385, 110, 200, 150]], "The chip gets darker with more voltage, so this amplifier turns the sum over. With 2k against 100k it also makes it fifty times smaller, which is just what the chip wants.")
+p.zone("18 thousandths of a volt", "violet", [620, 300], [[645, 180, 150, 80]], "That is one octave at the chip's pin.")
 save("punchy_filter")

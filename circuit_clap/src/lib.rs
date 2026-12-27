@@ -229,6 +229,7 @@ impl<const FX: bool> Plugin for Machine<FX> {
         self.shared.rendering.store(rendering, Relaxed);
         let rig = {
             let mut doc = self.params.doc.lock().unwrap_or_else(|e| e.into_inner());
+            doc.keep_old(&self.params.bases());
             doc.tidy();
             Rig::build_open(&doc, config.sample_rate as f64, rendering, self.shared.open.lock().unwrap_or_else(|e| e.into_inner()).as_ref())
         };

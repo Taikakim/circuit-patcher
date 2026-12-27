@@ -42,7 +42,7 @@
   },
   {
    "id": "resonance",
-   "about": "Sharpness at the cutoff. The bass gets thinner as you turn it up. Only at the very top does it whistle by itself.",
+   "about": "Sharpness at the cutoff. The bass gets thinner as you turn it up. From about 0.7 on it whistles by itself.",
    "min": 0,
    "max": 1,
    "default": 0.5
@@ -137,7 +137,7 @@
   {"ref": "IC_buf4", "kind": "amps", "value": "(o4-s4)/100", "nodes": ["o4", "0"], "role": "stage 4: buffer", "source": "V3320 data sheet (Coolaudio, a copy of the CEM3320)", "status": "OK"},
   {"ref": "IC_rin", "kind": "res", "value": "3.6k", "nodes": ["q", "0"], "role": "resonance input", "source": "V3320 data sheet (Coolaudio, a copy of the CEM3320)", "status": "OK"},
   {"ref": "IC_rc", "kind": "res", "value": "500", "nodes": ["rc", "0"], "role": "resonance control input: 'a potential near ground'", "source": "V3320 data sheet (Coolaudio, a copy of the CEM3320)", "status": "ASSUMED"},
-  {"ref": "IC_res", "kind": "amps", "value": "10*max(rc/500,0)*51.7m*tanh(q/51.7m)", "nodes": ["i1", "0"], "role": "resonance amplifier", "source": "V3320 data sheet (Coolaudio, a copy of the CEM3320)", "status": "ASSUMED"},
+  {"ref": "IC_res", "kind": "amps", "value": "max(rc/500,0)*tanh(q/(51.7m+444*max(rc/500,0)))", "nodes": ["i1", "0"], "role": "resonance amplifier", "source": "CEM3320 data sheet (Curtis, 1980), figure 6", "status": "OK"},
   {"ref": "RV5", "kind": "pot", "value": "100k", "nodes": ["vp15", "cw", "0"], "role": "cutoff", "source": "Low-pass module with a 3320 chip (1980s), as redrawn by Eddy Bergman, build part 23", "status": "OK", "knob": "cutoff"},
   {"ref": "R9", "kind": "res", "value": "150k", "nodes": ["cw", "cs"], "role": "cutoff", "source": "Low-pass module with a 3320 chip (1980s), as redrawn by Eddy Bergman, build part 23", "status": "OK"},
   {"ref": "RV6", "kind": "pot", "value": "100k", "nodes": ["vp15", "fw", "0"], "role": "fine cutoff", "source": "Low-pass module with a 3320 chip (1980s), as redrawn by Eddy Bergman, build part 23", "status": "OK", "knob": "fine"},

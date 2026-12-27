@@ -19,7 +19,7 @@
     "type": "chip_vcf",
     "knobs": {
      "cutoff": 0.35,
-     "resonance": 0.85
+     "resonance": 0.6
     }
    },
    {

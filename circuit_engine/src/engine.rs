@@ -2,7 +2,7 @@
 //!
 //! Blocks outside feedback loops run once, in signal order. Blocks in a loop (a strongly connected group) are solved together:
 //! the loop is cut at a few block outputs, and quasi-Newton iterations find the values there that reproduce themselves. No
-//! cable carries a hidden one-sample delay.
+//! cable carries a hidden one-sample delay, except the one back into a block that hears its stereo copies (`blocks::meets`).
 use crate::block::{Block, BlockSpec};
 use crate::blocks::{self, stage::Stage};
 use crate::circuit::{bank::Alone, Circuit, Spread};
@@ -156,7 +156,9 @@ impl Engine {
             }
             let slot = nodes[a].out_at + o;
             nodes[b].inputs[i].push((slot, c));
-            edges.push((a, slot, b));
+            if !(crate::blocks::meets(&nodes[b].kind) && bp == "back") {
+                edges.push((a, slot, b));
+            }
         }
         let outs: Vec<usize> = nodes.iter().enumerate().filter(|(_, n)| n.kind == "out").map(|(i, _)| i).collect();
         let [out] = outs[..] else { return Err(format!("a patch needs exactly one 'out' block, found {}", outs.len())) };

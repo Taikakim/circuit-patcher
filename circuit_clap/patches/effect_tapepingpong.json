@@ -1,0 +1,140 @@
+{
+ "name": "Effect: RE-501 ping-pong echo",
+ "patch": {
+  "blocks": [
+   {
+    "id": "in",
+    "type": "input",
+    "knobs": {
+     "volts": 0.3
+    }
+   },
+   {
+    "id": "pp",
+    "type": "pingpong",
+    "knobs": {
+     "repeats": 0.6
+    }
+   },
+   {
+    "id": "echo",
+    "type": "tapeecho",
+    "knobs": {
+     "input": 0.5,
+     "sens": 0,
+     "mode": 1,
+     "rate": 0.5,
+     "intensity": 0.0,
+     "echo": 0.6,
+     "wobble": 0.35,
+     "wear": 0.2,
+     "mix": 1.0
+    }
+   },
+   {
+    "id": "out",
+    "type": "out",
+    "knobs": {
+     "level": 1.0
+    }
+   }
+  ],
+  "cables": [
+   {
+    "from": "in.out",
+    "to": "pp.in"
+   },
+   {
+    "from": "pp.out",
+    "to": "echo.in"
+   },
+   {
+    "from": "echo.out",
+    "to": "pp.back",
+    "amount": 3.8
+   },
+   {
+    "from": "echo.out",
+    "to": "out.in",
+    "amount": 40.0
+   },
+   {
+    "from": "in.out",
+    "to": "out.in",
+    "amount": 14.0
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "pp",
+    "knob": "repeats"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "rate"
+   }
+  },
+  {
+   "knob": {
+    "block": "pp",
+    "knob": "cross"
+   }
+  },
+  {
+   "knob": {
+    "block": "pp",
+    "knob": "start"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "bass"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "treble"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "input"
+   }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "wear"
+   }
+  }
+ ],
+ "layout": {
+  "in": [
+   40,
+   40
+  ],
+  "pp": [
+   220,
+   40
+  ],
+  "echo": [
+   420,
+   40
+  ],
+  "out": [
+   800,
+   40
+  ]
+ },
+ "quality": "draft",
+ "play": {
+  "copies": 2
+ }
+}

@@ -194,3 +194,33 @@ impl Block for Vca {
     }
     fn commit(&mut self) {}
 }
+
+/// Sends what comes back from an echo to the next stereo copy.
+#[derive(Default)]
+pub struct PingPong {
+    now: [f64; 2],
+    said: [f64; 2],
+    /// which copy it is, what all hear on average, what the neighbour's echo gives; None = it plays without copies
+    told: Option<(usize, f64, f64)>,
+}
+impl Block for PingPong {
+    fn prepare(&mut self, _: f64) {}
+    fn reset(&mut self) {
+        *self = Self::default();
+    }
+    fn eval(&mut self, x: &[f64], k: &[f64], y: &mut [f64]) {
+        self.now = [x[0], x[1]];
+        let (copy, all, neighbour) = self.told.unwrap_or((0, x[0], x[1]));
+        let heard = x[0] + k[2] * (if copy == 0 { all } else { 0.0 } - x[0]);
+        y[0] = heard + k[0] * (x[1] + k[1] * (neighbour - x[1]));
+    }
+    fn commit(&mut self) {
+        self.said = self.now;
+    }
+    fn says(&self) -> [f64; 2] {
+        self.said
+    }
+    fn told(&mut self, copy: usize, all: f64, neighbour: f64) {
+        self.told = Some((copy, all, neighbour));
+    }
+}

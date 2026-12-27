@@ -91,6 +91,12 @@
     "block": "echo",
     "knob": "wear"
    }
+  },
+  {
+   "knob": {
+    "block": "echo",
+    "knob": "mix"
+   }
   }
  ],
  "layout": {

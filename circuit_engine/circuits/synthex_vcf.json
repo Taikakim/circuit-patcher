@@ -1,0 +1,141 @@
+{
+ "type": "synthex_vcf",
+ "what": "Synthex multimode filter with a 3320 chip, part by part: switches turn its four stages into a low-pass, two band-passes or a high-pass. The chip is made of the formulas in its data sheet. What sets the cutoff and the output amplifier are ours.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  },
+  {
+   "id": "voct",
+   "signal": "cv"
+  },
+  {
+   "id": "cv1",
+   "signal": "cv"
+  },
+  {
+   "id": "cv2",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "mode",
+   "about": "1: low-pass, 24 dB per octave. 2: gentle band-pass, 6 dB to each side. 3: band-pass, 12 dB to each side. 4: high-pass, 12 dB.",
+   "min": 1,
+   "max": 4,
+   "default": 1
+  },
+  {
+   "id": "cutoff",
+   "about": "Where the filter works. 0: about 25 Hz, middle: 400 Hz, 1: 14 kHz.",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "resonance",
+   "about": "Sharpness at the cutoff. From 0.8 on it whistles by itself, in every mode; in mode 3 more than an octave lower than in the others.",
+   "min": 0,
+   "max": 1,
+   "default": 0.4
+  },
+  {
+   "id": "cv1_amount",
+   "about": "How far the jack \"cv1\" moves the cutoff. 0: not at all, 1: one octave for one volt. Plug in an envelope or a slow oscillator.",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "cv2_amount",
+   "about": "How far the jack \"cv2\" moves the cutoff. 0: not at all, 1: one octave for one volt. Plug in an envelope or a slow oscillator.",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  }
+ ],
+ "parts": [
+  {"ref": "VP", "kind": "volts", "value": "12", "nodes": ["vp12"], "role": "+12 V supply", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "IDEAL"},
+  {"ref": "VN", "kind": "volts", "value": "0-12", "nodes": ["vn12"], "role": "-12 V supply", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "IDEAL"},
+  {"ref": "SB1", "kind": "switch", "value": "0.5+1000*(2.5-mode)", "nodes": ["in", "b1"], "role": "B: input as low-pass", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R1", "kind": "res", "value": "68k", "nodes": ["b1", "b2"], "role": "input as low-pass", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "C5", "kind": "cap", "value": "1u", "nodes": ["b2", "i1"], "role": "input as low-pass", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R2", "kind": "res", "value": "10k", "nodes": ["in", "h1"], "role": "input as high-pass", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "SB2", "kind": "switch", "value": "0.5+1000*(2.5-mode)", "nodes": ["h1", "0"], "role": "B: no high-pass", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "C1", "kind": "cap", "value": "330p", "nodes": ["s1", "h1"], "role": "stage 1", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R3", "kind": "res", "value": "82k", "nodes": ["i1", "o1"], "role": "stage 1: sets the pole", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R4", "kind": "res", "value": "82k", "nodes": ["o1", "j"], "role": "stage 2 as low-pass", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "220k", "nodes": ["j", "vn12"], "role": "stage 2: takes away the resting current", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "D1", "kind": "diode", "value": "1N4148", "nodes": ["0", "j"], "role": "protects the switch", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "SA1", "kind": "switch", "value": "0.5+1000*(0.5-abs(mode-1))", "nodes": ["j", "i2"], "role": "A: stage 2 as low-pass", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "Q1", "kind": "pnp", "value": "BC557C", "nodes": ["vn12", "o1", "e"], "role": "drives the high-pass", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid); BC559 there, the same transistor picked for low noise", "status": "OK"},
+  {"ref": "R6", "kind": "res", "value": "220k", "nodes": ["vp12", "e"], "role": "drives the high-pass", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R7", "kind": "res", "value": "10k", "nodes": ["e", "h2"], "role": "stage 2 as high-pass", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "SA2", "kind": "switch", "value": "0.5+1000*(0.5-abs(mode-1))", "nodes": ["h2", "0"], "role": "A: no high-pass", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "C2", "kind": "cap", "value": "330p", "nodes": ["s2", "h2"], "role": "stage 2", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "82k", "nodes": ["i2", "o2"], "role": "stage 2: sets the pole", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "D2", "kind": "diode", "value": "1N4148", "nodes": ["0", "o2"], "role": "protects the switch", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R9", "kind": "res", "value": "82k", "nodes": ["o2", "i3"], "role": "stage 3: input", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R10", "kind": "res", "value": "220k", "nodes": ["i3", "vn12"], "role": "stage 3: takes away the resting current", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R11", "kind": "res", "value": "82k", "nodes": ["i3", "o3"], "role": "stage 3: sets the pole", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid); it prints 820k, which would need 40 V at the output", "status": "OK"},
+  {"ref": "C3", "kind": "cap", "value": "330p", "nodes": ["s3", "0"], "role": "stage 3", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R12", "kind": "res", "value": "82k", "nodes": ["o3", "i4"], "role": "stage 4: input", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R13", "kind": "res", "value": "220k", "nodes": ["i4", "vn12"], "role": "stage 4: takes away the resting current", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R14", "kind": "res", "value": "82k", "nodes": ["i4", "o4"], "role": "stage 4: sets the pole", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "C4", "kind": "cap", "value": "330p", "nodes": ["s4", "0"], "role": "stage 4", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "SD", "kind": "switch", "value": "0.5+1000*(0.5-min(abs(mode-2),abs(mode-4)))", "nodes": ["o2", "x2"], "role": "D: out after stage 2", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R15", "kind": "res", "value": "220k", "nodes": ["x2", "ob"], "role": "out after stage 2", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R16", "kind": "res", "value": "120k", "nodes": ["x2", "rb"], "role": "resonance after stage 2", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "SC", "kind": "switch", "value": "0.5+1000*(0.5-abs(mode-3))", "nodes": ["o4", "x4"], "role": "C: out of the wide band-pass", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R17", "kind": "res", "value": "56k", "nodes": ["x4", "ob"], "role": "out of the band-pass", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "RT1", "kind": "res", "value": "5k", "nodes": ["x4", "xt"], "role": "trimmer, 10k, in the middle", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R18", "kind": "res", "value": "56k", "nodes": ["xt", "rb"], "role": "resonance of the band-pass", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "SA3", "kind": "switch", "value": "0.5+1000*(0.5-abs(mode-1))", "nodes": ["o4", "x1"], "role": "A: out of the low-pass", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R19", "kind": "res", "value": "100k", "nodes": ["x1", "ob"], "role": "out of the low-pass", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R20", "kind": "res", "value": "47k", "nodes": ["x1", "rb"], "role": "resonance of the low-pass", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "C6", "kind": "cap", "value": "10u", "nodes": ["rb", "q"], "role": "the way back", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "RES_CV", "kind": "volts", "value": "5*resonance", "nodes": ["rv"], "role": "resonance, 0 to 5 V", "source": "ours", "status": "OURS"},
+  {"ref": "RT2", "kind": "res", "value": "33k", "nodes": ["rv", "rt"], "role": "resonance trimmer, 47k; ours: whistles from 0.8", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R21", "kind": "res", "value": "10k", "nodes": ["rt", "rc"], "role": "resonance", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "C7", "kind": "cap", "value": "1u", "nodes": ["ob", "sm"], "role": "keeps the resting voltage out", "source": "ours", "status": "OURS"},
+  {"ref": "R22", "kind": "res", "value": "100k", "nodes": ["sm", "so"], "role": "output amplifier", "source": "ours", "status": "OURS"},
+  {"ref": "IC2a", "kind": "opamp", "value": "TL072", "nodes": ["0", "sm", "so"], "role": "output amplifier", "source": "ours", "status": "OURS"},
+  {"ref": "R23", "kind": "res", "value": "1k", "nodes": ["so", "out"], "role": "output", "source": "ours", "status": "OURS"},
+  {"ref": "IC_a", "kind": "volts", "value": "0.9*exp2(0-fc/17.93m)*pwr(1+pwr(0.3*exp2(0-fc/17.93m),8),0-0.125)", "nodes": ["ica"], "role": "gain of all four", "source": "CEM3320 data sheet (Curtis, 1980), for 12 V", "status": "OK"},
+  {"ref": "IC_in1", "kind": "amps", "value": "48.7u*exp(min((i1-0.65)/25.87m,3))*(1+max((i1-0.65)/25.87m-3,0))", "nodes": ["i1", "0"], "role": "stage 1: input, a diode", "source": "CEM3320 data sheet (Curtis, 1980), for 12 V", "status": "OK"},
+  {"ref": "IC_cell1", "kind": "amps", "value": "ica*(48.7u*(1-exp(min((i1-0.65)/25.87m,3))*(1+max((i1-0.65)/25.87m-3,0)))-(s1-5.52)/1meg)-1m*(max(s1-10.02,0)+min(s1-1.02,0))", "nodes": ["0", "s1"], "role": "stage 1: variable gain", "source": "CEM3320 data sheet (Curtis, 1980), for 12 V", "status": "OK"},
+  {"ref": "IC_buf1", "kind": "amps", "value": "(o1-s1)/100", "nodes": ["o1", "0"], "role": "stage 1: buffer", "source": "CEM3320 data sheet (Curtis, 1980), for 12 V", "status": "OK"},
+  {"ref": "IC_in2", "kind": "amps", "value": "48.7u*exp(min((i2-0.65)/25.87m,3))*(1+max((i2-0.65)/25.87m-3,0))", "nodes": ["i2", "0"], "role": "stage 2: input, a diode", "source": "CEM3320 data sheet (Curtis, 1980), for 12 V", "status": "OK"},
+  {"ref": "IC_cell2", "kind": "amps", "value": "ica*(48.7u*(1-exp(min((i2-0.65)/25.87m,3))*(1+max((i2-0.65)/25.87m-3,0)))-(s2-5.52)/1meg)-1m*(max(s2-10.02,0)+min(s2-1.02,0))", "nodes": ["0", "s2"], "role": "stage 2: variable gain", "source": "CEM3320 data sheet (Curtis, 1980), for 12 V", "status": "OK"},
+  {"ref": "IC_buf2", "kind": "amps", "value": "(o2-s2)/100", "nodes": ["o2", "0"], "role": "stage 2: buffer", "source": "CEM3320 data sheet (Curtis, 1980), for 12 V", "status": "OK"},
+  {"ref": "IC_in3", "kind": "amps", "value": "48.7u*exp(min((i3-0.65)/25.87m,3))*(1+max((i3-0.65)/25.87m-3,0))", "nodes": ["i3", "0"], "role": "stage 3: input, a diode", "source": "CEM3320 data sheet (Curtis, 1980), for 12 V", "status": "OK"},
+  {"ref": "IC_cell3", "kind": "amps", "value": "ica*(48.7u*(1-exp(min((i3-0.65)/25.87m,3))*(1+max((i3-0.65)/25.87m-3,0)))-(s3-5.52)/1meg)-1m*(max(s3-10.02,0)+min(s3-1.02,0))", "nodes": ["0", "s3"], "role": "stage 3: variable gain", "source": "CEM3320 data sheet (Curtis, 1980), for 12 V", "status": "OK"},
+  {"ref": "IC_buf3", "kind": "amps", "value": "(o3-s3)/100", "nodes": ["o3", "0"], "role": "stage 3: buffer", "source": "CEM3320 data sheet (Curtis, 1980), for 12 V", "status": "OK"},
+  {"ref": "IC_in4", "kind": "amps", "value": "48.7u*exp(min((i4-0.65)/25.87m,3))*(1+max((i4-0.65)/25.87m-3,0))", "nodes": ["i4", "0"], "role": "stage 4: input, a diode", "source": "CEM3320 data sheet (Curtis, 1980), for 12 V", "status": "OK"},
+  {"ref": "IC_cell4", "kind": "amps", "value": "ica*(48.7u*(1-exp(min((i4-0.65)/25.87m,3))*(1+max((i4-0.65)/25.87m-3,0)))-(s4-5.52)/1meg)-1m*(max(s4-10.02,0)+min(s4-1.02,0))", "nodes": ["0", "s4"], "role": "stage 4: variable gain", "source": "CEM3320 data sheet (Curtis, 1980), for 12 V", "status": "OK"},
+  {"ref": "IC_buf4", "kind": "amps", "value": "(o4-s4)/100", "nodes": ["o4", "0"], "role": "stage 4: buffer", "source": "CEM3320 data sheet (Curtis, 1980), for 12 V", "status": "OK"},
+  {"ref": "IC_rin", "kind": "res", "value": "3.6k", "nodes": ["q", "0"], "role": "resonance input", "source": "CEM3320 data sheet (Curtis, 1980), for 12 V", "status": "OK"},
+  {"ref": "IC_rc", "kind": "res", "value": "500", "nodes": ["rc", "0"], "role": "resonance control input: 'a potential near ground'", "source": "CEM3320 data sheet (Curtis, 1980), for 12 V", "status": "ASSUMED"},
+  {"ref": "IC_res", "kind": "amps", "value": "max(rc/500,0)*tanh(q/(51.7m+444*max(rc/500,0)))", "nodes": ["i1", "0"], "role": "resonance amplifier", "source": "CEM3320 data sheet (Curtis, 1980), for 12 V, figure 6", "status": "OK"},
+  {"ref": "RV1", "kind": "pot", "value": "100k", "nodes": ["vp12", "cw", "0"], "role": "cutoff", "source": "ours", "status": "OURS", "knob": "cutoff"},
+  {"ref": "R24", "kind": "res", "value": "120k", "nodes": ["cw", "cs"], "role": "cutoff", "source": "ours", "status": "OURS"},
+  {"ref": "R25", "kind": "res", "value": "100k", "nodes": ["voct", "cs"], "role": "1 V per octave", "source": "ours", "status": "OURS"},
+  {"ref": "RV2", "kind": "pot", "value": "100k", "nodes": ["cv1", "v1w", "0"], "role": "CV 1 amount", "source": "ours", "status": "OURS", "knob": "cv1_amount"},
+  {"ref": "R26", "kind": "res", "value": "100k", "nodes": ["v1w", "cs"], "role": "CV 1", "source": "ours", "status": "OURS"},
+  {"ref": "RV3", "kind": "pot", "value": "100k", "nodes": ["cv2", "v2w", "0"], "role": "CV 2 amount", "source": "ours", "status": "OURS", "knob": "cv2_amount"},
+  {"ref": "R27", "kind": "res", "value": "100k", "nodes": ["v2w", "cs"], "role": "CV 2", "source": "ours", "status": "OURS"},
+  {"ref": "R28", "kind": "res", "value": "150k", "nodes": ["vn12", "cs"], "role": "starts at the lowest cutoff", "source": "ours", "status": "OURS"},
+  {"ref": "R29", "kind": "res", "value": "40.2k", "nodes": ["cs", "co"], "role": "adds up: one octave is 0.4 V", "source": "ours", "status": "OURS"},
+  {"ref": "IC2b", "kind": "opamp", "value": "TL072", "nodes": ["0", "cs", "co"], "role": "adds up, upside down", "source": "ours", "status": "OURS"},
+  {"ref": "R30", "kind": "res", "value": "47k", "nodes": ["co", "fc"], "role": "control voltage, made small", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"},
+  {"ref": "R31", "kind": "res", "value": "2.2k", "nodes": ["fc", "0"], "role": "control voltage, made small", "source": "Elka Synthex filter, drawing by Tom Wiltshire (Electric Druid)", "status": "OK"}
+ ]
+}

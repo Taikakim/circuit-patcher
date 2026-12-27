@@ -1,0 +1,16 @@
+{
+ "type": "pingpong",
+ "what": "Sends echoes from side to side. Put it before an echo: the sound into \"in\", \"out\" into the echo, and the echo's output back into \"back\". It needs stereo copies (x2 or x4); without them the echoes come back in the middle.",
+ "inputs": [
+  {"id": "in", "signal": "audio"},
+  {"id": "back", "signal": "audio"}
+ ],
+ "outputs": [
+  {"id": "out", "signal": "audio"}
+ ],
+ "knobs": [
+  {"id": "repeats", "min": 0.0, "max": 1.0, "default": 0.5, "about": "How much of the echo goes round again. The cable into \"back\" sets where it runs away by itself. Turn down the echo's own repeats, those stay on their side."},
+  {"id": "cross", "min": 0.0, "max": 1.0, "default": 1.0, "about": "Where the repeats go. 0: every side keeps its own. 1: always to the other side, back and forth. Between: some of each."},
+  {"id": "start", "min": 0.0, "max": 1.0, "default": 1.0, "about": "Who hears the sound itself. 0: every side its own, so a stereo sound stays stereo and swaps sides. 1: only the first copy, both sides mixed, so that the first echo is left."}
+ ]
+}

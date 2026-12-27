@@ -223,3 +223,44 @@ fn copies_stand_side_by_side() {
     let (l2, r2) = run(&mut copies(&four, 1.0, 8), 8);
     assert!(off(&l2, &l) < 1e-9 && off(&r2, &r) < 1e-9);
 }
+
+/// A burst on both sides. The echoes must come left, right, left...; from both sides at once with nothing crossing; and in the middle, one after the
+/// other, without copies.
+#[test]
+fn echoes_go_from_side_to_side() {
+    let patch = |cross: f64, start: f64| {
+        let b = |id: &str, kind: &str, knobs: &[(&str, f64)]| Instance { id: id.into(), kind: kind.into(), knobs: knobs.iter().map(|(k, v)| (k.to_string(), *v)).collect(), ..Default::default() };
+        let c = |a: &str, b: &str, amount: f64| Cable { from: a.into(), to: b.into(), amount };
+        Patch {
+            blocks: vec![b("in", "input", &[("volts", 0.3)]), b("pp", "pingpong", &[("repeats", 0.7), ("cross", cross), ("start", start)]), b("e", "echo3205", &[("time", 0.5), ("echo", 0.0), ("mix", 1.0), ("jitter", 0.0)]), b("out", "out", &[])],
+            cables: vec![c("in.out", "pp.in", 1.0), c("pp.out", "e.in", 1.0), c("e.out", "pp.back", 1.0), c("e.out", "out.in", 1.0)],
+        }
+    };
+    let none = Spread { resistors: 0.0, capacitors: 0.0, transistors: 0.0, tuning: 0.0, noise: false, drift: 0.0, seed: 1 };
+    // loudness of both sides in steps of 10 ms
+    let hear = |patches: &[Patch]| {
+        let mut p = Poly::build_copies(patches, 1.0, 48e3, 4, 1, &none, Default::default()).unwrap();
+        let (mut l, mut r) = ([0.0; 480], [0.0; 480]);
+        (0..80).map(|n| {
+            let x: Vec<f32> = (0..480).map(|i| if n < 2 { (0.05 * i as f32).sin() * 0.5 } else { 0.0 }).collect();
+            p.hear_both(&x, &x);
+            p.render_both(&mut l, &mut r, None);
+            [&l, &r].map(|c| (c.iter().map(|v| v * v).sum::<f64>() / 480.0).sqrt())
+        }).collect::<Vec<_>>()
+    };
+    let show = |what: &str, v: &[[f64; 2]]| println!("{what}: {}", v.iter().map(|v| format!("{:.0}/{:.0}", v[0] * 1e3, v[1] * 1e3)).collect::<Vec<_>>().join(" "));
+    let across = hear(&[patch(1.0, 1.0), patch(1.0, 1.0)]);
+    show("across", &across);
+    let own = hear(&[patch(0.0, 0.0), patch(0.0, 0.0)]);
+    show("own side", &own);
+    let one = hear(&[patch(1.0, 1.0)]);
+    show("no copies", &one);
+    // the first five echoes, 90 ms apart
+    for n in 0..5 {
+        let at = |v: &[[f64; 2]], c: usize| v[8 + 9 * n..][..4].iter().map(|v| v[c]).fold(0.0, f64::max);
+        let near = n % 2;
+        assert!(at(&across, near) > 8.0 * at(&across, 1 - near), "echo {n} is not on its side alone");
+        assert!((at(&own, 0) / at(&own, 1) - 1.0).abs() < 0.01 && (at(&own, near) / at(&across, near) - 1.0).abs() < 0.05, "echo {n}");
+        assert!((at(&one, 0) / at(&own, 0) - 1.0).abs() < 0.05, "echo {n} without copies");
+    }
+}

@@ -21,7 +21,7 @@ p.put("C12", 90, 130, "t"); p.name("o4", "C12.0", "left"); p.put("R32", 180, 130
 resonance(p, 420, 130, "R32.1", (260, 330)); p.put("R6", 130, 260); p.name("vp15", "R6.0"); p.put("RV3", 130, 330); p.wire("rt", "R6.1", "RV3.0"); p.ground("RV3.2"); p.put("R7", 240, 330, "t"); p.wire("rw", "RV3.1", "R7.0")
 rails(p, 700, 130)
 p.zone("The way back", "pink", [250, 60], [[65, 105, 435, 100]],
-       "The output returns to the first stage. It whistles by itself only with the knob nearly at the top, as Eddy Bergman describes his.", tries=[("R32", 2, "too little comes back: no whistle")])
+       "The output returns to the first stage. By the data sheet's curve it whistles from about 0.7 of the knob. Eddy Bergman's whistles only nearly at the top; chips differ by 20 % either way.", tries=[("R32", 2, "too little comes back: no whistle")])
 p.read("rc", 275, 350)
 
 p = Page("Input and output", INSPECTOR, level=[40, 140], level2=[40, 230], offset=[90, 440])

@@ -167,6 +167,8 @@ struct Team {
     voices: Vec<Engine>,
     keys: Vec<Key>, // `copies` voices one after the other have one key
     copies: usize,
+    /// the blocks that hear their copies
+    meet: Vec<usize>,
     wide: Option<Wide>,
     tune: Vec<f64>,
     bend: f64,
@@ -224,6 +226,18 @@ impl Team {
             for (i, v) in self.voices.iter_mut().enumerate() {
                 let at = v.nodes[b.node].out_at;
                 v.slots[at..at + no].copy_from_slice(&b.y[i * no..][..no]);
+            }
+        }
+        for &n in &self.meet {
+            for copies in self.voices.chunks_mut(self.copies) {
+                let all = copies.iter().map(|v| v.nodes[n].block.says()[0]).sum::<f64>() / copies.len() as f64;
+                let mut before = copies[copies.len() - 1].nodes[n].block.says()[1];
+                for (i, v) in copies.iter_mut().enumerate() {
+                    let b = &mut v.nodes[n].block;
+                    let own = b.says()[1];
+                    b.told(i, all, before);
+                    before = own;
+                }
             }
         }
         match &mut self.wide {
@@ -415,7 +429,8 @@ impl Poly {
                 w.place();
                 w
             });
-            teams.push(Team { nap: Nap::new(), rate: sample_rate, ear, heard: vec![0.0; LONGEST], voices, keys: vec![Key::default(); size / copies], copies, wide, tune, bend: 0.0, apart: copies > 1, banks, shared, down: Down::new(oversample.max(1)), os: oversample.max(1), out: vec![0.0; LONGEST], n: 0 });
+            let meet = voices[0].nodes.iter().enumerate().filter(|(_, n)| crate::blocks::meets(&n.kind)).map(|(i, _)| i).collect();
+            teams.push(Team { meet, nap: Nap::new(), rate: sample_rate, ear, heard: vec![0.0; LONGEST], voices, keys: vec![Key::default(); size / copies], copies, wide, tune, bend: 0.0, apart: copies > 1, banks, shared, down: Down::new(oversample.max(1)), os: oversample.max(1), out: vec![0.0; LONGEST], n: 0 });
         }
         let helpers = (1..teams.len()).map(|_| Helper::new()).collect();
         Ok(Poly { teams, size, rate: (sample_rate, oversample), spread: *spread, copies, helpers })

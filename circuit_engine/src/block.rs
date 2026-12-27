@@ -27,6 +27,12 @@ pub trait Block: Send {
     fn join(&mut self, _clock: crate::blocks::control::Clock) {}
     /// The block sits in a feedback loop between blocks: answers must be exact enough for the loop to settle on.
     fn in_loop(&mut self, _yes: bool) {}
+    /// Only for blocks that hear their stereo copies: what this one tells the others after every sample, and what it is told then: which copy it is,
+    /// the average of what all say first, and what the copy before it says second (the last one, for the first copy).
+    fn says(&self) -> [f64; 2] {
+        [0.0; 2]
+    }
+    fn told(&mut self, _copy: usize, _all: f64, _neighbour: f64) {}
     /// Every inner voltage after the last committed sample, for looking inside (order: `Circuit::nodes`). Empty = sealed.
     fn taps(&self) -> &[f64] {
         &[]

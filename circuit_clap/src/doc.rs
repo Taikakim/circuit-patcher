@@ -128,17 +128,19 @@ pub const BLOCK_FOLDERS: [(&str, &[&str]); 8] = [
     ("Keys and input", &["host", "control", "input"]),
     ("Whole voices", &["acid_bassline", "basspp"]),
     ("Oscillators", &["vco", "arp2600_vco", "sh101_vco", "sh101_lfo", "jp8_vco", "chip_vco", "vco555", "prism", "trisine"]),
-    ("Filters", &["sh101_vcf", "jp8_vcf", "growler", "growler_parts", "shared_vcf", "acid_filter", "paired_ladder", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "punchy_filter", "chip_vcf"]),
+    ("Filters", &["sh101_vcf", "jp8_vcf", "growler", "growler_parts", "shared_vcf", "acid_filter", "paired_ladder", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "punchy_filter", "chip_vcf", "synthex_vcf"]),
     ("Wavefolders and ring modulators", &["wavefolder", "west_folder", "ringmod", "metalizer"]),
     ("Distortion", &["tapedeck", "fuzz4", "opdist", "filtdist", "monotropa"]),
-    ("Echo", &["tapeecho", "tapeloop", "rackdelay", "echo3005", "echo3205"]),
+    ("Echo", &["tapeecho", "tapeloop", "rackdelay", "echo3005", "echo3205", "pingpong"]),
     ("Envelopes and level", &["env", "sh101_env", "precision_adsr", "vca", "arp2600_vca", "vintage_vca"]),
 ];
 /// What the menus call a block. Files keep the type, so that old patches load; types not listed here are shown as they are.
 pub fn title(kind: &str) -> &str {
     TITLES.iter().find(|t| t.0 == kind).map_or(kind, |t| t.1)
 }
-const TITLES: [(&str, &str); 43] = [
+const TITLES: [(&str, &str); 45] = [
+    ("pingpong", "ping-pong"),
+    ("synthex_vcf", "Synthex filter"),
     ("tapedeck", "tape machine"), ("tapeloop", "tape echo, free heads"),
     ("acid_bassline", "TB-303 sound board"), ("acid_filter", "TB-303 filter"), ("arp2600_vca", "ARP 2600 amplifier"), ("arp2600_vco", "ARP 2600 oscillator"), ("basspp", "Bass++ drum"), ("brass_filter", "Yamaha CS filter"), ("buzzy_filter", "Wasp filter"),
     ("chip_vcf", "Digisound 80 filter"), ("chip_vco", "Digisound 80 oscillator"), ("diode_chain", "Steiner-Parker filter"), ("echo3005", "Deluxe Memory Man"), ("echo3205", "echo with one delay chip"),
@@ -157,7 +159,8 @@ pub fn shown(id: &str) -> String {
 pub fn shown_end(end: &str) -> String {
     end.split_once('.').map_or(end.into(), |(id, jack)| format!("{}.{jack}", shown(id)))
 }
-const FACTORY: [(&str, &str); 63] = [
+const FACTORY: [(&str, &str); 67] = [
+    ("Patches", include_str!("../patches/start.json")), // what a new plugin opens with: no feedback cables, two envelopes
     ("Patches", include_str!("../patches/growler_feedback.json")),
     ("Patches", include_str!("../patches/growler_acid.json")),
     ("Patches", include_str!("../patches/sh101_voice.json")),
@@ -192,6 +195,7 @@ const FACTORY: [(&str, &str); 63] = [
     ("Drums and envelopes", include_str!("../patches/basspp.json")),
     ("Filters", include_str!("../patches/punchy_filter.json")),
     ("Filters", include_str!("../patches/chip_vcf.json")),
+    ("Filters", include_str!("../patches/synthex_vcf.json")),
     ("Filters", include_str!("../patches/jp8_vcf.json")),
     ("Wavefolders and ring modulators", include_str!("../patches/metalizer.json")),
     ("Drums and envelopes", include_str!("../patches/precision_adsr.json")),
@@ -217,6 +221,8 @@ const FACTORY: [(&str, &str); 63] = [
     ("Echo", include_str!("../patches/acid_rackdelay.json")),
     ("Echo", include_str!("../patches/effect_tapeecho.json")),
     ("Echo", include_str!("../patches/effect_twotapes.json")),
+    ("Echo", include_str!("../patches/effect_tapepingpong.json")),
+    ("Echo", include_str!("../patches/effect_bbdpingpong.json")),
     ("Echo", include_str!("../patches/effect_tapechorus.json")),
     ("Echo", include_str!("../patches/acid_tapeecho.json")),
     ("Echo", include_str!("../patches/effect_tapeloop.json")),
@@ -310,6 +316,15 @@ impl Doc {
     /// Made for the effect version: it treats what comes in.
     pub fn is_effect(&self) -> bool {
         self.patch.blocks.iter().any(|b| b.kind == "input")
+    }
+}
+
+fn renew_knobs(kind: &str, knobs: &mut BTreeMap<String, f64>) {
+    if let Some(dry) = (kind == "tapeecho").then(|| knobs.remove("dry")).flatten() {
+        knobs.insert("mix".into(), if dry > 0.5 { 0.5 } else { 1.0 });
+    }
+    if kind == "punchy_filter" {
+        knobs.remove("voct_trim");
     }
 }
 
@@ -542,7 +557,25 @@ impl Doc {
             self.quality = Quality::High;
         }
         self.macros.resize(MACROS, None);
+        self.renew();
         self.place();
+    }
+
+    /// Patches from before 2026-12-28: the RE-501 had a switch "dry" where it now has "mix". On is the middle, off the right end. A macro on it is let go,
+    /// since its positions mean something else now. The Pro-One filter lost a trimmer with the cutoff section that was not its own.
+    fn renew(&mut self) {
+        let kinds: BTreeMap<String, String> = self.patch.blocks.iter().map(|b| (b.id.clone(), b.kind.clone())).collect();
+        let gone = |t: &Target| matches!(t, Target::Knob { block, knob } if matches!((kinds.get(block).map(|k| k.as_str()), knob.as_str()), (Some("tapeecho"), "dry") | (Some("punchy_filter"), "voct_trim")));
+        self.macros.iter_mut().for_each(|m| if m.as_ref().is_some_and(gone) { *m = None });
+        self.apart.retain(|a| !gone(&a.of));
+        self.patch.blocks.iter_mut().for_each(|b| renew_knobs(&b.kind, &mut b.knobs));
+    }
+    /// A project of the host keeps the macros' positions beside the patch. Where one stood on that old switch, it has to be written into the patch before `tidy`.
+    pub fn keep_old(&mut self, positions: &[f32; MACROS]) {
+        for (t, &u) in self.macros.iter().zip(positions) {
+            let Some(Target::Knob { block, knob }) = t else { continue };
+            self.patch.blocks.iter_mut().filter(|b| knob == "dry" && b.kind == "tapeecho" && &b.id == block).for_each(|b| { b.knobs.insert("dry".into(), u as f64); });
+        }
     }
 
     /// Give every block without a position one: signal flow left to right, or below the rest if others are placed already.
@@ -585,7 +618,7 @@ impl Doc {
                 y += size(b)[1] + 40.0;
                 wide = wide.max(size(b)[0]);
             }
-            x += wide + 50.0;
+            x += wide + 42.0;
         }
     }
 
@@ -662,6 +695,7 @@ pub fn user_modules() -> Vec<Module> {
         .flat_map(|k| [Some(k), blocks::once_called(k)]).flatten()
         .flat_map(|k| json_files(data_dir().map(|d| d.join("modules").join(k))))
         .filter_map(|p| serde_json::from_str(&fs::read_to_string(p).ok()?).ok())
+        .map(|mut m: Module| { renew_knobs(&m.kind, &mut m.knobs); m })
         .collect();
     all.sort_by(|a, b| a.name.cmp(&b.name));
     all

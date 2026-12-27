@@ -166,7 +166,7 @@
    {"node": "rc", "at": [275, 350], "side": "right"}
   ],
   "zones": [
-   {"name": "The way back", "color": [230, 130, 165], "title": [250, 60], "areas": [[65, 105, 435, 100]], "hint": "The output returns to the first stage. It whistles by itself only with the knob nearly at the top, as Eddy Bergman describes his.", "times": [], "tries": [{"parts": ["R32"], "times": 2, "says": "too little comes back: no whistle"}]}
+   {"name": "The way back", "color": [230, 130, 165], "title": [250, 60], "areas": [[65, 105, 435, 100]], "hint": "The output returns to the first stage. By the data sheet's curve it whistles from about 0.7 of the knob. Eddy Bergman's whistles only nearly at the top; chips differ by 20 % either way.", "times": [], "tries": [{"parts": ["R32"], "times": 2, "says": "too little comes back: no whistle"}]}
   ]
  },
  {

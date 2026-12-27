@@ -18,7 +18,8 @@
    "lowpass_gate": {"audio": ["in"], "cv": ["cv1:cv1_amount", "cv2:cv2_amount"], "out": {"lp": "out"}, "knobs": {"cutoff": "offset", "resonance": "resonance"}, "volts": 5.0, "measure": {"mode": 2.0}},
    "buzzy_filter": {"audio": ["in:gain"], "cv": ["cv:cv_amount"], "out": {"lp": "out=0", "bp": "out=1", "hp": "out=2"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "set": {"gain": 0.5}, "volts": 5.0},
    "punchy_filter": {"audio": ["in", "in2"], "cv": ["voct", "cv1:cv1_amount", "cv2:cv2_amount"], "out": {"lp": "out"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "volts": 3.0},
-   "chip_vcf": {"audio": ["in:level", "in2:level2"], "cv": ["voct", "cv1:cv1_amount"], "out": {"lp": "out"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "volts": 5.0}
+   "chip_vcf": {"audio": ["in:level", "in2:level2"], "cv": ["voct", "cv1:cv1_amount"], "out": {"lp": "out"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "volts": 5.0},
+   "synthex_vcf": {"audio": ["in"], "cv": ["voct", "cv1:cv1_amount", "cv2:cv2_amount"], "out": {"lp": "out=1", "bp": "out=3", "hp": "out=4"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "volts": 5.0}
   }},
   {"name": "Oscillators", "kinds": {
    "vco": {"pitch": "pitch", "mod": {"lin": "lin_fm", "fm": "pitch"}, "out": {"saw": "saw", "tri": "tri", "pulse": "square"}, "knobs": {"tune": "semi"}, "volts": 5.0},
@@ -51,7 +52,7 @@
    "tapedeck": {"audio": ["in"], "out": {"out": "out"}, "knobs": {"drive": "drive"}, "volts": 5.0}
   }},
   {"name": "Echo", "kinds": {
-   "tapeecho": {"audio": ["in"], "mod": {"time": "mod"}, "out": {"out": "out"}, "knobs": {"time": "rate", "repeats": "intensity", "echo": "echo"}, "volts": 0.3, "measure": {"dry": 0.0, "intensity": 0.0}},
+   "tapeecho": {"audio": ["in"], "mod": {"time": "mod"}, "out": {"out": "out"}, "knobs": {"time": "rate", "repeats": "intensity", "echo": "echo"}, "volts": 0.3, "measure": {"mix": 1.0, "intensity": 0.0}},
    "tapeloop": {"audio": ["in"], "mod": {"time": "mod"}, "out": {"out": "out"}, "knobs": {"time": "speed", "repeats": "repeats", "echo": "echo"}, "volts": 5.0, "measure": {"dry": 0.0, "repeats": 0.0}},
    "rackdelay": {"audio": ["in"], "mod": {"time": "mod"}, "out": {"out": "out"}, "knobs": {"time": "time", "repeats": "feedback", "echo": "mix"}, "volts": 0.3, "measure": {"mix": 1.0, "feedback": 0.0, "depth": 0.0}},
    "echo3005": {"audio": ["in"], "mod": {"time": "mod"}, "out": {"out": "out"}, "knobs": {"time": "time", "repeats": "feedback", "echo": "blend"}, "volts": 0.6, "measure": {"blend": 1.0, "feedback": 0.0, "sway": 0.0}},
