@@ -316,10 +316,63 @@ fn a_hit_during_a_turn_keeps_its_height() {
     assert!(hits > 150 && most < 5.02 && c.failures() == 0, "{most} V");
 }
 
+/// The 18 finished amplifier stages in the 12AX7's data sheet (Tung-Sol, 1954): plate and load resistor, then for 90, 180 and 300 V the cathode's resistor, the
+/// gain at 2 V rms out, and the volts out at 5 % distortion. Its curves were fitted together with these, so this shows that the engine solves what was fitted.
+#[test]
+fn a_12ax7_does_what_its_table_of_stages_says() {
+    let table: [(f64, f64, [(f64, f64, f64); 3]); 6] = [
+        (0.10, 0.10, [(1700.0, 31.0, 5.0), (1000.0, 40.0, 15.0), (760.0, 43.0, 30.0)]), (0.10, 0.24, [(2000.0, 38.0, 6.9), (1100.0, 46.0, 20.0), (900.0, 50.0, 40.0)]),
+        (0.24, 0.24, [(3500.0, 43.0, 6.5), (2000.0, 54.0, 18.0), (1600.0, 58.0, 37.0)]), (0.24, 0.51, [(3900.0, 49.0, 8.6), (2300.0, 59.0, 24.0), (1800.0, 64.0, 47.0)]),
+        (0.51, 0.51, [(7100.0, 50.0, 7.4), (4300.0, 62.0, 19.0), (3100.0, 66.0, 39.0)]), (0.51, 1.0, [(7800.0, 53.0, 9.1), (4800.0, 64.0, 24.0), (3600.0, 69.0, 46.0)]),
+    ];
+    let (mut gains, mut bends) = (vec![], vec![]);
+    for (rp, rl, cols) in table {
+        for (volts, (rk, gain, loud)) in [90.0, 180.0, 300.0].into_iter().zip(cols) {
+            // volts rms at the load and how much of it is not the 1 kHz put in
+            let out = |a: f64| {
+                let mut c = build("", &format!(r#"{{"ref":"HT","kind":"volts","value":"{volts}","nodes":["ht"]}},{{"ref":"R1","kind":"res","value":"{rp}Meg","nodes":["ht","p"]}},
+                    {{"ref":"V1","kind":"triode","value":"12AX7","nodes":["p","in","k"]}},{{"ref":"R2","kind":"res","value":"{rk}","nodes":["k","0"]}},{{"ref":"C1","kind":"cap","value":"1000u","nodes":["k","0"]}},
+                    {{"ref":"C2","kind":"cap","value":"10u","nodes":["p","o"]}},{{"ref":"R3","kind":"res","value":"{rl}Meg","nodes":["o","0"]}}"#)).unwrap();
+                let y = run(&mut c, 96e3, &[], 96 * 20, |t| a * (2.0 * std::f64::consts::PI * 1e3 * t).sin());
+                assert_eq!(c.failures(), 0);
+                let y = &y[96 * 10..];
+                let one = harmonic(y, 96e3, 1e3);
+                (one / 2f64.sqrt(), (2..12).map(|n| harmonic(y, 96e3, 1e3 * n as f64).powi(2)).sum::<f64>().sqrt() / one)
+            };
+            let reach = |volts: f64| (0..4).fold(volts * 2f64.sqrt() / gain, |a, _| a * volts / out(a).0);
+            let (g, d) = (2.0 * 2f64.sqrt() / reach(2.0), out(reach(loud)).1);
+            println!("{rp}/{rl} M at {volts} V: gain {g:.1}, sheet {gain}; {:.1} % distortion at {loud} V rms, sheet 5", 100.0 * d);
+            gains.push(g / gain - 1.0);
+            bends.push(d);
+        }
+    }
+    let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+    println!("gain {:+.1} % on average; distortion {:.1} %", 100.0 * mean(&gains), 100.0 * mean(&bends));
+    assert!(gains.iter().all(|g| g.abs() < 0.13) && mean(&gains).abs() < 0.06);
+    assert!(bends.iter().all(|d| (0.02..0.06).contains(d)) && (0.03..0.05).contains(&mean(&bends)));
+}
+
+/// Loud and deep, the iron of the tube box's transformer is full and the wave caves in; the same loudness two octaves up passes.
+#[test]
+fn a_transformer_chokes_on_loud_bass() {
+    let s = blocks::spec("tubebox").unwrap();
+    let mut knobs: Vec<f64> = s.knobs.iter().map(|k| k.default).collect();
+    knobs[1] = 0.65;
+    let bent = |f: f64| {
+        let mut c = Circuit::build(&s, &Default::default()).unwrap();
+        let y = run(&mut c, 96e3, &knobs, 48_000, |t| 5.0 * (2.0 * std::f64::consts::PI * f * t).sin());
+        let y = &y[24_000..];
+        (2..9).map(|n| harmonic(y, 96e3, f * n as f64).powi(2)).sum::<f64>().sqrt() / harmonic(y, 96e3, f)
+    };
+    let (low, high) = (bent(24.0), bent(96.0));
+    println!("bent: {:.1} % at 24 Hz, {:.1} % at 96 Hz", 100.0 * low, 100.0 * high);
+    assert!(low > 1.5 * high);
+}
+
 #[test]
 fn circuits_survive_full_scale_jumps_on_every_control() {
     let mut bad = 0;
-    for kind in ["synthex_vcf", "acid_filter", "growler_parts", "acid_bassline", "paired_ladder", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "rackdelay", "echo3205", "echo3005", "tapedeck", "tapeloop", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
+    for kind in ["tubebox", "synthex_vcf", "acid_filter", "growler_parts", "acid_bassline", "paired_ladder", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "rackdelay", "echo3205", "echo3005", "tapedeck", "tapeloop", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         let s = blocks::spec(kind).unwrap();
         for sr in [176.4e3, 384e3] {
             let mut c = Circuit::build(&s, &Default::default()).unwrap();
@@ -342,7 +395,8 @@ fn circuits_survive_full_scale_jumps_on_every_control() {
                 assert!(o[0].is_finite());
             }
             println!("{kind} at {sr}: {} of 10000 unsolved, {} cut up, {:.1} passes, peak {worst:.2} V", c.failures(), c.cut, c.passes as f64 / 1e4);
-            bad += c.failures() + (worst > if ["paired_ladder", "ladder", "diode_chain", "wavefolder", "gritty_multi", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "rackdelay", "echo3205", "echo3005", "tapedeck", "tapeloop", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"].contains(&kind) { 14.2 } else { 11.2 } + if kind == "ringmod" { 2.0 } else { 0.0 }) as u64; // its output capacitor's own voltage comes on top
+            // a transformer fed from 280 V gives more than op-amps on 15 V
+            bad += c.failures() + (worst > if kind == "tubebox" { 35.0 } else if ["paired_ladder", "ladder", "diode_chain", "wavefolder", "gritty_multi", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "rackdelay", "echo3205", "echo3005", "tapedeck", "tapeloop", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"].contains(&kind) { 14.2 } else { 11.2 } + if kind == "ringmod" { 2.0 } else { 0.0 }) as u64; // its output capacitor's own voltage comes on top
         }
     }
     assert_eq!(bad, 0);
@@ -373,6 +427,13 @@ fn other_parts_change_the_sound_without_a_jump() {
 }
 
 #[test]
+fn a_resistor_of_1m_is_a_megohm() {
+    use circuit_engine::circuit::{ohms, value};
+    assert_eq!(["1M", "2.2 M", "1Meg", "1meg", "47k", "10m"].map(|s| ohms(s).unwrap()), [1e6, 2.2e6, 1e6, 1e6, 47e3, 0.01]);
+    assert_eq!(value("1M"), Some(1e-3)); // in formulas as in SPICE
+}
+
+#[test]
 fn bad_circuits_are_refused_with_a_reason() {
     let why = |k: &str, p: &str| build(k, p).err().unwrap_or_default();
     let r = r#"{"ref":"R","kind":"res","value":"1k","nodes":["in","o"]}"#;
@@ -387,7 +448,7 @@ fn bad_circuits_are_refused_with_a_reason() {
 
 #[test]
 fn every_knob_corner_and_swapped_part_has_a_resting_point() {
-    for kind in ["synthex_vcf", "acid_filter", "growler_parts", "acid_bassline", "paired_ladder", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "rackdelay", "echo3205", "echo3005", "tapedeck", "tapeloop", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
+    for kind in ["tubebox", "synthex_vcf", "acid_filter", "growler_parts", "acid_bassline", "paired_ladder", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "rackdelay", "echo3205", "echo3005", "tapedeck", "tapeloop", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         let s = blocks::spec(kind).unwrap();
         // an oscillator takes a tenth of a second to start, hence side by side
         std::thread::scope(|threads| for t in 0..8 {

@@ -130,7 +130,7 @@ pub const BLOCK_FOLDERS: [(&str, &[&str]); 8] = [
     ("Oscillators", &["vco", "arp2600_vco", "sh101_vco", "sh101_lfo", "jp8_vco", "chip_vco", "vco555", "prism", "trisine"]),
     ("Filters", &["sh101_vcf", "jp8_vcf", "growler", "growler_parts", "shared_vcf", "acid_filter", "paired_ladder", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "punchy_filter", "chip_vcf", "synthex_vcf"]),
     ("Wavefolders and ring modulators", &["wavefolder", "west_folder", "ringmod", "metalizer"]),
-    ("Distortion", &["tapedeck", "fuzz4", "opdist", "filtdist", "monotropa"]),
+    ("Distortion", &["tubebox", "tapedeck", "fuzz4", "opdist", "filtdist", "monotropa"]),
     ("Echo", &["tapeecho", "tapeloop", "rackdelay", "echo3005", "echo3205", "pingpong"]),
     ("Envelopes and level", &["env", "sh101_env", "precision_adsr", "vca", "arp2600_vca", "vintage_vca"]),
 ];
@@ -138,9 +138,9 @@ pub const BLOCK_FOLDERS: [(&str, &[&str]); 8] = [
 pub fn title(kind: &str) -> &str {
     TITLES.iter().find(|t| t.0 == kind).map_or(kind, |t| t.1)
 }
-const TITLES: [(&str, &str); 45] = [
+const TITLES: [(&str, &str); 46] = [
     ("pingpong", "ping-pong"),
-    ("synthex_vcf", "Synthex filter"),
+    ("synthex_vcf", "Synthex filter"), ("tubebox", "Tube box"),
     ("tapedeck", "tape machine"), ("tapeloop", "tape echo, free heads"),
     ("acid_bassline", "TB-303 sound board"), ("acid_filter", "TB-303 filter"), ("arp2600_vca", "ARP 2600 amplifier"), ("arp2600_vco", "ARP 2600 oscillator"), ("basspp", "Bass++ drum"), ("brass_filter", "Yamaha CS filter"), ("buzzy_filter", "Wasp filter"),
     ("chip_vcf", "Digisound 80 filter"), ("chip_vco", "Digisound 80 oscillator"), ("diode_chain", "Steiner-Parker filter"), ("echo3005", "Deluxe Memory Man"), ("echo3205", "echo with one delay chip"),
@@ -159,7 +159,7 @@ pub fn shown(id: &str) -> String {
 pub fn shown_end(end: &str) -> String {
     end.split_once('.').map_or(end.into(), |(id, jack)| format!("{}.{jack}", shown(id)))
 }
-const FACTORY: [(&str, &str); 67] = [
+const FACTORY: [(&str, &str); 69] = [
     ("Patches", include_str!("../patches/start.json")), // what a new plugin opens with: no feedback cables, two envelopes
     ("Patches", include_str!("../patches/growler_feedback.json")),
     ("Patches", include_str!("../patches/growler_acid.json")),
@@ -207,6 +207,8 @@ const FACTORY: [(&str, &str); 67] = [
     ("Distortion", include_str!("../patches/acid_fuzz4.json")),
     ("Distortion", include_str!("../patches/acid_opdist.json")),
     ("Distortion", include_str!("../patches/acid_filtdist.json")),
+    ("Distortion", include_str!("../patches/acid_tubebox.json")),
+    ("Distortion", include_str!("../patches/effect_tubebox.json")),
     ("Distortion", include_str!("../patches/effect_fuzz4.json")),
     ("Distortion", include_str!("../patches/effect_opdist.json")),
     ("Distortion", include_str!("../patches/effect_filtdist.json")),

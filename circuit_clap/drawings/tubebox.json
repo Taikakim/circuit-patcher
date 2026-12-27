@@ -1,0 +1,236 @@
+[
+ {
+  "name": "Pentode",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"pentode": [45, 230]},
+  "parts": {
+   "VR1": {"at": [110, 220]},
+   "R1": {"at": [180, 220], "turn": true},
+   "R2": {"at": [230, 250]},
+   "C1": {"at": [300, 220], "turn": true},
+   "R3": {"at": [350, 250]},
+   "V1": {"at": [420, 210]},
+   "R4": {"at": [420, 110]},
+   "C2": {"at": [520, 250]},
+   "R5": {"at": [580, 170]},
+   "R6": {"at": [420, 290]},
+   "C3": {"at": [480, 290]},
+   "HT": {"at": [760, 110], "boxed": true}
+  },
+  "wires": [
+   {"node": "in", "path": [[60, 200], [110, 200]]},
+   {"node": "a1", "path": [[130, 220], [160, 220]]},
+   {"node": "m", "path": [[200, 220], [280, 220]]},
+   {"node": "m", "path": [[230, 220], [230, 230]]},
+   {"node": "m", "path": [[260, 220], [260, 190]]},
+   {"node": "g1", "path": [[320, 220], [390, 220]]},
+   {"node": "g1", "path": [[350, 220], [350, 230]]},
+   {"node": "p1", "path": [[420, 130], [420, 180]]},
+   {"node": "p1", "path": [[420, 150], [480, 150]]},
+   {"node": "s1", "path": [[450, 210], [580, 210]]},
+   {"node": "s1", "path": [[520, 210], [520, 230]]},
+   {"node": "s1", "path": [[580, 190], [580, 210]]},
+   {"node": "k1", "path": [[420, 240], [420, 270]]},
+   {"node": "k1", "path": [[420, 255], [480, 255], [480, 270]]},
+   {"node": "ht", "path": [[830, 110], [850, 110]]}
+  ],
+  "flags": [
+   {"node": "in", "at": [60, 200], "side": "left"},
+   {"node": "0", "at": [110, 240], "side": "down"},
+   {"node": "0", "at": [230, 270], "side": "down"},
+   {"node": "m", "at": [260, 190], "side": "up"},
+   {"node": "0", "at": [350, 270], "side": "down"},
+   {"node": "ht", "at": [420, 90], "side": "up"},
+   {"node": "p1", "at": [480, 150], "side": "right"},
+   {"node": "0", "at": [520, 270], "side": "down"},
+   {"node": "ht", "at": [580, 150], "side": "up"},
+   {"node": "0", "at": [420, 310], "side": "down"},
+   {"node": "0", "at": [480, 310], "side": "down"},
+   {"node": "ht", "at": [850, 110], "side": "right"}
+  ],
+  "readings": [
+   {"node": "k1", "at": [500, 268], "side": "right"},
+   {"node": "p1", "at": [440, 135], "side": "right"},
+   {"node": "s1", "at": [600, 212], "side": "right"}
+  ],
+  "zones": [
+   {"name": "One volt decides", "color": [110, 165, 235], "title": [330, 345], "areas": [[385, 140, 80, 105]], "hint": "The cathode is hot and sends out electrons, the plate at the top collects them. The grid between them stands about 1.6 V below the cathode, and a few tenths of a volt more or less there move the plate by many volts.", "times": [], "tries": []},
+   {"name": "The second grid", "color": [125, 200, 130], "title": [600, 260], "areas": [[500, 145, 110, 130]], "hint": "At 105 V it pulls the electrons up, whatever the plate does. So the plate can swing much further than in a triode, and when it runs out of room it stops more suddenly: odd harmonics come early.", "times": [], "tries": []},
+   {"name": "High voltage", "color": [230, 175, 90], "title": [690, 60], "areas": [[685, 85, 150, 50]], "hint": "Tubes need it. In a real box 280 V can kill, also some time after it is switched off.", "times": [], "tries": []}
+  ]
+ },
+ {
+  "name": "Triode",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"triode": [195, 250]},
+  "parts": {
+   "C4": {"at": [100, 220], "turn": true},
+   "R7": {"at": [170, 220], "turn": true},
+   "VR2": {"at": [260, 240]},
+   "V2A": {"at": [370, 240]},
+   "R8": {"at": [370, 140]},
+   "R9": {"at": [370, 320]},
+   "C5": {"at": [430, 320]},
+   "V2B": {"at": [560, 190]},
+   "R10": {"at": [560, 300]},
+   "C6": {"at": [650, 250], "turn": true}
+  },
+  "wires": [
+   {"node": "p1", "path": [[50, 220], [80, 220]]},
+   {"node": "b1", "path": [[120, 220], [150, 220]]},
+   {"node": "b2", "path": [[190, 220], [260, 220]]},
+   {"node": "g2", "path": [[280, 240], [340, 240]]},
+   {"node": "p2", "path": [[370, 160], [370, 210]]},
+   {"node": "k2", "path": [[370, 270], [370, 300]]},
+   {"node": "k2", "path": [[370, 285], [430, 285], [430, 300]]},
+   {"node": "p2", "path": [[370, 190], [530, 190]]},
+   {"node": "ht", "path": [[560, 160], [560, 140]]},
+   {"node": "k3", "path": [[560, 220], [560, 280]]},
+   {"node": "k3", "path": [[560, 250], [630, 250]]},
+   {"node": "t1", "path": [[670, 250], [700, 250]]}
+  ],
+  "flags": [
+   {"node": "p1", "at": [50, 220], "side": "left"},
+   {"node": "0", "at": [260, 260], "side": "down"},
+   {"node": "ht", "at": [370, 120], "side": "up"},
+   {"node": "0", "at": [370, 340], "side": "down"},
+   {"node": "0", "at": [430, 340], "side": "down"},
+   {"node": "ht", "at": [560, 140], "side": "up"},
+   {"node": "0", "at": [560, 320], "side": "down"},
+   {"node": "t1", "at": [700, 250], "side": "right"}
+  ],
+  "readings": [
+   {"node": "k2", "at": [450, 290], "side": "right"},
+   {"node": "p2", "at": [440, 180], "side": "right"},
+   {"node": "k3", "at": [580, 275], "side": "right"}
+  ],
+  "zones": [
+   {"name": "Softer", "color": [110, 165, 235], "title": [230, 390], "areas": [[335, 165, 70, 110]], "hint": "One grid only. The plate's own voltage works against the signal a little, so it rounds off gently, and one side of the wave before the other: that makes even harmonics, first of all the octave. Driven hard, the grid itself starts to draw current and the wave shifts.", "times": [], "tries": []},
+   {"name": "Muscle", "color": [125, 200, 130], "title": [600, 120], "areas": [[525, 155, 75, 70]], "hint": "The same kind of tube once more, but it does not amplify. Its cathode follows the grid and can feed the transformer, which would be too heavy a load for the tube before it.", "times": [], "tries": []}
+  ]
+ },
+ {
+  "name": "Side path",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"band": [60, 230], "saturation": [800, 130]},
+  "parts": {
+   "R11": {"at": [80, 130], "turn": true},
+   "BL": {"at": [140, 180]},
+   "C7": {"at": [140, 250]},
+   "C8": {"at": [230, 130], "turn": true},
+   "BH": {"at": [230, 80], "turn": true},
+   "R12": {"at": [290, 170]},
+   "V3A": {"at": [350, 130]},
+   "R13": {"at": [350, 50]},
+   "R14": {"at": [350, 200]},
+   "C9": {"at": [430, 85], "turn": true},
+   "R15": {"at": [490, 85], "turn": true},
+   "R16": {"at": [570, 170]},
+   "V3B": {"at": [630, 130]},
+   "R17": {"at": [630, 50]},
+   "R18": {"at": [630, 200]},
+   "C10": {"at": [710, 85], "turn": true},
+   "R19": {"at": [770, 85], "turn": true},
+   "VR3": {"at": [850, 115]},
+   "R20": {"at": [900, 170]}
+  },
+  "wires": [
+   {"node": "in", "path": [[40, 130], [60, 130]]},
+   {"node": "c1", "path": [[100, 130], [210, 130]]},
+   {"node": "c1", "path": [[140, 130], [140, 160]]},
+   {"node": "c2", "path": [[140, 200], [140, 230]]},
+   {"node": "c1", "path": [[180, 130], [180, 80], [210, 80]]},
+   {"node": "c3", "path": [[250, 80], [270, 80], [270, 130]]},
+   {"node": "c3", "path": [[250, 130], [320, 130]]},
+   {"node": "c3", "path": [[290, 130], [290, 150]]},
+   {"node": "p4", "path": [[350, 70], [350, 100]]},
+   {"node": "k4", "path": [[350, 160], [350, 180]]},
+   {"node": "p4", "path": [[350, 85], [410, 85]]},
+   {"node": "d1", "path": [[450, 85], [470, 85]]},
+   {"node": "g5", "path": [[510, 85], [570, 85], [570, 130], [600, 130]]},
+   {"node": "g5", "path": [[570, 130], [570, 150]]},
+   {"node": "p5", "path": [[630, 70], [630, 100]]},
+   {"node": "k5", "path": [[630, 160], [630, 180]]},
+   {"node": "p5", "path": [[630, 85], [690, 85]]},
+   {"node": "d2", "path": [[730, 85], [750, 85]]},
+   {"node": "d3", "path": [[790, 85], [850, 85], [850, 95]]},
+   {"node": "d4", "path": [[870, 115], [900, 115], [900, 150]]}
+  ],
+  "flags": [
+   {"node": "in", "at": [40, 130], "side": "left"},
+   {"node": "0", "at": [140, 270], "side": "down"},
+   {"node": "0", "at": [290, 190], "side": "down"},
+   {"node": "ht", "at": [350, 30], "side": "up"},
+   {"node": "0", "at": [350, 220], "side": "down"},
+   {"node": "0", "at": [570, 190], "side": "down"},
+   {"node": "ht", "at": [630, 30], "side": "up"},
+   {"node": "0", "at": [630, 220], "side": "down"},
+   {"node": "0", "at": [850, 135], "side": "down"},
+   {"node": "m", "at": [900, 190], "side": "down"}
+  ],
+  "readings": [
+   {"node": "p4", "at": [410, 105], "side": "right"},
+   {"node": "p5", "at": [690, 105], "side": "right"}
+  ],
+  "zones": [
+   {"name": "What it hears", "color": [230, 175, 90], "title": [60, 300], "areas": [[105, 60, 180, 215]], "hint": "Lows only: the lower capacitor swallows the highs. Highs only: the upper switch opens and only the small capacitor is left, which lets no bass through. In the middle everything passes.", "times": [], "tries": []},
+   {"name": "Two in a row", "color": [230, 130, 165], "title": [430, 230], "areas": [[315, 65, 90, 100], [595, 65, 90, 100]], "hint": "Both triodes are always driven hard, whatever the main path does. The second one turns the wave the right way up again, so that it adds to the direct sound instead of cancelling it.", "times": [], "tries": []}
+  ]
+ },
+ {
+  "name": "Transformer and output",
+  "size": [960, 585],
+  "inspector": [480, 470, 460, 107],
+  "knobs": {"air": [840, 40], "output": [840, 210]},
+  "parts": {
+   "T_rp": {"at": [110, 150], "turn": true},
+   "T_loss": {"at": [170, 200]},
+   "T_flux": {"at": [280, 230], "boxed": true},
+   "T_store": {"at": [385, 280]},
+   "T_core": {"at": [490, 230], "boxed": true},
+   "T_sec": {"at": [640, 150], "boxed": true},
+   "T_back": {"at": [640, 230], "boxed": true},
+   "R21": {"at": [790, 150], "turn": true},
+   "C11": {"at": [790, 80], "turn": true},
+   "VR4": {"at": [870, 100]},
+   "VR5": {"at": [900, 190]}
+  },
+  "wires": [
+   {"node": "t1", "path": [[50, 150], [90, 150]]},
+   {"node": "tc", "path": [[130, 150], [570, 150]]},
+   {"node": "tc", "path": [[170, 150], [170, 180]]},
+   {"node": "tc", "path": [[280, 150], [280, 210]]},
+   {"node": "tf", "path": [[350, 230], [420, 230]]},
+   {"node": "tf", "path": [[385, 230], [385, 260]]},
+   {"node": "tc", "path": [[490, 150], [490, 210]]},
+   {"node": "tc", "path": [[545, 150], [545, 190], [630, 190], [630, 210]]},
+   {"node": "ts", "path": [[710, 150], [770, 150]]},
+   {"node": "ts", "path": [[710, 230], [735, 230], [735, 150]]},
+   {"node": "o1", "path": [[810, 150], [900, 150]]},
+   {"node": "ts", "path": [[755, 150], [755, 80], [770, 80]]},
+   {"node": "o2", "path": [[810, 80], [870, 80], [870, 80]]},
+   {"node": "o1", "path": [[870, 120], [870, 150]]},
+   {"node": "o1", "path": [[890, 100], [900, 100], [900, 170]]},
+   {"node": "out", "path": [[920, 190], [930, 190]]}
+  ],
+  "flags": [
+   {"node": "t1", "at": [50, 150], "side": "left"},
+   {"node": "0", "at": [170, 220], "side": "down"},
+   {"node": "0", "at": [385, 300], "side": "down"},
+   {"node": "0", "at": [900, 210], "side": "down"},
+   {"node": "out", "at": [930, 190], "side": "down"}
+  ],
+  "readings": [
+   {"node": "tf", "at": [260, 265], "side": "right"},
+   {"node": "ts", "at": [720, 270], "side": "right"}
+  ],
+  "zones": [
+   {"name": "The core", "color": [175, 145, 235], "title": [300, 330], "areas": [[205, 205, 215, 110], [418, 205, 145, 50]], "hint": "Voltage builds up magnetism in the iron, and the lower the note, the longer it builds. Iron can only hold so much. Loud, deep notes fill it, then the winding suddenly draws a lot of current and the wave caves in. High notes never get there.", "times": [], "tries": []},
+   {"name": "Four to one", "color": [110, 165, 235], "title": [600, 290], "areas": [[565, 125, 150, 130]], "hint": "Four times as many turns before as after: a quarter of the voltage, but it can feed a lower load. What the output takes is taken from the tube, too.", "times": [], "tries": []},
+   {"name": "Air", "color": [125, 200, 130], "title": [700, 25], "areas": [[765, 55, 150, 65]], "hint": "The volume loses a little in the resistor. The highest notes can go round it through the capacitor.", "times": [], "tries": []}
+  ]
+ }
+]

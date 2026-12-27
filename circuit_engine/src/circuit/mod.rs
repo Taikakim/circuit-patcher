@@ -19,7 +19,8 @@ pub mod lu;
 
 use crate::block::{Block, BlockSpec, Part};
 use expr::MAX_DEPS;
-pub(crate) use expr::{value, Expr, Name};
+pub use expr::{ohms, value};
+pub(crate) use expr::{Expr, Name};
 use lu::{dense, Sparse};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -170,6 +171,8 @@ pub mod models {
             "norton" => &["LM3900"],
             "ota" => &["LM13700", "CA3080"],
             "inverter" => &["CD4069 5 V"],
+            "triode" => &["12AX7"],
+            "pentode" => &["6AU6"],
             "vco" => &["AS3340"],
             "sawcore" => super::sawcore::NAMES,
             "flipflops" => super::flipflops::NAMES,
@@ -212,6 +215,36 @@ pub mod models {
         let down = pull(format!("({input}-{low}-1.5)"), format!("({out}-{low})"));
         let up = pull(format!("({top}-{input}-1.5)"), format!("({top}-{out})"));
         format!("{down}-{up}")
+    }
+    /// Farads between grid and plate, grid and cathode, plate and cathode (Tung-Sol's data sheets, without a shield). A pentode's screen counts as the cathode.
+    pub(super) fn tube_farads(name: &str) -> [f64; 3] {
+        if name == "12AX7" { [1.7e-12, 1.6e-12, 0.46e-12] } else { [0.003e-12, 5.5e-12, 5e-12] }
+    }
+    /// What the grid takes from the cathode. Ten times as much every 0.26 V and 10 nA at -1.35 V: measured on a 6SL7 (Valley and Wallman, Vacuum Tube
+    /// Amplifiers, figure 11-4). ASSUMED: about 2 kohm once the grid is positive (N. Koren's value for the 12AX7, a rough estimate as he says), and the same for
+    /// both tubes.
+    fn grid(g: &str, k: &str) -> String {
+        format!("0.34m*pwr(ln(1+exp(min(5.8*({g}-{k}+0.46),200)))/5.8,1.5)")
+    }
+    /// Formulas of a triode, for plate, grid and cathode: current from plate to cathode and from grid to cathode. K. Dempwolf's and U. Zoelzer's shape (DAFx 2011) with
+    /// a contact potential of the grid, and no current without plate voltage. 12AX7: fitted to 72 points of Tung-Sol's plate curves (1954; 0.046 mA rms off, 0.12
+    /// at worst) together with the 18 finished stages in its table: their gain comes out 4 % low on average, 12 % at worst, and where the table says 5 % distortion it makes 3.9 %
+    /// on average. The exponent found, 1.497, is the 1.5 of theory. Left out: noise, the slow drift of the cathode, microphony.
+    pub(super) fn triode(_name: &str, [plate, g, k]: [&String; 3]) -> [String; 2] {
+        let across = format!("({plate}-{k})");
+        [
+            format!("1.1423m*pwr(ln(1+exp(min(2.3463*({across}/96.155+{g}-{k}+0.4085),200)))/2.3463,1.497)*(1-exp(-max({across},0)/0.8353))"),
+            grid(g, k),
+        ]
+    }
+    /// A pentode's, for plate, grid, screen and cathode: from plate, screen and grid to the cathode. The third grid is at the cathode. The screen and the grid decide how much the
+    /// cathode gives, the plate voltage how it is shared; the more it is, the further right the knee. 6AU6: fitted to 57 points of Tung-Sol's curves at 100 and
+    /// 150 V (1960), 0.27 mA rms off, and the screen's share to one more; currents and steepness of the typical values in its table come out within 8 %.
+    pub(super) fn pentode(_name: &str, [plate, g, screen, k]: [&String; 4]) -> [String; 3] {
+        let all = format!("(pwr(ln(1+exp(min(1.700656*(({screen}-{k})/40.842656+{g}-{k}),200)))/1.700656,1.331067)*4.119266)"); // mA
+        let across = format!("max({plate}-{k},0)");
+        let share = format!("(0.735857*{across}/({across}+1.636426*pwr(0.1+{all},0.386413)))");
+        [format!("1m*{all}*{share}"), format!("1m*{all}*(1-{share})"), grid(g, k)]
     }
     /// Formulas of an LM13700 half or a CA3080, for its nodes in the order of the part: current from the low supply to the output, and into in+ and in-.
     /// The control current is shared by a transistor pair: tanh. The output gives out 0.65 V before either supply and pulls
@@ -682,7 +715,8 @@ impl Circuit {
             let n: Vec<usize> = p.nodes.iter().map(|n| node(n, &names)).collect();
             let text = val(p);
             let want = |k: usize| if n.len() == k { Ok(()) } else { Err(format!("{}: {} takes {k} nodes, not {}", p.id, p.kind, n.len())) };
-            let number = || value(&text).filter(|v| *v > 0.0 && v.is_finite()).ok_or_else(|| format!("{}: '{text}' is not a value", p.id));
+            let read = if matches!(p.kind.as_str(), "res" | "pot") { ohms } else { value };
+            let number = || read(&text).filter(|v| *v > 0.0 && v.is_finite()).ok_or_else(|| format!("{}: '{text}' is not a value", p.id));
             let unknown = || format!("{}: no {} model called '{text}'", p.id, p.kind);
             refs.push(p.id.clone());
             let made = match p.kind.as_str() {
@@ -762,6 +796,32 @@ impl Circuit {
                     let f = Expr::parse(&f, &|s| name_of(s, &names)).map_err(|e| format!("{}: {e}", p.id))?;
                     Dev::Amps { a: n[1], b: n[3], f, line: None, j: vec![] }
                 }
+                "triode" | "pentode" => {
+                    let three = p.kind == "triode";
+                    want(if three { 3 } else { 4 })?;
+                    if !models::names(&p.kind).contains(&text.as_str()) {
+                        return Err(unknown());
+                    }
+                    let k = n[n.len() - 1];
+                    // the plate's current first, it is the one shown in the window
+                    let f: Vec<(usize, String)> = if three {
+                        n.iter().copied().zip(models::triode(&text, [&p.nodes[0], &p.nodes[1], &p.nodes[2]])).collect()
+                    } else {
+                        [n[0], n[2], n[1]].into_iter().zip(models::pentode(&text, [&p.nodes[0], &p.nodes[1], &p.nodes[2], &p.nodes[3]])).collect()
+                    };
+                    for (a, f) in f {
+                        devs.push(Dev::Amps { a, b: k, f: Expr::parse(&f, &|s| name_of(s, &names)).map_err(|e| format!("{}: {e}", p.id))?, line: None, j: vec![] });
+                        refs.push(p.id.clone());
+                    }
+                    let [gp, gk, pk] = models::tube_farads(&text);
+                    n_cap += 3;
+                    let cap = |a, b, c, i| Dev::Cap { a, b, c, g: 0.0, i, j: [0; 4] };
+                    for d in [cap(n[1], n[0], gp, n_cap - 3), cap(n[1], k, gk, n_cap - 2)] {
+                        devs.push(d);
+                        refs.push(p.id.clone());
+                    }
+                    cap(n[0], k, pk, n_cap - 1)
+                }
                 "vco" => {
                     want(16)?;
                     if !models::names("vco").contains(&text.as_str()) {
@@ -833,7 +893,7 @@ impl Circuit {
         }
         let off = |percent: f64, part: &str, what: &str| 1.0 + percent / 100.0 * spread.draw(voice, id, &format!("{part}{what}"));
         // transistors on one chip are alike
-        let alike: Vec<&String> = spec.parts.iter().filter(|p| ["norton", "ota", "inverter", "vco", "sawcore", "flipflops", "chance", "bbd", "tape"].contains(&p.kind.as_str()) || p.value.starts_with("CA3080 ") || p.value.starts_with("LM13700 ")).map(|p| &p.id).collect();
+        let alike: Vec<&String> = spec.parts.iter().filter(|p| ["norton", "ota", "inverter", "triode", "pentode", "vco", "sawcore", "flipflops", "chance", "bbd", "tape"].contains(&p.kind.as_str()) || p.value.starts_with("CA3080 ") || p.value.starts_with("LM13700 ")).map(|p| &p.id).collect();
         for (d, r) in devs.iter_mut().zip(&refs).filter(|(_, r)| !alike.contains(r)) {
             match d {
                 Dev::Res { g, .. } => *g /= off(spread.resistors, r, ""),

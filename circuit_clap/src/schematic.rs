@@ -57,7 +57,7 @@ pub struct Try {
 impl Time {
     pub fn work_out(&self, spec: &BlockSpec, bom: &BTreeMap<String, String>, knobs: &[f64]) -> Option<f64> {
         let list: Vec<(String, f64)> = spec.parts.iter().filter_map(|p| {
-            let v = expr::value(value_of(p, bom))?;
+            let v = (if matches!(p.kind.as_str(), "res" | "pot") { expr::ohms } else { expr::value })(value_of(p, bom))?;
             let low = p.knob.as_ref().and_then(|k| spec.knobs.iter().position(|o| &o.id == k)).map(|k| v * turn(knobs[k], Taper::of(p.taper.as_deref()).unwrap_or(Taper::Linear)));
             Some([Some((p.id.clone(), v)), low.map(|l| (format!("{}_low", p.id), l))])
         }).flatten().flatten().collect();
@@ -94,7 +94,7 @@ pub struct Flag {
     side: String,
 }
 
-const DRAWINGS: [(&str, &str); 45] = [("synthex_vcf", include_str!("../drawings/synthex_vcf.json")), ("tapedeck", include_str!("../drawings/tapedeck.json")), ("tapeloop", include_str!("../drawings/tapeloop.json")), ("arp2600_vco", include_str!("../drawings/arp2600_vco.json")), ("arp2600_vca", include_str!("../drawings/arp2600_vca.json")), ("vintage_vca", include_str!("../drawings/vintage_vca.json")), ("sh101_env", include_str!("../drawings/sh101_env.json")), ("sh101_lfo", include_str!("../drawings/sh101_lfo.json")), ("sh101_vco", include_str!("../drawings/sh101_vco.json")), ("sh101_vcf", include_str!("../drawings/sh101_vcf.json")), ("jp8_vco", include_str!("../drawings/jp8_vco.json")), ("jp8_vcf", include_str!("../drawings/jp8_vcf.json")), ("tapeecho", include_str!("../drawings/tapeecho.json")), ("rackdelay", include_str!("../drawings/rackdelay.json")), ("echo3005", include_str!("../drawings/echo3005.json")), ("echo3205", include_str!("../drawings/echo3205.json")), ("vco555", include_str!("../drawings/vco555.json")), ("buzzy_filter", include_str!("../drawings/buzzy_filter.json")), ("resonators", include_str!("../drawings/resonators.json")), ("lowpass_gate", include_str!("../drawings/lowpass_gate.json")), ("gritty_twin", include_str!("../drawings/gritty_twin.json")), ("ringmod", include_str!("../drawings/ringmod.json")), ("west_folder", include_str!("../drawings/west_folder.json")), ("prism", include_str!("../drawings/prism.json")), ("trisine", include_str!("../drawings/trisine.json")), ("metalizer", include_str!("../drawings/metalizer.json")), ("punchy_filter", include_str!("../drawings/punchy_filter.json")), ("chip_vcf", include_str!("../drawings/chip_vcf.json")), ("precision_adsr", include_str!("../drawings/precision_adsr.json")), ("fuzz4", include_str!("../drawings/fuzz4.json")), ("opdist", include_str!("../drawings/opdist.json")), ("filtdist", include_str!("../drawings/filtdist.json")), ("basspp", include_str!("../drawings/basspp.json")), ("paired_ladder", include_str!("../drawings/paired_ladder.json")), ("chip_vco", include_str!("../drawings/chip_vco.json")), ("acid_filter", include_str!("../drawings/acid_filter.json")), ("ladder", include_str!("../drawings/ladder.json")), ("diode_chain", include_str!("../drawings/diode_chain.json")), ("wavefolder", include_str!("../drawings/wavefolder.json")), ("monotropa", include_str!("../drawings/monotropa.json")), ("gritty_multi", include_str!("../drawings/gritty_multi.json")), ("growler_parts", include_str!("../drawings/growler_parts.json")), ("acid_bassline", include_str!("../drawings/acid_bassline.json")), ("vactrol_vcf", include_str!("../drawings/vactrol_vcf.json")), ("brass_filter", include_str!("../drawings/brass_filter.json"))];
+const DRAWINGS: [(&str, &str); 46] = [("tubebox", include_str!("../drawings/tubebox.json")), ("synthex_vcf", include_str!("../drawings/synthex_vcf.json")), ("tapedeck", include_str!("../drawings/tapedeck.json")), ("tapeloop", include_str!("../drawings/tapeloop.json")), ("arp2600_vco", include_str!("../drawings/arp2600_vco.json")), ("arp2600_vca", include_str!("../drawings/arp2600_vca.json")), ("vintage_vca", include_str!("../drawings/vintage_vca.json")), ("sh101_env", include_str!("../drawings/sh101_env.json")), ("sh101_lfo", include_str!("../drawings/sh101_lfo.json")), ("sh101_vco", include_str!("../drawings/sh101_vco.json")), ("sh101_vcf", include_str!("../drawings/sh101_vcf.json")), ("jp8_vco", include_str!("../drawings/jp8_vco.json")), ("jp8_vcf", include_str!("../drawings/jp8_vcf.json")), ("tapeecho", include_str!("../drawings/tapeecho.json")), ("rackdelay", include_str!("../drawings/rackdelay.json")), ("echo3005", include_str!("../drawings/echo3005.json")), ("echo3205", include_str!("../drawings/echo3205.json")), ("vco555", include_str!("../drawings/vco555.json")), ("buzzy_filter", include_str!("../drawings/buzzy_filter.json")), ("resonators", include_str!("../drawings/resonators.json")), ("lowpass_gate", include_str!("../drawings/lowpass_gate.json")), ("gritty_twin", include_str!("../drawings/gritty_twin.json")), ("ringmod", include_str!("../drawings/ringmod.json")), ("west_folder", include_str!("../drawings/west_folder.json")), ("prism", include_str!("../drawings/prism.json")), ("trisine", include_str!("../drawings/trisine.json")), ("metalizer", include_str!("../drawings/metalizer.json")), ("punchy_filter", include_str!("../drawings/punchy_filter.json")), ("chip_vcf", include_str!("../drawings/chip_vcf.json")), ("precision_adsr", include_str!("../drawings/precision_adsr.json")), ("fuzz4", include_str!("../drawings/fuzz4.json")), ("opdist", include_str!("../drawings/opdist.json")), ("filtdist", include_str!("../drawings/filtdist.json")), ("basspp", include_str!("../drawings/basspp.json")), ("paired_ladder", include_str!("../drawings/paired_ladder.json")), ("chip_vco", include_str!("../drawings/chip_vco.json")), ("acid_filter", include_str!("../drawings/acid_filter.json")), ("ladder", include_str!("../drawings/ladder.json")), ("diode_chain", include_str!("../drawings/diode_chain.json")), ("wavefolder", include_str!("../drawings/wavefolder.json")), ("monotropa", include_str!("../drawings/monotropa.json")), ("gritty_multi", include_str!("../drawings/gritty_multi.json")), ("growler_parts", include_str!("../drawings/growler_parts.json")), ("acid_bassline", include_str!("../drawings/acid_bassline.json")), ("vactrol_vcf", include_str!("../drawings/vactrol_vcf.json")), ("brass_filter", include_str!("../drawings/brass_filter.json"))];
 const BOX: Vec2 = vec2(140.0, 40.0);
 /// The oscillator chip: its pins 1 to 16, sorted by what they do and not by where they are on the package, and their names.
 const VCO_PINS: [[f32; 2]; 16] = [[-70.0, 30.0], [-70.0, 60.0], [30.0, 90.0], [70.0, 0.0], [70.0, 30.0], [-30.0, -90.0], [70.0, 60.0], [70.0, -30.0], [30.0, -90.0], [70.0, -60.0], [-30.0, 90.0], [0.0, 90.0], [-70.0, -60.0], [-70.0, 0.0], [-70.0, -30.0], [0.0, -90.0]];
@@ -132,6 +132,8 @@ pub fn pins(part: &Part, at: &Place) -> &'static [[f32; 2]] {
         "norton" => &[[-30.0, 10.0], [-30.0, -10.0], [30.0, 0.0], [0.0, -20.0], [0.0, 20.0]],
         "ota" => &[[-30.0, -10.0], [-30.0, 10.0], [30.0, 0.0], [10.0, 20.0], [-10.0, -20.0], [-10.0, 20.0]],
         "inverter" => &[[-30.0, 0.0], [30.0, 0.0], [0.0, -20.0], [0.0, 20.0]],
+        "triode" => &[[0.0, -30.0], [-30.0, 0.0], [0.0, 30.0]],
+        "pentode" => &[[0.0, -30.0], [-30.0, 10.0], [30.0, 0.0], [0.0, 30.0]],
         "vco" => &VCO_PINS,
         "bbd" => &BBD_PINS[..part.nodes.len()],
         "sawcore" => &SAW_PINS,
@@ -156,6 +158,7 @@ impl Place {
             "volts" => {}
             _ if self.boxed => {}
             "opamp" | "norton" | "ota" | "inverter" => r.min.y -= 13.0,
+            "triode" | "pentode" => r.max.x += 24.0,
             "npn" | "pnp" if self.flip => r.min.x -= 28.0,
             "npn" | "pnp" => r.max.x += 28.0,
             "amps" => r.max.x += 130.0,
@@ -171,6 +174,7 @@ impl Place {
             "volts" => BOX / 2.0,
             _ if self.boxed => BOX / 2.0,
             "opamp" | "norton" | "ota" | "inverter" => vec2(20.0, 20.0),
+            "triode" | "pentode" => vec2(20.0, 20.0),
             "vco" | "sawcore" => vec2(60.0, 80.0),
             "bbd" | "flipflops" => vec2(60.0, 40.0),
             "chance" => vec2(60.0, 30.0),
@@ -489,6 +493,10 @@ fn draw(ui: &Ui, dr: &Drawing, spec: &BlockSpec, bom: &BTreeMap<String, String>,
                 text(vec2(14.0, -13.0), Align2::LEFT_CENTER, &part.id, c);
                 text(vec2(6.0, 27.0), Align2::LEFT_CENTER, value, shown);
             }
+            "triode" | "pentode" => {
+                text(vec2(18.0, -23.0), Align2::LEFT_CENTER, &part.id, c);
+                text(vec2(18.0, 22.0), Align2::LEFT_CENTER, value, shown);
+            }
             "opamp" | "norton" => {
                 text(vec2(-2.0, -27.0), Align2::RIGHT_CENTER, &part.id, c);
                 text(vec2(2.0, -27.0), Align2::LEFT_CENTER, value, shown);
@@ -581,6 +589,24 @@ fn symbol(paint: &egui::Painter, part: &Part, at: &Place, o: Vec2, c: Color32) {
             line(&[[20.0, 0.0], [30.0, 0.0]]);
             line(&[[0.0, -20.0], [0.0, -8.0]]);
             line(&[[0.0, 20.0], [0.0, 8.0]]);
+        }
+        "triode" | "pentode" => {
+            paint.circle_stroke(mid, 20.0, Stroke::new(1.0_f32, c.gamma_multiply(0.6)));
+            line(&[[0.0, -30.0], [0.0, -12.0]]);
+            line(&[[-10.0, -12.0], [10.0, -12.0]]);
+            // the grids, from the cathode up; a pentode's third one belongs to its cathode
+            let grids: &[f32] = if part.kind == "triode" { &[0.0] } else { &[6.0, 0.0, -6.0] };
+            for y in grids {
+                (0..4).for_each(|i| line(&[[-11.0 + 6.0 * i as f32, *y], [-7.0 + 6.0 * i as f32, *y]]));
+            }
+            if part.kind == "triode" {
+                line(&[[-30.0, 0.0], [-14.0, 0.0]]);
+            } else {
+                line(&[[-30.0, 10.0], [-18.0, 10.0], [-14.0, 6.0]]);
+                line(&[[14.0, 0.0], [30.0, 0.0]]);
+            }
+            line(&[[-9.0, 15.0], [-7.0, 12.0], [7.0, 12.0], [9.0, 15.0]]);
+            line(&[[0.0, 12.0], [0.0, 30.0]]);
         }
         "sawcore" => {
             paint.rect(Rect::from_center_size(mid, vec2(120.0, 160.0)), 3.0, Color32::from_rgb(40, 42, 50), Stroke::new(1.5_f32, c), egui::StrokeKind::Inside);
@@ -703,6 +729,8 @@ fn part_ui(ui: &mut Ui, d: &mut Doc, st: &mut State, at: usize, spec: &BlockSpec
             "norton" => "op-amp for currents",
             "ota" => "amplifier set by a current (OTA)",
             "inverter" => "CMOS inverter, used as an amplifier",
+            "triode" => "tube with one grid (triode)",
+            "pentode" => "tube with three grids (pentode)",
             "vco" => "oscillator chip",
             "bbd" => "delay chip (bucket brigade)",
             "sawcore" => "sawtooth core, followed as a whole",

@@ -49,6 +49,7 @@
    "fuzz4": {"audio": ["in"], "out": {"out": "out"}, "knobs": {"drive": "sustain"}, "volts": 1.0},
    "opdist": {"audio": ["in"], "out": {"out": "out"}, "knobs": {"drive": "distortion"}, "volts": 1.0},
    "filtdist": {"audio": ["in"], "out": {"out": "out"}, "knobs": {"drive": "distortion"}, "set": {"filter": 0.25}, "volts": 1.0},
+   "tubebox": {"audio": ["in"], "out": {"out": "out"}, "knobs": {"drive": "pentode"}, "volts": 5.0},
    "tapedeck": {"audio": ["in"], "out": {"out": "out"}, "knobs": {"drive": "drive"}, "volts": 5.0}
   }},
   {"name": "Echo", "kinds": {

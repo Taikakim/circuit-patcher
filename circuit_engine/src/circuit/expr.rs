@@ -52,6 +52,11 @@ pub fn value(s: &str) -> Option<f64> {
     s[..s.len() - u.len()].trim().parse::<f64>().ok().map(|v| v * k)
 }
 
+/// A resistor's: "1M" is a megohm as on the part, not SPICE's milliohm.
+pub fn ohms(s: &str) -> Option<f64> {
+    value(&s.trim().strip_suffix('M').map_or(s.into(), |n| format!("{n}meg")))
+}
+
 struct Parser<'a> {
     s: &'a [u8],
     i: usize,

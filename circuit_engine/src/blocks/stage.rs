@@ -65,7 +65,8 @@ fn draft(of: &BlockSpec, parts: &[Part], bom: &BTreeMap<String, String>, id: &st
     let mut known: Vec<(String, f64, usize)> = vec![]; // name, number, which part it is of
     for (i, p) in of.parts.iter().enumerate() {
         let text = bom.get(&p.id).unwrap_or(&p.value);
-        let number = || crate::circuit::value(text).filter(|v| *v > 0.0 && v.is_finite()).ok_or_else(|| format!("{}: '{text}' is not a value", p.id));
+        let read = if p.kind == "cap" { crate::circuit::value } else { crate::circuit::ohms };
+        let number = || read(text).filter(|v| *v > 0.0 && v.is_finite()).ok_or_else(|| format!("{}: '{text}' is not a value", p.id));
         match p.kind.as_str() {
             "res" | "pot" => known.push((p.id.clone(), number()? * off(spread.resistors, p.id.clone()), i)),
             "cap" => known.push((p.id.clone(), number()? * off(spread.capacitors, p.id.clone()), i)),

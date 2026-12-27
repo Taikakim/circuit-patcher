@@ -11,6 +11,9 @@ PINS["norton"] = [(-30, 10), (-30, -10), (30, 0), (0, -20), (0, 20)]
 PINS["ota"] = [(-30, -10), (-30, 10), (30, 0), (10, 20), (-10, -20), (-10, 20)]
 # in, out, supply, low supply
 PINS["inverter"] = [(-30, 0), (30, 0), (0, -20), (0, 20)]
+# plate, grid, cathode; plate, grid, screen, cathode
+PINS["triode"] = [(0, -30), (-30, 0), (0, 30)]
+PINS["pentode"] = [(0, -30), (-30, 10), (30, 0), (0, 30)]
 PINS["vco"] = [(-70, 30), (-70, 60), (30, 90), (70, 0), (70, 30), (-30, -90), (70, 60), (70, -30),
                (30, -90), (70, -60), (-30, 90), (0, 90), (-70, -60), (-70, 0), (-70, -30), (0, -90)]
 # input, outputs, ground, clock, unsteadiness, and in the tape echo how calm it is

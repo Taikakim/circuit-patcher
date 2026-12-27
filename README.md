@@ -11,7 +11,7 @@ Free, for Linux and Windows, as CLAP and VST3. There are two plugins: an instrum
 ## What it does
 
 - **Patch freely.** Drag cables between jacks; every cable has its own amount knob.
-- **Look inside.** 44 circuits open as schematics with live voltages and waveforms.
+- **Look inside.** 46 circuits open as schematics with live voltages and waveforms.
 - **Change the parts.** Another value, another transistor, and you hear it at once. Hints suggest changes worth trying.
 - **Play it.** Mono with slides, or up to eight voices whose parts differ a little, like those of real units.
 - **Widen it.** Two or four stereo copies of the whole circuit, each with its own settings: two tape echoes at different speeds, one left, one right. A spread knob takes them from mono to fully apart, and can be automated. Voices of a chord or an arpeggio can stand apart too.
@@ -66,6 +66,7 @@ Names of instruments and makers belong to their owners and only say which circui
 | SH-101 filter | Roland, 1982: mixer, filter, volume; with the filter FM of the Nova mod | its service notes; the Nova mod's sheet |
 | Jupiter-8 filter | Roland, 1981: mixer, high-pass, filter, volume | its service notes |
 | Digisound 80 filter | module of the 1980s, 3320 chip | [part 23](https://www.eddybergman.com/2020/03/synthesizer-build-part-23-digisound-80.html) |
+| Synthex filter | Elka, 1981: low-pass at two slopes, band-pass, high-pass; 3320 chip | [Electric Druid](https://electricdruid.net/cem3320-filter-designs/) |
 | Wasp filter | Juergen Haible, after Chris Huggett (EDP) | drawn by [Matthias Herrmann](http://www.modular.fonik.de), 2006 |
 | Vactrol filter | Skull & Circuits | [part 43](https://www.eddybergman.com/2021/07/synthesizer-build-part-43-vactrol-vcf-1.html) |
 | Buchla 292 low-pass gate | [Thomas White](https://naturalrhythmmusic.com/lopass), after Don Buchla and with his approval; changes by [David J. Brown](https://modularsynthesis.com/nrm/lopass/lopass.htm) | [part 35](https://www.eddybergman.com/2020/10/synthesizer-build-part-35-resonant.html) |
@@ -94,6 +95,7 @@ Names of instruments and makers belong to their owners and only say which circui
 | Big Muff Pi, "Triangle" | Electro-Harmonix | [General Guitar Gadgets](https://generalguitargadgets.com/effects-projects/distortion/big-muff-pi); later versions: [Aion FX](https://aionfx.com) |
 | Distortion+ | MXR | [drawing by rdehaggart1](https://rdehaggart1.github.io/mxrDistortionPlus.html) |
 | RAT | ProCo | [drawing by Cushychicken](https://github.com/Cushychicken/ltspice-guitar-pedals) |
+| Tube box | ours: a pentode, a triode and an output transformer in a row, and two more triodes in a side path; for warmth or for a lot of dirt |
 | Tape machine | ours: studio, long-play and 1950s reel tape, ferric, chrome and metal cassettes, 4.76 to 76 cm/s; bias, dirt, dropouts, wobble |
 
 ### Echoes
@@ -121,7 +123,9 @@ Names of instruments and makers belong to their owners and only say which circui
 - **Steiner-Parker, MS-20 filter, PS-3100 resonators:** one resistor is ours in the resonance control, in the cutoff control, and at each control jack.
 - **Early MS-20 filters:** R101 cannot be read in either scan we have, so its value is assumed.
 - **Yamaha CS filter:** the inside of its chip is partly guessed.
-- **Pro-One filter:** its cutoff control is borrowed from the Digisound 80 filter.
+- **Synthex filter:** its cutoff control and output amplifier are ours. One resistor reads 820k in the drawing; with that its stage could not work, so we took 82k.
+- **Tube box:** the tubes follow data sheets, except the current into a grid driven positive, which is a rough figure from the literature. The transformer is a simple model with a core that fills up, without the core's memory; its size and losses are our choice.
+- **RE-501, dry sound:** the original has a switch for it; ours is a knob, and the dry sound passes the input amplifier, so it keeps its colour.
 - **TB-303 filter:** input, resonance loop and output are a shell of ours.
 - **Buchla 259 folder:** the input stage with its two knobs is ours.
 - **Echo with one delay chip:** the knobs for time and mix are ours.
@@ -139,6 +143,7 @@ Names of instruments and makers belong to their owners and only say which circui
 - **Vactrols:** VTL5C3 and VTL5C3/2 data sheets (PerkinElmer); [Najnudel, Müller, Hélie and Roze, DAFx 2023](https://hal.science/hal-04452215) (CC BY).
 - **Delay chips:** MN3004, MN3005, MN3007 and the clock chip MN3101 (Panasonic), V3205 (CoolAudio); C. Raffel and J. Smith, "Practical Modeling of Bucket-Brigade Device Circuits", DAFx 2010; L. Gabrielli and others, DAFx 2025 (CC BY 4.0).
 - **Tape:** SM911, LPR35 and C90 data sheets (RTM); J. Chowdhury, "Real-time Physical Modelling for Analog Tape Machines", DAFx 2019; H. N. Bertram, "Long Wavelength AC Bias Recording Theory", IEEE Trans. Magn. 1974; motor times from J. Downing and C. Terjesen, University of Rochester, 2016.
+- **Tubes:** 12AX7 and 6AU6 (Tung-Sol, 1954 and 1960); shape of the formulas after K. Dempwolf and U. Zölzer, DAFx 2011; grid current from G. Valley and H. Wallman, "Vacuum Tube Amplifiers", 1948, and [N. Koren](https://www.normankoren.com/Audio/Tubemodspice_article.html).
 - **Compander:** NE570 (Philips). **Ring modulator:** [MC1496](https://www.onsemi.com/pdf/datasheet/mc1496-d.pdf) (onsemi).
 - **Wasp filter:** CD4069UB (Texas Instruments), CA3080 (Intersil).
 - **Three resonators:** checked against G. Richter's simulation (synth-diy list, 2002).
