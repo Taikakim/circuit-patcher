@@ -37,7 +37,7 @@
    {
     "from": "pedal.out",
     "to": "out.in",
-    "amount": 1.6
+    "amount": 4.0
    }
   ]
  },

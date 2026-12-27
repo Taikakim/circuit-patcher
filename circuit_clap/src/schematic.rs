@@ -705,7 +705,7 @@ fn eng(v: f64, unit: &str) -> String {
 
 /// "33n" times 2 -> "66n"
 fn times(text: &str, k: f64) -> Option<String> {
-    let v = circuit_engine::circuit::expr::value(text)? * k;
+    let v = circuit_engine::circuit::expr::ohms(text)? * k; // no capacitor is written with a capital M
     let (m, u) = [(1e6, "meg"), (1e3, "k"), (1.0, ""), (1e-3, "m"), (1e-6, "u"), (1e-9, "n"), (1e-12, "p")].into_iter().find(|(m, _)| v >= 0.9999 * m)?;
     let s = format!("{:.4}", v / m);
     Some(format!("{}{u}", s.trim_end_matches('0').trim_end_matches('.')))

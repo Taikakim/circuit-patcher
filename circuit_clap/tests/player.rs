@@ -461,9 +461,9 @@ fn effects_treat_what_comes_in() {
             println!("{} at {sr}: {quiet:.1e}, {soft:.3}, {loud:.3}, not listening {deaf:.1e}, {} late, {} unsettled", d.name, p.latency(), p.troubles());
             let hiss = if d.name.contains("echo") || d.name.contains("delay") { 3e-3 } else { 1e-6 }; // delay chips are never quite silent
             assert!(quiet < hiss && deaf < hiss.max(1e-3 * loud) && loud > 0.08 && loud < 1.0 && p.troubles() == 0);
-            // 50 times louder in: a distortion squashes that, the resonators, the echoes and the tape keep it in proportion
+            // 50 times louder in: a distortion squashes that, the resonators, the echoes, the tape and the tube box as it opens keep it in proportion
             let grows = loud / soft;
-            assert!(if d.name.contains("resonators") || d.name.contains("tape machine") || d.name.contains("echo") || d.name.contains("delay") { (35.0..60.0).contains(&grows) } else { soft > 0.01 && (1.0..25.0).contains(&grows) }, "{grows}");
+            assert!(if d.name.contains("resonators") || d.name.contains("tape machine") || d.name.contains("tube box") || d.name.contains("echo") || d.name.contains("delay") { (35.0..60.0).contains(&grows) } else { soft > 0.01 && (1.0..25.0).contains(&grows) }, "{grows}");
             assert_eq!(p.latency(), if oversample(sr, d.quality_when(false)) > 1 { 47 } else { 0 }); // the filters of the oversampling
         }
     }
