@@ -235,7 +235,7 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, p: &PatcherParams, shared:
     let mut stay = true;
     ui.horizontal(|ui| {
         stay = !ui.button("< Patch").clicked();
-        ui.label(RichText::new(&inst.id).strong().color(ACCENT));
+        ui.label(RichText::new(crate::doc::shown(&inst.id)).strong().color(ACCENT));
         if pages.len() > 1 {
             for (n, page) in pages.iter().enumerate() {
                 ui.selectable_value(&mut st.page, n, &page.name);

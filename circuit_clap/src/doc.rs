@@ -136,15 +136,25 @@ pub const BLOCK_FOLDERS: [(&str, &[&str]); 8] = [
 ];
 /// What the menus call a block. Files keep the type, so that old patches load; types not listed here are shown as they are.
 pub fn title(kind: &str) -> &str {
-    const TITLES: [(&str, &str); 41] = [
-        ("acid_bassline", "TB-303 sound board"), ("acid_filter", "TB-303 filter"), ("arp2600_vca", "ARP 2600 amplifier"), ("arp2600_vco", "ARP 2600 oscillator"), ("basspp", "Bass++ drum"), ("brass_filter", "Yamaha CS filter"), ("buzzy_filter", "Wasp filter"),
-        ("chip_vcf", "Digisound 80 filter"), ("chip_vco", "Digisound 80 oscillator"), ("diode_chain", "Steiner-Parker filter"), ("echo3005", "Deluxe Memory Man"), ("echo3205", "echo with one delay chip"),
-        ("filtdist", "RAT"), ("fuzz4", "Big Muff"), ("gritty_multi", "MS-20 filter"), ("gritty_twin", "early MS-20 filters"), ("growler", "Polivoks filter, fast"), ("growler_parts", "Polivoks filter"),
-        ("jp8_vcf", "Jupiter-8 filter"), ("jp8_vco", "Jupiter-8 oscillators"), ("ladder", "Minimoog filter"), ("lowpass_gate", "Buchla 292 low-pass gate"), ("opdist", "Distortion+"), ("paired_ladder", "ARP 2600 filter"),
-        ("punchy_filter", "Pro-One filter"), ("rackdelay", "Yamaha E1010"), ("resonators", "PS-3100 resonators"), ("sh101_env", "SH-101 envelope"), ("sh101_lfo", "SH-101 slow oscillator"), ("sh101_vcf", "SH-101 filter"),
-        ("sh101_vco", "SH-101 oscillator"), ("shared_vcf", "shared-current filter"), ("tapeecho", "RE-501 tape echo"), ("prism", "Prism triangle oscillator"), ("trisine", "triangle and sine oscillator"), ("ringmod", "ring modulator"), ("precision_adsr", "precision envelope"), ("vactrol_vcf", "vactrol filter"), ("vco555", "VCO-555"), ("vintage_vca", "vintage VCA"), ("west_folder", "Buchla 259 folder"),
-    ];
     TITLES.iter().find(|t| t.0 == kind).map_or(kind, |t| t.1)
+}
+const TITLES: [(&str, &str); 41] = [
+    ("acid_bassline", "TB-303 sound board"), ("acid_filter", "TB-303 filter"), ("arp2600_vca", "ARP 2600 amplifier"), ("arp2600_vco", "ARP 2600 oscillator"), ("basspp", "Bass++ drum"), ("brass_filter", "Yamaha CS filter"), ("buzzy_filter", "Wasp filter"),
+    ("chip_vcf", "Digisound 80 filter"), ("chip_vco", "Digisound 80 oscillator"), ("diode_chain", "Steiner-Parker filter"), ("echo3005", "Deluxe Memory Man"), ("echo3205", "echo with one delay chip"),
+    ("filtdist", "RAT"), ("fuzz4", "Big Muff"), ("gritty_multi", "MS-20 filter"), ("gritty_twin", "early MS-20 filters"), ("growler", "Polivoks filter, fast"), ("growler_parts", "Polivoks filter"),
+    ("jp8_vcf", "Jupiter-8 filter"), ("jp8_vco", "Jupiter-8 oscillators"), ("ladder", "Minimoog filter"), ("lowpass_gate", "Buchla 292 low-pass gate"), ("opdist", "Distortion+"), ("paired_ladder", "ARP 2600 filter"),
+    ("punchy_filter", "Pro-One filter"), ("rackdelay", "Yamaha E1010"), ("resonators", "PS-3100 resonators"), ("sh101_env", "SH-101 envelope"), ("sh101_lfo", "SH-101 slow oscillator"), ("sh101_vcf", "SH-101 filter"),
+    ("sh101_vco", "SH-101 oscillator"), ("shared_vcf", "shared-current filter"), ("tapeecho", "RE-501 tape echo"), ("prism", "Prism triangle oscillator"), ("trisine", "triangle and sine oscillator"), ("ringmod", "ring modulator"), ("precision_adsr", "precision envelope"), ("vactrol_vcf", "vactrol filter"), ("vco555", "VCO-555"), ("vintage_vca", "vintage VCA"), ("west_folder", "Buchla 259 folder"),
+];
+/// How a block is called in the window and in the host. A block added from the menu before 2026-12-27 has an id made of its type, "buzzy_filter1": it is
+/// shown as "Wasp filter 1". The id itself must stay, since the tolerances of the parts are drawn from it.
+pub fn shown(id: &str) -> String {
+    let number = |kind: &str| id.strip_prefix(kind).filter(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()));
+    TITLES.iter().find_map(|(kind, title)| number(kind).map(|n| format!("{title} {n}"))).unwrap_or_else(|| id.into())
+}
+/// The same for a cable's end, "block.jack".
+pub fn shown_end(end: &str) -> String {
+    end.split_once('.').map_or(end.into(), |(id, jack)| format!("{}.{jack}", shown(id)))
 }
 const FACTORY: [(&str, &str); 59] = [
     ("Patches", include_str!("../patches/growler_feedback.json")),
@@ -419,8 +429,8 @@ impl Doc {
         let t = self.macros.get(m)?.as_ref()?;
         self.lookup(t)?;
         Some(match t {
-            Target::Knob { block, knob } => format!("{block} {knob}"),
-            Target::Cable { from, to } => format!("{from} > {to}"),
+            Target::Knob { block, knob } => format!("{} {knob}", shown(block)),
+            Target::Cable { from, to } => format!("{} > {}", shown_end(from), shown_end(to)),
             Target::Spread => "stereo spread".into(),
             Target::Fan => "voice spread".into(),
         })
@@ -501,8 +511,15 @@ impl Doc {
         self.patch.cables[cable].to = to.into();
     }
 
+    /// "Wasp filter 1", "vco1": the first number that is free.
+    pub(crate) fn free_id(&self, kind: &str) -> String {
+        let name = title(kind);
+        let space = if name == kind { "" } else { " " };
+        (1..).map(|n| format!("{name}{space}{n}")).find(|id| self.patch.blocks.iter().all(|b| &b.id != id)).unwrap()
+    }
+
     pub fn add_block(&mut self, kind: &str, at: Option<[f32; 2]>) {
-        let id = (1..).map(|n| format!("{kind}{n}")).find(|id| self.patch.blocks.iter().all(|b| &b.id != id)).unwrap();
+        let id = self.free_id(kind);
         if let Some(at) = at {
             self.layout.insert(id.clone(), at);
         }

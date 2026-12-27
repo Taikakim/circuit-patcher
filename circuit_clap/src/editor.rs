@@ -157,12 +157,16 @@ fn frame(ui: &mut Ui, view: &mut View, p: &PatcherParams, shared: &Shared, sette
     let before_names: [Option<String>; MACROS] = std::array::from_fn(|m| before.slot_name(m));
     let all = ui.available_rect_before_wrap();
     let above = egui::Rect::from_min_max(all.min, egui::pos2(all.right(), (all.bottom() - help::HEIGHT).max(all.top())));
+    let notes = view.canvas.notes.clone();
     let undone = ui.scope_builder(egui::UiBuilder::new().max_rect(above), |ui| {
         ui.shrink_clip_rect(above.expand(8.0)); // up to the window's edge, but not into the bar
         draw(ui, &mut d, view, p, shared, setter)
     }).inner;
     help::bar(ui, egui::Rect::from_min_max(egui::pos2(all.left(), above.bottom() + 5.0), all.max));
     let held = ui.input(|i| i.pointer.any_down());
+    if d != before && view.canvas.notes == notes {
+        view.canvas.notes.clear(); // they were about the change before this one
+    }
     if d != before && commit(d, &before, p, shared) && !undone {
         if !view.in_gesture {
             let mut old = before;
@@ -299,7 +303,8 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
         }
         if ui.add_enabled(!view.undo.is_empty(), egui::Button::new("Undo")).tip("Undo", "Takes back the last change to the patch, up to a hundred of them.").clicked() {
             let old = view.undo.pop().unwrap();
-            if old.macros != d.macros || old.name != d.name {
+            let kinds = |d: &Doc| d.patch.blocks.iter().map(|b| (b.id.clone(), b.kind.clone(), b.preset.clone())).collect::<Vec<_>>();
+            if old.macros != d.macros || old.name != d.name || kinds(&old) != kinds(d) {
                 open(d, old, p, setter); // the macros meant something else then: put them back too
             } else {
                 *d = old;
@@ -361,6 +366,9 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
     let error = shared.error.lock().unwrap_or_else(|e| e.into_inner()).clone();
     if !error.is_empty() {
         ui.label(RichText::new(error).color(WARN));
+    }
+    if !view.canvas.notes.is_empty() {
+        ui.label(RichText::new(view.canvas.notes.join(" ")).color(WARN));
     }
     copy_tabs(ui, d, p, setter, shared);
     ui.separator();
@@ -591,7 +599,7 @@ fn add_menu(ui: &mut Ui, d: &mut Doc, at: Option<[f32; 2]>) {
 }
 
 /// Presets for one block. Loading one leaves the cables and the other blocks alone.
-fn module_menu(ui: &mut Ui, d: &mut Doc, id: &str, save: &mut Option<(String, String)>, p: &PatcherParams, setter: &ParamSetter) {
+fn module_menu(ui: &mut Ui, d: &mut Doc, id: &str, save: &mut Option<(String, String)>, notes: &mut Vec<String>, p: &PatcherParams, setter: &ParamSetter) {
     let Some(b) = d.patch.blocks.iter().find(|b| b.id == id).cloned() else { return };
     if let Some(now) = &b.preset {
         ui.label(RichText::new(format!("from: {now}")).weak());
@@ -609,6 +617,26 @@ fn module_menu(ui: &mut Ui, d: &mut Doc, id: &str, save: &mut Option<(String, St
                 ui.close();
             }
         }
+    }
+    if let Some((class, others)) = crate::swap::choices(&b.kind) {
+        value::menu(ui, "Swap for", |ui| {
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            for kind in others {
+                let what = blocks::spec(kind).map(|s| s.what).unwrap_or_default();
+                if ui.button(doc::title(kind)).tip(doc::title(kind), &what).clicked() {
+                    let mut new = d.clone();
+                    new.bake(&p.bases());
+                    match new.swap(id, kind) {
+                        Ok(said) => {
+                            open(d, new, p, setter);
+                            *notes = said;
+                        }
+                        Err(e) => *notes = vec![e],
+                    }
+                    ui.close();
+                }
+            }
+        }).response.tip("Swap for", &format!("Puts another one of \"{class}\" in its place. Cables, cutoff, times and loudness are carried over to do about the same as now."));
     }
     if ui.button("Save this module...").clicked() {
         *save = Some((id.into(), b.preset.unwrap_or_default()));
@@ -768,7 +796,7 @@ fn blocks_ui(ui: &mut Ui, d: &mut Doc, p: &PatcherParams, setter: &ParamSetter) 
                 ui.set_width(260.0);
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(&id).strong().color(ACCENT)).tip(&id, &spec.what);
+                        ui.label(RichText::new(doc::shown(&id)).strong().color(ACCENT)).tip(&doc::shown(&id), &spec.what);
                         ui.label(RichText::new(doc::title(&kind)).weak());
                         if kind != "out" && !blocks::plays_notes(&kind) && ui.small_button("remove").clicked() {
                             remove = Some(i);
@@ -866,9 +894,9 @@ fn cables_ui(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, sette
             if !list.contains(choice) {
                 choice.clear();
             }
-            egui::ComboBox::from_id_salt(salt).selected_text(if choice.is_empty() { salt } else { choice.as_str() }).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt(salt).selected_text(if choice.is_empty() { salt.into() } else { doc::shown_end(choice) }).show_ui(ui, |ui| {
                 for o in list {
-                    ui.selectable_value(choice, o.clone(), o);
+                    ui.selectable_value(choice, o.clone(), doc::shown_end(o));
                 }
             });
         }

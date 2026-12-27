@@ -3,7 +3,7 @@
 //! carries a small amount knob. Right-click a knob, cable knob, title or the background for its menu.
 use super::*;
 use crate::editor;
-use crate::doc::{columns, panel_size, CELL, HEAD, JACK};
+use crate::doc::{columns, panel_size, shown, shown_end, CELL, HEAD, JACK};
 use circuit_engine::{block::{Part, Port}, BlockSpec, Instance};
 use egui::{pos2, vec2, Align2, FontId, Pos2, Rect, Response, Sense, Stroke};
 
@@ -15,6 +15,8 @@ pub struct State {
     pub open: Option<String>,
     /// The block to be saved as a module preset, and the name typed so far.
     pub save: Option<(String, String)>,
+    /// What a swap could not carry over. Stands above the patch until the next change.
+    pub notes: Vec<String>,
     /// Where things were drawn last frame.
     pub jacks: Vec<Jack>,
     pub beads: Vec<(Target, Pos2)>,
@@ -111,7 +113,7 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
     let rect = Rect::from_min_size(Pos2::from(at) + origin, panel_size(&spec).into());
     let id = ui.scope_id().with(("block", &b.id));
     ui.interact(rect, id.with("body"), Sense::hover());
-    let head = ui.interact(Rect::from_min_size(rect.min, vec2(rect.width(), HEAD)), id, Sense::click_and_drag()).tip(&format!("{}   {}", b.id, if b.id == b.kind { "" } else { crate::doc::title(&b.kind) }), &spec.what);
+    let head = ui.interact(Rect::from_min_size(rect.min, vec2(rect.width(), HEAD)), id, Sense::click_and_drag()).tip(&format!("{}   {}", shown(&b.id), if b.id == b.kind || shown(&b.id).starts_with(crate::doc::title(&b.kind)) { "" } else { crate::doc::title(&b.kind) }), &spec.what);
     if head.dragged() {
         let to = Pos2::from(at) + head.drag_delta();
         d.layout.insert(b.id.clone(), [to.x.max(0.0), to.y.max(0.0)]);
@@ -119,7 +121,7 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
     value::context_menu(&head, |ui| {
         if b.kind == "out" {
             ui.label("The output cannot be removed");
-        } else if ui.button(format!("Remove {}", b.id)).clicked() {
+        } else if ui.button(format!("Remove {}", shown(&b.id))).clicked() {
             d.patch.blocks.retain(|o| o.id != b.id);
             ui.close();
         }
@@ -134,20 +136,28 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
     });
     let paint = ui.painter().clone();
     paint.rect(rect, 5.0, PANEL, Stroke::new(1.0_f32, if head.hovered() { ACCENT } else { LINE }), egui::StrokeKind::Inside);
-    paint.text(rect.min + vec2(8.0, 12.0), Align2::LEFT_CENTER, &b.id, FontId::proportional(13.0), ACCENT);
     let opens = b.kind == "control" || !schematic::drawings(&b.kind).is_empty();
-    if b.id != b.kind && !opens {
-        paint.text(rect.right_top() + vec2(-26.0, 12.0), Align2::RIGHT_CENTER, crate::doc::title(&b.kind), FontId::proportional(10.0), DIM);
+    let buttons = if opens { 64.0 } else { 22.0 };
+    let mut name = egui::text::LayoutJob::simple_singleline(shown(&b.id), FontId::proportional(13.0), ACCENT);
+    name.wrap = egui::text::TextWrapping::truncate_at_width(rect.width() - buttons - 10.0);
+    let name = paint.layout_job(name);
+    let left = rect.width() - buttons - 20.0 - name.size().x;
+    paint.galley(rect.min + vec2(8.0, 12.0 - 0.5 * name.size().y), name, ACCENT);
+    if !shown(&b.id).starts_with(crate::doc::title(&b.kind)) && left > 20.0 {
+        let mut kind = egui::text::LayoutJob::simple_singleline(crate::doc::title(&b.kind).into(), FontId::proportional(10.0), DIM);
+        kind.wrap = egui::text::TextWrapping::truncate_at_width(left);
+        let kind = paint.layout_job(kind);
+        paint.galley(rect.right_top() + vec2(-buttons - 4.0 - kind.size().x, 12.0 - 0.5 * kind.size().y), kind, DIM);
     }
     if b.kind != "out" {
         let at = Rect::from_min_size(rect.right_top() + vec2(-22.0, 4.0), vec2(18.0, 16.0));
         let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(at).id_salt(id.with("presets")));
         inner.spacing_mut().button_padding = vec2(4.0, 0.0);
-        value::menu(&mut inner, RichText::new("v").size(10.0), |ui| module_menu(ui, d, &b.id, &mut st.save, p, setter));
+        value::menu(&mut inner, RichText::new("v").size(10.0), |ui| module_menu(ui, d, &b.id, &mut st.save, &mut st.notes, p, setter));
     }
     if opens {
         let at = Rect::from_min_size(rect.right_top() + vec2(-64.0, 4.0), vec2(40.0, 16.0));
-        if ui.put(at, egui::Button::new(RichText::new("open").size(10.0)).small()).tip(&format!("{}: open", b.id), if b.kind == "control" { "Patterns, and what the keys do." } else { "Look inside: every part of the circuit, live voltages, and other values to try." }).clicked() {
+        if ui.put(at, egui::Button::new(RichText::new("open").size(10.0)).small()).tip(&format!("{}: open", shown(&b.id)), if b.kind == "control" { "Patterns, and what the keys do." } else { "Look inside: every part of the circuit, live voltages, and other values to try." }).clicked() {
             st.open = Some(b.id.clone());
         }
     }
@@ -241,7 +251,7 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
     }
     value::context_menu(&r, |ui| {
         if let Target::Cable { from, to } = t {
-            ui.label(format!("{from} > {to}"));
+            ui.label(format!("{} > {}", shown_end(from), shown_end(to)));
             if ui.button("Remove cable").clicked() {
                 d.patch.cables.retain(|c| (&c.from, &c.to) != (from, to));
                 ui.close();
@@ -291,7 +301,7 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
     } else if lit {
         let Target::Cable { from, to } = t else { return Some(r) };
         let note = on.map_or(String::new(), |m| format!("  M{}", m + 1));
-        let g = paint.layout_no_wrap(format!("{from} > {to}  {value}{note}"), FontId::proportional(11.0), TEXT);
+        let g = paint.layout_no_wrap(format!("{} > {}  {value}{note}", shown_end(from), shown_end(to)), FontId::proportional(11.0), TEXT);
         let at = c + vec2(12.0, -20.0);
         paint.rect_filled(Rect::from_min_size(at, g.size()).expand(3.0), 3.0, Color32::from_black_alpha(220));
         paint.galley(at, g, TEXT);

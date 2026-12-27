@@ -41,6 +41,12 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   `~/.local/share/circuit-patcher/modules/<kind>/*.json`. A patch file is the master preset: `"load": "<module name>"` on a block fetches
   one (the block's own knobs win). Saved patches and projects hold full copies, so changing a module never changes an old song.
   The fuzz has its versions of 1969, 1973 (two) and 1991 there: same wiring, 20 to 30 other part values, set equally loud.
+- Swapping ("v" on a block, "Swap for"): another filter for a filter, another envelope for an envelope, and so on for oscillators, amplifiers, wavefolders,
+  distortions and echoes (`src/swap.rs`). Settings are carried over by what they do: cutoff in Hz, resonance by the height of its peak, control cables by
+  octaves per volt, times in seconds, sounds by loudness. Cables without a jack of their own share one or are unplugged, and a line above the patch says so. A filter
+  with an amplifier inside (SH-101, Jupiter-8) takes over the plain amplifier behind it, or gets one when it goes. Which jacks and knobs correspond is in `swap/roles.json`,
+  written by hand; what every knob does is in `swap/measured.json`, measured on the circuits: `cargo run --release --example measure_swap` (about 90 s). Run it after changing
+  a circuit in there, and add a new circuit to `roles.json`. Tests: `tests/swap.rs`.
 - Portamento is on the `keys` block (its description says how `glide`, `shape` and `always` work).
 - `editor.rs`: the window around it, the list view, undo. Every edit goes through `commit`: build a new engine, refuse it if it cannot play, hand it over
   through a triple buffer. Moving blocks around never touches the audio side.

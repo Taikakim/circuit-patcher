@@ -67,7 +67,7 @@
   },
   {
    "id": "dist",
-   "about": "An extra distortion after the filter that makes nearly a square of any sound. 0: off, 1: on, between: a mix.",
+   "about": "Extra distortion after the filter, nearly a square. Clearest on dark sounds: a loud, bright one is square already and just gets quieter. 0: off, 1: on.",
    "min": 0,
    "max": 1,
    "default": 0

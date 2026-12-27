@@ -52,9 +52,9 @@ pub fn knob(r: &Response, d: &Doc, t: &Target, k: &Knob, value: &str, on: Option
             let kind = d.patch.blocks.iter().find(|b| &b.id == block).map_or("", |b| &b.kind);
             let part = blocks::spec(kind).and_then(|s| s.parts.iter().find(|p| p.knob.as_ref() == Some(knob)).map(|p| format!("     part {}", p.id))).unwrap_or_default();
             let range = if k.switch { String::new() } else { format!("   ({} to {})", k.min, k.max) };
-            say(&r.ctx, &format!("{block}: {knob}   {value}{range}{by}{part}"), &k.about);
+            say(&r.ctx, &format!("{}: {knob}   {value}{range}{by}{part}", crate::doc::shown(block)), &k.about);
         }
-        Target::Cable { from, to } => say(&r.ctx, &format!("cable {from} > {to}   {value}{by}"),
+        Target::Cable { from, to } => say(&r.ctx, &format!("cable {} > {}   {value}{by}", crate::doc::shown_end(from), crate::doc::shown_end(to)),
             "How much of this cable arrives. 1: all of it, 0: nothing. Below 0 it arrives upside down, so an envelope closes what it would open. Right-click to remove the cable."),
         Target::Spread | Target::Fan => say(&r.ctx, &format!("{}   {value}{by}", if *t == Target::Fan { "voice spread" } else { "stereo spread" }), &k.about),
     }

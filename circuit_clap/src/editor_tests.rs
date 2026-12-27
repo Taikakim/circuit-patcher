@@ -369,6 +369,29 @@ fn a_block_changes_its_version_from_its_menu() {
     assert_eq!(now.patch.cables, line.patch.cables);
 }
 
+/// The Minimoog filter for the Wasp's, from the block's menu. Undo brings the old one back
+#[test]
+fn a_block_is_swapped_for_another_of_its_class() {
+    let mut w = Screen::new();
+    let line = doc::factory().into_iter().find(|d| d.name == "Minimoog filter, part by part").unwrap();
+    *w.p.doc.lock().unwrap() = line.clone();
+    (0..3).for_each(|_| w.step(vec![]));
+    let title = w.find("flt")[0];
+    let v = *w.find("v").iter().filter(|p| (p.y - title.y).abs() < 6.0 && p.x > title.x).min_by(|a, b| a.x.total_cmp(&b.x)).unwrap();
+    let kind = |w: &Screen| w.doc().patch.blocks.iter().find(|b| b.id == "flt").unwrap().kind.clone();
+    w.press(v, v, egui::PointerButton::Primary);
+    w.click("Swap for", 0);
+    w.shot("44_swap");
+    w.click("Wasp filter", 0);
+    w.shot("45_swapped");
+    assert_eq!(kind(&w), "buzzy_filter");
+    assert!(w.texts().iter().any(|t| t.contains("now share")), "{:?}", w.texts());
+    w.click("Undo", 0);
+    assert_eq!(kind(&w), "ladder");
+    assert_eq!(w.doc().macros, line.macros);
+    assert!(!w.texts().iter().any(|t| t.contains("now share")));
+}
+
 // ---- the drawn view
 
 const EMPTY: egui::Pos2 = egui::pos2(960.0, 620.0);

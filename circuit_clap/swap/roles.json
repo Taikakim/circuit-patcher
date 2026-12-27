@@ -1,0 +1,59 @@
+{
+ "about": "What the jacks and knobs of the blocks in one class are to each other, for swapping one for another (src/swap.rs). audio: inputs, with the knob that sets their level. cv: inputs that move the cutoff, the one for pitch first, with their amount knob. amp: input that opens the volume. mod: other inputs by what they do. out: outputs by what comes out; \"out=1\" is the output with the knob \"mode\" at 1. set: knobs a new block starts with, other than its defaults. volts: peak at the audio input that suits it. second: another output with a knob of its own for the wave. measure: knob settings for examples/measure_swap.rs only.",
+ "classes": [
+  {"name": "Filters", "kinds": {
+   "sh101_vcf": {"audio": ["in1:saw", "in2:pulse", "in3:sub", "in4:noise"], "cv": ["voct:follow", "env:env_mod", "lfo:mod", "fm:fm_amount"], "amp": "amp", "out": {"lp": "out"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "set": {"saw": 0.8, "pulse": 0.8, "sub": 0.8, "noise": 0.8}, "volts": 5.0},
+   "jp8_vcf": {"audio": ["in1", "in2"], "cv": ["voct:follow", "env:env_mod"], "amp": "amp", "out": {"lp": "out"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "set": {"level": 0.6}, "volts": 5.0},
+   "growler": {"audio": ["in"], "cv": ["cv"], "out": {"lp": "lp", "bp": "bp"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "volts": 5.0},
+   "growler_parts": {"audio": ["in"], "cv": ["cv"], "out": {"lp": "lp"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "volts": 5.0},
+   "shared_vcf": {"audio": ["in"], "cv": ["cv"], "out": {"lp": "lp", "bp": "bp", "hp": "hp"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "volts": 5.0},
+   "acid_filter": {"audio": ["in"], "cv": ["cv"], "out": {"lp": "out"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "volts": 5.0},
+   "paired_ladder": {"audio": ["in:level", "in2:level2"], "cv": ["voct", "cv1:cv1_amount", "cv2:cv2_amount"], "out": {"lp": "out"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "set": {"level": 0.7, "level2": 0.7}, "volts": 5.0},
+   "ladder": {"audio": ["in:level", "in2:level2"], "cv": ["voct", "cv1:cv1_amount", "cv2:cv2_amount"], "out": {"lp": "out"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "set": {"level": 0.7, "level2": 0.7}, "volts": 5.0},
+   "brass_filter": {"audio": ["in:level"], "cv": ["voct", "cv1:cv1_amount", "cv2:cv2_amount"], "out": {"lp": "out=0", "bp": "out=1", "hp": "out=2"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "set": {"level": 0.2}, "volts": 5.0},
+   "vactrol_vcf": {"audio": ["in"], "cv": ["cv:cv_amount"], "out": {"lp": "out"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "volts": 5.0},
+   "diode_chain": {"audio": ["in:level", "in2"], "cv": ["voct", "cv1:cv1_amount", "cv2:cv2_amount"], "out": {"lp": "out=0", "bp": "out=1", "hp": "out=2"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "set": {"level": 0.9}, "volts": 5.0},
+   "gritty_multi": {"audio": ["in"], "cv": ["voct", "cv1:cv1_amount", "cv2:cv2_amount"], "out": {"lp": "out=0", "hp": "out=1"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "volts": 3.0},
+   "gritty_twin": {"audio": ["in"], "cv": ["mod:lp_mod", "lp_cv:lp_depth"], "out": {"lp": "lp", "hp": "hp"}, "knobs": {"cutoff": "lp_cutoff", "resonance": "lp_peak"}, "set": {"lp_mod": 0.8, "lp_depth": 0.75}, "volts": 5.0},
+   "lowpass_gate": {"audio": ["in"], "cv": ["cv1:cv1_amount", "cv2:cv2_amount"], "out": {"lp": "out"}, "knobs": {"cutoff": "offset", "resonance": "resonance"}, "volts": 5.0, "measure": {"mode": 2.0}},
+   "buzzy_filter": {"audio": ["in:gain"], "cv": ["cv:cv_amount"], "out": {"lp": "out=0", "bp": "out=1", "hp": "out=2"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "set": {"gain": 0.5}, "volts": 5.0},
+   "punchy_filter": {"audio": ["in", "in2"], "cv": ["voct", "cv1:cv1_amount", "cv2:cv2_amount"], "out": {"lp": "out"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "volts": 3.0},
+   "chip_vcf": {"audio": ["in:level", "in2:level2"], "cv": ["voct", "cv1:cv1_amount"], "out": {"lp": "out"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "volts": 5.0}
+  }},
+  {"name": "Oscillators", "kinds": {
+   "vco": {"pitch": "pitch", "mod": {"lin": "lin_fm", "fm": "pitch"}, "out": {"saw": "saw", "tri": "tri", "pulse": "square"}, "knobs": {"tune": "semi"}, "volts": 5.0},
+   "arp2600_vco": {"pitch": "voct", "mod": {"fm": "fm:fm_amt", "pwm": "pwm"}, "out": {"saw": "saw", "pulse": "pulse", "tri": "tri", "sine": "sine"}, "knobs": {"fine": "fine", "tune": "freq", "width": "width"}, "volts": 5.0},
+   "sh101_vco": {"pitch": "voct", "mod": {"fm": "lfo:vibrato", "pwm": "env"}, "out": {"saw": "saw", "pulse": "pulse", "sub": "sub"}, "knobs": {"fine": "tune", "tune": "range", "width": "width"}, "volts": 5.0},
+   "jp8_vco": {"pitch": "voct", "mod": {"fm": "fm:vibrato", "pwm": "pw"}, "out": {"tri": "out1=0", "saw": "out1=1", "pulse": "out1=2"}, "second": ["out2", "wave2"], "mode": "wave1", "knobs": {"tune": "range1", "width": "width"}, "volts": 5.0},
+   "chip_vco": {"pitch": "voct", "mod": {"fm": "cv1", "lin": "fm", "pwm": "pwm_in", "sync": "hard_sync"}, "out": {"saw": "saw", "tri": "tri", "pulse": "square"}, "knobs": {"fine": "fine", "tune": "octave", "width": "pulse_width"}, "volts": 5.0},
+   "vco555": {"pitch": "voct", "mod": {"fm": "fm:fm_amount", "lin": "lin_fm", "pwm": "pwm", "sync": "sync"}, "out": {"saw": "ramp", "tri": "tri", "sine": "sine", "pulse": "pulse"}, "knobs": {"fine": "fine", "tune": "coarse", "width": "pulse_width"}, "set": {"lin_amount": 1.0}, "volts": 5.0},
+   "prism": {"pitch": "voct", "mod": {"fm": "fm:fm_amount"}, "out": {"tri": "tri", "pulse": "square", "sine": "sine"}, "knobs": {"fine": "fine", "tune": "freq"}, "volts": 5.0}
+  }},
+  {"name": "Envelopes", "kinds": {
+   "env": {"gate": "gate", "out": {"env": "out"}, "knobs": {"attack": "attack", "decay": "decay", "sustain": "sustain", "release": "release"}, "volts": 5.0},
+   "sh101_env": {"gate": "gate", "out": {"env": "out"}, "knobs": {"attack": "attack", "decay": "decay", "sustain": "sustain", "release": "release"}, "volts": 5.0},
+   "precision_adsr": {"gate": "gate", "out": {"env": "out"}, "knobs": {"attack": "attack", "decay": "decay", "sustain": "sustain", "release": "release"}, "volts": 5.0}
+  }},
+  {"name": "Amplifiers", "kinds": {
+   "vca": {"audio": ["in"], "amp": "cv", "out": {"out": "out"}, "volts": 5.0},
+   "arp2600_vca": {"full": 10.0, "audio": ["in:level", "in2:level2"], "amp": "lin", "out": {"out": "out"}, "set": {"level": 0.9, "level2": 0.9}, "volts": 5.0, "amp_too": ["exp"]},
+   "vintage_vca": {"audio": ["in"], "amp": "env", "out": {"out": "out"}, "volts": 5.0, "amp_too": ["cv"]}
+  }},
+  {"name": "Wavefolders", "kinds": {
+   "wavefolder": {"audio": ["in"], "mod": {"fold": "cv"}, "out": {"out": "out"}, "knobs": {"fold": "range", "symmetry": "symmetry"}, "set": {"range": 0.3}, "volts": 5.0},
+   "west_folder": {"audio": ["in"], "out": {"out": "out"}, "knobs": {"fold": "fold", "symmetry": "symmetry"}, "volts": 5.0},
+   "metalizer": {"audio": ["in"], "mod": {"fold": "cv1"}, "out": {"out": "out"}, "knobs": {"fold": "shape"}, "volts": 5.0}
+  }},
+  {"name": "Distortion", "kinds": {
+   "fuzz4": {"audio": ["in"], "out": {"out": "out"}, "knobs": {"drive": "sustain"}, "volts": 1.0},
+   "opdist": {"audio": ["in"], "out": {"out": "out"}, "knobs": {"drive": "distortion"}, "volts": 1.0},
+   "filtdist": {"audio": ["in"], "out": {"out": "out"}, "knobs": {"drive": "distortion"}, "set": {"filter": 0.25}, "volts": 1.0}
+  }},
+  {"name": "Echo", "kinds": {
+   "tapeecho": {"audio": ["in"], "mod": {"time": "mod"}, "out": {"out": "out"}, "knobs": {"time": "rate", "repeats": "intensity", "echo": "echo"}, "volts": 0.3, "measure": {"dry": 0.0, "intensity": 0.0}},
+   "rackdelay": {"audio": ["in"], "mod": {"time": "mod"}, "out": {"out": "out"}, "knobs": {"time": "time", "repeats": "feedback", "echo": "mix"}, "volts": 0.3, "measure": {"mix": 1.0, "feedback": 0.0, "depth": 0.0}},
+   "echo3005": {"audio": ["in"], "mod": {"time": "mod"}, "out": {"out": "out"}, "knobs": {"time": "time", "repeats": "feedback", "echo": "blend"}, "volts": 0.6, "measure": {"blend": 1.0, "feedback": 0.0, "sway": 0.0}},
+   "echo3205": {"audio": ["in"], "mod": {"time": "mod"}, "out": {"out": "out"}, "knobs": {"time": "time", "repeats": "echo", "echo": "mix"}, "volts": 0.6, "measure": {"mix": 1.0, "echo": 0.0}}
+  }}
+ ]
+}

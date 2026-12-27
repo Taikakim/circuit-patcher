@@ -6,6 +6,7 @@ mod value;
 mod help;
 mod editor;
 pub mod player;
+pub mod swap;
 
 use doc::{Doc, MACROS};
 use nice_plug::{midi::{Channel, Key, VoiceID}, prelude::*};
