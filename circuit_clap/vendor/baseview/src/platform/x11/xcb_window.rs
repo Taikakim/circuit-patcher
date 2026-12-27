@@ -6,7 +6,7 @@ use x11rb::properties::WmSizeHints;
 use x11rb::protocol::present;
 use x11rb::protocol::present::ConnectionExt as _;
 use x11rb::protocol::xproto::{
-    AtomEnum, ConfigureWindowAux, ConnectionExt as _, CreateWindowAux, EventMask, InputFocus,
+    AtomEnum, ChangeWindowAttributesAux, ConfigureWindowAux, ConnectionExt as _, CreateWindowAux, EventMask, InputFocus,
     PropMode, WindowClass,
 };
 use x11rb::wrapper::ConnectionExt as _;
@@ -67,7 +67,20 @@ impl XcbWindow {
             Some(event_id)
         };
 
-        Ok(Self { window_id, connection, present_notify_event_id })
+        let window = Self { window_id, connection, present_notify_event_id };
+        if let Some(parent) = parent_id {
+            window.watch(parent);
+        }
+        Ok(window)
+    }
+
+    /// Have the X server tell when the parent changes its size. (Changed for circuit-patcher: without this, `SizingState` never hears of it.)
+    pub fn watch(&self, parent: NonZeroU32) {
+        let aux = ChangeWindowAttributesAux::new().event_mask(EventMask::STRUCTURE_NOTIFY);
+        match self.connection.conn.change_window_attributes(parent.get(), &aux) {
+            Err(e) => crate::warn!("Failed to watch the parent window: {}", e),
+            Ok(cookie) => cookie.check_warn(),
+        }
     }
 
     pub fn present_select_input(&self) -> Result<bool, ConnectionError> {

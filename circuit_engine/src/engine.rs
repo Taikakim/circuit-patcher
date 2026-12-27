@@ -5,7 +5,7 @@
 //! cable carries a hidden one-sample delay.
 use crate::block::{Block, BlockSpec};
 use crate::blocks::{self, stage::Stage};
-use crate::circuit::{Circuit, Spread};
+use crate::circuit::{bank::Alone, Circuit, Spread};
 use crate::patch::Patch;
 
 /// Which model of the circuits to run, see `blocks::stage`. `open` = the block somebody looks into: always Normal, because only there every
@@ -172,7 +172,7 @@ impl Engine {
         let looped = |n: usize| groups.iter().any(|g| !g.cuts.is_empty() && g.nodes.contains(&n));
         let (inside, apart): (Vec<_>, Vec<_>) = circuits.into_iter().partition(|c| looped(c.0));
         for (n, c) in inside {
-            nodes[n].block = Box::new(c);
+            nodes[n].block = Box::new(Alone::new(c));
         }
         groups.iter().filter(|g| !g.cuts.is_empty()).flat_map(|g| &g.nodes).for_each(|n| nodes[*n].block.in_loop(true));
         let cable: Vec<f64> = patch.cables.iter().map(|c| c.amount).collect();

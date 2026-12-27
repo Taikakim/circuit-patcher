@@ -70,7 +70,8 @@ const VT: f64 = 1.380649e-23 * 300.15 / 1.602176634e-19;
 const TOL: f64 = 1e-4;
 /// With the parts' noise switched on: what this leaves is no louder than that, and op-amps' inner nodes tremble by more than 1e-4 V in every sample.
 const TOL_NOISY: f64 = 3e-4;
-const TOL_LOOP: f64 = 1e-7;
+/// Inside a loop between blocks, which itself settles to 1e-7 V. Against 1e-7 here (2026-12-27): the Wasp filter differs by 0.3 uV, others less.
+const TOL_LOOP: f64 = 1e-5;
 const RAIL: f64 = 12.0;
 const NUDGE: f64 = 1.05;
 /// Volts within a sample. A node that went further did not slide, it switched. A circuit with a memory could be thrown into its other state by
@@ -1940,6 +1941,45 @@ mod kept {
                     let kept = play(Circuit::build_voice(&spec, &none, id, voice, &spread).unwrap());
                     assert!(own.iter().zip(&kept).all(|(a, b)| a.to_bits() == b.to_bits()), "{kind} {id} {voice}");
                 }
+            });
+        });
+    }
+}
+
+#[cfg(test)]
+mod looped {
+    use super::*;
+    /// In a feedback loop between blocks a circuit is asked several times per sample. The code written for its wiring answers what the general solver does.
+    #[test]
+    fn both_solvers_agree() {
+        std::thread::scope(|s| for kind in ["buzzy_filter", "ladder", "growler_parts", "gritty_multi", "brass_filter"] {
+            s.spawn(move || {
+                let spec = crate::blocks::spec(kind).unwrap();
+                let knobs: Vec<f64> = spec.knobs.iter().map(|k| k.default).collect();
+                let play = |fast: bool| {
+                    let mut c = Circuit::build(&spec, &BTreeMap::new()).unwrap();
+                    c.prepare(192e3);
+                    let mut b: Box<dyn Block> = if fast { Box::new(bank::Alone::new(c)) } else { Box::new(c) };
+                    b.in_loop(true);
+                    let (mut x, mut y) = (vec![0.0; spec.inputs.len()], vec![0.0; spec.outputs.len()]);
+                    let out: Vec<f64> = (0..20000).map(|i| {
+                        let saw = 5.0 * ((i as f64 * 110.0 / 192e3).fract() - 0.5);
+                        for guess in [0.3, 0.0] { // the second one counts
+                            x[0] = saw + guess;
+                            b.eval(&x, &knobs, &mut y);
+                        }
+                        b.commit();
+                        y[0]
+                    }).collect();
+                    assert_eq!(b.failures(), 0, "{kind}");
+                    assert!(b.taps().len() == b.rest().len());
+                    out
+                };
+                let (a, b) = (play(true), play(false));
+                let far = a.iter().zip(&b).fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
+                let loud = b[10000..].iter().fold(0.0f64, |m, x| m.max(x.abs()));
+                eprintln!("{kind}: {far:.1e} of {loud:.2} V");
+                assert!(far < 1e-5 && loud > 1e-3, "{kind}: {far} of {loud}");
             });
         });
     }

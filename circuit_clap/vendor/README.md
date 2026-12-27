@@ -1,7 +1,7 @@
-# baseview 0.4.2 with two fixes
+# baseview 0.4.2 with three fixes
 
 [baseview](https://github.com/RustAudio/baseview) opens the plugin's window (MIT or Apache 2.0, both texts are in the folder). Published version
-0.4.2, unchanged except `present.rs` and `window_thread.rs` in `src/platform/x11`.
+0.4.2, unchanged except in `src/platform/x11`: `present.rs`, `window_thread.rs`, `sizing.rs`, `xcb_window.rs` and one line of `event_loop.rs`.
 
 **1. Empty window:** on Linux the first window after loading the plugin often stayed empty (transparent) until it was closed and opened again. baseview
 asks X11 to say when the next frame is due, and could ask before it had subscribed to the answer. The answer was lost, and as it never asks twice
@@ -10,8 +10,12 @@ nothing was ever drawn. **The fix:** wait with asking until the window is mapped
 **2. Crash on quitting:** closing the window did not always wait for its thread, which could still be cleaning up when the host unloaded the plugin
 or quit (5 of 12 runs of the test host that quits at once). Now it always waits.
 
-**Test:** `tests/window_first_open.c`; before the fix 15 of 15 first openings were empty, after it none. Remove this folder and the `[patch.crates-io]` in
-`Cargo.toml` when a published version has both (neither is in upstream's newest code on 2026-12-26).
+**3. The host's frame grows, the plugin does not:** some hosts change their window without telling the plugin (a double click on the title bar). baseview has
+code to follow, but never asked X11 to report the size of the host's window, so it never ran. **The fix:** it asks. And it keeps apart what it asked the
+host for itself, so that a late answer does not pull the window back. Test: `tests/resize_host.c`, ten situations.
+
+**Test of 1:** `tests/window_first_open.c`; before the fix 15 of 15 first openings were empty, after it none. Remove this folder and the `[patch.crates-io]` in
+`Cargo.toml` when a published version has all three (the first two are not in upstream's newest code on 2026-12-26).
 
 # nice-plug and nice-plug-core 0.4.2 with one fix and two additions
 

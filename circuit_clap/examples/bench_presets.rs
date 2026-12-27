@@ -1,8 +1,9 @@
 //! cargo run --release --example bench_presets [part of a name] [block]    what each factory preset costs at 48 kHz in 256-sample blocks, as shares of the time available
 //! With `block`, that block keeps its Normal model at every quality, for comparison. Knobs as saved. Mono: short notes over two octaves. 8 voices: chords of eight, two threads. The best of three runs, since the machine is shared.
 //! COPIES=1, 2 or 4: so many stereo copies of every voice.
+//! SWAP=flt: also with every other block of its class in the place of `flt`. BLOCK=flt SET=dist=1,mode=0.5: knobs of block `flt`, as places on their travel.
 //! MOVE=all: the first macro moves in every block; MOVE=each: for every note differently.
-use circuit_clap::{doc::{factory, Quality, MACROS}, player::{Player, Rig}};
+use circuit_clap::{doc::{factory, Quality, Target, MACROS}, player::{Player, Rig}};
 use std::time::Instant;
 
 fn main() {
@@ -12,7 +13,26 @@ fn main() {
     let keep = std::env::args().nth(2);
     let moves = std::env::var("MOVE").unwrap_or_default();
     let wave = |i: usize, v: usize| 0.2 * (i as f32 * 0.1 + v as f32).sin();
-    for d in factory().into_iter().filter(|d| d.name.to_lowercase().contains(&want)) {
+    let mut all: Vec<_> = factory().into_iter().filter(|d| d.name.to_lowercase().contains(&want)).collect();
+    if let Ok(id) = std::env::var("SWAP") {
+        let d = all[0].clone();
+        let kind = &d.patch.blocks.iter().find(|b| b.id == id).expect("no such block").kind;
+        for k in circuit_clap::swap::choices(kind).expect("a class").1 {
+            let mut d = d.clone();
+            d.swap(&id, k).unwrap();
+            d.name = format!("{} with {k}", d.name);
+            all.push(d);
+        }
+    }
+    if let (Ok(id), Ok(set)) = (std::env::var("BLOCK"), std::env::var("SET")) {
+        for d in &mut all {
+            for (k, u) in set.split(',').filter_map(|s| s.split_once('=')) {
+                let t = Target::Knob { block: id.clone(), knob: k.into() };
+                if let Some((k, _)) = d.lookup(&t) { d.set(&t, k.from_unit(u.parse().unwrap())) }
+            }
+        }
+    }
+    for d in all {
         println!("{} (opens in {:?}, {} voice)", d.name, d.quality, d.play.voices);
         for (quality, voices) in [(Quality::Draft, 1), (Quality::Normal, 1), (Quality::High, 1), (Quality::Draft, 8)] {
             let mut d = d.clone();

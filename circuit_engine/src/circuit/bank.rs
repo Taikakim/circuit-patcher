@@ -377,6 +377,47 @@ pub fn bank(lanes: Vec<Circuit>) -> Box<dyn Voices> {
     }
 }
 
+/// One voice's circuit as a block of its own, for feedback loops between blocks: there it is solved several times per sample, together with its neighbours.
+pub(crate) struct Alone(Bank<1>);
+impl Alone {
+    pub fn new(c: Circuit) -> Self {
+        Alone(Bank::new(vec![c], frozen::find::<f64, 1>))
+    }
+}
+impl crate::block::Block for Alone {
+    fn prepare(&mut self, _: f64) {} // the circuit came prepared
+    fn reset(&mut self) {
+        Voices::reset(&mut self.0)
+    }
+    fn eval(&mut self, inputs: &[f64], knobs: &[f64], outputs: &mut [f64]) {
+        Voices::eval(&mut self.0, inputs, knobs, outputs)
+    }
+    fn commit(&mut self) {
+        Voices::commit(&mut self.0)
+    }
+    fn failures(&self) -> u64 {
+        Voices::failures(&self.0)
+    }
+    fn in_loop(&mut self, yes: bool) {
+        self.0.lane[0].in_loop(yes)
+    }
+    fn taps(&self) -> &[f64] {
+        flat_ref(&self.0.v)
+    }
+    fn cap_currents(&self) -> &[f64] {
+        flat_ref(&self.0.ic)
+    }
+    fn rest(&self) -> &[f64] {
+        &self.0.lane[0].start.v
+    }
+    fn take_state(&mut self, v: &[f64], ic: &[f64], rest: &[f64]) -> bool {
+        self.0.take_lane(0, v, ic, rest) && {
+            self.0.old.copy_from_slice(&self.0.v);
+            true
+        }
+    }
+}
+
 /// See `Circuit::freeze`.
 pub(super) fn frozen_file(c: Circuit, kind: &str) -> String {
     Bank::<1>::new(vec![c], |_| None).frozen_file(kind)
@@ -889,6 +930,21 @@ impl<const W: usize> Bank<W> {
         self.pass(inputs)
     }
 
+    /// See `Block::take_state`; `old` is left to do.
+    fn take_lane(&mut self, l: usize, v: &[f64], ic: &[f64], rest: &[f64]) -> bool {
+        if v.len() != self.v.len() || rest.len() != v.len() || ic.len() != self.ic.len() {
+            return false;
+        }
+        for (i, a) in self.v.iter_mut().enumerate() {
+            a.0[l] = self.lane[l].start.v[i] + (v[i] - rest[i]);
+        }
+        self.ic.iter_mut().zip(ic).for_each(|(a, b)| a.0[l] = *b);
+        let n_cap = self.caps.len();
+        self.lane[l].chips.iter().enumerate().for_each(|(k, o)| o.taken_over(&mut self.ic[n_cap + k * STATE].0[l]));
+        self.lane[l].turn.forget();
+        true
+    }
+
     /// Give lane `l`'s own circuit the committed state.
     fn hand(&mut self, l: usize) {
         let n_in = self.x_was.len() / W;
@@ -1024,16 +1080,9 @@ impl<const W: usize> Voices for Bank<W> {
         for l in 0..W {
             let was = from.rest(l).to_vec();
             let (v, ic) = from.state(l);
-            if v.len() != self.v.len() || ic.len() != self.ic.len() {
+            if !self.take_lane(l, v, ic, &was) {
                 return false;
             }
-            for (i, a) in self.v.iter_mut().enumerate() {
-                a.0[l] = self.lane[l].start.v[i] + (v[i] - was[i]); // see `Block::take_state`
-            }
-            self.ic.iter_mut().zip(ic).for_each(|(a, b)| a.0[l] = *b);
-            let n_cap = self.caps.len();
-            self.lane[l].chips.iter().enumerate().for_each(|(k, o)| o.taken_over(&mut self.ic[n_cap + k * STATE].0[l]));
-            self.lane[l].turn.forget();
         }
         self.old.copy_from_slice(&self.v);
         true
@@ -1060,6 +1109,11 @@ impl<const W: usize> Voices for Bank<W> {
 fn flat<const W: usize>(v: &mut [V<W>]) -> &mut [f64] {
     // SAFETY: `V` is a transparent wrapper around [f64; W]
     unsafe { std::slice::from_raw_parts_mut(v.as_mut_ptr().cast(), v.len() * W) }
+}
+
+fn flat_ref(v: &[V<1>]) -> &[f64] {
+    // SAFETY: as above
+    unsafe { std::slice::from_raw_parts(v.as_ptr().cast(), v.len()) }
 }
 
 /// `limit` for all lanes; lanes no longer `open` keep their value.

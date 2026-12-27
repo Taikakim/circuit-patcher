@@ -13,15 +13,37 @@ pub struct SizingState {
     new_size: Option<PhysicalSize<u16>>,
     new_parent_size: Option<PhysicalSize<u16>>,
     parent_id: Option<NonZeroU32>,
+    asked: Vec<PhysicalSize<u16>>, // sizes the host was asked for, which its window has not had yet
+    followed: Vec<PhysicalSize<u16>>, // sizes taken over from the host's window, which this one has not reported yet
+}
+
+/// Is this one of the expected sizes? It and those before it are then dealt with.
+fn expected(list: &mut Vec<PhysicalSize<u16>>, size: PhysicalSize<u16>) -> bool {
+    match list.iter().rposition(|s| *s == size) {
+        Some(i) => {
+            list.drain(..=i);
+            true
+        }
+        None => false,
+    }
+}
+fn expect(list: &mut Vec<PhysicalSize<u16>>, size: PhysicalSize<u16>) {
+    if list.len() == 64 {
+        list.remove(0);
+    }
+    list.push(size);
 }
 
 impl SizingState {
     pub fn new(parent_id: Option<NonZeroU32>) -> Self {
-        Self { new_size: None, new_parent_size: None, parent_id }
+        Self { new_size: None, new_parent_size: None, parent_id, asked: Vec::new(), followed: Vec::new() }
     }
 
-    pub fn handle_parent_notify(&mut self, e: ReparentNotifyEvent) {
+    pub fn handle_parent_notify(&mut self, e: ReparentNotifyEvent, window: &XcbWindow) {
         self.parent_id = NonZero::new(e.parent);
+        if let Some(parent) = self.parent_id {
+            window.watch(parent);
+        }
     }
 
     pub fn non_coalesced_current_size(&self, shared: &WindowShared) -> PhysicalSize<u16> {
@@ -35,6 +57,13 @@ impl SizingState {
         let mut comes_from_parent = false;
 
         if let Some(new_parent_size) = self.new_parent_size.take() {
+            // not below the smallest size; and a window that is not resizable stays as it is
+            let new_parent_size = shared
+                .sizing_state
+                .sizing_strategy
+                .adjust_size(new_parent_size.into(), shared.sizing_state.window_size())
+                .physical
+                .cast();
             if new_parent_size != shared.sizing_state.size() {
                 // The parent was resized, which means we should resize ourselves too.
                 if let Err(e) = shared.xcb_window.resize(new_parent_size.cast()) {
@@ -43,6 +72,7 @@ impl SizingState {
                     // Makes the rest of this function run on the new parent size immediately (without waiting for a ConfigureNotify round-trip)
                     // Also overrides any new sizes we may have received this event loop iteration,it would probably be invalidated anyway
                     self.new_size = Some(new_parent_size);
+                    expect(&mut self.followed, new_parent_size);
                     comes_from_parent = true;
                 }
             }
@@ -69,6 +99,7 @@ impl SizingState {
 
         if !comes_from_parent {
             if let Some(host) = main_thread {
+                expect(&mut self.asked, new_size.physical.cast());
                 host.send(HostCallback::Resized {
                     new_size,
                     previous: WindowSize::from_physical(previous.cast(), scale_factor),
@@ -91,11 +122,19 @@ impl SizingState {
 
         // These are coalesced and then handled asynchronously at the end of the event loop
         if event.window == window.id().get() {
-            self.new_size = Some(PhysicalSize::new(event.width, event.height));
+            let size = PhysicalSize::new(event.width, event.height);
+            if !expected(&mut self.followed, size) {
+                self.new_size = Some(size);
+            }
         } else if self.parent_id.is_some_and(|pid| pid.get() == event.window) {
             // Also resize the window if the parent is resized
             // This works around some hosts that might not call set_size() right away (or at all...)
-            self.new_parent_size = Some(PhysicalSize::new(event.width, event.height));
+            // Except when that is only the answer, maybe a late one, to what this window asked for
+            let size = PhysicalSize::new(event.width, event.height);
+            if !expected(&mut self.asked, size) {
+                self.asked.clear();
+                self.new_parent_size = Some(size);
+            }
         }
     }
 

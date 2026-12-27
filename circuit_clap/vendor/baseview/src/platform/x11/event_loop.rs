@@ -323,7 +323,7 @@ impl EventLoop {
             }
 
             XEvent::ReparentNotify(e) if e.window == self.shared.raw_id() => {
-                self.sizing_state.handle_parent_notify(e)
+                self.sizing_state.handle_parent_notify(e, &self.shared.xcb_window)
             }
 
             XEvent::MapNotify(e) if e.window == self.shared.raw_id() => {
