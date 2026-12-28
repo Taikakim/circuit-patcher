@@ -1604,7 +1604,11 @@ impl<P: ClapPlugin> Wrapper<P> {
 
     pub fn set_latency_samples(&self, samples: u32) {
         if self.suppress_latency_restart.load(Ordering::SeqCst) {
-            // circuit-patcher: while switching render mode in place, never call `request_restart()`
+            // circuit-patcher: while switching render mode in place, never call `request_restart()`. The host then goes on with the
+            // old latency, so a plugin should keep it the same in both modes.
+            if self.current_latency.load(Ordering::SeqCst) != samples {
+                crate::nice_error!("The latency differs between realtime and offline; the host is not told");
+            }
             return;
         }
         // Only make a callback if it's actually needed
@@ -1735,10 +1739,11 @@ impl<P: ClapPlugin> Wrapper<P> {
                 std::thread::sleep(Duration::from_millis(1));
             }
         }
+        // Only this sends the latency, so the flag has to stand until then.
+        drop(activate_context);
         if !allow_latency_restart {
             self.suppress_latency_restart.store(false, Ordering::SeqCst);
         }
-        drop(activate_context);
         ok
     }
 

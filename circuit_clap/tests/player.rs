@@ -464,7 +464,7 @@ fn effects_treat_what_comes_in() {
             // 50 times louder in: a distortion squashes that, the resonators, the echoes, the tape and the tube box as it opens keep it in proportion
             let grows = loud / soft;
             assert!(if d.name.contains("resonators") || d.name.contains("tape machine") || d.name.contains("tube box") || d.name.contains("echo") || d.name.contains("delay") { (35.0..60.0).contains(&grows) } else { soft > 0.01 && (1.0..25.0).contains(&grows) }, "{grows}");
-            assert_eq!(p.latency(), if oversample(sr, d.quality_when(false)) > 1 { 47 } else { 0 }); // the filters of the oversampling
+            assert_eq!(p.latency(), if [false, true].iter().any(|r| oversample(sr, d.quality_when(*r)) > 1) { 47 } else { 0 }); // the filters of the oversampling
         }
     }
 }
@@ -890,4 +890,35 @@ fn voices_fan_out() {
     let swept = step(&mut p, &at);
     println!("steps {smooth} {swept}");
     assert!(swept < 1.3 * smooth);
+}
+
+/// Rendering must not change how late the plugin is: the host would restart it, and Bitwig 6 hangs when that is asked while it starts to render. And it has to be as
+/// late as it says: a click through a patch that does nothing comes out on that sample.
+#[test]
+fn as_late_as_it_says_and_the_same_while_rendering() {
+    let mut d = factory().into_iter().find(|d| d.name.contains("Distortion+") && d.is_effect()).unwrap();
+    d.patch.blocks.retain(|b| b.id != "pedal");
+    d.patch.cables = vec![serde_json::from_str(r#"{"from":"in.out","to":"out.in"}"#).unwrap()];
+    d.macros.iter_mut().for_each(|m| *m = None);
+    for sr in [44.1e3, 48e3, 88.2e3, 96e3, 176.4e3, 192e3] {
+        for quality in [Quality::Draft, Quality::Normal, Quality::High] {
+            for render_high in [false, true] {
+                (d.quality, d.render_high) = (quality, render_high);
+                let late = [false, true].map(|rendering| {
+                    let (mut p, _tx) = Player::new();
+                    p.install(Some(Rig::build(&d, sr, rendering).unwrap()), sr);
+                    let mut v = vec![0.0f32; 512];
+                    v[100] = 0.1;
+                    for b in v.chunks_mut(37) {
+                        p.begin_block(&positions(&d));
+                        p.treat(b);
+                    }
+                    let at = (0..512).max_by(|a, b| v[*a].abs().total_cmp(&v[*b].abs())).unwrap() - 100;
+                    assert_eq!(at as u32, p.latency(), "{sr} {render_high} {rendering}");
+                    p.latency()
+                });
+                assert_eq!(late[0], late[1], "{sr} {render_high}");
+            }
+        }
+    }
 }

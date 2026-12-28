@@ -461,6 +461,10 @@ impl Poly {
     pub fn latency(&self) -> u32 {
         self.teams[0].ear.as_ref().map_or(self.teams[0].down.latency(), Up::latency)
     }
+    /// What it would be with another oversampling.
+    pub fn latency_at(&self, oversample: usize) -> u32 {
+        if self.teams[0].ear.is_some() { Up::new(oversample.max(1)).latency() } else { Down::new(oversample.max(1)).latency() }
+    }
     pub fn knob_index(&self, block: &str, knob: &str) -> Option<(usize, usize)> {
         self.teams[0].voices[0].knob_index(block, knob)
     }

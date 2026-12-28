@@ -40,3 +40,6 @@ main thread, since on Linux the window has its own; so the entries arrive a mome
 - VST3 `setupProcessing`: updated `current_process_mode` before storing `current_buffer_config` so `setActive(true)` sees `ProcessMode::Offline`.
 - CLAP & VST3 `set_state_inner`: restored `nih-plug`'s in-place `Plugin::activate` + `Plugin::reset` when loading state while active so non-parameter patch state updates the audio engine immediately.
 - Fixed off-by-one bounds checks (`>=`) in CLAP `ext_params_get_info` and VST3 `getParameterInfo`, plus null checks in `handle_in_events` and `ext_gui_adjust_size`, and initialized `known_names` in CLAP `init()` so project loads before first activation rescan changed macro names.
+- A latency that differs between live and offline also led to `request_restart()`, as it is only sent when the activation context is dropped. While the mode is switched it is
+  now kept back until after that, and our plugin has the same latency in both modes (`Rig::wait` in `src/player.rs`). Tests: `tests/render_mode.c`,
+  `as_late_as_it_says_and_the_same_while_rendering` in `tests/player.rs`.

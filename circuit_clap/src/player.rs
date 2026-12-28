@@ -20,6 +20,9 @@ pub struct Rig {
     restart: bool, // see `doc::Play`
     macros: Vec<(usize, Slot, Knob, [f32; 4])>, // (macro number, what it turns, range, how far each copy is from there)
     pub oversample: usize,
+    /// Samples the sound is held back, so that playing and rendering are equally late even if only one of them needs filters. A latency that changes when
+    /// the host starts to render would make it restart the plugin just then, and Bitwig 6 hangs on that.
+    wait: usize,
     shape: u64,                       // blocks, their parts and cables, without knob values
 }
 
@@ -63,6 +66,8 @@ impl Rig {
         let (voices, copies) = doc.size_when(rendering);
         let spread = if voices * copies > 1 { play.spread } else { Spread { noise, drift, seed, ..Spread::default() } };
         let engine = Poly::build_copies(&(0..copies).map(|c| doc.patch_of(c)).collect::<Vec<_>>(), if copies > 1 { play.width } else { play.fan }, sample_rate, os, voices, &spread, detail)?;
+        let most = [false, true].map(|r| oversample(sample_rate, doc.quality_when(r))).into_iter().max().unwrap_or(os);
+        let wait = (engine.latency_at(most) - engine.latency()) as usize;
         let mut macros = Vec::new();
         for (i, t) in doc.macros.iter().take(MACROS).enumerate() {
             let Some(t) = t else { continue };
@@ -79,7 +84,7 @@ impl Rig {
         doc.patch.blocks.iter().for_each(|b| (&b.id, &b.kind, &b.bom).hash(&mut h));
         doc.patch.cables.iter().for_each(|c| (&c.from, &c.to).hash(&mut h));
         (os, voices, copies, format!("{spread:?}{detail:?}")).hash(&mut h);
-        Ok(Rig { engine, restart: play.restart, macros, shape: h.finish(), oversample: os })
+        Ok(Rig { engine, restart: play.restart, macros, shape: h.finish(), oversample: os, wait })
     }
 }
 
@@ -272,6 +277,8 @@ pub struct Player {
     tempo: f64,
     volts: [Vec<f64>; 2],
     last: [f64; 2],
+    held_back: [[f64; 64]; 2], // see `Rig::wait`
+    held_at: usize,
     offset: [f64; 2], // what is left of the jump after re-patching
     swapped: bool,
     pub probe: Arc<Probe>,
@@ -282,7 +289,7 @@ impl Player {
     pub fn new() -> (Player, Sender) {
         let (tx, inbox) = TripleBuffer::new(&Parcel(None)).split();
         let p = Player { rig: None, inbox, sample_rate: 48e3, held: [(0, 0.0); 16], n_held: 0, voices: Default::default(), tones: [NO_TONE; TONES], ended: [(0, 0, 0); 2 * TONES], n_ended: 0, base: [0.0; MACROS], all: [0.0; MACROS], shown: false, events: 0, latest: 0, bend: 0.0, tempo: 120.0,
-                         volts: [vec![0.0; LONGEST], vec![0.0; LONGEST]], last: [0.0; 2], offset: [0.0; 2], swapped: false, probe: Arc::default(), meter: Meter::new() };
+                         volts: [vec![0.0; LONGEST], vec![0.0; LONGEST]], last: [0.0; 2], held_back: [[0.0; 64]; 2], held_at: 0, offset: [0.0; 2], swapped: false, probe: Arc::default(), meter: Meter::new() };
         (p, tx)
     }
 
@@ -303,6 +310,7 @@ impl Player {
         self.tones.iter_mut().for_each(|t| t.down = false);
         self.tidy_tones();
         (self.n_held, self.bend, self.last, self.offset, self.swapped) = (0, 0.0, [0.0; 2], [0.0; 2], false);
+        self.held_back = [[0.0; 64]; 2];
     }
 
     /// Once per block: take over a new patch if one arrived, and follow the macro knobs. Returns true after a swap.
@@ -599,9 +607,15 @@ impl Player {
                 None => r.engine.render(a, look),
             }
             let fresh = std::mem::take(&mut self.swapped);
+            let (wait, n) = (r.wait, a.len());
             for (c, (out, volts)) in [(Some(left), a), (right, b)].into_iter().enumerate() {
                 for (i, (o, v)) in out.into_iter().flatten().zip(volts).enumerate() {
                     let mut v = *v / 10.0;
+                    if wait > 0 {
+                        let ring = &mut self.held_back[c];
+                        ring[(self.held_at + i) % 64] = v;
+                        v = ring[(self.held_at + i + 64 - wait) % 64];
+                    }
                     if fresh && i == 0 {
                         self.offset[c] = self.last[c] - v;
                     }
@@ -611,6 +625,7 @@ impl Player {
                     *o = v as f32;
                 }
             }
+            self.held_at = (self.held_at + n) % 64;
         }
     }
     pub fn sample(&mut self) -> f32 {
@@ -624,7 +639,7 @@ impl Player {
     }
 
     pub fn latency(&self) -> u32 {
-        self.rig.as_ref().map_or(0, |r| r.engine.latency())
+        self.rig.as_ref().map_or(0, |r| r.engine.latency() + r.wait as u32)
     }
 
     /// Voices being computed: none when no key is down, nothing comes in and everything has died away.
