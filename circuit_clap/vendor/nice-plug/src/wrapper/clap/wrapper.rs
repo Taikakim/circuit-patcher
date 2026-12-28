@@ -172,6 +172,8 @@ pub struct Wrapper<P: ClapPlugin> {
     latency_changed: AtomicBool,
     /// circuit-patcher: suppress latency restart requests while switching render modes in place.
     suppress_latency_restart: AtomicBool,
+    /// Set during `activate()`, when a new latency may simply be told.
+    is_activating: AtomicBool,
     /// circuit-patcher: the parameters' own names when the host was last told to forget all it knows, and whether to tell it so at the next `activate`.
     known_names: Mutex<Option<Vec<Option<String>>>>,
     names_stale: AtomicBool,
@@ -467,7 +469,10 @@ impl<P: ClapPlugin> MainThreadExecutor<Task<P>> for Wrapper<P> {
                     //
                     // In practice, ignoring the activation status would be fine for many hosts, but
                     // following the specification is probably a good idea regardless :)
-                    if self.is_activated.load(Ordering::SeqCst) {
+                    //
+                    // circuit-patcher: during `activate()` the specification wants `changed()`. A restart asked for there is never carried out by
+                    // Bitwig 6.
+                    if self.is_activated.load(Ordering::SeqCst) && !self.is_activating.load(Ordering::SeqCst) {
                         self.latency_changed.store(true, Ordering::SeqCst);
                         self.request_restart();
                     } else {
@@ -669,6 +674,7 @@ impl<P: ClapPlugin> Wrapper<P> {
             last_process_status: AtomicCell::new(ProcessStatus::Normal),
             latency_changed: AtomicBool::new(false),
             suppress_latency_restart: AtomicBool::new(false),
+            is_activating: AtomicBool::new(false),
             known_names: Mutex::new(None),
             names_stale: AtomicBool::new(false),
             current_latency: AtomicU32::new(0),
@@ -1939,7 +1945,9 @@ impl<P: ClapPlugin> Wrapper<P> {
         }
 
         // NOTE: This needs to be dropped after the `plugin` lock to avoid deadlocks
-        drop(activate_context);
+        wrapper.is_activating.store(true, Ordering::SeqCst);
+        drop(activate_context); // sends the latency
+        wrapper.is_activating.store(false, Ordering::SeqCst);
 
         result
     }

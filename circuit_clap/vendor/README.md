@@ -43,3 +43,5 @@ main thread, since on Linux the window has its own; so the entries arrive a mome
 - A latency that differs between live and offline also led to `request_restart()`, as it is only sent when the activation context is dropped. While the mode is switched it is
   now kept back until after that, and our plugin has the same latency in both modes (`Rig::wait` in `src/player.rs`). Tests: `tests/render_mode.c`,
   `as_late_as_it_says_and_the_same_while_rendering` in `tests/player.rs`.
+- A latency set in `Plugin::activate()` was answered with `request_restart()`, which Bitwig 6 leaves pending. During activation it now calls the host's `latency.changed()`, as the
+  specification says and as `nih-plug` did. Test: `tests/render_mode.c`.
