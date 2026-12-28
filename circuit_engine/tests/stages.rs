@@ -68,6 +68,10 @@ fn spectrum(stage: Stage, kind: &str, parts: Bom, knobs: Set, voice: usize, spre
             ("vintage_vca", "cv") => 1.0,
             ("arp2600_vca", "in") => b.1[at],
             ("arp2600_vca", "in2") => b.2[at],
+            ("paired_ladder", "in") => b.1[at],
+            ("paired_ladder", "in2") => b.2[at],
+            ("paired_ladder", "cv1") => 2.0 * sine(31, at),
+            ("paired_ladder", "cv2") => sine(146, at),
             ("arp2600_vca", "lin") => 4.0 + 3.0 * sine(31, at),
             ("arp2600_vca", "exp") => 2.0 + 1.5 * sine(31, at),
             (_, "in1") => b.1[at],
@@ -118,8 +122,10 @@ const SH101: [Set; 5] = [&[("pulse", 0.8)], &[("pulse", 0.8), ("cutoff", 0.4), (
 const VCA: [Set; 3] = [&[], &[("gain", 1.0)], &[("gain", 0.3), ("cv_amount", 0.3)]];
 const ARP: [Set; 4] = [&[("level2", 1.0)], &[("level2", 1.0), ("lin_amount", 0.0), ("exp_amount", 1.0)], &[("level2", 1.0), ("exp_amount", 0.6), ("gain", 0.1)], &[("lin_amount", 0.0), ("gain", 0.7)]];
 
+const PAIRED: [Set; 5] = [&[("resonance", 0.6)], &[("resonance", 0.0), ("cutoff", 0.7)], &[("resonance", 0.6), ("cutoff", 0.35)], &[("resonance", 0.7), ("cutoff", 0.6)], &[("level", 0.4), ("level2", 0.4)]];
+
 fn cases() -> Vec<(&'static str, Set)> {
-    JP8.iter().map(|s| ("jp8_vcf", *s)).chain(SH101.iter().map(|s| ("sh101_vcf", *s))).chain(VCA.iter().map(|s| ("vintage_vca", *s))).chain(ARP.iter().map(|s| ("arp2600_vca", *s))).collect()
+    JP8.iter().map(|s| ("jp8_vcf", *s)).chain(SH101.iter().map(|s| ("sh101_vcf", *s))).chain(VCA.iter().map(|s| ("vintage_vca", *s))).chain(ARP.iter().map(|s| ("arp2600_vca", *s))).chain(PAIRED.iter().map(|s| ("paired_ladder", *s))).collect()
 }
 
 /// Limits set before the test was run: 0.3 dB of level; 95 % of the bins within 0.5 dB down to -40, 1 dB down to -60, 1.5 dB down to -80; no bin above -40 off by more than 1.5.
@@ -150,11 +156,12 @@ fn draft_plays_what_normal_plays_in_every_bin() {
 /// Other part values and the tolerances of a voice reach the curves of Draft.
 #[test]
 fn draft_follows_changed_parts_and_tolerances() {
-    const PARTS: [(&str, Bom, Set); 4] = [
+    const PARTS: [(&str, Bom, Set); 5] = [
         ("jp8_vcf", &[("C48", "470p"), ("R135", "150k"), ("R145", "68k"), ("R43", "15k"), ("R181", "100k"), ("R189", "33k"), ("R162", "1k")], JP8[1]),
         ("sh101_vcf", &[("C47", "470p"), ("R129", "3.3k"), ("R131", "8.2k"), ("R192", "47k"), ("R196", "82k"), ("VR8", "20k")], SH101[0]),
         ("vintage_vca", &[("R10", "47k"), ("R2", "1k"), ("R12", "68k"), ("C1", "4.7n")], VCA[0]),
         ("arp2600_vca", &[("R13", "12k"), ("R4", "2.7k"), ("R26", "22k"), ("R189", "47k"), ("R9", "68k"), ("R6", "1Meg")], ARP[2]),
+        ("paired_ladder", &[("C3", "390p"), ("C6", "560p"), ("R44", "18k"), ("R12", "12k"), ("R20", "270"), ("R24", "1.5k"), ("R45", "39k"), ("R29", "12k")], PAIRED[0]),
     ];
     let mut work: Vec<(String, Box<dyn Fn() -> bool + Send>)> = vec![];
     for (kind, parts, k) in PARTS {
@@ -186,11 +193,54 @@ fn a_clipping_draft_is_right_where_it_is_loud() {
 /// The meter sees one resistor 5 % off, in the resonance or the gain.
 #[test]
 fn a_wrong_part_is_seen() {
-    for (kind, part, k) in [("jp8_vcf", ("R157", "28.4k"), JP8[1]), ("sh101_vcf", ("R192", "34.7k"), SH101[1]), ("vintage_vca", ("R2", "651"), VCA[0]), ("arp2600_vca", ("R13", "18.9k"), ARP[0])] {
+    for (kind, part, k) in [("jp8_vcf", ("R157", "28.4k"), JP8[1]), ("sh101_vcf", ("R192", "34.7k"), SH101[1]), ("vintage_vca", ("R2", "651"), VCA[0]), ("arp2600_vca", ("R13", "18.9k"), ARP[0]), ("paired_ladder", ("R29", "10.5k"), PAIRED[0])] {
         let d = apart(&spectrum(Stage::Normal, kind, &[], k, 0, &Spread::default()).0, &spectrum(Stage::Normal, kind, &[part], k, 0, &Spread::default()).0);
         println!("{kind} {part:?}: {d:.2?}");
         assert!(!close(d), "{kind}: {d:?}");
     }
+}
+
+/// The slow oscillator makes no notes: its triangle, square and random voltages follow Normal's in time, and its noise is as loud in every band.
+#[test]
+fn the_slow_oscillator_of_draft_keeps_time() {
+    const RUN: usize = 1 << 17;
+    let run = |stage, b: Bom, knobs: Set, voice, spread: &Spread| {
+        let spec = blocks::spec("sh101_lfo").unwrap();
+        let (mut c, ran) = blocks::circuit_at(stage, "sh101_lfo", &bom(b), "b", voice, spread).unwrap().unwrap();
+        c.prepare(96e3);
+        assert_eq!(ran, stage);
+        let k: Vec<f64> = spec.knobs.iter().map(|k| knobs.iter().find(|s| s.0 == k.id).map_or(k.default, |s| s.1)).collect();
+        let (mut out, mut y) = (vec![vec![0.0; RUN]; 5], [0.0; 5]);
+        for i in 0..RUN {
+            c.eval(&[0.0], &k, &mut y);
+            c.commit();
+            (0..5).for_each(|o| out[o][i] = y[o]);
+        }
+        out
+    };
+    // how far apart, as a share of how much there is
+    let off = |a: &[f64], b: &[f64]| {
+        let mean = a.iter().sum::<f64>() / a.len() as f64;
+        (a.iter().zip(b).map(|(a, b)| (a - b).powi(2)).sum::<f64>() / a.iter().map(|a| (a - mean).powi(2)).sum::<f64>()).sqrt()
+    };
+    let bands = |x: &[f64]| {
+        let (mut re, mut im) = (x.to_vec(), vec![0.0; RUN]);
+        fft(&mut re, &mut im);
+        [20.0, 100.0, 300.0, 1000.0, 3000.0, 8000.0, 20e3].windows(2).map(|w| {
+            let at = |hz: f64| (hz / 96e3 * RUN as f64) as usize;
+            10.0 * (at(w[0])..at(w[1])).map(|i| re[i] * re[i] + im[i] * im[i]).sum::<f64>().log10()
+        }).collect::<Vec<_>>()
+    };
+    for (knobs, voice, spread) in [(&[][..], 0, Spread::default()), (&[("rate", 0.8), ("wave", 1.0)], 0, Spread::default()), (&[("wave", 2.0)], 0, Spread::default()), (&[("wave", 3.0)], 0, Spread::default()), (&[], 3, WIDE)] {
+        let (a, b) = (run(Stage::Normal, &[], knobs, voice, &spread), run(Stage::Draft, &[], knobs, voice, &spread));
+        let d: Vec<f64> = (0..4).map(|o| off(&a[o], &b[o])).collect();
+        let noise = |o: usize| bands(&a[o]).iter().zip(bands(&b[o])).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+        println!("{knobs:?} voice {voice}: mod, triangle, square, random off by {d:.4?} of themselves; noise by {:.2} dB", noise(4));
+        let hiss = knobs.contains(&("wave", 3.0));
+        assert!(d[1] < 0.01 && d[2] < 0.15 && d[3] < 0.15 && (hiss || d[0] < 0.15) && noise(4) < 0.5 && (!hiss || noise(0) < 1.0), "{knobs:?}");
+    }
+    let (a, b) = (run(Stage::Normal, &[], &[], 0, &Spread::default()), run(Stage::Normal, &[("C9", "101n")], &[], 0, &Spread::default()));
+    assert!(off(&a[1], &b[1]) > 0.01, "a capacitor 1 % off would not be seen");
 }
 
 /// HQ is another model, so it may differ, but not by a mistake: the same cutoff, and the level within half a dB.
@@ -223,7 +273,7 @@ fn every_stage_runs_frozen() {
         let spec = stage::printed(st, kind);
         let file = format!("{}/src/circuit/bank/frozen/{}.rs", env!("CARGO_MANIFEST_DIR"), spec.kind);
         assert!(std::fs::read_to_string(file).unwrap() == Circuit::freeze(&spec).unwrap(), "{} has changed: run `cargo run --release --example freeze`", spec.kind);
-        let team = || bank((0..4).map(|v| { let mut c = blocks::circuit_at(st, kind, &BTreeMap::new(), "b", v, &WIDE).unwrap().unwrap().0; c.prepare(SR); c }).collect());
+        let team = || bank((0..4).map(|v| { let mut c = blocks::circuit_at(st, kind, &BTreeMap::new(), "b", v, &WIDE).unwrap().unwrap().0; c.prepare(SR); c.in_loop(true); c }).collect()); // strictly, or the two may stop at different passes
         let (mut a, mut b) = (team(), team());
         assert_eq!(a.is_frozen(), Level::best() >= Level::Avx2, "{}", spec.kind);
         b.thaw();
@@ -239,6 +289,11 @@ fn every_stage_runs_frozen() {
             a.commit();
             b.eval(&x, &k, &mut z);
             b.commit();
+            // it turns round by itself, where the smallest difference moves an edge: compared until then, and in `the_slow_oscillator_of_draft_keeps_time`
+            if kind == "sh101_lfo" && a.handed_over() + b.handed_over() > 0 {
+                assert!(i > 3000);
+                break;
+            }
             worst = y.iter().zip(&z).fold(worst, |w, (y, z)| w.max((y - z).abs()));
         }
         println!("{}: {worst:.1e} V, {} failures", spec.kind, a.failures());

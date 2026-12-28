@@ -82,7 +82,7 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   High while the host renders to a file and then shows the oversampling really used. The plugin only learns of a render when the host
   restarts it for that; not yet confirmed in Bitwig. Against High, on a held note: Draft 1-3 % off, Normal 0.3-1.2 %, except
   "Polivoks feedback": it is chaotic, so every quality gives a different take.
-- Three models of a circuit (`../circuit_engine/src/blocks/stage.rs`; so far `jp8_vcf`, `sh101_vcf`, `vintage_vca`, and `arp2600_vca` without HQ, which has only an op-amp to deepen): Draft plays `circuits/draft/<kind>.json`, where stages are
+- Three models of a circuit (`../circuit_engine/src/blocks/stage.rs`; so far `jp8_vcf`, `sh101_vcf`, `vintage_vca`; and as Draft only `arp2600_vca`, `paired_ladder`, the ARP 2600 filter, and `sh101_lfo`): Draft plays `circuits/draft/<kind>.json`, where stages are
   curves whose numbers come from the part values and tolerances; Normal the parts list; HQ the parts list with the transistors inside the CA3080 and LM13700. A block falls back to Normal if a part was changed
   that its Draft does not know, and while its drawing is open. `../circuit_engine/tests/stages.rs` compares them bin by bin down to -80 dB, with modulation, changed parts and tolerances: compare that way,
   because levels and harmonics alone missed sidebands that were 50 dB wrong. Draft: 95 % of the bins within 0.5 dB down to -40 dB; at one resistor 5 % off it is up to 3 dB.
@@ -140,11 +140,15 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   | Vintage VCA, part by part | 2 % | 7 % | 18 % | 5 % |
   | ARP 2600 amplifier, part by part | 4 % | 12 % | 24 % | 10 % |
   | ARP 2600 oscillator, part by part (no Draft model: cheap as it is) | 6 % | 11 % | 21 % | 21 % |
-  | ARP 2600 voice, part by part (oscillator, filter, amplifier; measured beside other work) | 25 % | 51 % | 96 % | 71 % |
+  | ARP 2600 voice, part by part (oscillator, filter, amplifier) | 13 % | 49 % | 90 % | 40 % |
+  | ARP 2600 basic | 5 % | 23 % | 44 % | 15 % |
+  | SH-101 voice, part by part | 25 % | 73 % | 157 % | 70 % |
   | Bass++ drum, part by part | 12 % | 22 % | 37 % | 21 % |
   | TB-303 with sequencer | 15 % (24) | 27 % (46) | 49 % (82) | 30 % (54) |
   | TB-303, the whole sound board | 17 % (27) | 30 % (49) | 52 % (86) | 44 % (69) |
 
+  The ARP 2600 voice, ARP 2600 basic and SH-101 voice are from 2026-12-28, with the Drafts of the ARP 2600 filter and the SH-101 slow oscillator (before: Draft 24, 12 and 37 %). Since then Draft
+  also stops its passes at 3 mV instead of 0.1 mV (`TOL_DRAFT`; not for `basspp`, `prism` and `vco555`, where small errors add up over time).
   The three Jupiter-8 rows and the vintage VCA are from 2026-12-26, with their three models (Draft without: 26, 38, 40 and 3 %), and after the solver's stopping rule was loosened from 1e-5 to 1e-4 V (`TOL` in `../circuit_engine/src/circuit/mod.rs`,
   with what that costs in accuracy); the others are older and should be a little lower now. Slowest blocks with eight voices: 93, 98 and 45 %.
 

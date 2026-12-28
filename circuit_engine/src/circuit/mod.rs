@@ -73,6 +73,9 @@ const TOL: f64 = 1e-4;
 const TOL_NOISY: f64 = 3e-4;
 /// Inside a loop between blocks, which itself settles to 1e-7 V. Against 1e-7 here (2026-12-27): the Wasp filter differs by 0.3 uV, others less.
 const TOL_LOOP: f64 = 1e-5;
+/// Draft. Against 1e-6 (2026-12-28, 43 circuits, 96 kHz, moving controls, bin by bin): 38 of them within 0.05 dB down to -80, `filtdist` 0.2 in the quietest;
+/// not `blocks::stage::EXACT`, and `gritty_twin` is never twice the same (1.9 dB at 1e-4 too).
+const TOL_DRAFT: f64 = 3e-3;
 const RAIL: f64 = 12.0;
 const NUDGE: f64 = 1.05;
 /// Volts within a sample. A node that went further did not slide, it switched. A circuit with a memory could be thrown into its other state by
@@ -323,8 +326,9 @@ enum Dev {
     Opamp { p: usize, m: usize, o: usize, x: usize, k: Opamp, lim: usize, j: [usize; 5] },
     /// The supply side of an LM3900, see `norton`. Nodes: inner node, output, supply, ground.
     Norton { n: [usize; 4], j: [usize; NORTON.len()] },
-    Volts { node: usize, f: Expr, line: Option<Line>, jn: usize, j: Vec<usize> },
-    Amps { a: usize, b: usize, f: Expr, line: Option<Line>, j: Vec<(usize, usize)> },
+    /// `still` = a straight line whose slopes only change with the knobs
+    Volts { node: usize, f: Expr, line: Option<Line>, still: bool, jn: usize, j: Vec<usize> },
+    Amps { a: usize, b: usize, f: Expr, line: Option<Line>, still: bool, j: Vec<(usize, usize)> },
 }
 
 #[derive(Clone)]
@@ -352,6 +356,7 @@ pub struct Circuit {
     n_cap: usize,
     values: Vec<(usize, f64)>, // nodes that hold a number, see `blocks::stage`
     fixed: Vec<(usize, Expr)>, // nodes that follow inputs and knobs only
+    late: Vec<(usize, Expr)>, // the same from the solution, for nodes nothing else looks at
     inputs: Vec<usize>,
     outputs: Vec<usize>,
     defaults: Vec<f64>,
@@ -391,6 +396,7 @@ pub struct Circuit {
     k_mid: Vec<f64>,
     pub cut: u64, // samples that needed slices since `prepare`
     tol: f64,
+    quick: bool, // Draft: see TOL_DRAFT
     ok: bool,
     turn: Turn,
     tips: Option<usize>, // the unknown its file says tips over
@@ -505,6 +511,12 @@ impl Circuit {
     /// `bom` replaces part values by reference, e.g. {"C18": "22n"}. Errors name the part.
     pub fn build(spec: &BlockSpec, bom: &BTreeMap<String, String>) -> Result<Circuit, String> {
         Self::build_voice(spec, bom, "", 0, &Spread::default())
+    }
+
+    /// Solved less exactly, for Draft.
+    pub fn quick(mut self) -> Circuit {
+        (self.quick, self.tol) = (true, TOL_DRAFT);
+        self
     }
 
     /// `build` with the part values of one voice of the block called `id`. An oscillator is then tuned the way its builder would: its two
@@ -709,6 +721,21 @@ impl Circuit {
                 break;
             }
         }
+        // And one whose node nothing else looks at, such as an output, need not be solved for: it is worked out from the solution, once.
+        let reads: Vec<Vec<usize>> = spec.parts.iter().map(|p| {
+            let mut n: Vec<usize> = p.nodes.iter().map(|n| node(n, &names)).collect();
+            if matches!(p.kind.as_str(), "volts" | "amps" | "switch") {
+                n.extend(formula(p, &names)?.deps);
+            }
+            Ok(n)
+        }).collect::<Result<_, String>>()?;
+        let mut late: Vec<(usize, Expr)> = Vec::new();
+        while let Some((i, n)) = spec.parts.iter().enumerate().filter(|(i, p)| p.kind == "volts" && !is_fixed[*i]).map(|(i, _)| (i, reads[i][0]))
+            .find(|(i, n)| !known[*n] && !reads[*i][1..].contains(n) && !reads.iter().enumerate().any(|(j, r)| j != *i && !is_fixed[j] && r.contains(n))) {
+            is_fixed[i] = true;
+            known[n] = true;
+            late.insert(0, (n, formula(&spec.parts[i], &names)?));
+        }
 
         let (mut devs, mut refs, mut n_cap, mut n_lim, mut chips, mut otas) = (Vec::new(), Vec::new(), 0, 0, Vec::<Chip>::new(), vec![]);
         for (_, p) in spec.parts.iter().enumerate().filter(|(i, _)| !is_fixed[*i]) {
@@ -774,7 +801,7 @@ impl Circuit {
                     if !models::names("ota").contains(&text.as_str()) {
                         return Err(unknown());
                     }
-                    let amps = |a, b, f: String| Ok::<_, String>(Dev::Amps { a, b, f: Expr::parse(&f, &|s| name_of(s, &names)).map_err(|e| format!("{}: {e}", p.id))?, line: None, j: vec![] });
+                    let amps = |a, b, f: String| Ok::<_, String>(Dev::Amps { a, b, f: Expr::parse(&f, &|s| name_of(s, &names)).map_err(|e| format!("{}: {e}", p.id))?, line: None, still: false, j: vec![] });
                     let [out, plus, minus] = models::ota(&text, [&p.nodes[0], &p.nodes[1], &p.nodes[2], &p.nodes[3], &p.nodes[4], &p.nodes[5]]);
                     // the output (listed first: the part's current in the window), then what the inputs draw
                     for d in [amps(n[5], n[2], out)?, amps(n[0], n[5], plus)?, amps(n[1], n[5], minus)?] {
@@ -794,7 +821,7 @@ impl Circuit {
                     }
                     let f = models::inverter([&p.nodes[0], &p.nodes[1], &p.nodes[2], &p.nodes[3]]);
                     let f = Expr::parse(&f, &|s| name_of(s, &names)).map_err(|e| format!("{}: {e}", p.id))?;
-                    Dev::Amps { a: n[1], b: n[3], f, line: None, j: vec![] }
+                    Dev::Amps { a: n[1], b: n[3], f, line: None, still: false, j: vec![] }
                 }
                 "triode" | "pentode" => {
                     let three = p.kind == "triode";
@@ -810,7 +837,7 @@ impl Circuit {
                         [n[0], n[2], n[1]].into_iter().zip(models::pentode(&text, [&p.nodes[0], &p.nodes[1], &p.nodes[2], &p.nodes[3]])).collect()
                     };
                     for (a, f) in f {
-                        devs.push(Dev::Amps { a, b: k, f: Expr::parse(&f, &|s| name_of(s, &names)).map_err(|e| format!("{}: {e}", p.id))?, line: None, j: vec![] });
+                        devs.push(Dev::Amps { a, b: k, f: Expr::parse(&f, &|s| name_of(s, &names)).map_err(|e| format!("{}: {e}", p.id))?, line: None, still: false, j: vec![] });
                         refs.push(p.id.clone());
                     }
                     let [gp, gk, pk] = models::tube_farads(&text);
@@ -885,8 +912,8 @@ impl Circuit {
                     }
                     head(3)
                 }
-                "volts" => Dev::Volts { node: n[0], f: formula(p, &names)?, line: None, jn: 0, j: vec![] },
-                "amps" | "switch" => { want(2)?; Dev::Amps { a: n[0], b: n[1], f: formula(p, &names)?, line: None, j: vec![] } }
+                "volts" => Dev::Volts { node: n[0], f: formula(p, &names)?, line: None, still: false, jn: 0, j: vec![] },
+                "amps" | "switch" => { want(2)?; Dev::Amps { a: n[0], b: n[1], f: formula(p, &names)?, line: None, still: false, j: vec![] } }
                 k => return Err(format!("{}: unknown kind of part '{k}'", p.id)),
             };
             devs.push(made);
@@ -928,15 +955,20 @@ impl Circuit {
         let mut row = vec![usize::MAX; names.len()];
         unknown.iter().enumerate().for_each(|(i, n)| row[*n] = i);
         let mut held = vec![false; names.len()];
+        let varies = |n: usize| n != 0 && !values.iter().any(|v| v.0 == n);
         for (d, r) in devs.iter_mut().zip(&refs) {
             match d {
-                Dev::Volts { node, f, line, .. } => {
+                Dev::Volts { node, f, line, still, .. } => {
                     if known[*node] || std::mem::replace(&mut held[*node], true) {
                         return Err(format!("{r}: node '{}' already has a voltage", names[*node]));
                     }
                     *line = f.is_affine(&|n| !known[n]).then_some((0.0, [0.0; MAX_DEPS]));
+                    *still = f.is_affine(&varies);
                 }
-                Dev::Amps { f, line, .. } => *line = f.is_affine(&|n| !known[n]).then_some((0.0, [0.0; MAX_DEPS])),
+                Dev::Amps { f, line, still, .. } => {
+                    *line = f.is_affine(&|n| !known[n]).then_some((0.0, [0.0; MAX_DEPS]));
+                    *still = f.is_affine(&varies);
+                }
                 _ => {}
             }
         }
@@ -981,9 +1013,9 @@ impl Circuit {
         let zero = State { v: vec![0.0; nn], ic: vec![0.0; n_cap + chip::STATE * chips.len()] };
         let (xs, ks): (Vec<f64>, Vec<f64>) = (vec![0.0; spec.inputs.len()], spec.knobs.iter().map(|k| k.default).collect());
         let mut c = Circuit {
-            names, refs, devs, otas, noise: spread.noise, calm: spec.knobs.iter().position(|k| k.id == "hiss"), drift: spread.drift, luck: spread.draw(voice, id, "noise").to_bits(), chips, n_cap, values, fixed, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
+            names, refs, devs, otas, noise: spread.noise, calm: spec.knobs.iter().position(|k| k.id == "hiss"), drift: spread.drift, luck: spread.draw(voice, id, "noise").to_bits(), chips, n_cap, values, fixed, late, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
             turn: Turn { tip, ..Turn::default() }, alone: spec.runs_alone, nudge, patience: spec.settles.unwrap_or(1.5), tips, restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
-            lim: vec![0.0; n_lim], args: vec![0.0; n_lim], exps: vec![0.0; n_lim], reach, range, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, tol: if spread.noise { TOL_NOISY } else { TOL }, ok: true, failed: 0, passes: 0,
+            lim: vec![0.0; n_lim], args: vec![0.0; n_lim], exps: vec![0.0; n_lim], reach, range, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, tol: if spread.noise { TOL_NOISY } else { TOL }, quick: false, ok: true, failed: 0, passes: 0,
         };
         c.slots();
         Ok(c)
@@ -1132,11 +1164,11 @@ impl Circuit {
                     mark(&j[..3], true);
                     mark(&j[3..], false);
                 }
-                Dev::Volts { jn, j, .. } => {
+                Dev::Volts { jn, j, still, .. } => {
                     mark(&[*jn], false);
-                    mark(j, true);
+                    mark(j, !still);
                 }
-                Dev::Amps { j, .. } => j.iter().for_each(|j| mark(&[j.0, j.1], true)),
+                Dev::Amps { j, still, .. } => j.iter().for_each(|j| mark(&[j.0, j.1], !still)),
             }
         }
         let lu = Sparse::plan(n, &self.jac[..n * n], &pattern[..n * n], &moving[..n * n], order, self.tips).map_err(|r| format!("node '{}' is not connected to anything that sets its voltage", self.names[self.unknown[r]]))?;
@@ -1284,6 +1316,9 @@ impl Circuit {
         }
         if !self.ok && !self.t.v.iter().all(|v| v.is_finite()) {
             self.t.v.copy_from_slice(&self.s.v);
+        }
+        for (n, f) in &self.late {
+            self.t.v[*n] = self.power * f.eval(&self.t.v, knobs).0;
         }
         for d in &self.devs {
             let (i, c, now, was) = match d {
@@ -1511,8 +1546,18 @@ impl Circuit {
             }
         }
         for d in &self.devs {
-            if let Dev::Volts { jn, .. } = d {
-                raw[*jn] = 1.0;
+            match d {
+                Dev::Volts { jn, j, f, still, .. } => {
+                    raw[*jn] = 1.0;
+                    if *still {
+                        j.iter().zip(f.eval(&self.t.v, knobs).1).for_each(|(j, g)| raw[*j] -= g);
+                    }
+                }
+                Dev::Amps { j, f, still: true, .. } => for (j, g) in j.iter().zip(f.eval(&self.t.v, knobs).1) {
+                    raw[j.0] += g;
+                    raw[j.1] -= g;
+                },
+                _ => {}
             }
         }
         self.base.copy_from_slice(&self.raw);
@@ -1634,8 +1679,11 @@ impl Circuit {
                     n.iter().zip(i).for_each(|(n, i)| f[r(*n)] += i);
                     j.iter().zip(g).for_each(|(j, g)| jac[*j] += g);
                 }
-                Dev::Amps { a, b, f: e, line: Some(l), j } => {
+                Dev::Amps { a, b, f: e, line: Some(l), still, j } => {
                     flow(f, r(*a), r(*b), straight(e, l, v));
+                    if *still {
+                        continue;
+                    }
                     for (j, g) in j.iter().zip(&l.1) {
                         jac[j.0] += g;
                         jac[j.1] -= g;
@@ -1653,10 +1701,12 @@ impl Circuit {
             }
         }
         for d in &self.devs {
-            if let Dev::Volts { node, f: e, line, j, .. } = d {
+            if let Dev::Volts { node, f: e, line, still, j, .. } = d {
                 if let Some(l) = line {
                     f[r(*node)] = v[*node] - straight(e, l, v);
-                    j.iter().zip(&l.1).for_each(|(j, g)| jac[*j] -= g);
+                    if !still {
+                        j.iter().zip(&l.1).for_each(|(j, g)| jac[*j] -= g);
+                    }
                     continue;
                 }
                 let (u, g) = e.eval(v, knobs);
@@ -1948,7 +1998,7 @@ impl Block for Circuit {
         self.failed
     }
     fn in_loop(&mut self, yes: bool) {
-        self.tol = if yes { TOL_LOOP } else if self.noise { TOL_NOISY } else { TOL };
+        self.tol = if yes { TOL_LOOP } else if self.quick { TOL_DRAFT } else if self.noise { TOL_NOISY } else { TOL };
     }
     fn taps(&self) -> &[f64] {
         &self.s.v

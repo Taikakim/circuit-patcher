@@ -128,7 +128,7 @@ pub fn circuit_at(stage: Stage, kind: &str, bom: &BTreeMap<String, String>, id: 
     Some(match stage::spec(stage, &of, bom, id, voice, spread) {
         Some(own) => own.and_then(|(s, rest)| Circuit::build_voice(&s, &BTreeMap::new(), id, voice, &rest)).map(|c| (c, stage)),
         None => Circuit::build_voice(&of, bom, id, voice, spread).map(|c| (c, Stage::Normal)),
-    })
+    }.map(|(c, ran)| (if stage == Stage::Draft && !stage::EXACT.contains(&kind) { c.quick() } else { c }, ran)))
 }
 
 /// Blocks had other names before version 0.1; projects saved then still say those.

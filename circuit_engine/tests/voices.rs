@@ -101,7 +101,10 @@ fn a_free_oscillator_plays_the_same_note_from_every_solver() {
                         let cents = 1200.0 * (period(&y.iter().map(|y| y[no * v + tri]).collect::<Vec<_>>()) / alone[v].0).log2();
                         let loud = y.iter().map(|y| y[no * v + sine].powi(2)).sum::<f64>() / y.len() as f64 / alone[v].1;
                         println!("{kind} x{n} {level:?} frozen {frozen} voice {v}: {cents:+.3} cents, sine {loud:.4} times as strong");
-                        assert!(cents.abs() < 0.2 && (loud - 1.0).abs() < 0.01, "{kind} voice {v} of {n}: {cents:+.3} cents, {loud}");
+                        // the slow one's edge snaps to whole samples: up to 0.9 of one per turn between two runs, at any stopping limit (0.3 mV to 0.1 uV) and
+                        // before the solver change of 2026-12-28 too. One sample in its 4700 is 0.37 cents, or 0.02 % in speed.
+                        let most = if slow { 1200.0 * (1.0 + 1.0 / alone[v].0).log2() } else { 0.2 };
+                        assert!(cents.abs() < most && (loud - 1.0).abs() < 0.01, "{kind} voice {v} of {n}: {cents:+.3} cents, {loud}");
                     }
                 });
             }
@@ -329,8 +332,8 @@ fn frozen_and_general_agree_while_every_knob_moves() {
                 }
                 let off = (off / sum).sqrt();
                 println!("{kind}: {off:.1e} apart, passes {} and {}", two[0].passes(), two[1].passes());
-                // the drum's trigger pulse ends a hair sooner in one of them, and the stick is up to 19 mV apart for a moment; the slow oscillator turns a hair sooner
-                assert!(off < if kind == "basspp" || kind == "sh101_lfo" { 2e-3 } else if FREE.iter().any(|f| f.0 == kind) { f64::INFINITY } else { 1e-4 } && sum > 1.0, "{kind}: {off} apart");
+                // the drum's trigger pulse ends a hair sooner in one of them, and the stick is up to 19 mV apart for a moment; the slow oscillator turns a sample sooner (ten runs: median 5e-4, worst 3e-3)
+                assert!(off < if kind == "basspp" { 2e-3 } else if kind == "sh101_lfo" { 5e-3 } else if FREE.iter().any(|f| f.0 == kind) { f64::INFINITY } else { 1e-4 } && sum > 1.0, "{kind}: {off} apart");
                 assert!(two.iter().all(|b| b.failures() == 0));
                 passes.iter_mut().zip(&two).for_each(|(n, b)| *n += b.passes());
                 }

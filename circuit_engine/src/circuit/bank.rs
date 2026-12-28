@@ -108,17 +108,24 @@ struct BjtV<const W: usize> {
     given: Vec<(usize, usize, usize)>, // (terminal, terminal, node): terminals on nodes whose voltage is given
 }
 /// The numbers of all transistors of all voices, one long list each, so that the compiler can work out several at once.
-struct Flat {
-    is: Vec<f64>,
-    gain: Vec<f64>,
-    sign: Vec<f64>,
-    vaf: Vec<f64>, // from here on: one over it
-    ikf: Vec<f64>,
-    br: Vec<f64>,
-    ise: Vec<f64>, // but not this
-    leak: Vec<f64>,
+struct Flat<L = Row> {
+    is: L,
+    gain: L,
+    sign: L,
+    vaf: L, // from here on: one over it
+    ikf: L,
+    br: L,
+    ise: L, // but not this
+    leak: L,
     /// ic, ib (both less what the slopes explain), then the slopes gce, gcc, gbe, gbc
-    out: [Vec<f64>; 6],
+    out: [L; 6],
+}
+impl Flat<Vec<f64>> {
+    fn lined(self) -> Flat {
+        let Flat { is, gain, sign, vaf, ikf, br, ise, leak, out } = self;
+        let [is, gain, sign, vaf, ikf, br, ise, leak] = [is, gain, sign, vaf, ikf, br, ise, leak].map(Row::from);
+        Flat { is, gain, sign, vaf, ikf, br, ise, leak, out: out.map(Row::from) }
+    }
 }
 impl Flat {
     /// As `Bjt::currents`. `lim` = all b-e voltages, then all b-c; `exps` = their exponentials, then those of the leaks.
@@ -181,6 +188,7 @@ enum Slopes {
 struct Source<const W: usize> {
     f: Expr,
     line: Option<LineV<W>>,
+    still: bool, // its slopes are in `base`
     given: Vec<bool>, // which of its nodes have a given voltage
     to: Slopes,
 }
@@ -246,6 +254,33 @@ impl<const W: usize> std::ops::DerefMut for List<W> {
     }
 }
 
+/// A plain list that starts on a cache line too, so that no group of four numbers lies across two lines.
+#[derive(Default)]
+struct Row {
+    room: Vec<Line64>,
+    len: usize,
+}
+impl From<Vec<f64>> for Row {
+    fn from(x: Vec<f64>) -> Self {
+        Row { room: x.chunks(8).map(|c| Line64(std::array::from_fn(|i| c.get(i).copied().unwrap_or(0.0)))).collect(), len: x.len() }
+    }
+}
+impl std::ops::Deref for Row {
+    type Target = [f64];
+    #[inline(always)]
+    fn deref(&self) -> &[f64] {
+        // SAFETY: `room` holds at least `len` numbers
+        unsafe { std::slice::from_raw_parts(self.room.as_ptr().cast(), self.len) }
+    }
+}
+impl std::ops::DerefMut for Row {
+    #[inline(always)]
+    fn deref_mut(&mut self) -> &mut [f64] {
+        // SAFETY: as in `deref`
+        unsafe { std::slice::from_raw_parts_mut(self.room.as_mut_ptr().cast(), self.len) }
+    }
+}
+
 pub struct Bank<const W: usize> {
     lane: Vec<Circuit>, // for building, for hard samples, and for looking inside
     v: List<W>,       // committed node voltages, the ones before, and the trial
@@ -298,16 +333,16 @@ pub struct Bank<const W: usize> {
     x_now: Vec<f64>,
     k_was: List<W>,
     n_bjt: usize, // transistors, rounded up to whole groups of four: places in `lim`, `args`, `exps` and `flat`
-    amps: Vec<f64>, // for the frozen code: op-amps' numbers side by side, see `frozen::amplifiers`
+    amps: Row, // for the frozen code: op-amps' numbers side by side, see `frozen::amplifiers`
     amp_in: [List<W>; 2],
     amp_out: [List<W>; 3],
     norton_in: [List<W>; 4],
     norton_out: [List<W>; 4 + NORTON.len()],
-    crit: Vec<f64>, // of every junction in `lim`: where it is held back, and its thermal voltage
-    vt: Vec<f64>,
+    crit: Row, // of every junction in `lim`: where it is held back, and its thermal voltage
+    vt: Row,
     new: List<W>, // voltages of the junctions in this pass
-    diode_is: Vec<f64>, // rounded up to whole groups of four; and 1 / n VT
-    diode_per: Vec<f64>,
+    diode_is: Row, // rounded up to whole groups of four; and 1 / n VT
+    diode_per: Row,
     di: List<W>,  // diodes: current less what the slope explains, and slope
     dg: List<W>,
     sides: Vec<Vec<freeze::Side>>, // what the numbers in `k` are made of
@@ -472,8 +507,8 @@ impl<const W: usize> Bank<W> {
                 }
                 Dev::Opamp { p, m, x, k, j, .. } => opamps.push(OpampV { p: *p, m: *m, x: *x, k: *k, j: *j, row: to(*x), given: [given(*p), given(*m)] }),
                 Dev::Norton { n, j } => nortons.push(NortonV { n: *n, j: *j, rows: n.map(to), given: n.map(given) }),
-                Dev::Volts { node, f, line, j, .. } => sources.push(Source { f: f.clone(), line: empty(line), given: f.deps.iter().map(|n| given(*n)).collect(), to: Slopes::Volts { row: first.row[*node], j: j.clone() } }),
-                Dev::Amps { a, b, f, line, j } => sources.push(Source { f: f.clone(), line: empty(line), given: f.deps.iter().map(|n| given(*n)).collect(), to: Slopes::Amps { rows: [to(*a), to(*b)], j: j.clone() } }),
+                Dev::Volts { node, f, line, still, j, .. } => sources.push(Source { f: f.clone(), line: empty(line), still: *still, given: f.deps.iter().map(|n| given(*n)).collect(), to: Slopes::Volts { row: first.row[*node], j: j.clone() } }),
+                Dev::Amps { a, b, f, line, still, j } => sources.push(Source { f: f.clone(), line: empty(line), still: *still, given: f.deps.iter().map(|n| given(*n)).collect(), to: Slopes::Amps { rows: [to(*a), to(*b)], j: j.clone() } }),
             }
         }
         // dummies without current, so that the transistors' numbers fill whole registers
@@ -499,15 +534,15 @@ impl<const W: usize> Bank<W> {
         let pick = |get: &dyn Fn(&BjtV<W>) -> V<W>| bjts.iter().flat_map(|q| get(q).0).chain(std::iter::repeat(1.0)).take(n_bjt * W).collect::<Vec<f64>>();
         let (knees, own): (Vec<f64>, Vec<f64>) = (pick(&|q| q.knee), diodes.iter().flat_map(|d: &DiodeV<W>| d.knee.0).collect());
         let crit = [&knees[..], &knees, &own].concat();
-        let vt = (0..2 * n_bjt * W).map(|_| VT).chain(diodes.iter().flat_map(|d| [d.nvt; W])).collect();
+        let vt = (0..2 * n_bjt * W).map(|_| VT).chain(diodes.iter().flat_map(|d| [d.nvt; W])).collect::<Vec<f64>>();
         let n_diode = diodes.len();
         let group = |x: &dyn Fn(&DiodeV<W>, usize) -> f64| (0..(n_diode * W).next_multiple_of(4)).map(|i| diodes.get(i / W).map_or(0.0, |d| x(d, i % W))).collect::<Vec<f64>>();
         let (diode_is, diode_per) = (group(&|d, l| d.is.0[l]), group(&|d, _| 1.0 / d.nvt));
         let mut b = Bank {
-            n_bjt, flips, push: z(n_amp), hiss: z(n_amp), life: None, amps: vec![], amp_in: std::array::from_fn(|_| z(n_amp)), amp_out: std::array::from_fn(|_| z(n_amp)),
+            n_bjt, flips, push: z(n_amp), hiss: z(n_amp), life: None, amps: Row::default(), amp_in: std::array::from_fn(|_| z(n_amp)), amp_out: std::array::from_fn(|_| z(n_amp)),
             norton_in: std::array::from_fn(|_| z(nortons.len())), norton_out: std::array::from_fn(|_| z(nortons.len())),
-            diode_is, diode_per, crit, vt, new: z(n_lim), di: z(n_diode), dg: z(n_diode), sides: vec![], k: z(0), frozen: None,
-            v: z(nn), old: z(nn), t: z(nn), ic: z(n_ic), ic_t: z(n_ic), chips, chip_src: z(16 * n_chip), extra: z(n + 1), none, held: held.clone(), links, pots, caps, stray, edge, edge_stray, core, range, bjts, flat, nortons, diodes, opamps, sources, lu, inv: z(n),
+            diode_is: diode_is.into(), diode_per: diode_per.into(), crit: crit.into(), vt: Row::from(vt), new: z(n_lim), di: z(n_diode), dg: z(n_diode), sides: vec![], k: z(0), frozen: None,
+            v: z(nn), old: z(nn), t: z(nn), ic: z(n_ic), ic_t: z(n_ic), chips, chip_src: z(16 * n_chip), extra: z(n + 1), none, held: held.clone(), links, pots, caps, stray, edge, edge_stray, core, range, bjts, flat: flat.lined(), nortons, diodes, opamps, sources, lu, inv: z(n),
             knobs: z(first_knobs.len()), given: Vec::with_capacity(W * first_knobs.len()), turned: false, own: first_knobs.clone(), base: z(used + 1), jac: z(used + 1), f0: z(n + 1), f: z(n + 1), x: z(n), room: z(n), moved: z(n),
             lim: z(n_lim), lim_amp: z(n_amp), args: z(n_exp), exps: z(n_exp), scratch: vec![(V::ZERO, [V::ZERO; MAX_DEPS]); expr::STACK],
             x_was: vec![0.0; W * n_in], x_now: vec![0.0; W * n_in], k_was: z(first_knobs.len()), per_last: V::ZERO, by_hand: [false; W], level: Level::best(), handed_over: 0, passes: 0, lane,
@@ -596,9 +631,24 @@ impl<const W: usize> Bank<W> {
                 self.base[*jn] = V::all(1.0);
             }
         }
+        for (i, (n, _)) in self.lane[0].values.iter().enumerate() {
+            self.t[*n] = V(std::array::from_fn(|l| self.lane[l].values[i].1));
+        }
+        for s in self.sources.iter().filter(|s| s.still) {
+            let g = &s.f.eval_v(&self.t, &self.knobs, &mut self.scratch).1;
+            match &s.to {
+                Slopes::Amps { j, .. } => for (j, g) in j.iter().zip(g) {
+                    self.base[j.0] += *g;
+                    self.base[j.1] -= *g;
+                },
+                Slopes::Volts { j, .. } => for (j, g) in j.iter().zip(g) {
+                    self.base[*j] -= *g;
+                },
+            }
+        }
         self.lu.eliminate_v(&mut self.base, &mut self.inv, true);
         if self.frozen.is_some() {
-            self.amps = frozen::amplifier_numbers::<W>(&self.opamps, h);
+            self.amps = frozen::amplifier_numbers::<W>(&self.opamps, h).into();
         }
         for (k, sides) in self.k.iter_mut().zip(&self.sides) {
             *k = sides.iter().fold(V::ZERO, |k, s| match s {
@@ -821,7 +871,7 @@ impl<const W: usize> Bank<W> {
                     q.j.iter().zip(g).for_each(|(j, g)| jac[*j].0[l] += g);
                 }
             }
-            for s in &self.sources {
+            for s in self.sources.iter().filter(|s| !s.still) {
                 let g = match &s.line {
                     Some(l) => &l.1,
                     None => {
@@ -871,6 +921,10 @@ impl<const W: usize> Bank<W> {
         for h in &self.lu.heads[..self.lu.ahead] {
             let i = h[1] as usize;
             v[c.unknown[i]] = self.x[i];
+        }
+        for (n, f) in &c.late {
+            let y = f.eval_v(v, &self.knobs, &mut self.scratch).0;
+            v[*n] = y;
         }
         for (((link, _, _), was_i), now_i) in self.caps.iter().zip(&self.ic).zip(&mut self.ic_t) {
             let k = &self.links[*link];

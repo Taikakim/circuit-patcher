@@ -338,9 +338,9 @@ impl<const W: usize> Bank<W> {
                 lines.push(None);
                 continue;
             }
-            let (mut y, g) = t.formula(&s.f, &s.given, &mut |_, d| start[d].clone().unwrap());
+            let (mut y, g) = t.formula(&s.f, &s.given, &mut |_, d| start[d].clone().unwrap_or(C(0.0))); // a node the passes leave out only comes in straight: any voltage does
             for (d, g) in s.f.deps.iter().zip(&g) {
-                y = t.less(&y, &start[*d].clone().unwrap(), g);
+                y = t.less(&y, &start[*d].clone().unwrap_or(C(0.0)), g);
             }
             source(&mut t, &s.to, &y, &mut f0);
             lines.push(Some(g));
@@ -467,7 +467,7 @@ impl<const W: usize> Bank<W> {
                 into(&mut t, &mut f, *r, i, true);
             }
         }
-        for (s, line) in self.sources.iter().zip(&lines) {
+        for (s, line) in self.sources.iter().zip(&lines).filter(|(s, _)| !s.still) {
             let g = match line {
                 Some(g) => g.clone(),
                 None => {
@@ -533,6 +533,9 @@ impl<const W: usize> Bank<W> {
                 sum[k % 4] = t.add(&sum[k % 4].clone(), &d);
             }
         }
+        if most.is_empty() {
+            (most.push(C(0.0)), sum.push(C(0.0))); // straight parts only: one pass is exact
+        }
         while most.len() > 1 {
             let (a, b) = (most.pop().unwrap(), sum.pop().unwrap());
             let last = most.len() - 1;
@@ -565,6 +568,11 @@ impl<const W: usize> Bank<W> {
             let n = c.unknown[h[1] as usize];
             end[n] = x[h[1] as usize].clone();
             t.put("v", n, end[n].as_ref().unwrap());
+        }
+        for (n, f) in &c.late {
+            let (y, _) = t.formula(f, &vec![true; f.deps.len()], &mut |_, d| end[d].clone().unwrap());
+            t.put("v", *n, &y);
+            end[*n] = Some(y);
         }
         for (i, (link, _, _)) in self.caps.iter().enumerate() {
             let k = &self.links[*link];

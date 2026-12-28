@@ -17,12 +17,16 @@ pub enum Stage {
     Hq,
 }
 
-const DRAFT: [(&str, &str); 4] = [
+const DRAFT: [(&str, &str); 6] = [
     ("arp2600_vca", include_str!("../../circuits/draft/arp2600_vca.json")),
     ("jp8_vcf", include_str!("../../circuits/draft/jp8_vcf.json")),
+    ("paired_ladder", include_str!("../../circuits/draft/paired_ladder.json")),
+    ("sh101_lfo", include_str!("../../circuits/draft/sh101_lfo.json")),
     ("sh101_vcf", include_str!("../../circuits/draft/sh101_vcf.json")),
     ("vintage_vca", include_str!("../../circuits/draft/vintage_vca.json")),
 ];
+/// Solved as exactly in Draft as in Normal: what they do builds up over many samples, and so does a small error. They hardly take a second pass anyway.
+pub(super) const EXACT: [&str; 3] = ["basspp", "prism", "vco555"];
 const HQ: [&str; 3] = ["jp8_vcf", "sh101_vcf", "vintage_vca"];
 
 #[derive(serde::Deserialize)]

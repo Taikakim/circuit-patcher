@@ -1,0 +1,969 @@
+{
+"type": "paired_ladder",
+"what": "The ARP 2600 filter with its control current, pairs and op-amps as curves; solved are the four stages and the coupling capacitors.",
+"parts": [
+{
+"kind": "pot",
+"value": "",
+"nodes": [
+"in",
+"p1w",
+"0"
+],
+"role": "input 1 level",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"knob": "level",
+"taper": "audio",
+"end": 10,
+"ref": "P1"
+},
+{
+"kind": "pot",
+"value": "",
+"nodes": [
+"in2",
+"p2w",
+"0"
+],
+"role": "input 2 level",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"knob": "level2",
+"taper": "audio",
+"end": 10,
+"ref": "P2"
+},
+{
+"ref": "RA1",
+"kind": "res",
+"value": "R3",
+"nodes": [
+"p1w",
+"0"
+],
+"role": ""
+},
+{
+"ref": "RA2",
+"kind": "res",
+"value": "R4",
+"nodes": [
+"p2w",
+"0"
+],
+"role": ""
+},
+{
+"kind": "volts",
+"value": "15",
+"nodes": [
+"vp15"
+],
+"role": "+15 V supply",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "IDEAL",
+"ref": "VP"
+},
+{
+"kind": "volts",
+"value": "0-15",
+"nodes": [
+"vn15"
+],
+"role": "-15 V supply",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "IDEAL",
+"ref": "VN"
+},
+{
+"ref": "N_k3",
+"kind": "value",
+"value": "R5/R3",
+"nodes": [
+"k3"
+],
+"role": ""
+},
+{
+"ref": "N_k4",
+"kind": "value",
+"value": "R5/R4",
+"nodes": [
+"k4"
+],
+"role": ""
+},
+{
+"ref": "V_u2ao",
+"kind": "volts",
+"value": "min(max(0-k3*p1w-k4*p2w,0-13),14)",
+"nodes": [
+"u2ao"
+],
+"role": "input mixer"
+},
+{
+"kind": "res",
+"value": "",
+"nodes": [
+"u2ao",
+"b1"
+],
+"role": "signal into the first pair, with R7 a divider by 100",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"ref": "R6"
+},
+{
+"kind": "res",
+"value": "",
+"nodes": [
+"b1",
+"0"
+],
+"role": "signal into the first pair",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"ref": "R7"
+},
+{
+"kind": "res",
+"value": "",
+"nodes": [
+"rw",
+"b1"
+],
+"role": "resonance strength",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"ref": "R44"
+},
+{
+"kind": "pot",
+"value": "",
+"nodes": [
+"vp15",
+"p3w",
+"0"
+],
+"role": "cutoff knob",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"knob": "cutoff",
+"end": 10,
+"ref": "P3"
+},
+{
+"kind": "res",
+"value": "",
+"nodes": [
+"p3w",
+"bus"
+],
+"role": "cutoff knob",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"ref": "R33"
+},
+{
+"kind": "res",
+"value": "",
+"nodes": [
+"voct",
+"bus"
+],
+"role": "1 V per octave input",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"ref": "R32"
+},
+{
+"kind": "pot",
+"value": "",
+"nodes": [
+"cv1",
+"p5w",
+"0"
+],
+"role": "CV 1 amount",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"knob": "cv1_amount",
+"end": 10,
+"ref": "P5"
+},
+{
+"kind": "res",
+"value": "",
+"nodes": [
+"p5w",
+"bus"
+],
+"role": "CV 1",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"ref": "R31"
+},
+{
+"kind": "pot",
+"value": "",
+"nodes": [
+"cv2",
+"p6w",
+"0"
+],
+"role": "CV 2 amount",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"knob": "cv2_amount",
+"end": 10,
+"ref": "P6"
+},
+{
+"kind": "res",
+"value": "",
+"nodes": [
+"p6w",
+"bus"
+],
+"role": "CV 2",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"ref": "R30"
+},
+{
+"kind": "pot",
+"value": "",
+"nodes": [
+"vp15",
+"t1w",
+"vn15"
+],
+"role": "trimmer: lowest cutoff",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"knob": "low_freq",
+"end": 10,
+"ref": "T1"
+},
+{
+"kind": "res",
+"value": "",
+"nodes": [
+"t1w",
+"bus"
+],
+"role": "lowest cutoff",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"ref": "R34"
+},
+{
+"ref": "RB",
+"kind": "res",
+"value": "R46",
+"nodes": [
+"bus",
+"t2"
+],
+"role": ""
+},
+{
+"kind": "pot",
+"value": "",
+"nodes": [
+"t2",
+"t2",
+"0"
+],
+"role": "trimmer: volts per octave",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"knob": "voct_trim",
+"end": 1,
+"ref": "T2"
+},
+{
+"ref": "N_i9",
+"kind": "value",
+"value": "1/R29",
+"nodes": [
+"i9"
+],
+"role": ""
+},
+{
+"ref": "V_ie",
+"kind": "volts",
+"value": "(15-0.712-min(bus,0-0.03))*i9",
+"nodes": [
+"ie"
+],
+"role": ""
+},
+{
+"ref": "N_ab",
+"kind": "value",
+"value": "1-1/(Q4_bf*(1+6.9/Q4_vaf)+1)",
+"nodes": [
+"ab"
+],
+"role": ""
+},
+{
+"ref": "N_ln4",
+"kind": "value",
+"value": "0.5*ln((1+6.9/Q4_vaf)*Q4_is/Q3_is)",
+"nodes": [
+"ln4"
+],
+"role": ""
+},
+{
+"ref": "V_it",
+"kind": "volts",
+"value": "0.5*ab*ie*(1+tanh(bus/0.051729852+ln4-0.00875*tanh(bus/0.051729852+ln4)))",
+"nodes": [
+"it"
+],
+"role": "cutoff current"
+},
+{
+"ref": "N_b3",
+"kind": "value",
+"value": "1.0175/(Q3_bf+1)",
+"nodes": [
+"b3"
+],
+"role": ""
+},
+{
+"ref": "IB3",
+"kind": "amps",
+"value": "(ie-it)*b3",
+"nodes": [
+"0",
+"bus"
+],
+"role": "base current of Q3"
+},
+{
+"ref": "N_gw",
+"kind": "value",
+"value": "0.025864926*4/R9",
+"nodes": [
+"gw"
+],
+"role": ""
+},
+{
+"ref": "N_i1",
+"kind": "value",
+"value": "0.5*(15-0.645)/R45*(1-1/(Q1_bf*(1+8.1/Q1_vaf)+1))",
+"nodes": [
+"i1"
+],
+"role": ""
+},
+{
+"ref": "N_q45",
+"kind": "value",
+"value": "0.25/R45",
+"nodes": [
+"q45"
+],
+"role": ""
+},
+{
+"ref": "N_m1",
+"kind": "value",
+"value": "ln(Q5_is/Q6_is)",
+"nodes": [
+"m1"
+],
+"role": ""
+},
+{
+"ref": "N_p1",
+"kind": "value",
+"value": "1/(1/R10+1/R12)",
+"nodes": [
+"p1"
+],
+"role": ""
+},
+{
+"ref": "N_p2",
+"kind": "value",
+"value": "R11",
+"nodes": [
+"p2"
+],
+"role": ""
+},
+{
+"ref": "N_p12",
+"kind": "value",
+"value": "1/(1/R10+1/R12)/R12",
+"nodes": [
+"p12"
+],
+"role": ""
+},
+{
+"ref": "N_bo",
+"kind": "value",
+"value": "R8/(Q2_bf*(1+8.1/Q2_vaf))*0.5*14.36/R45+0.025864926*ln(Q1_is/Q2_is)",
+"nodes": [
+"bo"
+],
+"role": ""
+},
+{
+"ref": "N_kt",
+"kind": "value",
+"value": "1/0.051729852/(1+R8/(Q2_bf*(1+8.1/Q2_vaf))*0.5*14.36/R45/0.051729852)/(1+0.5*14.36/R45/80m)",
+"nodes": [
+"kt"
+],
+"role": ""
+},
+{
+"ref": "V_tt",
+"kind": "volts",
+"value": "tanh((b1-bo)*kt)",
+"nodes": [
+"tt"
+],
+"role": "input pair"
+},
+{
+"ref": "V_d1",
+"kind": "volts",
+"value": "((i1-q45*b1)*(p1*(1-tt)-p2*(1+tt))+p12*s1)/0.025864926-m1",
+"nodes": [
+"d1"
+],
+"role": "what the first stage sees"
+},
+{
+"ref": "N_a2",
+"kind": "value",
+"value": "(1/(1/R13+1/R17+1/R15))/R13/0.025864926",
+"nodes": [
+"a2"
+],
+"role": ""
+},
+{
+"ref": "N_f2",
+"kind": "value",
+"value": "(1/(1/R13+1/R17+1/R15))/R17/0.025864926",
+"nodes": [
+"f2"
+],
+"role": ""
+},
+{
+"ref": "N_m2",
+"kind": "value",
+"value": "ln(Q7_is/Q8_is)",
+"nodes": [
+"m2"
+],
+"role": ""
+},
+{
+"ref": "V_d2",
+"kind": "volts",
+"value": "a2*s1+f2*s2-m2",
+"nodes": [
+"d2"
+],
+"role": ""
+},
+{
+"ref": "N_a3",
+"kind": "value",
+"value": "(1/(1/R18+1/R22+1/R20))/R18/0.025864926",
+"nodes": [
+"a3"
+],
+"role": ""
+},
+{
+"ref": "N_f3",
+"kind": "value",
+"value": "(1/(1/R18+1/R22+1/R20))/R22/0.025864926",
+"nodes": [
+"f3"
+],
+"role": ""
+},
+{
+"ref": "N_m3",
+"kind": "value",
+"value": "ln(Q9_is/Q10_is)",
+"nodes": [
+"m3"
+],
+"role": ""
+},
+{
+"ref": "V_d3",
+"kind": "volts",
+"value": "a3*s2+f3*s3-m3",
+"nodes": [
+"d3"
+],
+"role": ""
+},
+{
+"ref": "N_a4",
+"kind": "value",
+"value": "(1/(1/R23+1/R27+1/R25))/R23/0.025864926",
+"nodes": [
+"a4"
+],
+"role": ""
+},
+{
+"ref": "N_f4",
+"kind": "value",
+"value": "(1/(1/R23+1/R27+1/R25))/R27/0.025864926",
+"nodes": [
+"f4"
+],
+"role": ""
+},
+{
+"ref": "N_m4",
+"kind": "value",
+"value": "ln(Q11_is/Q12_is)",
+"nodes": [
+"m4"
+],
+"role": ""
+},
+{
+"ref": "V_d4",
+"kind": "volts",
+"value": "a4*s3+f4*s4-m4",
+"nodes": [
+"d4"
+],
+"role": ""
+},
+{
+"ref": "V_c2n",
+"kind": "volts",
+"value": "(i1-q45*b1)*p2*(1+tt)/0.025864926",
+"nodes": [
+"c2n"
+],
+"role": ""
+},
+{
+"ref": "N_r1",
+"kind": "value",
+"value": "0.025864926/R9",
+"nodes": [
+"r1"
+],
+"role": ""
+},
+{
+"ref": "N_o1",
+"kind": "value",
+"value": "ln(R9*2*Q6_is/0.025864926)",
+"nodes": [
+"o1"
+],
+"role": ""
+},
+{
+"ref": "V_i1s",
+"kind": "volts",
+"value": "r1*omega(vc/0.025864926+o1+ln(0.5+0.5*exp(0-min(max(d1,0-8),8)))-c2n)",
+"nodes": [
+"i1s"
+],
+"role": "current of stage 1"
+},
+{
+"ref": "N_r2",
+"kind": "value",
+"value": "0.025864926/R14",
+"nodes": [
+"r2"
+],
+"role": ""
+},
+{
+"ref": "N_o2",
+"kind": "value",
+"value": "ln(R14*2*Q8_is/0.025864926)",
+"nodes": [
+"o2"
+],
+"role": ""
+},
+{
+"ref": "V_i2s",
+"kind": "volts",
+"value": "r2*omega(vc/0.025864926+o2+ln(0.5+0.5*exp(0-min(max(d2,0-8),8))))",
+"nodes": [
+"i2s"
+],
+"role": "current of stage 2"
+},
+{
+"ref": "N_r3",
+"kind": "value",
+"value": "0.025864926/R19",
+"nodes": [
+"r3"
+],
+"role": ""
+},
+{
+"ref": "N_o3",
+"kind": "value",
+"value": "ln(R19*2*Q10_is/0.025864926)",
+"nodes": [
+"o3"
+],
+"role": ""
+},
+{
+"ref": "V_i3s",
+"kind": "volts",
+"value": "r3*omega(vc/0.025864926+o3+ln(0.5+0.5*exp(0-min(max(d3,0-8),8))))",
+"nodes": [
+"i3s"
+],
+"role": "current of stage 3"
+},
+{
+"ref": "N_r4",
+"kind": "value",
+"value": "0.025864926/R24",
+"nodes": [
+"r4"
+],
+"role": ""
+},
+{
+"ref": "N_o4",
+"kind": "value",
+"value": "ln(R24*2*Q12_is/0.025864926)",
+"nodes": [
+"o4"
+],
+"role": ""
+},
+{
+"ref": "V_i4s",
+"kind": "volts",
+"value": "r4*omega(vc/0.025864926+o4+ln(0.5+0.5*exp(0-min(max(d4,0-8),8))))",
+"nodes": [
+"i4s"
+],
+"role": "current of stage 4"
+},
+{
+"ref": "ISUM",
+"kind": "amps",
+"value": "i1s+i2s+i3s+i4s-it",
+"nodes": [
+"vc",
+"0"
+],
+"role": "together: the cutoff current"
+},
+{
+"ref": "RSUM",
+"kind": "res",
+"value": "1e9",
+"nodes": [
+"vc",
+"0"
+],
+"role": ""
+},
+{
+"ref": "N_bb",
+"kind": "value",
+"value": "1/(Q1_bf*(1+8.1/Q1_vaf)+1)",
+"nodes": [
+"bb"
+],
+"role": ""
+},
+{
+"ref": "IB1",
+"kind": "amps",
+"value": "(i1-q45*b1)*(1-tt)*bb",
+"nodes": [
+"0",
+"b1"
+],
+"role": "base current of Q1"
+},
+{
+"ref": "N_al",
+"kind": "value",
+"value": "1-1/(Q6_bf*(1+6.9/Q6_vaf)+1)",
+"nodes": [
+"al"
+],
+"role": ""
+},
+{
+"ref": "N_mr",
+"kind": "value",
+"value": "1/(1+2/133)",
+"nodes": [
+"mr"
+],
+"role": ""
+},
+{
+"kind": "cap",
+"value": "",
+"nodes": [
+"s1",
+"0"
+],
+"role": "stage 1 integrator",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"ref": "C3"
+},
+{
+"ref": "G1",
+"kind": "amps",
+"value": "al*i1s*(0.5*(1+mr)*tanh(0.5*d1)+0.5*(1-mr))-30n+1m*(max(s1-6.8,0)+min(s1+7.4,0))",
+"nodes": [
+"s1",
+"0"
+],
+"role": "stage 1"
+},
+{
+"kind": "cap",
+"value": "",
+"nodes": [
+"s2",
+"0"
+],
+"role": "stage 2 integrator",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"ref": "C4"
+},
+{
+"ref": "G2",
+"kind": "amps",
+"value": "al*i2s*(0.5*(1+mr)*tanh(0.5*d2)+0.5*(1-mr))-30n+1m*(max(s2-6.8,0)+min(s2+7.4,0))",
+"nodes": [
+"s2",
+"0"
+],
+"role": "stage 2"
+},
+{
+"kind": "cap",
+"value": "",
+"nodes": [
+"s3",
+"0"
+],
+"role": "stage 3 integrator",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"ref": "C5"
+},
+{
+"ref": "G3",
+"kind": "amps",
+"value": "al*i3s*(0.5*(1+mr)*tanh(0.5*d3)+0.5*(1-mr))-30n+1m*(max(s3-6.8,0)+min(s3+7.4,0))",
+"nodes": [
+"s3",
+"0"
+],
+"role": "stage 3"
+},
+{
+"kind": "cap",
+"value": "",
+"nodes": [
+"s4",
+"0"
+],
+"role": "stage 4 integrator",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"ref": "C6"
+},
+{
+"ref": "G4",
+"kind": "amps",
+"value": "al*i4s*(0.5*(1+mr)*tanh(0.5*d4)+0.5*(1-mr))-30n+1m*(max(s4-6.8,0)+min(s4+7.4,0))",
+"nodes": [
+"s4",
+"0"
+],
+"role": "stage 4"
+},
+{
+"ref": "N_ku",
+"kind": "value",
+"value": "R39/(R28+R39)*(1+R38/R37)",
+"nodes": [
+"ku"
+],
+"role": ""
+},
+{
+"ref": "N_u0",
+"kind": "value",
+"value": "(15*(R36/(R35+R36))-15)*(R39/(R28+R39)*(1+R38/R37)-R38/R37)",
+"nodes": [
+"u0"
+],
+"role": ""
+},
+{
+"ref": "V_u2co",
+"kind": "volts",
+"value": "min(max(ku*s4+u0,0-13),14)",
+"nodes": [
+"u2co"
+],
+"role": "back to ground level"
+},
+{
+"ref": "RLAG",
+"kind": "res",
+"value": "100",
+"nodes": [
+"u2co",
+"uo"
+],
+"role": ""
+},
+{
+"ref": "CLAG",
+"kind": "cap",
+"value": "5.5n",
+"nodes": [
+"uo",
+"0"
+],
+"role": "op-amps and stages answer a little late"
+},
+{
+"kind": "cap",
+"value": "",
+"nodes": [
+"uo",
+"rt"
+],
+"role": "resonance coupling",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"ref": "C9"
+},
+{
+"kind": "pot",
+"value": "",
+"nodes": [
+"rt",
+"rw",
+"0"
+],
+"role": "resonance",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"knob": "resonance",
+"end": 10,
+"ref": "P4a"
+},
+{
+"kind": "pot",
+"value": "",
+"nodes": [
+"rt",
+"rv",
+"0"
+],
+"role": "second track: adds the bass that resonance takes away",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"knob": "resonance",
+"end": 10,
+"ref": "P4b"
+},
+{
+"kind": "cap",
+"value": "",
+"nodes": [
+"u2co",
+"c10"
+],
+"role": "output coupling",
+"source": "YuSynth's ARP 4072 (2006) as redrawn by Eddy Bergman, build part 21",
+"status": "OK",
+"ref": "C10"
+},
+{
+"ref": "R43v",
+"kind": "res",
+"value": "R43",
+"nodes": [
+"rv",
+"0"
+],
+"role": ""
+},
+{
+"ref": "R40v",
+"kind": "res",
+"value": "R40",
+"nodes": [
+"c10",
+"0"
+],
+"role": ""
+},
+{
+"ref": "N_kr",
+"kind": "value",
+"value": "R41/R43",
+"nodes": [
+"kr"
+],
+"role": ""
+},
+{
+"ref": "N_kc",
+"kind": "value",
+"value": "R41/R40",
+"nodes": [
+"kc"
+],
+"role": ""
+},
+{
+"ref": "V_out",
+"kind": "volts",
+"value": "min(max(0-kr*rv-kc*c10,0-13),14)",
+"nodes": [
+"out"
+],
+"role": "output amplifier"
+}
+]
+}

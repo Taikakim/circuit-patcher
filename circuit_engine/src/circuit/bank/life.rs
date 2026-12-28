@@ -82,7 +82,7 @@ impl<const W: usize> Life<W> {
         }
         Some(Box::new(Life {
             noise: c.noise, drift: c.drift, random: std::array::from_fn(|l| b.lane[l].luck | 1), wait: 0, pairs, singles, parts,
-            amps: vec![V::ZERO; b.opamps.len()], warm: vec![0.0; b.flat.is.len()], is: b.flat.is.clone(),
+            amps: vec![V::ZERO; b.opamps.len()], warm: vec![0.0; b.flat.is.len()], is: b.flat.is.to_vec(),
         }))
     }
     /// How strong every source is with the currents that flow now, and where the temperatures went.
