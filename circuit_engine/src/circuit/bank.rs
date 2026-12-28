@@ -347,7 +347,7 @@ pub struct Bank<const W: usize> {
     dg: List<W>,
     sides: Vec<Vec<freeze::Side>>, // what the numbers in `k` are made of
     k: List<W>,
-    frozen: Option<frozen::Pass<W>>, // this wiring as code
+    frozen: frozen::Codes<W>, // this wiring as code
     per_last: V<W>, // one over the last pivots, see `Turn`
     by_hand: [bool; W], // lanes whose latest trial came from their own `Circuit`
     level: Level,
@@ -407,7 +407,7 @@ pub fn bank(lanes: Vec<Circuit>) -> Box<dyn Voices> {
         1 => Box::new(Bank::<1>::new(lanes, frozen::find::<f64, 1>)),
         2 => Box::new(Bank::<2>::new(lanes, frozen::find::<frozen::F64x2, 2>)),
         4 => Box::new(Bank::<4>::new(lanes, frozen::find::<frozen::F64x4, 4>)),
-        8 => Box::new(Bank::<8>::new(lanes, |_| None)),
+        8 => Box::new(Bank::<8>::new(lanes, frozen::find::<frozen::F64x8, 8>)),
         n => panic!("no bank of {n} voices"),
     }
 }
@@ -455,11 +455,11 @@ impl crate::block::Block for Alone {
 
 /// See `Circuit::freeze`.
 pub(super) fn frozen_file(c: Circuit, kind: &str) -> String {
-    Bank::<1>::new(vec![c], |_| None).frozen_file(kind)
+    Bank::<1>::new(vec![c], |_| [None; 2]).frozen_file(kind)
 }
 
 impl<const W: usize> Bank<W> {
-    fn new(lane: Vec<Circuit>, find: fn(u64) -> Option<frozen::Pass<W>>) -> Self {
+    fn new(lane: Vec<Circuit>, find: fn(u64) -> frozen::Codes<W>) -> Self {
         // one plan for all: it depends on the wiring, and only roughly on the values
         let first = &lane[0];
         let lu = first.lu.clone().unwrap();
@@ -541,7 +541,7 @@ impl<const W: usize> Bank<W> {
         let mut b = Bank {
             n_bjt, flips, push: z(n_amp), hiss: z(n_amp), life: None, amps: Row::default(), amp_in: std::array::from_fn(|_| z(n_amp)), amp_out: std::array::from_fn(|_| z(n_amp)),
             norton_in: std::array::from_fn(|_| z(nortons.len())), norton_out: std::array::from_fn(|_| z(nortons.len())),
-            diode_is: diode_is.into(), diode_per: diode_per.into(), crit: crit.into(), vt: Row::from(vt), new: z(n_lim), di: z(n_diode), dg: z(n_diode), sides: vec![], k: z(0), frozen: None,
+            diode_is: diode_is.into(), diode_per: diode_per.into(), crit: crit.into(), vt: Row::from(vt), new: z(n_lim), di: z(n_diode), dg: z(n_diode), sides: vec![], k: z(0), frozen: [None; 2],
             v: z(nn), old: z(nn), t: z(nn), ic: z(n_ic), ic_t: z(n_ic), chips, chip_src: z(16 * n_chip), extra: z(n + 1), none, held: held.clone(), links, pots, caps, stray, edge, edge_stray, core, range, bjts, flat: flat.lined(), nortons, diodes, opamps, sources, lu, inv: z(n),
             knobs: z(first_knobs.len()), given: Vec::with_capacity(W * first_knobs.len()), turned: false, own: first_knobs.clone(), base: z(used + 1), jac: z(used + 1), f0: z(n + 1), f: z(n + 1), x: z(n), room: z(n), moved: z(n),
             lim: z(n_lim), lim_amp: z(n_amp), args: z(n_exp), exps: z(n_exp), scratch: vec![(V::ZERO, [V::ZERO; MAX_DEPS]); expr::STACK],
@@ -647,7 +647,7 @@ impl<const W: usize> Bank<W> {
             }
         }
         self.lu.eliminate_v(&mut self.base, &mut self.inv, true);
-        if self.frozen.is_some() {
+        if self.frozen[1].is_some() {
             self.amps = frozen::amplifier_numbers::<W>(&self.opamps, h).into();
         }
         for (k, sides) in self.k.iter_mut().zip(&self.sides) {
@@ -999,6 +999,14 @@ impl<const W: usize> Bank<W> {
         true
     }
 
+    fn code(&self) -> Option<frozen::Pass<W>> {
+        match self.level {
+            Level::Plain => None,
+            Level::Avx2 => self.frozen[0],
+            Level::Avx512 => self.frozen[1],
+        }
+    }
+
     /// Give lane `l`'s own circuit the committed state.
     fn hand(&mut self, l: usize) {
         let n_in = self.x_was.len() / W;
@@ -1029,8 +1037,8 @@ impl<const W: usize> Voices for Bank<W> {
         self.lane.iter_mut().for_each(|c| c.turn.fell = false);
         self.by_hand = std::array::from_fn(|l| self.lane[l].turn.is_due());
         let mut good = if self.by_hand == [true; W] { [false; W] } else { match self.level {
-            // SAFETY: the processor has AVX2 and FMA at these levels, and `new` picked the code by the wiring's fingerprint
-            Level::Avx2 | Level::Avx512 if self.frozen.is_some() => unsafe { self.frozen.unwrap()(self, inputs) },
+            // SAFETY: `code` minds the level, and `new` picked the code by the wiring's fingerprint
+            _ if self.code().is_some() => unsafe { self.code().unwrap()(self, inputs) },
             // SAFETY: `Level::best` checked that the processor has these, and `set_level` only goes down from there
             #[cfg(target_arch = "x86_64")]
             Level::Avx512 => unsafe { self.pass_512(inputs) },
@@ -1146,10 +1154,10 @@ impl<const W: usize> Voices for Bank<W> {
         self.level = if level < best { level } else { best };
     }
     fn is_frozen(&self) -> bool {
-        self.frozen.is_some() && self.level >= Level::Avx2
+        self.code().is_some()
     }
     fn thaw(&mut self) {
-        self.frozen = None;
+        self.frozen = [None; 2];
     }
     fn handed_over(&self) -> u64 {
         self.handed_over

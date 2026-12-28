@@ -58,19 +58,40 @@ mod vactrol_vcf;
 mod wavefolder;
 mod brass_filter;
 
-pub(super) use lanes::{F64x2, F64x4, Lanes};
+pub(super) use lanes::{F64x2, F64x4, F64x8, Lanes};
 use crate::circuit::lu::Order;
 
 pub(super) type Pass<const W: usize> = unsafe fn(&mut Bank<W>, &[f64]) -> [bool; W];
+/// For AVX2, for AVX-512
+pub(super) type Codes<const W: usize> = [Option<Pass<W>>; 2];
+/// How many numbers the lists of transistors, diodes and op-amps are worked through at a time.
+const fn group(w: usize) -> usize {
+    if w == 8 { 8 } else { 4 }
+}
 
 macro_rules! table {
     ($($kind:ident)*) => {
-        /// The code for a wiring, if there is any.
-        pub(super) fn find<L: Lanes, const W: usize>(fingerprint: u64) -> Option<Pass<W>> {
+        /// The code for a wiring, if there is any: compiled for processors with AVX2, and for those with AVX-512 too, which have twice as many
+        /// registers as well. Eight lanes need the latter.
+        pub(super) fn find<L: Lanes, const W: usize>(fingerprint: u64) -> Codes<W> {
             assert_eq!(L::W, W);
             match fingerprint {
-                $($kind::FINGERPRINT => Some($kind::pass::<L, W>),)*
-                _ => None,
+                $($kind::FINGERPRINT => {
+                    /// # Safety
+                    /// The processor has AVX2 and FMA, and `b` belongs to a circuit with this fingerprint.
+                    #[target_feature(enable = "avx2,fma")]
+                    unsafe fn narrow<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64]) -> [bool; W] {
+                        $kind::pass::<L, W>(b, inputs)
+                    }
+                    /// # Safety
+                    /// As `narrow`, and AVX-512 F, DQ and VL.
+                    #[target_feature(enable = "avx512f,avx512dq,avx512vl,avx2,fma")]
+                    unsafe fn wide<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64]) -> [bool; W] {
+                        $kind::pass::<L, W>(b, inputs)
+                    }
+                    [if W < 8 { Some(narrow::<L, W>) } else { None }, Some(wide::<L, W>)]
+                })*
+                _ => [None; 2],
             }
         }
         /// The order of elimination that code was written for.
@@ -175,46 +196,50 @@ fn junctions<const W: usize>(b: &mut Bank<W>, nb: usize, nd: usize, open: &[bool
             held[i % W] |= limit(&mut last[i], new[i], vt[i], crit[i]);
         }
     }
-    // SAFETY: lists are rounded up to whole groups of eight numbers and `nb` is a multiple of four, so reading and writing in fours stays inside
-    unsafe {
-        let c = F64x4::all;
-        let last = flat(&mut b.lim).as_ptr();
-        let q = &mut b.flat;
-        let one = c(1.0);
-        // `Flat::work_out`
-        for i in (0..nb * W).step_by(4) {
-            let get = |list: &[f64]| F64x4::load(list.as_ptr().add(i));
-            let (vbe, vbc) = (F64x4::load(last.add(i)), F64x4::load(last.add(nb * W + i)));
-            let (is, br, ikf, vaf, ise, leak, gain, sign) = (get(&q.is), get(&q.br), get(&q.ikf), get(&q.vaf), get(&q.ise), get(&q.leak), get(&q.gain), get(&q.sign));
-            let (ef, er, el) = (is * (vbe * c(1.0 / VT)).exp(), is * (vbc * c(1.0 / VT)).exp(), ise * (vbe * leak).exp());
-            let (fi, fg) = ((ef - is).more(vbe, c(GMIN)), c(GMIN).more(ef, c(1.0 / VT)));
-            let (ri, rg) = ((er - is).more(vbc, c(GMIN)), c(GMIN).more(er, c(1.0 / VT)));
-            let (li, lg) = (el - ise, el * leak);
-            let root = one.more(c(4.0) * fi, ikf).most(c(1e-12)).sqrt();
-            let early = one.less(vbc, vaf);
-            // one division for both 1 / early and 1 / root
-            let both = one / (early * root);
-            let q1 = both * root;
-            let qb = q1 * (one + root) * c(0.5);
-            let (qb_be, qb_bc) = (q1 * fg * ikf * (both * early), q1 * qb * vaf);
-            let per = one / qb;
-            let it = (fi - ri) * per;
-            let (gce, gcc) = (fg.less(it, qb_be) * per, (-rg).less(it, qb_bc).times_less(per, rg * br));
-            let (gbe, gbc) = (lg.more(fg, gain), rg * br);
-            let ic = it.less(ri, br).less(gce, vbe).less(gcc, vbc) * sign;
-            let ib = li.more(fi, gain).more(ri, br).less(gbe, vbe).less(gbc, vbc) * sign;
-            for (list, x) in q.out.iter_mut().zip([ic, ib, gce, gcc, gbe, gbc]) {
-                x.store(list.as_mut_ptr().add(i));
-            }
+    // SAFETY: see there; a bank of eight only runs this code with AVX-512
+    unsafe { if group(W) == 8 { currents::<F64x8, W>(b, nb, nd) } else { currents::<F64x4, W>(b, nb, nd) } }
+}
+/// # Safety
+/// Lists are rounded up to whole groups of eight numbers and `nb` is a multiple of four, so reading and writing in groups stays inside.
+#[inline(always)]
+unsafe fn currents<G: Lanes, const W: usize>(b: &mut Bank<W>, nb: usize, nd: usize) {
+    let c = G::all;
+    let last = flat(&mut b.lim).as_ptr();
+    let q = &mut b.flat;
+    let one = c(1.0);
+    // `Flat::work_out`
+    for i in (0..nb * W).step_by(G::W) {
+        let get = |list: &[f64]| G::load(list.as_ptr().add(i));
+        let (vbe, vbc) = (G::load(last.add(i)), G::load(last.add(nb * W + i)));
+        let (is, br, ikf, vaf, ise, leak, gain, sign) = (get(&q.is), get(&q.br), get(&q.ikf), get(&q.vaf), get(&q.ise), get(&q.leak), get(&q.gain), get(&q.sign));
+        let (ef, er, el) = (is * (vbe * c(1.0 / VT)).exp(), is * (vbc * c(1.0 / VT)).exp(), ise * (vbe * leak).exp());
+        let (fi, fg) = ((ef - is).more(vbe, c(GMIN)), c(GMIN).more(ef, c(1.0 / VT)));
+        let (ri, rg) = ((er - is).more(vbc, c(GMIN)), c(GMIN).more(er, c(1.0 / VT)));
+        let (li, lg) = (el - ise, el * leak);
+        let root = one.more(c(4.0) * fi, ikf).most(c(1e-12)).sqrt();
+        let early = one.less(vbc, vaf);
+        // one division for both 1 / early and 1 / root
+        let both = one / (early * root);
+        let q1 = both * root;
+        let qb = q1 * (one + root) * c(0.5);
+        let (qb_be, qb_bc) = (q1 * fg * ikf * (both * early), q1 * qb * vaf);
+        let per = one / qb;
+        let it = (fi - ri) * per;
+        let (gce, gcc) = (fg.less(it, qb_be) * per, (-rg).less(it, qb_bc).times_less(per, rg * br));
+        let (gbe, gbc) = (lg.more(fg, gain), rg * br);
+        let ic = it.less(ri, br).less(gce, vbe).less(gcc, vbc) * sign;
+        let ib = li.more(fi, gain).more(ri, br).less(gbe, vbe).less(gbc, vbc) * sign;
+        for (list, x) in q.out.iter_mut().zip([ic, ib, gce, gcc, gbe, gbc]) {
+            x.store(list.as_mut_ptr().add(i));
         }
-        let (di, dg) = (flat(&mut b.di).as_mut_ptr(), flat(&mut b.dg).as_mut_ptr());
-        for i in (0..nd * W).step_by(4) {
-            let (u, is, per) = (F64x4::load(last.add(2 * nb * W + i)), F64x4::load(b.diode_is.as_ptr().add(i)), F64x4::load(b.diode_per.as_ptr().add(i)));
-            let e = is * (u * per).exp();
-            let g = c(GMIN).more(e, per);
-            (e - is).more(u, c(GMIN)).less(g, u).store(di.add(i));
-            g.store(dg.add(i));
-        }
+    }
+    let (di, dg) = (flat(&mut b.di).as_mut_ptr(), flat(&mut b.dg).as_mut_ptr());
+    for i in (0..nd * W).step_by(G::W) {
+        let (u, is, per) = (G::load(last.add(2 * nb * W + i)), G::load(b.diode_is.as_ptr().add(i)), G::load(b.diode_per.as_ptr().add(i)));
+        let e = is * (u * per).exp();
+        let g = c(GMIN).more(e, per);
+        (e - is).more(u, c(GMIN)).less(g, u).store(di.add(i));
+        g.store(dg.add(i));
     }
 }
 
@@ -230,27 +255,34 @@ fn settled<L: Lanes, const W: usize>(most: L, sum: L, tol: f64, open: &[bool; W]
     (0..W).all(|l| !open[l] | (m[l] < tol) & !held[l] & s[l].is_finite())
 }
 
-/// Op-amps side by side, four numbers of each kind at a time: gain, input stage's current, slope, the most its inner node takes,
+/// Op-amps side by side, a `group` of each kind at a time: gain, input stage's current, slope, the most its inner node takes,
 /// clamp's voltage: mean of both stops, and how much further the upper one lies than that.
 const KINDS: usize = 6;
 pub(super) fn amplifier_numbers<const W: usize>(amps: &[OpampV], h: f64) -> Vec<f64> {
-    let n = (amps.len() * W).next_multiple_of(4);
+    let many = group(W);
+    let n = (amps.len() * W).next_multiple_of(many);
     let mut x = vec![0.0; KINDS * n];
     for i in 0..n {
         let of = amps.get(i / W).map(|o| &o.k);
         let all = of.map_or([0.0, 0.0, 0.0, f64::INFINITY, 0.0, 0.0], |k| [k.gm / k.imax, k.imax, k.gm, k.top.min(k.low) * (k.cc / h + k.gm / k.a0), 0.5 * (k.top + k.low), 0.5 * (k.top - k.low)]);
-        (0..KINDS).for_each(|k| x[(i / 4 * KINDS + k) * 4 + i % 4] = all[k]);
+        (0..KINDS).for_each(|k| x[(i / many * KINDS + k) * many + i % many] = all[k]);
     }
     x
 }
 #[inline(always)]
 unsafe fn first_amplifiers<const W: usize>(b: &mut Bank<W>, n: usize) {
+    if group(W) == 8 { first_amplifiers_by::<F64x8, W>(b, n) } else { first_amplifiers_by::<F64x4, W>(b, n) }
+}
+/// # Safety
+/// As its caller.
+#[inline(always)]
+unsafe fn first_amplifiers_by<G: Lanes, const W: usize>(b: &mut Bank<W>, n: usize) {
     for (i, p, flip) in &b.flips {
         b.push[*i] = b.v[*p].map(|v| if v < *flip { 60.0 } else { 0.0 }) + b.hiss[*i];
     }
     let (d, last, push) = (flat(&mut b.amp_in[0]).as_ptr(), flat(&mut b.lim_amp).as_mut_ptr(), flat(&mut b.push).as_ptr());
-    for i in (0..n * W).step_by(4) {
-        ((F64x4::load(d.add(i)) + F64x4::load(push.add(i))) * F64x4::load(b.amps.as_ptr().add(i * KINDS))).store(last.add(i));
+    for i in (0..n * W).step_by(G::W) {
+        ((G::load(d.add(i)) + G::load(push.add(i))) * G::load(b.amps.as_ptr().add(i * KINDS))).store(last.add(i));
     }
 }
 /// Every op-amp's input stage as a straight line. In: input voltage, and what the inner node remembers. Out: current at 0 V input with the
@@ -259,15 +291,21 @@ unsafe fn first_amplifiers<const W: usize>(b: &mut Bank<W>, n: usize) {
 /// Lists are rounded up to whole groups of eight numbers, so reading and writing in fours stays inside.
 #[inline(always)]
 unsafe fn amplifiers<const W: usize>(b: &mut Bank<W>, n: usize, h: f64, open: &[bool; W], held: &mut [bool; W]) {
-    let c = F64x4::all;
+    if group(W) == 8 { amplifiers_by::<F64x8, W>(b, n, h, open, held) } else { amplifiers_by::<F64x4, W>(b, n, h, open, held) }
+}
+/// # Safety
+/// As its caller.
+#[inline(always)]
+unsafe fn amplifiers_by<G: Lanes, const W: usize>(b: &mut Bank<W>, n: usize, h: f64, open: &[bool; W], held: &mut [bool; W]) {
+    let c = G::all;
     let [d, keep] = [0, 1].map(|k| flat(&mut b.amp_in[k]).as_ptr());
     let [out, slope, clamp] = [0, 1, 2].map(|k| flat(&mut b.amp_out[k]).as_mut_ptr());
     let last_at = flat(&mut b.lim_amp).as_mut_ptr();
     let push = flat(&mut b.push).as_ptr();
-    let may = F64x4::each(|l| open[l % W] as u8 as f64);
-    for i in (0..n * W).step_by(4) {
-        let [gain, imax, gm, most_in, mean, more] = [0, 1, 2, 3, 4, 5].map(|k| F64x4::load(b.amps.as_ptr().add(i * KINDS + 4 * k)));
-        let (d, keep, last) = (F64x4::load(d.add(i)) + F64x4::load(push.add(i)), F64x4::load(keep.add(i)), F64x4::load(last_at.add(i)));
+    let may = G::each(|l| open[l % W] as u8 as f64);
+    for i in (0..n * W).step_by(G::W) {
+        let [gain, imax, gm, most_in, mean, more] = [0, 1, 2, 3, 4, 5].map(|k| G::load(b.amps.as_ptr().add(i * KINDS + G::W * k)));
+        let (d, keep, last) = (G::load(d.add(i)) + G::load(push.add(i)), G::load(keep.add(i)), G::load(last_at.add(i)));
         let u = may.pick(d * gain, last);
         // `aim`, where the inner node cannot reach a stop whatever the input does
         let far = not_above(c(2.0), last.abs()).pick(c(0.0), not_above(u.abs(), c(2.0)).pick(c(0.0), c(1.0)));
@@ -276,16 +314,16 @@ unsafe fn amplifiers<const W: usize>(b: &mut Bank<W>, n: usize, h: f64, open: &[
         let mut stop = c(0.0);
         let near = not_above(most_in, keep.abs() + imax);
         if near.any() {
-            let (mut a, mut s) = ([0.0; 4], [0.0; 4]);
+            let (mut a, mut s) = ([0.0; 8], [0.0; 8]);
             at.store(a.as_mut_ptr());
-            for l in (0..4).filter(|l| i + l < n * W) {
+            for l in (0..G::W).filter(|l| i + l < n * W) {
                 (a[l], s[l]) = aim(&b.opamps[(i + l) / W].k, h, keep.lane(l), last.lane(l), u.lane(l));
             }
-            (at, stop) = (F64x4::load(a.as_ptr()), F64x4::load(s.as_ptr()));
+            (at, stop) = (G::load(a.as_ptr()), G::load(s.as_ptr()));
         }
         let moved = (at - u).abs();
         if moved.any() {
-            (0..4).for_each(|l| held[l % W] |= moved.lane(l) > 0.0);
+            (0..G::W).for_each(|l| held[l % W] |= moved.lane(l) > 0.0);
         }
         at.store(last_at.add(i));
         let t = at.tanh();
@@ -302,8 +340,14 @@ unsafe fn amplifiers<const W: usize>(b: &mut Bank<W>, n: usize, h: f64, open: &[
 /// As `amplifiers`.
 #[inline(always)]
 unsafe fn nortons<const W: usize>(b: &mut Bank<W>, n: usize) {
-    for i in (0..n * W).step_by(4) {
-        let (y, g) = norton_lanes([0, 1, 2, 3].map(|k| F64x4::load(flat(&mut b.norton_in[k]).as_ptr().add(i))));
+    if group(W) == 8 { nortons_by::<F64x8, W>(b, n) } else { nortons_by::<F64x4, W>(b, n) }
+}
+/// # Safety
+/// As its caller.
+#[inline(always)]
+unsafe fn nortons_by<G: Lanes, const W: usize>(b: &mut Bank<W>, n: usize) {
+    for i in (0..n * W).step_by(G::W) {
+        let (y, g) = norton_lanes([0, 1, 2, 3].map(|k| G::load(flat(&mut b.norton_in[k]).as_ptr().add(i))));
         for (x, to) in y.iter().chain(&g).zip(&mut b.norton_out) {
             x.store(flat(to).as_mut_ptr().add(i));
         }
@@ -354,7 +398,7 @@ mod lanes {
     use std::ops::{Add, Div, Mul, Neg, Sub};
 
     #[allow(dead_code)] // some are there for formulas no circuit uses yet
-    /// One number per voice, in one of the processor's registers. Only for code that runs with AVX2 and FMA.
+    /// One number per voice, in one of the processor's registers. Only for code that runs with AVX2 and FMA, and `F64x8` with AVX-512.
     pub trait Lanes: Copy + Add<Output = Self> + Sub<Output = Self> + Mul<Output = Self> + Div<Output = Self> + Neg<Output = Self> {
         const W: usize;
         fn all(x: f64) -> Self;
@@ -391,15 +435,15 @@ mod lanes {
 
         #[inline(always)]
         fn each(f: impl Fn(usize) -> f64) -> Self {
-            let mut x = [0.0; 4];
+            let mut x = [0.0; 8];
             (0..Self::W).for_each(|l| x[l] = f(l));
-            // SAFETY: at most four lanes
+            // SAFETY: at most eight lanes
             unsafe { Self::load(x.as_ptr()) }
         }
         #[inline(always)]
         fn one_by_one(self, o: Self, f: impl Fn(f64, f64) -> f64) -> Self {
-            let (mut x, mut y) = ([0.0; 4], [0.0; 4]);
-            // SAFETY: at most four lanes
+            let (mut x, mut y) = ([0.0; 8], [0.0; 8]);
+            // SAFETY: at most eight lanes
             unsafe {
                 self.store(x.as_mut_ptr());
                 o.store(y.as_mut_ptr());
@@ -415,6 +459,18 @@ mod lanes {
         fn tanh(self) -> Self {
             let e = (self.most(Self::all(-20.0)).least(Self::all(20.0)) * Self::all(2.0)).exp();
             (e - Self::all(1.0)) / (e + Self::all(1.0))
+        }
+        /// Is any of them above 0?
+        #[inline(always)]
+        fn any(self) -> bool {
+            (0..Self::W).any(|l| self.lane(l) > 0.0)
+        }
+        #[inline(always)]
+        fn lane(self, l: usize) -> f64 {
+            let mut x = [0.0; 8];
+            // SAFETY: at most eight lanes
+            unsafe { self.store(x.as_mut_ptr()) };
+            x[l]
         }
         #[inline(always)]
         fn cap(self) -> Self {
@@ -480,10 +536,10 @@ mod lanes {
 
     macro_rules! wide {
         ($name:ident $reg:ident $w:literal $set:ident $load:ident $store:ident $add:ident $sub:ident $mul:ident $div:ident $xor:ident $andnot:ident $max:ident $min:ident $sqrt:ident
-         $fmadd:ident $fnmadd:ident $fmsub:ident $le:expr, $gt:expr, $blend:ident $and:ident $to_int:ident $from_int:ident $int_add:ident $int_set:ident $shift:ident) => {
+         $fmadd:ident $fnmadd:ident $fmsub:ident $le:expr, $gt:expr, $blend:ident $and:ident $to_int:ident $from_int:ident $int_add:ident $int_set:ident $shift:ident $any:ident) => {
             #[derive(Clone, Copy)]
             pub struct $name($reg);
-            // SAFETY of all of these: `Lanes` is only used where AVX2 and FMA are there
+            // SAFETY of all of these: `Lanes` is only used where AVX2 and FMA are there, and `F64x8` where AVX-512 is
             impl Add for $name { type Output = Self; #[inline(always)] fn add(self, o: Self) -> Self { unsafe { $name($add(self.0, o.0)) } } }
             impl Sub for $name { type Output = Self; #[inline(always)] fn sub(self, o: Self) -> Self { unsafe { $name($sub(self.0, o.0)) } } }
             impl Mul for $name { type Output = Self; #[inline(always)] fn mul(self, o: Self) -> Self { unsafe { $name($mul(self.0, o.0)) } } }
@@ -515,6 +571,8 @@ mod lanes {
                 fn abs(self) -> Self { unsafe { $name($andnot($set(-0.0), self.0)) } }
                 #[inline(always)]
                 fn sqrt(self) -> Self { unsafe { $name($sqrt(self.0)) } }
+                #[inline(always)]
+                fn any(self) -> bool { unsafe { $any(self.0) } }
                 /// As `exp_one`.
                 #[inline(always)]
                 fn exp(self) -> Self {
@@ -533,23 +591,21 @@ mod lanes {
             }
         };
     }
-    impl F64x4 {
-        /// Is any of them above 0?
-        #[inline(always)]
-        pub fn any(self) -> bool {
-            // SAFETY: as above
-            unsafe { _mm256_movemask_pd(_mm256_cmp_pd::<_CMP_GT_OQ>(self.0, _mm256_setzero_pd())) != 0 }
-        }
-        #[inline(always)]
-        pub fn lane(self, l: usize) -> f64 {
-            let mut x = [0.0; 4];
-            // SAFETY: four numbers
-            unsafe { self.store(x.as_mut_ptr()) };
-            x[l]
-        }
-    }
+    #[inline(always)]
+    unsafe fn above_0(x: __m256d) -> bool { _mm256_movemask_pd(_mm256_cmp_pd::<_CMP_GT_OQ>(x, _mm256_setzero_pd())) != 0 }
+    #[inline(always)]
+    unsafe fn above_0x2(x: __m128d) -> bool { _mm_movemask_pd(_mm_cmpgt_pd(x, _mm_setzero_pd())) != 0 }
+    #[inline(always)]
+    unsafe fn above_0x8(x: __m512d) -> bool { _mm512_cmp_pd_mask::<_CMP_GT_OQ>(x, _mm512_setzero_pd()) != 0 }
+    // AVX-512 compares into a mask, not into a number
+    #[inline(always)]
+    unsafe fn blend8(b: __m512d, a: __m512d, m: __mmask8) -> __m512d { _mm512_mask_blend_pd(m, b, a) }
+    #[inline(always)]
+    unsafe fn and8(m: __mmask8, x: __m512d) -> __m512d { _mm512_maskz_mov_pd(m, x) }
     wide!(F64x4 __m256d 4 _mm256_set1_pd _mm256_loadu_pd _mm256_storeu_pd _mm256_add_pd _mm256_sub_pd _mm256_mul_pd _mm256_div_pd _mm256_xor_pd _mm256_andnot_pd _mm256_max_pd _mm256_min_pd _mm256_sqrt_pd
-          _mm256_fmadd_pd _mm256_fnmadd_pd _mm256_fmsub_pd _mm256_cmp_pd::<_CMP_LE_OQ>, _mm256_cmp_pd::<_CMP_GT_OQ>, _mm256_blendv_pd _mm256_and_pd _mm256_castpd_si256 _mm256_castsi256_pd _mm256_add_epi64 _mm256_set1_epi64x _mm256_slli_epi64);
+          _mm256_fmadd_pd _mm256_fnmadd_pd _mm256_fmsub_pd _mm256_cmp_pd::<_CMP_LE_OQ>, _mm256_cmp_pd::<_CMP_GT_OQ>, _mm256_blendv_pd _mm256_and_pd _mm256_castpd_si256 _mm256_castsi256_pd _mm256_add_epi64 _mm256_set1_epi64x _mm256_slli_epi64 above_0);
     wide!(F64x2 __m128d 2 _mm_set1_pd _mm_loadu_pd _mm_storeu_pd _mm_add_pd _mm_sub_pd _mm_mul_pd _mm_div_pd _mm_xor_pd _mm_andnot_pd _mm_max_pd _mm_min_pd _mm_sqrt_pd
-          _mm_fmadd_pd _mm_fnmadd_pd _mm_fmsub_pd _mm_cmple_pd, _mm_cmpgt_pd, _mm_blendv_pd _mm_and_pd _mm_castpd_si128 _mm_castsi128_pd _mm_add_epi64 _mm_set1_epi64x _mm_slli_epi64);
+          _mm_fmadd_pd _mm_fnmadd_pd _mm_fmsub_pd _mm_cmple_pd, _mm_cmpgt_pd, _mm_blendv_pd _mm_and_pd _mm_castpd_si128 _mm_castsi128_pd _mm_add_epi64 _mm_set1_epi64x _mm_slli_epi64 above_0x2);
+    wide!(F64x8 __m512d 8 _mm512_set1_pd _mm512_loadu_pd _mm512_storeu_pd _mm512_add_pd _mm512_sub_pd _mm512_mul_pd _mm512_div_pd _mm512_xor_pd _mm512_andnot_pd _mm512_max_pd _mm512_min_pd _mm512_sqrt_pd
+          _mm512_fmadd_pd _mm512_fnmadd_pd _mm512_fmsub_pd _mm512_cmp_pd_mask::<_CMP_LE_OQ>, _mm512_cmp_pd_mask::<_CMP_GT_OQ>, blend8 and8 _mm512_castpd_si512 _mm512_castsi512_pd _mm512_add_epi64 _mm512_set1_epi64 _mm512_slli_epi64 above_0x8);
 }

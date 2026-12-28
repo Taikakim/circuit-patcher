@@ -606,7 +606,7 @@ pub const ORDER: Order = Order {{ ahead: {}, pivots: &[{}] }};
 
 /// # Safety
 /// The processor has AVX2 and FMA, and `b` belongs to a circuit with this fingerprint.
-#[target_feature(enable = \"avx2,fma\")]
+#[inline(always)] // into `find`, once per kind of processor
 pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64]) -> [bool; W] {{
 {HEAD}{code}}}
 ", fingerprint(&code), self.lu.ahead, order.trim_end_matches(", "))

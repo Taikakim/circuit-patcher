@@ -2,11 +2,13 @@
 use super::*;
 use crate::circuit::lu::Order;
 
-pub(super) type Pass<const W: usize> = unsafe fn(&mut Bank<W>, &[f64], &[f64]) -> [bool; W];
+pub(super) type Pass<const W: usize> = unsafe fn(&mut Bank<W>, &[f64]) -> [bool; W];
 pub(super) struct F64x2;
+pub(super) type Codes<const W: usize> = [Option<Pass<W>>; 2];
 pub(super) struct F64x4;
-pub(super) fn find<L, const W: usize>(_: u64) -> Option<Pass<W>> {
-    None
+pub(super) struct F64x8;
+pub(super) fn find<L, const W: usize>(_: u64) -> Codes<W> {
+    [None; 2]
 }
 pub(in crate::circuit) fn order(_: &str) -> Option<Order> {
     None

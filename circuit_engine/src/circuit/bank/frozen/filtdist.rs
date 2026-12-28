@@ -8,7 +8,7 @@ pub const ORDER: Order = Order { ahead: 10, pivots: &[[0, 0], [5, 5], [6, 6], [1
 
 /// # Safety
 /// The processor has AVX2 and FMA, and `b` belongs to a circuit with this fingerprint.
-#[target_feature(enable = "avx2,fma")]
+#[inline(always)] // into `find`, once per kind of processor
 pub unsafe fn pass<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64]) -> [bool; W] {
 if b.turned {
     b.knobs_moved();
