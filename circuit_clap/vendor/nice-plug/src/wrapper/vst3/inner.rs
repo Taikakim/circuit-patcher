@@ -36,7 +36,7 @@ use crate::event_loop::{EventLoop, MainThreadExecutor, OsEventLoop};
 use crate::util::permit_alloc;
 use crate::wrapper::state;
 use crate::wrapper::util::buffer_management::BufferManager;
-use crate::wrapper::util::hash_param_id;
+use crate::wrapper::util::{hash_param_id, process_wrapper};
 use crate::wrapper::vst3::Vst3Plugin;
 #[cfg(feature = "editor")]
 use crate::wrapper::vst3::context::WrapperGuiContext;
@@ -90,6 +90,8 @@ pub(crate) struct WrapperInner<P: Vst3Plugin> {
     /// TODO: Is there a better type for Send+Sync late initialization?
     pub event_loop: AtomicRefCell<Option<OsEventLoop<Task<P>, Self>>>,
 
+    /// circuit-patcher: whether `IComponent::setActive(true)` is currently active.
+    pub is_active: AtomicBool,
     /// Whether the plugin is currently processing audio. In other words, the last state
     /// `IAudioProcessor::setActive()` has been called with.
     pub is_processing: AtomicBool,
@@ -348,6 +350,7 @@ impl<P: Vst3Plugin> WrapperInner<P> {
 
             event_loop: AtomicRefCell::new(None),
 
+            is_active: AtomicBool::new(false),
             is_processing: AtomicBool::new(false),
             // Some hosts, like the current version of Bitwig and Ardour at the time of writing,
             // will try using the plugin's default not yet initialized bus arrangement. Because of
@@ -672,7 +675,7 @@ impl<P: Vst3Plugin> WrapperInner<P> {
         //        could lead to inconsistencies. `state::deserialize_object()` normally never
         //        allocates, but if the plugin has persistent non-parameter data then its
         //        `deserialize_fields()` implementation may still allocate.
-        let success = permit_alloc(|| unsafe {
+        let mut success = permit_alloc(|| unsafe {
             state::deserialize_object::<P>(
                 state,
                 self.params.clone(),
@@ -685,6 +688,33 @@ impl<P: Vst3Plugin> WrapperInner<P> {
                 "Deserializing plugin state from a state object failed"
             );
             return false;
+        }
+
+        // circuit-patcher: nice-plug removed nih-plug's reinitialization here, leaving the audio
+        // engine on the old patch when a host loads state while active.
+        if self.is_active.load(Ordering::SeqCst)
+            && let Some(buffer_config) = self.current_buffer_config.load()
+        {
+            let audio_io_layout = self.current_audio_io_layout.load();
+            let mut activate_context = self.make_activate_context();
+            let now = std::time::Instant::now();
+            loop {
+                if let Some(mut plugin) = self.plugin.try_lock() {
+                    success = permit_alloc(|| {
+                        plugin.activate(&audio_io_layout, &buffer_config, &mut activate_context)
+                    });
+                    if success {
+                        process_wrapper(|| plugin.reset());
+                    }
+                    break;
+                } else if now.elapsed() > std::time::Duration::from_millis(200) {
+                    crate::nice_error!("Failed to acquire lock on plugin while restoring state");
+                    break;
+                } else {
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
+            }
+            drop(activate_context);
         }
 
         #[cfg(feature = "editor")]

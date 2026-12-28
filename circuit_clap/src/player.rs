@@ -25,6 +25,7 @@ pub struct Rig {
 
 /// Internal oversampling: at least the engine's minimum rate, half of that, or twice that.
 pub fn oversample(sample_rate: f64, quality: Quality) -> usize {
+    let sample_rate = if sample_rate > 1.0 { sample_rate } else { 48e3 };
     let mut n = 1;
     while (n as f64) * sample_rate < MIN_RATE * 0.999 {
         n *= 2;

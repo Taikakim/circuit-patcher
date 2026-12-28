@@ -635,11 +635,17 @@ impl Helper {
                 return;
             }
             if j.state.compare_exchange(OFFERED, TAKEN, AcqRel, Relaxed).is_ok() {
+                struct Finish<'a>(&'a AtomicU8);
+                impl Drop for Finish<'_> {
+                    fn drop(&mut self) {
+                        self.0.store(DONE, Release);
+                    }
+                }
+                let _done = Finish(&j.state);
                 float_mode(Some(j.float.load(Relaxed)));
                 // SAFETY: `share` lends the team until the state is DONE, and touches it itself only if the offer was still open
                 unsafe { (*j.team.load(Relaxed)).render(None) };
                 j.helped.fetch_add(1, Relaxed);
-                j.state.store(DONE, Release);
             }
         });
         Helper { job, thread: thread.ok(), promoted: false.into() } // without a thread, `share` does it all

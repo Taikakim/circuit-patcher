@@ -443,6 +443,8 @@ impl<P: Vst3Plugin> IComponentTrait for Wrapper<P> {
                                         audio_io_layout,
                                     );
 
+                                    self.inner.is_active.store(true, Ordering::SeqCst);
+
                                     result = kResultOk;
 
                                     break;
@@ -487,6 +489,8 @@ impl<P: Vst3Plugin> IComponentTrait for Wrapper<P> {
                         std::thread::sleep(Duration::from_millis(1));
                     }
                 }
+
+                self.inner.is_active.store(false, Ordering::SeqCst);
 
                 kResultOk
             }
@@ -624,7 +628,7 @@ impl<P: Vst3Plugin> IEditControllerTrait for Wrapper<P> {
     unsafe fn getParameterInfo(&self, param_index: int32, info: *mut ParameterInfo) -> tresult {
         check_null_ptr!(info);
 
-        if param_index < 0 || param_index > unsafe { self.getParameterCount() } {
+        if param_index < 0 || param_index >= unsafe { self.getParameterCount() } {
             return kInvalidArgument;
         }
 
@@ -987,14 +991,6 @@ impl<P: Vst3Plugin> IAudioProcessorTrait for Wrapper<P> {
         let setup = unsafe { &*setup };
         crate::nice_debug_assert_eq!(setup.symbolicSampleSize, K_SYMBOLIC_SAMPLE_SIZE_32);
 
-        // This is needed when activating the plugin and when restoring state
-        self.inner.current_buffer_config.store(Some(BufferConfig {
-            sample_rate: setup.sampleRate as f32,
-            min_buffer_size: None,
-            max_buffer_size: setup.maxSamplesPerBlock as u32,
-            process_mode: self.inner.current_process_mode.load(),
-        }));
-
         #[allow(clippy::unnecessary_cast)]
         const K_REALTIME: i32 = ProcessModes_::kRealtime as i32;
         #[allow(clippy::unnecessary_cast)]
@@ -1014,7 +1010,17 @@ impl<P: Vst3Plugin> IAudioProcessorTrait for Wrapper<P> {
                 ProcessMode::Realtime
             }
         };
+        // circuit-patcher: update `current_process_mode` before storing `current_buffer_config` so
+        // `setActive(true)` sees `ProcessMode::Offline` during offline renders.
         self.inner.current_process_mode.store(mode);
+
+        // This is needed when activating the plugin and when restoring state
+        self.inner.current_buffer_config.store(Some(BufferConfig {
+            sample_rate: setup.sampleRate as f32,
+            min_buffer_size: None,
+            max_buffer_size: setup.maxSamplesPerBlock as u32,
+            process_mode: mode,
+        }));
 
         // Initializing the plugin happens in `IAudioProcessor::set_active()` because the host may
         // still change the channel layouts at this point

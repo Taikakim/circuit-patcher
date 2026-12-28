@@ -170,6 +170,8 @@ pub struct Wrapper<P: ClapPlugin> {
     /// `latency_changed` needs to be called in `activate` in order to inform the host of the
     /// latency change.
     latency_changed: AtomicBool,
+    /// circuit-patcher: suppress latency restart requests while switching render modes in place.
+    suppress_latency_restart: AtomicBool,
     /// circuit-patcher: the parameters' own names when the host was last told to forget all it knows, and whether to tell it so at the next `activate`.
     known_names: Mutex<Option<Vec<Option<String>>>>,
     names_stale: AtomicBool,
@@ -666,6 +668,7 @@ impl<P: ClapPlugin> Wrapper<P> {
             input_events: AtomicRefCell::new(VecDeque::with_capacity(P::INPUT_EVENT_CAPACITY)),
             last_process_status: AtomicCell::new(ProcessStatus::Normal),
             latency_changed: AtomicBool::new(false),
+            suppress_latency_restart: AtomicBool::new(false),
             known_names: Mutex::new(None),
             names_stale: AtomicBool::new(false),
             current_latency: AtomicU32::new(0),
@@ -1044,6 +1047,9 @@ impl<P: ClapPlugin> Wrapper<P> {
             let num_events = clap_call! { in_=>size(in_) };
             for event_idx in 0..num_events {
                 let event = clap_call! { in_=>get(in_, event_idx) };
+                if event.is_null() {
+                    continue;
+                }
                 self.handle_input_event(
                     event,
                     &mut input_events,
@@ -1597,6 +1603,10 @@ impl<P: ClapPlugin> Wrapper<P> {
     }
 
     pub fn set_latency_samples(&self, samples: u32) {
+        if self.suppress_latency_restart.load(Ordering::SeqCst) {
+            // circuit-patcher: while switching render mode in place, never call `request_restart()`
+            return;
+        }
         // Only make a callback if it's actually needed
         // XXX: For CLAP we could move this handling to the Plugin struct, but it may be worthwhile
         //      to keep doing it this way to stay consistent with VST3.
@@ -1698,12 +1708,46 @@ impl<P: ClapPlugin> Wrapper<P> {
     /// # Notes
     ///
     /// `self.plugin` must _not_ be locked while calling this function or it will deadlock.
+    /// circuit-patcher: re-run `Plugin::activate` and `Plugin::reset` while already activated (after
+    /// loading state or switching render mode) so non-parameter state and offline quality take effect
+    /// immediately, as in nih-plug.
+    fn reactivate_in_place(&self, buffer_config: BufferConfig, allow_latency_restart: bool) -> bool {
+        let audio_io_layout = self.current_audio_io_layout.load();
+        let mut activate_context = self.make_activate_context();
+        if !allow_latency_restart {
+            self.suppress_latency_restart.store(true, Ordering::SeqCst);
+        }
+        let now = Instant::now();
+        let mut ok = true;
+        loop {
+            if let Some(mut plugin) = self.plugin.try_lock() {
+                ok = permit_alloc(|| {
+                    plugin.activate(&audio_io_layout, &buffer_config, &mut activate_context)
+                });
+                if ok {
+                    process_wrapper(|| plugin.reset());
+                }
+                break;
+            } else if now.elapsed() > Duration::from_millis(200) {
+                crate::nice_error!("Failed to acquire lock on plugin while reactivating in place");
+                break;
+            } else {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+        if !allow_latency_restart {
+            self.suppress_latency_restart.store(false, Ordering::SeqCst);
+        }
+        drop(activate_context);
+        ok
+    }
+
     pub fn set_state_inner(&self, state: &mut PluginState) -> bool {
         // FIXME: This is obviously not realtime-safe, but loading presets without doing this
         //        could lead to inconsistencies. `state::deserialize_object()` normally never
         //        allocates, but if the plugin has persistent non-parameter data then its
         //        `deserialize_fields()` implementation may still allocate.
-        let success = permit_alloc(|| unsafe {
+        let mut success = permit_alloc(|| unsafe {
             state::deserialize_object::<P>(
                 state,
                 self.params.clone(),
@@ -1716,6 +1760,14 @@ impl<P: ClapPlugin> Wrapper<P> {
                 "Deserializing plugin state from a state object failed"
             );
             return false;
+        }
+
+        // circuit-patcher: nice-plug removed nih-plug's reinitialization here, leaving the audio
+        // engine on the old patch when a host loads state while active.
+        if self.is_activated.load(Ordering::SeqCst)
+            && let Some(buffer_config) = self.current_buffer_config.load()
+        {
+            success = self.reactivate_in_place(buffer_config, true);
         }
 
         // Reinitialize the plugin after loading state so it can respond to the new parameter values,
@@ -1780,6 +1832,10 @@ impl<P: ClapPlugin> Wrapper<P> {
 
         #[cfg(feature = "editor")]
         wrapper.update_track_info_from_host();
+
+        // circuit-patcher: record the initial parameter names before the host reads them and loads
+        // project state, so `ext_state_load` before the first `activate` sees any changed names.
+        wrapper.known_names.lock().get_or_insert_with(|| wrapper.names_now());
 
         true
     }
@@ -3024,7 +3080,7 @@ impl<P: ClapPlugin> Wrapper<P> {
         use nice_plug_core::editor::EditorHandle;
         use nice_plug_core::editor::dpi::NativeSize;
 
-        check_null_ptr!(false, plugin, unsafe { (*plugin).plugin_data });
+        check_null_ptr!(false, plugin, unsafe { (*plugin).plugin_data }, width, height);
         let wrapper = unsafe { &*((*plugin).plugin_data as *const Self) };
 
         if let Some(editor_window) = wrapper.editor_window.borrow().as_ref() {
@@ -3234,7 +3290,7 @@ impl<P: ClapPlugin> Wrapper<P> {
         check_null_ptr!(false, plugin, unsafe { (*plugin).plugin_data }, param_info);
         let wrapper = unsafe { &*((*plugin).plugin_data as *const Self) };
 
-        if param_index > unsafe { Self::ext_params_count(plugin) } {
+        if param_index >= unsafe { Self::ext_params_count(plugin) } {
             return false;
         }
 
@@ -3455,9 +3511,14 @@ impl<P: ClapPlugin> Wrapper<P> {
         if wrapper.current_process_mode.swap(mode) != mode
             && wrapper.is_activated.load(Ordering::SeqCst)
         {
-            // We may change process mode while activated. In that case, restart the audio processor
-            // so the plugin can react to the process mode change in `Plugin::activate`.
-            wrapper.request_restart();
+            // circuit-patcher: Bitwig 6 calls `render.set(OFFLINE)` while activated (with processing
+            // paused) and hangs in `setRealtime(false)` if `request_restart()` is called here.
+            // Update `current_buffer_config` and reactivate in place without requesting a restart.
+            if let Some(mut buffer_config) = wrapper.current_buffer_config.load() {
+                buffer_config.process_mode = mode;
+                wrapper.current_buffer_config.store(Some(buffer_config));
+                wrapper.reactivate_in_place(buffer_config, false);
+            }
         }
 
         true

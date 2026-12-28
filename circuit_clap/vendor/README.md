@@ -34,3 +34,9 @@ names change at once, which means another patch, the CLAP also asks for a restar
 
 **The host's menu:** `ask_host_menu`, `host_menu`, `choose_host_menu` (CLAP extension `context-menu`, `src/wrapper/clap/menu.rs`). The calls go to the host's
 main thread, since on Linux the window has its own; so the entries arrive a moment after asking.
+
+**Offline rendering and state loading:**
+- CLAP `ext_render_set`: `nice-plug` called `host->request_restart()` when switching render mode while activated, which freezes Bitwig 6's bounce before `BounceTask` starts. Now it updates `current_buffer_config` and reactivates the plugin in place without requesting a host restart.
+- VST3 `setupProcessing`: updated `current_process_mode` before storing `current_buffer_config` so `setActive(true)` sees `ProcessMode::Offline`.
+- CLAP & VST3 `set_state_inner`: restored `nih-plug`'s in-place `Plugin::activate` + `Plugin::reset` when loading state while active so non-parameter patch state updates the audio engine immediately.
+- Fixed off-by-one bounds checks (`>=`) in CLAP `ext_params_get_info` and VST3 `getParameterInfo`, plus null checks in `handle_in_events` and `ext_gui_adjust_size`, and initialized `known_names` in CLAP `init()` so project loads before first activation rescan changed macro names.
