@@ -117,6 +117,7 @@ struct Opamp {
 }
 
 mod bbd;
+pub mod matter;
 mod tape;
 mod chance;
 mod chip;
@@ -507,6 +508,29 @@ impl Turn {
     }
 }
 
+/// Nodes without a way for direct current from ground, a supply, a jack or the output of a chip.
+fn loose(spec: &BlockSpec) -> Vec<&str> {
+    let mut held: Vec<&str> = ["0", "vp", "vn"].into_iter().chain(spec.inputs.iter().map(|p| p.id.as_str())).collect();
+    held.extend(spec.parts.iter().filter_map(|p| match p.kind.as_str() {
+        "volts" => p.nodes.first(),
+        "opamp" | "norton" => p.nodes.get(2),
+        _ => None,
+    }).map(String::as_str));
+    loop {
+        let before = held.len();
+        for p in spec.parts.iter().filter(|p| !matches!(p.kind.as_str(), "cap" | "volts" | "opamp")) {
+            if p.nodes.iter().any(|n| held.contains(&n.as_str())) {
+                p.nodes.iter().for_each(|n| if !held.contains(&n.as_str()) { held.push(n) });
+            }
+        }
+        if held.len() == before { break }
+    }
+    let mut loose: Vec<&str> = spec.parts.iter().flat_map(|p| &p.nodes).map(String::as_str).filter(|n| !held.contains(n)).collect();
+    loose.sort();
+    loose.dedup();
+    loose
+}
+
 impl Circuit {
     /// `bom` replaces part values by reference, e.g. {"C18": "22n"}. Errors name the part.
     pub fn build(spec: &BlockSpec, bom: &BTreeMap<String, String>) -> Result<Circuit, String> {
@@ -564,7 +588,7 @@ impl Circuit {
         let mut c = Self::unplanned(spec, bom, id, voice, spread)?;
         let still = vec![0.0; spec.inputs.len()];
         let part = |what: &str| spec.parts.iter().find(|p| p.trim.as_deref() == Some(what));
-        let (Some(pitch), Some(scale), Some(jack)) = (part("pitch"), part("scale"), spec.inputs.iter().position(|p| p.id == "voct")) else { c.settle(&still)?; c.plan(order)?; return Ok(c) };
+        let (Some(pitch), Some(scale), Some(jack)) = (part("pitch"), part("scale"), spec.inputs.iter().position(|p| p.id == "voct")) else { c.start(spec, &still, order)?; return Ok(c) };
         let charge = match (part("current"), part("charge")) {
             (Some(ota), Some(cap)) => {
                 let at = |n: &String| c.names.iter().position(|m| m == n).unwrap();
@@ -587,9 +611,25 @@ impl Circuit {
                 at.iter().zip([trimmed[0] * ratio, trimmed[1]]).for_each(|(at, new)| if let Dev::Res { g, .. } = &mut c.devs[*at] { *g = new });
             }
         }
-        c.settle(&still)?;
-        c.plan(order)?;
+        c.start(spec, &still, order)?;
         Ok(c)
+    }
+    /// `settle` and `plan`. What goes wrong is told with the parts at that node, so that it can be found in a drawing, and with the nodes that nothing
+    /// holds: the solver itself names whichever node runs furthest away.
+    fn start(&mut self, spec: &BlockSpec, still: &[f64], order: Option<lu::Order>) -> Result<(), String> {
+        self.settle(still).and_then(|_| self.plan(order)).map_err(|e| {
+            let on = |node: &str| spec.parts.iter().filter(|p| p.nodes.iter().any(|n| n == node)).map(|p| p.id.as_str()).collect::<Vec<_>>().join(", ");
+            let node = e.split('\'').nth(1).unwrap_or("?");
+            let mut told = match node.strip_suffix(".x") {
+                Some(chip) => e.replace(&format!("node '{node}'"), chip), // inside an op-amp
+                None if on(node).is_empty() => e.clone(),
+                None => format!("{e}. On it: {}", on(node)),
+            };
+            for n in loose(spec).iter().filter(|n| **n != node).take(4) {
+                told += &format!(". Nothing sets the voltage of '{n}' (on it: {})", on(n));
+            }
+            told
+        })
     }
 
     /// The code that runs this circuit with its wiring fixed: the file for `bank/frozen/`.

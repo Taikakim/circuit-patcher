@@ -155,6 +155,14 @@ Names of instruments and makers belong to their owners and only say which circui
 - `circuit_engine/`: the sound, no plugin code. Patches, circuit solver, blocks, parts lists (`circuits/*.json`), control board.
 - `circuit_clap/`: the plugin and its window. Build, install, tests and known limits: `circuit_clap/README.md`.
 - `release/`: the script that makes a release.
+- `tools/import_netlist.py`: makes a parts list from a KiCad netlist or a simple SPICE one, also from an unfinished drawing. It reports what it left out or replaced by a similar model.
+
+**Which parts matter?** Look inside a block and press "What matters?": every part is put a little off its value, and the parts that change the sound most glow. The same for any parts list, also an imported one:
+
+```
+cd circuit_engine && cargo run --release --example matter -- paired_ladder cutoff=0.6
+cargo run --release --example matter -- ../my_filter.json
+```
 
 ```
 cd circuit_engine && cargo test --release

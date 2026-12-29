@@ -4,10 +4,11 @@
 use super::*;
 use crate::player::Readings;
 use circuit_engine::block::{BlockSpec, Part};
-use circuit_engine::circuit::{expr, models, turn, Circuit, Taper};
+use circuit_engine::circuit::{expr, matter::{matter, Change, Matter, CAPACITOR, RESISTOR, TRANSISTOR}, models, turn, Circuit, Taper};
 use egui::{pos2, vec2, Align2, FontId, Pos2, Rect, Sense, Stroke, Vec2};
 use serde::Deserialize;
 use std::collections::BTreeMap;
+use std::sync::{atomic::AtomicBool, Arc, Mutex};
 
 /// One page of a circuit. Names on it connect to the same name on every page.
 #[derive(Deserialize)]
@@ -206,17 +207,59 @@ pub struct State {
     built: Option<(String, BTreeMap<String, String>, Circuit)>,
     pub seen: Option<Readings>,
     pub current: Vec<f64>, // smoothed, per part of `built`
+    pub asked: Option<Asked>,
+}
+
+/// "What matters?", being worked out or answered, for the parts and knobs of the moment it was asked.
+pub struct Asked {
+    bom: BTreeMap<String, String>,
+    answer: Arc<Mutex<Option<Result<Matter, String>>>>,
+    go_on: Arc<AtomicBool>,
+}
+impl Asked {
+    fn new(spec: &BlockSpec, bom: &BTreeMap<String, String>, knobs: &[f64]) -> Asked {
+        let me = Asked { bom: bom.clone(), answer: Default::default(), go_on: Arc::new(AtomicBool::new(true)) };
+        let (spec, bom, knobs, answer, go_on) = (spec.clone(), bom.clone(), knobs.to_vec(), me.answer.clone(), me.go_on.clone());
+        // two threads: the voices need the rest
+        let work = move || { let m = matter(&spec, &bom, &knobs, 2, &|| go_on.load(Relaxed)); *answer.lock().unwrap() = Some(m); };
+        if let Err(e) = std::thread::Builder::new().stack_size(8 << 20).spawn(work) {
+            *me.answer.lock().unwrap() = Some(Err(e.to_string()));
+        }
+        me
+    }
+    pub fn answer(&self) -> Option<Result<Matter, String>> {
+        self.answer.lock().unwrap().clone()
+    }
+}
+impl Drop for Asked {
+    fn drop(&mut self) {
+        self.go_on.store(false, Relaxed);
+    }
+}
+/// For the glow behind a part: 1 for the one that changes the sound most, 0 from 25 dB below it, and 0 for what can't be heard anyway.
+fn weight(c: &Change, top: &Change) -> f32 {
+    if c.all() < -60.0 { return 0.0 }
+    ((c.all() - top.all()) as f32 / 25.0 + 1.0).clamp(0.0, 1.0).powi(2)
+}
+/// What a change of one part does, in words.
+pub fn told(m: &Matter, n: usize, kind: &str) -> String {
+    let c = &m.parts[n];
+    let off = match kind { "res" | "pot" => RESISTOR, "cap" => CAPACITOR, _ => TRANSISTOR };
+    let level = if c.level.abs() < 0.005 { "as loud".into() } else { format!("{:+.2} dB", c.level) };
+    let rest = if c.colour < -90.0 { "nothing else changes".into() } else { format!("other changes {:.0} dB below the sound", -c.colour) };
+    format!("Number {} of {}. {off} % more: {level}, {rest}", n + 1, m.parts.len())
 }
 
 impl State {
     pub fn new(block: String) -> State {
-        State { block, page: 0, hints: true, knobs: vec![], pick: Pick::Node("out".into()), text: String::new(), typing: false, built: None, seen: None, current: vec![] }
+        State { block, page: 0, hints: true, knobs: vec![], pick: Pick::Node("out".into()), text: String::new(), typing: false, built: None, seen: None, current: vec![], asked: None }
     }
 }
 
 const WIRE: Color32 = Color32::from_rgb(120, 140, 160);
 const INK: Color32 = Color32::from_rgb(205, 208, 214);
 const DIM: Color32 = Color32::from_rgb(140, 145, 155);
+const GLOW: Color32 = Color32::from_rgb(235, 120, 40);
 const LIVE: Color32 = Color32::from_rgb(120, 205, 160);
 
 /// False = go back to the patch.
@@ -249,12 +292,25 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, p: &PatcherParams, shared:
         } else {
             ui.label(RichText::new(&spec.what).weak().size(11.0));
         }
+        let answer = st.asked.as_ref().map(|a| a.answer());
+        let about = "Puts every part a little off its value (resistors 5 %, capacitors 10 %, transistors 20 %) and listens to what changes, with the knobs as they are now. The brighter a part glows, the more it changes the sound. Click one for its numbers, and this button again to put the glow out.";
+        if ui.selectable_label(st.asked.is_some(), "What matters?").tip("What matters?", about).clicked() {
+            st.asked = if st.asked.is_some() { None } else { Some(Asked::new(&spec, &inst.bom, &st.knobs)) };
+        }
+        match answer {
+            Some(None) => { ui.label(RichText::new("listening...").weak().size(11.0)); }
+            Some(Some(Err(e))) => { ui.label(RichText::new(format!("No answer: {e}.")).weak().size(11.0)); }
+            _ => {}
+        }
         if !inst.bom.is_empty() && ui.button(format!("All original parts ({} changed)", inst.bom.len())).clicked() {
             d.patch.blocks[at].bom.clear();
             st.typing = false;
         }
     });
     listen(ui, d, st, p, shared, at, &spec);
+    if st.asked.as_ref().is_some_and(|a| a.bom != d.patch.blocks[at].bom) {
+        st.asked = None; // other parts, another answer
+    }
     egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
         let (area, all) = ui.allocate_exact_size(Vec2::from(dr.size).max(ui.available_size() - vec2(2.0, 2.0)), Sense::click());
         let o = area.min.to_vec2();
@@ -410,6 +466,13 @@ fn draw(ui: &Ui, dr: &Drawing, spec: &BlockSpec, bom: &BTreeMap<String, String>,
         let Some([lo, hi, mean, _]) = reading(st, &f.node) else { continue };
         let (by, align) = beside(&f.side);
         paint.text(Pos2::from(f.at) + o + by, align, format!("{mean:.2} V  ~{}", eng((hi - lo) as f64, "V")), small.clone(), LIVE);
+    }
+    if let Some(Some(Ok(m))) = st.asked.as_ref().map(|a| a.answer()) {
+        for (part, how) in m.parts.iter().filter_map(|c| Some((spec.parts.iter().find(|p| p.id == c.part)?, weight(c, &m.parts[0])))).filter(|p| p.1 > 0.0) {
+            if let Some(at) = dr.parts.get(&part.id) {
+                paint.rect_filled(at.body(part).expand(7.0).translate(o), 6.0, GLOW.gamma_multiply(0.08 + 0.62 * how));
+            }
+        }
     }
     for part in &spec.parts {
         let Some(at) = dr.parts.get(&part.id) else { continue };
@@ -790,6 +853,11 @@ fn part_ui(ui: &mut Ui, d: &mut Doc, st: &mut State, at: usize, spec: &BlockSpec
             Some(i) => ui.label(RichText::new(format!("{} on average", eng(st.current[i], "A"))).color(LIVE)),
             None => ui.label(RichText::new("no current reading for this kind of part").weak().size(10.0)),
         };
+    }
+    if let Some(Some(Ok(m))) = st.asked.as_ref().map(|a| a.answer()) {
+        if let Some(n) = m.parts.iter().position(|c| c.part == id) {
+            ui.label(RichText::new(told(&m, n, &part.kind)).color(GLOW).size(11.0));
+        }
     }
     let pins: Vec<String> = part.nodes.iter().map(|n| match reading(st, n) {
         Some(v) => format!("{n} {:.3} V", v[2]),

@@ -1,13 +1,24 @@
 //! cargo run --release --example circuit_run -- kind in.f64 out.f64 rate knob=value ... [REF:value ...] [@node]
-//! Runs one circuit block on its own. in.f64: one row per sample with all inputs; out.f64: likewise with all outputs (raw f64).
-use circuit_engine::{block::Block, blocks::{self, stage::{self, Stage}}, circuit::Circuit};
+//! `kind` can also be a file from tools/import_netlist.py. Runs one circuit block on its own. in.f64: one row per sample with all inputs; out.f64: likewise with all outputs (raw f64).
+use circuit_engine::{block::Block, blocks::{self, stage::{self, Stage}}, circuit::Circuit, BlockSpec};
 use std::{env, fs, time::Instant};
+
+/// A circuit by name, or an imported one from its file.
+fn spec_of(kind: &str) -> Result<BlockSpec, String> {
+    if !kind.ends_with(".json") {
+        return blocks::spec(kind).ok_or("unknown kind".into());
+    }
+    let text = std::fs::read_to_string(kind).map_err(|e| format!("{kind}: {e}"))?;
+    let mut s: BlockSpec = serde_json::from_str(&text).map_err(|e| format!("{kind}: {e}"))?;
+    s.kind = format!("file {}", s.kind); // never mistaken for a built-in one
+    Ok(s)
+}
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let a: Vec<String> = env::args().collect();
     // "kind:draft" and "kind:hq" run the other models
     let (kind, stage) = a[1].split_once(':').map_or((&a[1][..], Stage::Normal), |(k, s)| (k, if s == "draft" { Stage::Draft } else { Stage::Hq }));
-    let spec = blocks::spec(kind).ok_or("unknown kind")?;
+    let spec = spec_of(kind)?;
     let mut knobs: Vec<f64> = spec.knobs.iter().map(|k| k.default).collect();
     let mut bom = std::collections::BTreeMap::new();
     let mut spec = spec;

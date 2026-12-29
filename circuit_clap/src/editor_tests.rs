@@ -644,6 +644,45 @@ fn looking_inside_shows_the_live_circuit() {
 }
 
 #[test]
+fn it_says_which_parts_matter() {
+    let mut w = Screen::new();
+    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.patch.blocks.iter().any(|b| b.kind == "paired_ladder")).unwrap();
+    w.p.doc.lock().unwrap().macros.fill(None); // the host of these tests leaves the macros where they were: resonance would be up, and it would whistle
+    let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
+    w.player.install(Some(rig), 48e3);
+    (0..3).for_each(|_| w.step(vec![]));
+    let circuits = w.doc().patch.blocks.iter().filter(|b| !schematic::drawings(&b.kind).is_empty()).map(|b| b.kind.clone()).collect::<Vec<_>>();
+    for n in 0..circuits.len() {
+        w.click("open", n);
+        if w.look().block == w.doc().patch.blocks.iter().find(|b| b.kind == "paired_ladder").unwrap().id { break }
+        w.click("< Patch", 0);
+    }
+    w.player.note_on(45, 0.8);
+    w.play(1100);
+    w.click("What matters?", 0);
+    let mut waited = 0;
+    let m = loop {
+        w.play(1100);
+        if let Some(a) = w.look().asked.as_ref().unwrap().answer() { break a.unwrap() }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        waited += 1;
+        assert!(waited < 1200, "no answer after a minute");
+    };
+    assert!(m.parts.len() > 60 && m.parts[0].all() > -40.0, "{:?}", m.parts[0]);
+    // the first resistor of the list that is in view
+    let n = m.parts.iter().position(|c| c.part.starts_with('R') && w.find(&c.part).len() == 1).unwrap() + 1;
+    w.click(&m.parts[n - 1].part, 0);
+    w.play(1100);
+    w.shot("9_matter");
+    let told = schematic::told(&m, n - 1, "res");
+    assert_eq!(w.find(&told).len(), 1, "not shown: {told}");
+    // another value: the answer no longer holds
+    w.click("x2", 0);
+    w.play(1100);
+    assert!(w.look().asked.is_none());
+}
+
+#[test]
 fn part_values_can_be_changed_while_it_plays() {
     let mut w = inside();
     w.player.note_on(45, 0.8);
