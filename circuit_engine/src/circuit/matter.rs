@@ -84,10 +84,10 @@ fn saw(cycles: usize) -> Vec<f64> {
 }
 
 /// The strength of every bin of every output, one after the other.
-fn heard(spec: &BlockSpec, bom: &BTreeMap<String, String>, knobs: &[f64], saws: &[Vec<f64>; 2], silent: bool, off: Option<(&str, Option<f64>)>) -> Result<Vec<f64>, String> {
+fn heard(spec: &BlockSpec, bom: &BTreeMap<String, String>, knobs: &[f64], saws: &[Vec<f64>; 2], silent: bool, off: &[(&str, Option<f64>)]) -> Result<Vec<f64>, String> {
     let mut c = Circuit::unplanned(spec, bom, "", 0, &Spread::default())?;
-    if let Some((part, by)) = off {
-        c.put_off(part, by);
+    for (part, by) in off {
+        c.put_off(part, *by);
     }
     c.start(spec, &vec![0.0; spec.inputs.len()], bank::frozen::order(&spec.kind))?;
     if c.restless || spec.runs_alone {
@@ -151,14 +151,14 @@ fn apart(a: &[f64], b: &[f64]) -> (f64, f64) {
 /// `Err` for circuits that play by themselves, and where nothing comes out.
 pub fn matter(spec: &BlockSpec, bom: &BTreeMap<String, String>, knobs: &[f64], threads: usize, go_on: &(dyn Fn() -> bool + Sync)) -> Result<Matter, String> {
     let saws = [saw(45), saw(114)]; // 132 and 334 Hz
-    let plain = heard(spec, bom, knobs, &saws, false, None)?;
-    let silence = heard(spec, bom, knobs, &saws, true, None)?;
+    let plain = heard(spec, bom, knobs, &saws, false, &[])?;
+    let silence = heard(spec, bom, knobs, &saws, true, &[])?;
     if plain.iter().all(|x| *x < 1e-3) {
         return Err("nothing comes out with these knobs".into());
     }
     let asked: Vec<&str> = spec.parts.iter().filter(|p| matches!(p.kind.as_str(), "res" | "pot" | "cap" | "npn" | "pnp" | "diode")).map(|p| p.id.as_str()).collect();
     let first = asked.first().ok_or("it has no such parts")?;
-    let floor = apart(&plain, &heard(spec, bom, knobs, &saws, false, Some((first, Some(1e-4))))?).1;
+    let floor = apart(&plain, &heard(spec, bom, knobs, &saws, false, &[(first, Some(1e-4))])?).1;
     if floor > -80.0 || power(&silence) > 1e-6 * power(&plain) {
         return Err(ALONE.into());
     }
@@ -167,7 +167,7 @@ pub fn matter(spec: &BlockSpec, bom: &BTreeMap<String, String>, knobs: &[f64], t
         for _ in 0..threads.clamp(1, asked.len()) {
             // starting a big circuit takes more stack than threads usually get
             let one = std::thread::Builder::new().stack_size(8 << 20).spawn_scoped(s, || while let (Some(part), true) = (asked.get(next.fetch_add(1, Ordering::Relaxed)), go_on()) {
-                let one = heard(spec, bom, knobs, &saws, false, Some((part, None))).map_err(|e| format!("{part}: {e}"));
+                let one = heard(spec, bom, knobs, &saws, false, &[(part, None)]).map_err(|e| format!("{part}: {e}"));
                 let mut found = found.lock().unwrap();
                 match (one, &mut *found) {
                     (Ok(b), Ok(all)) => { let (level, colour) = apart(&plain, &b); all.push(Change { part: part.to_string(), level, colour }) }
@@ -186,6 +186,64 @@ pub fn matter(spec: &BlockSpec, bom: &BTreeMap<String, String>, knobs: &[f64], t
     }
     parts.sort_by(|a, b| b.all().total_cmp(&a.all()));
     Ok(Matter { parts, floor })
+}
+
+/// What the tolerances of all parts together do to the sound, from builds that were really played.
+#[derive(Debug, Clone)]
+pub struct Builds {
+    /// Level in dB and colour of every random build against the printed values. Each part is anywhere within its class, all equally likely.
+    pub random: Vec<Change>,
+    /// Every part at the end of its class that makes it quieter by itself, and louder. Parts that work on each other can still go further than this.
+    pub worst: [Change; 2],
+    /// The usual difference in level (one standard deviation, dB) as the single parts of `Matter` would have it. Far from what `random` shows means
+    /// that the parts work on each other, and that their list tells less than it seems to.
+    pub expected: f64,
+}
+impl Builds {
+    /// One standard deviation of the level, in dB.
+    pub fn usual(&self) -> f64 {
+        let n = self.random.len() as f64;
+        let mean = self.random.iter().map(|c| c.level).sum::<f64>() / n;
+        (self.random.iter().map(|c| (c.level - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt()
+    }
+}
+
+/// `n` random builds and the two worst for the level. `m` is the answer of `matter` for the same circuit, values and knobs.
+pub fn builds(spec: &BlockSpec, bom: &BTreeMap<String, String>, knobs: &[f64], m: &Matter, n: usize, threads: usize) -> Result<Builds, String> {
+    let n = n.max(2);
+    let saws = [saw(45), saw(114)];
+    let class = |part: &str| match spec.parts.iter().find(|p| p.id == part).map(|p| p.kind.as_str()) {
+        Some("res" | "pot") => RESISTOR,
+        Some("cap") => CAPACITOR,
+        _ => TRANSISTOR,
+    };
+    let mut seed = 1u64;
+    let mut dice = || { // splitmix64, -1 to 1
+        seed = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = seed;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        (z ^ (z >> 31)) as f64 / u64::MAX as f64 * 2.0 - 1.0
+    };
+    let mut all: Vec<Vec<(&str, Option<f64>)>> = [-1.0, 1.0].iter().map(|way| m.parts.iter().map(|c| (c.part.as_str(), Some(way * c.level.signum() * class(&c.part)))).collect()).collect();
+    all.extend((0..n).map(|_| m.parts.iter().map(|c| (c.part.as_str(), Some(dice() * class(&c.part)))).collect()));
+    let plain = heard(spec, bom, knobs, &saws, false, &[])?;
+    let (next, found) = (AtomicUsize::new(0), Mutex::new(vec![None; all.len()]));
+    std::thread::scope(|s| -> Result<(), String> {
+        for _ in 0..threads.clamp(1, all.len()) {
+            std::thread::Builder::new().stack_size(8 << 20).spawn_scoped(s, || while let (at, Some(off)) = { let at = next.fetch_add(1, Ordering::Relaxed); (at, all.get(at)) } {
+                let part = match at { 0 => "all towards quiet".into(), 1 => "all towards loud".into(), _ => format!("build {}", at - 1) };
+                let one = heard(spec, bom, knobs, &saws, false, off).map_err(|e| format!("{part}: {e}"));
+                found.lock().unwrap()[at] = Some(one.map(|b| { let (level, colour) = apart(&plain, &b); Change { part, level, colour } }));
+            }).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    })?;
+    let mut done = found.into_inner().unwrap().into_iter().map(|c| c.ok_or("stopped".to_string())?).collect::<Result<Vec<Change>, String>>()?;
+    let random = done.split_off(2);
+    // evenly spread between the ends: the standard deviation is the end over the root of three
+    let expected = (m.parts.iter().map(|c| c.level.powi(2)).sum::<f64>() / 3.0).sqrt();
+    Ok(Builds { random, worst: done.try_into().unwrap(), expected })
 }
 
 #[cfg(test)]
@@ -223,5 +281,15 @@ mod tests {
         }
         let e = Circuit::build(&spec, &Default::default()).err().unwrap();
         assert!(e.contains("stuck at A1)") && e.contains("Nothing sets the voltage of 'loose' (on it: R20, Q9)"), "{e}");
+    }
+
+    #[test]
+    fn random_builds_stay_between_the_worst_ones() {
+        let spec = crate::blocks::spec("paired_ladder").unwrap();
+        let (bom, knobs) = (BTreeMap::new(), spec.knobs.iter().map(|k| k.default).collect::<Vec<_>>());
+        let m = matter(&spec, &bom, &knobs, 4, &|| true).unwrap();
+        let b = builds(&spec, &bom, &knobs, &m, 24, 4).unwrap();
+        assert!(b.random.iter().all(|c| b.worst[0].level < c.level && c.level < b.worst[1].level), "{b:?}");
+        assert!((0.5..2.0).contains(&(b.usual() / b.expected)), "{} against {}", b.usual(), b.expected);
     }
 }

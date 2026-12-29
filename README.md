@@ -162,7 +162,10 @@ Names of instruments and makers belong to their owners and only say which circui
 ```
 cd circuit_engine && cargo run --release --example matter -- paired_ladder cutoff=0.6
 cargo run --release --example matter -- ../my_filter.json
+cargo run --release --example matter -- paired_ladder builds=60
 ```
+
+The last line also plays 60 random builds with every part somewhere within its tolerance, and the two with every part off in the same direction.
 
 ```
 cd circuit_engine && cargo test --release
