@@ -94,6 +94,10 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
 - Sleep: a team of up to four voices stops computing when no key is down, nothing comes in and three seconds have passed without anything to hear (steady hiss of tape and
   delay chips below -50 dB counts as nothing; it fades out). A key, a sound or a knob that moves wakes it. An open drawing keeps it awake. `Nap` in `../circuit_engine/src/poly.rs`.
 - "On" at the top left, or the host's bypass: nothing is computed; the effect passes the sound on unchanged and equally late, the instrument is silent. Coming back it starts without old echoes.
+- "Eight voices on one thread" (voices menu, `Play::one_thread`, off by default, needs AVX-512): eight voices as one group of eight lanes instead of two groups of four on two threads. Less CPU in all,
+  but a block takes longer. Draft with 8 voices, average time per block, two threads / one (2026-12-29, 9900X in low-power mode, no host): Jupiter-8 voice 33 / 49 %, ARP 2600 voice 30 / 52, SH-101 voice 55 / 87,
+  Polivoks acid 20 / 38. Version 0.2.3 and older cannot read a project in which it is on.
+
 - CPU, factory presets with their saved knobs at 48 kHz, 256-sample blocks, average share of the time available (2026-12-24, 9900X, machine
   busy, `cargo run --release --example bench_presets`; that also prints the slowest blocks, often 1.3 to 2 times the average). In
   brackets: before the circuits were frozen (`../circuit_engine/src/circuit/bank/freeze.rs`):

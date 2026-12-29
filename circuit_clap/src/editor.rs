@@ -546,6 +546,14 @@ fn voices_menu(ui: &mut Ui, d: &mut Doc) {
         if circuits > 8 {
             ui.label(RichText::new(format!("{circuits} circuits at once: probably too many to play live")).color(WARN));
         }
+        if circuits >= 8 {
+            let can = circuit_engine::poly::takes_eight();
+            ui.add_enabled(can, egui::Checkbox::new(&mut play.one_thread, "Eight voices on one thread"))
+                .tip("Eight voices on one thread", "On: less CPU in all, good for a big project. Off: two threads share the work, so each block is done sooner, good for playing live. Same sound.");
+            if !can {
+                ui.label(RichText::new("needs a processor with AVX-512").weak());
+            }
+        }
         ui.separator();
         let s = &mut play.spread;
         ui.checkbox(&mut s.noise, "Parts make their own noise")

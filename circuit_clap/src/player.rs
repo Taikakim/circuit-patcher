@@ -59,7 +59,7 @@ impl Rig {
     pub fn build_open(doc: &Doc, sample_rate: f64, rendering: bool, open: Option<&String>) -> Result<Rig, String> {
         let quality = doc.quality_when(rendering);
         let os = oversample(sample_rate, quality);
-        let detail = Detail { stage: stage(quality), open: open.filter(|id| !rendering && doc.patch.blocks.iter().any(|b| b.id == **id && blocks::stage::has(stage(quality), &b.kind))) };
+        let detail = Detail { stage: stage(quality), open: open.filter(|id| !rendering && doc.patch.blocks.iter().any(|b| b.id == **id && blocks::stage::has(stage(quality), &b.kind))), one_thread: doc.play.one_thread };
         let play = &doc.play;
         // one voice plays the printed values, but its parts live like all others
         let Spread { noise, drift, seed, .. } = play.spread;

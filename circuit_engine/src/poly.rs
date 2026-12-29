@@ -18,6 +18,11 @@ pub const COPIES: [usize; 3] = [1, 2, 4];
 /// Longest stretch `render` does in one go.
 pub const LONGEST: usize = 1024;
 const TEAM: usize = 4;
+/// Can this processor run eight voices as one group?
+pub fn takes_eight() -> bool {
+    use crate::circuit::bank::Level;
+    Level::best() == Level::Avx512
+}
 const WORTH_SHARING: usize = 16; // samples; waking a thread takes some microseconds
 
 /// What the player sets per voice.
@@ -406,7 +411,7 @@ impl Poly {
             let all: Vec<_> = (0..voices).map(|v| s.spawn(move || Engine::build_voice(&patches[v % copies], sample_rate, oversample, v, spread, detail))).collect();
             all.into_iter().map(|t| t.join().unwrap_or_else(|_| Err("a voice could not be built".into()))).collect::<Result<_, String>>()
         })?;
-        let (count, size) = (voices, voices.min(TEAM));
+        let (count, size) = (voices, voices.min(if detail.one_thread && takes_eight() { 2 * TEAM } else { TEAM }));
         let mut teams = Vec::new();
         for t in 0..voices / size {
             let (voices, mut circuits): (Vec<Engine>, Vec<_>) = built.drain(..size).unzip();
@@ -536,9 +541,9 @@ impl Poly {
         }
     }
 
-    /// As `Engine::adopt`. Also false if the number of voices differs.
+    /// As `Engine::adopt`. Also false if the number of voices differs, or how they are grouped.
     pub fn adopt(&mut self, old: &mut Poly) -> bool {
-        if self.rate != old.rate || (self.voices(), self.copies) != (old.voices(), old.copies) {
+        if self.rate != old.rate || (self.voices(), self.copies, self.size) != (old.voices(), old.copies, old.size) {
             return false;
         }
         let same = self.spread == old.spread;

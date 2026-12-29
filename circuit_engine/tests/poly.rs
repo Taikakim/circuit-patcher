@@ -264,3 +264,17 @@ fn echoes_go_from_side_to_side() {
         assert!((at(&one, 0) / at(&own, 0) - 1.0).abs() < 0.05, "echo {n} without copies");
     }
 }
+
+/// Eight voices as one group on one thread, or as two on two: the same sound, also when the grouping changes while they play.
+#[test]
+fn eight_voices_sound_the_same_on_one_thread() {
+    use circuit_engine::{engine::Detail, poly::takes_eight};
+    let build = |one_thread| Poly::build_at(&board(), 48e3, 2, 8, &WIDE, Detail { one_thread, ..Default::default() }).unwrap();
+    let notes: Vec<_> = (0..8).map(|v| (v, 256 * v, v as f64 * 0.4 - 1.0)).collect();
+    let (mut two, mut one) = (build(false), build(true));
+    let (a, b) = (play(&mut two, &notes, 24_000, 256), play(&mut one, &notes, 24_000, 256));
+    println!("{:.1e} apart, helpers took {} and {}", off(&b, &a), two.helped(), one.helped());
+    assert!(off(&b, &a) < 1e-4 && two.troubles() + one.troubles() == 0);
+    assert!(one.voices() == 8 && one.adopt(&mut two) != takes_eight());
+    assert!(!takes_eight() || one.helped() == 0);
+}

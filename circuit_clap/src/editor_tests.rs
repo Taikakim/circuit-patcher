@@ -2829,3 +2829,17 @@ fn the_hosts_menu_appears_in_ours() {
     assert_eq!(said(&w), ["ask", "names"]);
     assert_eq!(w.p.macros[m].pos.name_now(), None);
 }
+
+#[test]
+fn eight_voices_can_share_one_thread() {
+    let mut w = Screen::new();
+    let label = "Eight voices on one thread";
+    w.click("Mono  v", 0);
+    assert!(w.find(label).is_empty(), "nothing to choose with fewer");
+    w.click("Poly 8", 0);
+    assert!(!serde_json::to_string(&w.doc()).unwrap().contains("one_thread"), "files stay readable for older versions until it is switched on");
+    w.click(label, 0);
+    assert_eq!(w.doc().play.one_thread, circuit_engine::poly::takes_eight());
+    let d = w.doc();
+    assert_eq!(crate::doc::Doc::parse(&serde_json::to_string(&d).unwrap()).unwrap().play.one_thread, d.play.one_thread);
+}

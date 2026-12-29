@@ -74,6 +74,9 @@ pub struct Play {
     /// Voices and copies while the host writes a file, if not the same.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rendering: Option<[usize; 2]>,
+    /// See `circuit_engine::engine::Detail`.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub one_thread: bool,
     /// Mono: a key pressed while another is down starts the envelopes anew.
     pub restart: bool,
     /// Poly: how much the parts differ from voice to voice. Mono plays the printed values. Noise and drift are for both.
@@ -81,7 +84,7 @@ pub struct Play {
 }
 impl Default for Play {
     fn default() -> Self {
-        Play { voices: 1, copies: 1, width: 1.0, fan: 0.0, rendering: None, restart: false, spread: Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: 1, ..Spread::default() } }
+        Play { voices: 1, copies: 1, width: 1.0, fan: 0.0, rendering: None, one_thread: false, restart: false, spread: Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: 1, ..Spread::default() } }
     }
 }
 

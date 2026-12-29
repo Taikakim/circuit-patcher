@@ -172,6 +172,7 @@ or cannot be solved, before any work goes into its drawing. `bench_whistle -- <c
 `src/circuit/bank/frozen/`, about twice as fast as the general solver and up to four times where a circuit uses formulas. Part values,
 knobs and tolerances stay adjustable. Run it again after changing a parts list's wiring, a formula or the solver: a test says when. Without
 it, or on a processor without AVX2, the general solver plays the circuit, with the same result but slower.
+The code is compiled for AVX2 and for AVX-512, and the plugin picks by processor.
 
 ### Checking
 

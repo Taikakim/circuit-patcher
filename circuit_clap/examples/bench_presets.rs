@@ -1,5 +1,6 @@
 //! cargo run --release --example bench_presets [part of a name] [block]    what each factory preset costs at 48 kHz in 256-sample blocks, as shares of the time available
 //! With `block`, that block keeps its Normal model at every quality, for comparison. Knobs as saved. Mono: short notes over two octaves. 8 voices: chords of eight, two threads. The best of three runs, since the machine is shared.
+//! ONE_THREAD=1: eight voices as one group.
 //! COPIES=1, 2 or 4: so many stereo copies of every voice.
 //! SWAP=flt: also with every other block of its class in the place of `flt`. BLOCK=flt SET=dist=1,mode=0.5: knobs of block `flt`, as places on their travel.
 //! MOVE=all: the first macro moves in every block; MOVE=each: for every note differently.
@@ -38,6 +39,7 @@ fn main() {
             let mut d = d.clone();
             (d.quality, d.play.voices) = (quality, voices);
             d.play.copies = std::env::var("COPIES").ok().and_then(|c| c.parse().ok()).unwrap_or(d.play.copies);
+            d.play.one_thread = std::env::var("ONE_THREAD").is_ok();
             let m: [f32; MACROS] = d.macro_positions().map(|p| p.unwrap_or(0.5));
             let mut best = [f64::MAX; 3];
             for _ in 0..3 {

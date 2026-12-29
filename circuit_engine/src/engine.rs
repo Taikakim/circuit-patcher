@@ -14,6 +14,8 @@ use crate::patch::Patch;
 pub struct Detail<'a> {
     pub stage: Stage,
     pub open: Option<&'a String>,
+    /// Eight voices as one group on one thread instead of two on two: less work in all, but a block takes longer. Needs AVX-512, else it is ignored.
+    pub one_thread: bool,
 }
 
 /// Run at least this fast internally (4x at 44.1 / 48 kHz). Below it, hot feedback does not always settle.
