@@ -155,16 +155,12 @@ Names of instruments and makers belong to their owners and only say which circui
 - `circuit_engine/`: the sound, no plugin code. Patches, circuit solver, blocks, parts lists (`circuits/*.json`), control board.
 - `circuit_clap/`: the plugin and its window. Build, install, tests and known limits: `circuit_clap/README.md`.
 - `release/`: the script that makes a release.
-- `tools/import_netlist.py`: brings in your own circuit, see below.
+- `circuit_engine/src/netlist.rs`: reads the netlists of your own circuits, see below.
 
-**Your own circuit.** Export the netlist from KiCad (File > Export > Netlist), or take a simple SPICE one, and name the nets where sound goes in and comes out:
-
-```
-python3 tools/import_netlist.py my_filter.net --in IN=audio --in CV=cv --out OUT --install
-```
-
-In the plugin it is then under **+ block > Your circuits**: a block with your jacks and pots, a schematic drawn by the program, live voltages, and parts you can change. Projects and presets carry
-it along. The drawing may be unfinished; the tool reports what it left out or replaced by a similar model. Such a circuit runs without the generated code the built-in ones have, so it takes more
+**Your own circuit.** Export the netlist from KiCad (File > Export > Netlist), or take a simple SPICE one. In the plugin choose **+ block > Import a circuit**, pick the file and click which nets are
+jacks. You get a block with those jacks and your pots as knobs, a schematic drawn by the program, live voltages, and parts you can change. It is also kept under **+ block > Your circuits**, and projects
+and presets carry it along. The drawing may be unfinished; the window lists what was left out or replaced by a similar model. After a change in KiCad: export, "Read again", "Renew it in the patch".
+The same without the plugin: `cd circuit_engine && cargo run --release --example import_netlist -- my_filter.net --in IN=audio --in CV=cv --out OUT`. Such a circuit runs without the generated code the built-in ones have, so it takes more
 CPU: a board with a few op-amps about a tenth of a core, a stereo filter with 159 parts more than a whole one at Normal.
 
 **Which parts matter?** Look inside a block and press "What matters?": every part is put a little off its value, and the parts that change the sound most glow. The same for any parts list, also an imported one:

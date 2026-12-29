@@ -1,5 +1,5 @@
 //! cargo run --release --example matter -- kind [knob=value ...] [REF:value ...] [builds=40]
-//! `kind` can also be a file from tools/import_netlist.py. Which parts matter? See `circuit/matter.rs`.
+//! `kind` can also be a file from examples/import_netlist.rs. Which parts matter? See `circuit/matter.rs`.
 use circuit_engine::{blocks, circuit::matter::*, BlockSpec};
 
 /// A circuit by name, or an imported one from its file.

@@ -701,7 +701,129 @@ fn it_says_which_parts_matter() {
     assert!(w.look().asked.is_none());
 }
 
-/// A circuit from a file, as tools/import_netlist.py leaves it. PATCHER_OWN=<file.json> takes another one, for its picture.
+/// A netlist from the file to the sound with nothing but the mouse and a typed path: choose, say what is what, play, draw on and renew.
+#[test]
+fn a_netlist_is_imported_in_the_window() {
+    let dir = doc::data_dir().unwrap().join("drawings");
+    std::fs::create_dir_all(dir.join("older ones")).unwrap();
+    // an amplifier with a volume pot; "HOT" is a supply whose name says nothing
+    let board = |feedback: &str| format!("a board\nC1 IN a 1u\nR1 a 0 100k\nR8 HOT a 100k\nXx p q r s nonsense\nR2 b 0 10k\nR3 OUT b {feedback}\nQ1 HOT a e BC547C\nR4 e 0 10k\nR5 e b 10k\nR6 OUT 0 100k\nR7 SPARE OUT 1k\n");
+    let file = dir.join("my amp.cir");
+    std::fs::write(&file, board("22k")).unwrap();
+    std::fs::write(dir.join("photo.jpg"), "no").unwrap();
+    std::fs::write(dir.join("board.net"), "(kicad_sch nothing").unwrap();
+
+    let mut w = Screen::new();
+    *w.p.doc.lock().unwrap() = doc::first_effect();
+    (0..3).for_each(|_| w.step(vec![]));
+    let blocks_before = w.doc().patch.blocks.len();
+    w.click("+ block", 0);
+    w.click("Import a circuit...", 0);
+    let typed = |w: &mut Screen, old: &str, new: &str, enter: bool| {
+        w.click(old, 0);
+        let key = |key, modifiers| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers };
+        w.held = egui::Modifiers::COMMAND;
+        w.step(vec![key(egui::Key::A, egui::Modifiers::COMMAND)]);
+        w.held = Default::default();
+        w.step(vec![egui::Event::Text(new.into())]);
+        if enter {
+            w.step(vec![key(egui::Key::Enter, Default::default())]);
+        }
+        (0..3).for_each(|_| w.step(vec![]));
+    };
+    typed(&mut w, &doc::home().display().to_string(), &dir.display().to_string(), true);
+    assert!(w.find("older ones/").len() == 1 && w.find("photo.jpg").is_empty(), "{:?}", w.texts());
+    w.shot("10_files");
+    w.click("board.net", 0);
+    assert!(w.texts().iter().any(|t| t.contains("File > Export > Netlist, first tab")));
+    w.click("my amp.cir", 0);
+    let on = |w: &Screen, what: &str| w.texts().iter().any(|t| t.contains(what));
+    // IN and OUT by their names
+    assert!(on(&w, "LEFT OUT, and the sound depends on them") && on(&w, "Xx nonsense") && !on(&w, "Choose at least one output"), "{:?}", w.texts());
+    // the button of this text in the line of that net
+    let press = |w: &mut Screen, net: &str, what: &str| {
+        let y = w.find(net)[0].y;
+        let at = *w.find(what).iter().find(|p| (p.y - y).abs() < 4.0).unwrap_or_else(|| panic!("no '{what}' beside {net}"));
+        w.press(at, at, egui::PointerButton::Primary);
+    };
+    press(&mut w, "OUT", "out");
+    assert!(on(&w, "Choose at least one output"));
+    w.click("Add to the patch", 0);
+    assert_eq!(w.doc().patch.blocks.len(), blocks_before, "it can't be added without an output");
+    press(&mut w, "OUT", "out");
+    press(&mut w, "HOT", "supply");
+    press(&mut w, "SPARE", "cv in");
+    assert!(w.find("9.0").len() == 1, "{:?}", w.texts());
+    w.shot("11_nets");
+    w.click("Add to the patch", 0);
+    let b = w.doc().patch.blocks.last().unwrap().clone();
+    let spec = blocks::spec(&b.kind).unwrap();
+    assert!(b.id == "my amp 1" && w.doc().circuits.len() == 1 && spec.inputs.len() == 2 && spec.outputs.len() == 1 && w.jack("my amp 1.in") != w.jack("my amp 1.out"), "{b:?}");
+    assert!(doc::circuit_file("my amp").unwrap().exists() && doc::user_circuits().0.contains(&b.kind));
+
+    // it plays
+    let gain = |w: &Screen| {
+        let kind = w.doc().patch.blocks.last().unwrap().kind.clone();
+        let mut c = blocks::create(&kind, &Default::default()).unwrap();
+        let ins = blocks::spec(&kind).unwrap().inputs.len();
+        c.prepare(96e3);
+        let (mut y, mut loud) = ([0.0], 0.0f64);
+        for i in 0..96_000 {
+            c.eval(&[0.1 * (i as f64 * 0.05).sin(), 0.0][..ins], &[], &mut y);
+            c.commit();
+            if i > 90_000 { loud = loud.max(y[0].abs()); }
+        }
+        loud
+    };
+    let was = gain(&w);
+    assert!(was > 1e-3, "{was}");
+    {
+        let mut d = w.p.doc.lock().unwrap();
+        let ear = format!("{}.out", d.patch.blocks.iter().find(|b| b.kind == "input").unwrap().id);
+        d.connect(&ear, "my amp 1.in");
+        d.connect(&ear, "my amp 1.spare");
+        let b = d.patch.blocks.last_mut().unwrap();
+        b.bom.insert("R4".into(), "12k".into());
+        b.bom.insert("R3".into(), "15k".into());
+        b.bom.insert("R7".into(), "2k".into());
+    }
+    // the drawing goes on: another value, and one jack less
+    std::fs::write(&file, board("2.2k").replace("R7 SPARE OUT 1k\n", "")).unwrap();
+    w.click("+ block", 0);
+    w.click("Import a circuit...", 0); // where it was left
+    w.click("Read again", 0);
+    assert!(w.find("SPARE").is_empty() && on(&w, "Renew it in the patch"));
+    w.click("Renew it in the patch", 0);
+    let new = w.doc().patch.blocks.last().unwrap().clone();
+    assert!(new.id == b.id && new.kind != b.kind && w.doc().patch.blocks.len() == blocks_before + 1 && w.doc().circuits.len() == 1);
+    assert_eq!(new.bom.into_iter().collect::<Vec<_>>(), [("R4".to_string(), "12k".to_string())], "what was changed stays where the drawing did not change it");
+    assert!(w.doc().patch.cables.iter().any(|c| c.to == "my amp 1.in") && !w.doc().patch.cables.iter().any(|c| c.to.ends_with("spare")));
+    assert!((gain(&w) - was).abs() > 0.02 * was);
+    Rig::build(&w.doc(), 48e3, false).unwrap();
+    // one step back is the old one
+    w.click("Undo", 0);
+    assert_eq!(w.doc().patch.blocks.last().unwrap().kind, b.kind);
+    // opened anew, it knows the jacks from last time, also the supply
+    w.click("+ block", 0);
+    w.click("Import a circuit...", 0);
+    w.click("Other file", 0);
+    w.click("my amp.cir", 0);
+    assert!(w.find("9.0").len() == 1, "{:?}", w.texts());
+    // PATCHER_NET=<netlist>: a picture of what the window makes of it
+    if let Ok(net) = std::env::var("PATCHER_NET") {
+        w.click("Other file", 0);
+        let (dir, name) = net.rsplit_once('/').unwrap();
+        let shown = w.texts().iter().find(|t| t.ends_with("drawings")).unwrap().clone();
+        typed(&mut w, &shown, dir, true);
+        w.click(name, 0);
+        w.shot("12_nets");
+    }
+    w.click("Close", 0);
+    assert!(w.find("Import a circuit").is_empty());
+    std::fs::remove_file(doc::circuit_file("my amp").unwrap()).unwrap();
+}
+
+/// A circuit from a file, as examples/import_netlist.rs leaves it. PATCHER_OWN=<file.json> takes another one, for its picture.
 #[test]
 fn an_imported_circuit_can_be_played_opened_and_carried_along() {
     let file = std::env::var("PATCHER_OWN").unwrap_or("../circuit_engine/circuits/arp2600_vca.json".into());

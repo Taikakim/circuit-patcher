@@ -32,13 +32,18 @@ pub fn kinds() -> Vec<String> {
     ALL.read().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
 }
 
+/// The name a circuit gets if it is called this.
+pub fn called(said: &str) -> String {
+    let plain: String = said.trim().chars().map(|c| if c.is_alphanumeric() || " -_".contains(c) { c } else { '_' }).take(40).collect();
+    if plain.trim().is_empty() { "circuit".into() } else { plain.trim().into() }
+}
+
 /// The kind a circuit has, and the circuit with that written into it.
 fn named(circuit: &Value) -> Result<(String, Value), String> {
     let mut v = circuit.clone();
     let o = v.as_object_mut().ok_or("not a circuit")?;
     let said = o.get("type").and_then(Value::as_str).unwrap_or_default().to_string();
-    let plain: String = name(&said).unwrap_or(&said).chars().map(|c| if c.is_alphanumeric() || " -_".contains(c) { c } else { '_' }).take(40).collect();
-    let plain = if plain.trim().is_empty() { "circuit" } else { plain.trim() };
+    let plain = called(name(&said).unwrap_or(&said));
     o.insert("type".into(), "".into());
     // FNV-1a over the text, whose keys come sorted
     let hash = v.to_string().bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));

@@ -2,6 +2,8 @@
 //! only way an edit gets out.
 #[path = "canvas.rs"]
 mod canvas;
+#[path = "import.rs"]
+mod import;
 #[path = "schematic.rs"]
 mod schematic;
 #[path = "sequencer.rs"]
@@ -37,6 +39,8 @@ struct View {
     canvas: canvas::State,
     steps: Option<sequencer::State>,  // editing a control board's patterns
     inside: Option<schematic::State>, // looking into a block instead of at the patch
+    import: import::State,
+    importing: bool, // the window shows that instead of the patch
     undo: Vec<Doc>,
     in_gesture: bool, // everything done during one press of the mouse button is one undo step
 }
@@ -311,7 +315,9 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
             }
             undone = true;
         }
-        value::menu(ui, "+ block", |ui| add_menu(ui, d, None)).response.tip("+ block", "Adds a filter, oscillator, effect or envelope to the patch. A right-click on the background does the same, at that place.");
+        let add = value::menu(ui, "+ block", |ui| add_menu(ui, d, None));
+        view.importing |= add.inner == Some(true);
+        add.response.tip("+ block", "Adds a filter, oscillator, effect or envelope to the patch. A right-click on the background does the same, at that place.");
         ui.selectable_value(&mut view.as_list, false, "Patch").tip("Patch", "The patch as blocks and cables.");
         ui.selectable_value(&mut view.as_list, true, "List").tip("List", "The same patch as a plain list of sliders.");
         egui::ComboBox::from_id_salt("quality").width(80.0).selected_text(d.quality.name()).show_ui(ui, |ui| {
@@ -397,6 +403,11 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
         if done {
             view.canvas.save = None;
         }
+    }
+    view.importing |= std::mem::take(&mut view.canvas.import);
+    if view.importing {
+        view.importing = import::show(ui, d, &mut view.import);
+        return undone;
     }
     if let Some(id) = view.canvas.open.take() {
         if d.patch.blocks.iter().any(|b| b.id == id && b.kind == "control") {
@@ -569,7 +580,8 @@ fn voices_menu(ui: &mut Ui, d: &mut Doc) {
 }
 
 /// `at`: where the background was clicked. Folders then open in place, because next to a menu at the window's edge there is no room.
-fn add_menu(ui: &mut Ui, d: &mut Doc, at: Option<[f32; 2]>) {
+/// True: a circuit is to be imported.
+fn add_menu(ui: &mut Ui, d: &mut Doc, at: Option<[f32; 2]>) -> bool {
     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
     let kinds: Vec<&str> = d.addable().collect();
     let mut list = |ui: &mut Ui, here: &[&str]| for kind in here {
@@ -625,6 +637,12 @@ fn add_menu(ui: &mut Ui, d: &mut Doc, at: Option<[f32; 2]>) {
         Some(n) => { m.insert_temp(id, n); }
         None => m.remove::<usize>(id),
     });
+    ui.separator();
+    let import = ui.button("Import a circuit...").tip("Import a circuit", "Makes a block of your own schematic, from a netlist of KiCad or SPICE.").clicked();
+    if import {
+        ui.close();
+    }
+    import
 }
 
 /// Presets for one block. Loading one leaves the cables and the other blocks alone.

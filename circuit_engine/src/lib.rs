@@ -8,6 +8,7 @@ pub mod block;
 pub mod blocks;
 pub mod circuit;
 pub mod engine;
+pub mod netlist;
 pub mod patch;
 pub mod poly;
 

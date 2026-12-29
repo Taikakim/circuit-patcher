@@ -1,5 +1,5 @@
 //! cargo run --release --example circuit_run -- kind in.f64 out.f64 rate knob=value ... [REF:value ...] [@node]
-//! `kind` can also be a file from tools/import_netlist.py. Runs one circuit block on its own. in.f64: one row per sample with all inputs; out.f64: likewise with all outputs (raw f64).
+//! `kind` can also be a file from examples/import_netlist.rs. Runs one circuit block on its own. in.f64: one row per sample with all inputs; out.f64: likewise with all outputs (raw f64).
 use circuit_engine::{block::Block, blocks::{self, stage::{self, Stage}}, circuit::Circuit, BlockSpec};
 use std::{env, fs, time::Instant};
 

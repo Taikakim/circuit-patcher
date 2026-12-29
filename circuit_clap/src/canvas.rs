@@ -13,6 +13,8 @@ pub struct State {
     menu_at: [f32; 2],
     /// The block whose inside was asked for.
     pub open: Option<String>,
+    /// A circuit is to be imported.
+    pub import: bool,
     /// The block to be saved as a module preset, and the name typed so far.
     pub save: Option<(String, String)>,
     /// What a swap could not carry over. Stands above the patch until the next change.
@@ -66,7 +68,7 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State, p: &PatcherParams, setter:
         }
         value::context_menu(&background, |ui| {
             ui.label(RichText::new("Add a block").weak());
-            add_menu(ui, d, Some(st.menu_at));
+            st.import |= add_menu(ui, d, Some(st.menu_at));
         });
         st.jacks.clear();
         let mut panels = Vec::new();

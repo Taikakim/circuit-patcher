@@ -579,6 +579,28 @@ impl Doc {
         self.circuits = used.into_iter().filter_map(blocks::own::json).map(|v| Carried(v.into())).collect();
     }
 
+    /// How many blocks are imported circuits of this name.
+    pub fn own_blocks(&self, name: &str) -> usize {
+        self.patch.blocks.iter().filter(|b| blocks::own::name(&b.kind) == Some(&blocks::own::called(name))).count()
+    }
+    /// The blocks of that name become this newer version. What it no longer has goes: jacks with their cables, knobs, changed parts. A part whose value is
+    /// another one in the new drawing has that, whatever was set in the block.
+    pub fn renew_own(&mut self, kind: &str) {
+        let (Some(new), name) = (blocks::spec(kind), blocks::own::name(kind)) else { return };
+        for b in self.patch.blocks.iter_mut().filter(|b| blocks::own::name(&b.kind) == name) {
+            let old = blocks::spec(&b.kind);
+            b.kind = kind.into();
+            b.knobs.retain(|k, _| new.knobs.iter().any(|n| &n.id == k));
+            b.bom.retain(|id, _| {
+                let value = |s: &circuit_engine::BlockSpec| s.parts.iter().find(|p| &p.id == id).map(|p| (p.kind.clone(), p.value.clone()));
+                let now = value(&new);
+                now.is_some() && old.as_ref().and_then(value) == now
+            });
+            let has = |end: &str, jacks: &[circuit_engine::block::Port]| end.split_once('.').is_none_or(|(id, jack)| id != b.id || jacks.iter().any(|j| j.id == jack));
+            self.patch.cables.retain(|c| has(&c.from, &new.outputs) && has(&c.to, &new.inputs));
+        }
+    }
+
     /// Kinds that can still be added (one output and at most one source of notes per patch).
     pub fn addable(&self) -> impl Iterator<Item = &'static str> + '_ {
         blocks::kinds().filter(|k| *k != "out" && (!blocks::plays_notes(k) || self.patch.blocks.iter().all(|b| !blocks::plays_notes(&b.kind))))
@@ -764,6 +786,19 @@ pub fn user_circuits() -> (Vec<String>, Vec<(String, String)>) {
         }
     }
     (good, bad)
+}
+
+/// The file of an imported circuit. None: it needs a name.
+pub fn circuit_file(name: &str) -> Option<PathBuf> {
+    Some(data_dir()?.join("circuits").join(safe(name)? + ".json"))
+}
+pub fn save_circuit(name: &str, v: &serde_json::Value) -> io::Result<()> {
+    write(circuit_file(name), v)
+}
+
+/// Where a search for files starts.
+pub fn home() -> PathBuf {
+    directories::UserDirs::new().map(|u| u.home_dir().into()).filter(|h: &PathBuf| h.is_dir()).unwrap_or_else(|| "/".into())
 }
 
 pub fn save_module(m: &Module) -> io::Result<()> {
