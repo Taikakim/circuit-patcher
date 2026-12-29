@@ -199,7 +199,7 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
 #[allow(clippy::too_many_arguments)]
 pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: Option<&str>, p: &PatcherParams, setter: &ParamSetter) -> Option<Response> {
     let (k, stored) = d.lookup(t)?;
-    let on = d.macros.iter().position(|m| m.as_ref() == Some(t));
+    let mut on = d.macros.iter().position(|m| m.as_ref() == Some(t));
     // The knob is where the hand left it; what the host's modulators add is drawn, but never taken for the knob's own position.
     let first = on.map_or(k.to_unit(stored), |m| p.macros[m].pos.unmodulated_normalized_value() as f64);
     // Another copy than the first: its knobs say how far it is from there, and never touch the host's parameter.
@@ -222,6 +222,12 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
         new = Some(if copy > 0 { first } else { k.to_unit(k.default) });
     } else if r.dragged_by(egui::PointerButton::Primary) {
         let started = r.drag_started_by(egui::PointerButton::Primary);
+        if started && copy == 0 && on.is_none() {
+            on = editor::touch(d, t, p, setter);
+        }
+        if started && copy == 0 && on.is_some() {
+            editor::turned(ui, t);
+        }
         let by = if started { r.total_drag_delta().unwrap_or_default().y } else { r.drag_delta().y } as f64;
         let fine = ui.input(|i| i.modifiers.shift);
         let to = (u - by * if fine { 0.0005 } else { 0.005 }).clamp(0.0, 1.0);
@@ -245,6 +251,12 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
         }
     }
     if let Some(u) = new {
+        if copy == 0 && on.is_none() {
+            on = editor::touch(d, t, p, setter);
+        }
+        if copy == 0 && on.is_some() {
+            editor::turned(ui, t);
+        }
         match on {
             _ if copy > 0 => d.set_shift(copy, t, u - first),
             Some(m) => turn(setter, &p.macros[m].pos, u as f32),
@@ -297,7 +309,7 @@ pub fn dial(ui: &mut Ui, d: &mut Doc, t: &Target, c: Pos2, radius: f32, label: O
     help::knob(&r, d, t, &k, &told, on);
     if let Some(label) = label {
         paint.text(c + vec2(0.0, radius + 9.0), Align2::CENTER_CENTER, if lit { &value } else { label }, FontId::proportional(10.0), if lit { ink } else { DIM });
-        if let Some(m) = on {
+        if let Some(m) = on.filter(|_| lit) {
             paint.text(c + vec2(radius - 1.0, -radius), Align2::LEFT_CENTER, format!("M{}", m + 1), FontId::proportional(9.0), ACCENT);
         }
     } else if lit {

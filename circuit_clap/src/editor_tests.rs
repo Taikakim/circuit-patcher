@@ -96,6 +96,20 @@ impl Screen {
             }
         }
     }
+    /// Where a value stands, on a macro or not.
+    fn at(&self, t: &Target) -> f64 {
+        let mut d = self.doc();
+        d.bake(&self.p.bases());
+        d.lookup(t).unwrap().1
+    }
+    /// As a project from before 2026-12-29: only what the patch itself names is on a macro.
+    fn sparse(mut self) -> Screen {
+        let own = doc::factory().into_iter().find(|d| d.name == self.doc().name).unwrap().macros;
+        let n = own.iter().flatten().count();
+        self.p.doc.lock().unwrap().macros.iter_mut().skip(n).for_each(|m| *m = None);
+        self.step(vec![]);
+        self
+    }
     fn find(&self, text: &str) -> Vec<egui::Pos2> {
         fn walk(s: &egui::Shape, clip: egui::Rect, text: &str, hits: &mut Vec<egui::Pos2>) {
             match s {
@@ -261,7 +275,7 @@ fn knobs_and_jacks_say_what_they_belong_to() {
 
 #[test]
 fn a_macro_can_be_moved_off_and_onto_a_knob() {
-    let mut w = Screen::list();
+    let mut w = Screen::list().sparse();
     let on = |d: &Doc, k: &str| d.macros.iter().position(|m| matches!(m, Some(Target::Knob { knob, .. }) if knob == k));
     assert_eq!(on(&w.doc(), "cutoff"), Some(0));
     w.click("M1", 0);
@@ -281,7 +295,9 @@ fn factory_patches_open_from_the_menu() {
     w.click("Polivoks feedback  v", 0);
     w.click("Patches", 0);
     w.click("Cross modulation", 0);
-    assert_eq!(w.doc(), doc::factory().into_iter().find(|d| d.name == "Cross modulation").unwrap());
+    let mut want = doc::factory().into_iter().find(|d| d.name == "Cross modulation").unwrap();
+    want.automate(want.knobs(|_| true));
+    assert_eq!(w.doc(), want);
     assert!(w.player.begin_block(&[0.5; MACROS]));
     w.shot("4_cross");
 }
@@ -461,15 +477,16 @@ fn moving_a_block_stays_out_of_the_audio_and_can_be_undone() {
 #[test]
 fn knobs_turn_and_go_on_macros_and_undo_brings_a_block_back() {
     let mut w = Screen::new();
-    let rail = |w: &Screen| w.doc().lookup(&Target::Knob { block: "flt".into(), knob: "rail".into() }).unwrap().1;
+    w.host.1.store(true, Relaxed); // turning takes effect
+    let rail = |w: &Screen| w.at(&Target::Knob { block: "flt".into(), knob: "rail".into() });
     let knob = w.find("rail")[0] - egui::vec2(0.0, 23.0);
     w.drag(knob, knob - egui::vec2(0.0, 40.0));
     assert!(rail(&w) > 10.9, "{}", rail(&w));
     w.press(knob, knob, egui::PointerButton::Secondary);
     w.shot("7_macro_menu");
     w.click("Choose macro", 0);
-    w.click("Macro 15", 0);
-    assert!(matches!(&w.doc().macros[14], Some(Target::Knob { knob, .. }) if knob == "rail"));
+    w.click("Macro 99", 0);
+    assert!(matches!(&w.doc().macros[98], Some(Target::Knob { knob, .. }) if knob == "rail"));
     let before = w.doc();
     let title = w.find("flt")[0];
     w.press(title, title, egui::PointerButton::Secondary);
@@ -478,9 +495,9 @@ fn knobs_turn_and_go_on_macros_and_undo_brings_a_block_back() {
     w.click("Undo", 0);
     let back = w.doc();
     assert_eq!((back.patch.blocks.len(), back.patch.cables.len(), &back.macros), (before.patch.blocks.len(), before.patch.cables.len(), &before.macros));
-    let bead = w.view.canvas.beads.iter().find(|b| matches!(&b.0, Target::Cable { from, .. } if from == "vco.saw")).unwrap().1;
+    let (cable, bead) = w.view.canvas.beads.iter().find(|b| matches!(&b.0, Target::Cable { from, .. } if from == "vco.saw")).unwrap().clone();
     w.drag(bead, bead + egui::vec2(0.0, 40.0));
-    assert!(w.amount("vco.saw", "flt.in").unwrap() < 0.9);
+    assert!(w.at(&cable) < 0.9 && w.doc().macros.contains(&Some(cable)));
 }
 
 #[test]
@@ -2327,7 +2344,7 @@ fn what_the_chip_vco_hints_promise_is_true() {
 #[test]
 fn the_chip_vco_opens_page_by_page() {
     let mut w = Screen::new();
-    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("Digisound 80 osc")).unwrap();
+    w.p = PatcherParams::starting_with(doc::factory().into_iter().find(|d| d.name.starts_with("Digisound 80 osc")).unwrap());
     let set = |w: &Screen, id: &str, knob: &str| w.doc().patch.blocks.iter().find(|b| b.id == id).unwrap().knobs.get(knob).copied();
     assert_eq!(set(&w, "osc", "fine").unwrap_or(0.5), 0.5);
     let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
@@ -2662,8 +2679,9 @@ fn ctrl_click_on_any_value_opens_a_field_to_type_it() {
         w.step(vec![egui::Event::Key { key: end, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }]);
         (0..3).for_each(|_| w.step(vec![]));
     }
-    let get = |w: &Screen, b: &str, k: &str| w.doc().lookup(&Target::Knob { block: b.into(), knob: k.into() }).unwrap().1;
+    let get = |w: &Screen, b: &str, k: &str| (w.at(&Target::Knob { block: b.into(), knob: k.into() }) * 1e5).round() / 1e5;
     let mut w = Screen::new();
+    w.host.1.store(true, Relaxed); // turning takes effect
     let rail = w.find("rail")[0] - egui::vec2(0.0, 23.0);
     ctrl_click(&mut w, rail);
     w.shot("33_typing");
@@ -2691,7 +2709,7 @@ fn ctrl_click_on_any_value_opens_a_field_to_type_it() {
     let (t, at) = w.view.canvas.beads.iter().find(|(t, _)| matches!(t, Target::Cable { from, to } if from == "flt.lp" && to == "vca.in")).unwrap().clone();
     ctrl_click(&mut w, at);
     keys(&mut w, "-0.3", egui::Key::Enter);
-    assert!((w.doc().lookup(&t).unwrap().1 + 0.3).abs() < 1e-6);
+    assert!((w.at(&t) + 0.3).abs() < 1e-6);
 
     // a knob on a macro moves the macro
     let cutoff = w.find("cutoff")[0] - egui::vec2(0.0, 23.0);
@@ -2713,6 +2731,7 @@ fn ctrl_click_on_any_value_opens_a_field_to_type_it() {
 
     // a slider in the list
     let mut w = Screen::list();
+    w.host.1.store(true, Relaxed); // turning takes effect
     let bar = w.find("rail")[0] - egui::vec2(110.0, 0.0);
     ctrl_click(&mut w, bar);
     assert_eq!(get(&w, "flt", "rail"), 10.5, "Ctrl-click must not move the slider");
@@ -2739,7 +2758,7 @@ fn the_shared_current_filter_opens_and_sounds() {
 
 #[test]
 fn everything_can_be_automated_and_the_host_reads_what_it_is() {
-    let mut w = Screen::new();
+    let mut w = Screen::new().sparse();
     let slot = |w: &Screen, t: &Target| w.doc().macros.iter().position(|m| m.as_ref() == Some(t));
     let knob = |k: &str| Target::Knob { block: "flt".into(), knob: k.into() };
     let used = w.doc().macros.iter().flatten().count();
@@ -2778,6 +2797,7 @@ fn everything_can_be_automated_and_the_host_reads_what_it_is() {
 #[test]
 fn the_window_can_be_drawn_larger_and_smaller() {
     let mut w = Screen::new();
+    w.host.1.store(true, Relaxed); // turning takes effect
     let gap = |w: &Screen| w.find("vca")[0].x - w.find("keys")[0].x;
     let before = gap(&w);
     w.click("100 %  v", 0);
@@ -2787,7 +2807,7 @@ fn the_window_can_be_drawn_larger_and_smaller() {
     assert_eq!(w.ctx.zoom_factor(), 1.5);
     assert!((gap(&w) - before).abs() < 1.5, "the drawing itself does not change, only how large a point is");
     let rail = w.find("rail")[0] - egui::vec2(0.0, 23.0);
-    let get = |w: &Screen| w.doc().lookup(&Target::Knob { block: "flt".into(), knob: "rail".into() }).unwrap().1;
+    let get = |w: &Screen| w.at(&Target::Knob { block: "flt".into(), knob: "rail".into() });
     w.drag(rail, rail - egui::vec2(0.0, 40.0));
     assert!(get(&w) > 10.9);
 }
@@ -2933,6 +2953,7 @@ fn a_modulated_knob_can_be_turned() {
 #[test]
 fn copies_have_tabs_with_their_own_settings() {
     let mut w = Screen::new();
+    w.host.1.store(true, Relaxed); // turning takes effect
     w.click("Mono  v", 0);
     w.click("2 copies", 0);
     w.shot("90_copies_menu");
@@ -2942,11 +2963,10 @@ fn copies_have_tabs_with_their_own_settings() {
     // the spread stands beside the tabs, and turns like any knob
     let at = w.find("spread 100 %")[0] - egui::vec2(48.0, 0.0);
     w.press(at, at + egui::vec2(0.0, 100.0), egui::PointerButton::Primary);
-    println!("spread {}", w.doc().play.width);
-    assert!((w.doc().play.width - 0.5).abs() < 0.02);
+    assert!((w.at(&Target::Spread) - 0.5).abs() < 0.02, "{}", w.at(&Target::Spread));
     w.click("Copy 2", 0);
     w.press(at, at + egui::vec2(0.0, 60.0), egui::PointerButton::Primary);
-    assert!((w.doc().play.width - 0.2).abs() < 0.03 && w.doc().apart.is_empty(), "the same knob from every tab");
+    assert!((w.at(&Target::Spread) - 0.2).abs() < 0.03 && w.doc().apart.is_empty(), "the same knob from every tab");
     w.click("Copy 1", 0);
     let t = Target::Knob { block: "flt".into(), knob: "cutoff".into() }; // on a macro
     let rail = Target::Knob { block: "flt".into(), knob: "rail".into() }; // on none
@@ -2987,6 +3007,7 @@ fn copies_have_tabs_with_their_own_settings() {
 #[test]
 fn voices_have_a_spread_knob() {
     let mut w = Screen::new();
+    w.host.1.store(true, Relaxed); // turning takes effect
     assert!(!w.texts().iter().any(|t| t.starts_with("voices spread")));
     w.click("Mono  v", 0);
     w.click("Poly 8", 0);
@@ -2995,7 +3016,7 @@ fn voices_have_a_spread_knob() {
     let text = w.find("voices spread 0 %")[0];
     let at = egui::pos2(19.0, text.y);
     w.press(at, at - egui::vec2(0.0, 100.0), egui::PointerButton::Primary);
-    assert!((w.doc().play.fan - 0.5).abs() < 0.02, "{}", w.doc().play.fan);
+    assert!((w.at(&Target::Fan) - 0.5).abs() < 0.02, "{}", w.at(&Target::Fan));
     w.step(vec![egui::Event::PointerMoved(at)]);
     w.shot("94_voice_spread");
     w.player.begin_block(&w.p.positions());
@@ -3054,7 +3075,7 @@ fn what_drawing_costs() {
 /// Right-click on a knob: put it on a macro, and the host's own entries for it appear in the same menu. The host is told the new name.
 #[test]
 fn the_hosts_menu_appears_in_ours() {
-    let mut w = Screen::new();
+    let mut w = Screen::new().sparse();
     let said = |w: &Screen| std::mem::take(&mut *w.host.3.lock().unwrap());
     let rail = w.find("rail")[0] - egui::vec2(0.0, 23.0);
     let t = Target::Knob { block: "flt".into(), knob: "rail".into() };
@@ -3097,4 +3118,72 @@ fn eight_voices_can_share_one_thread() {
     assert_eq!(w.doc().play.one_thread, circuit_engine::poly::takes_eight());
     let d = w.doc();
     assert_eq!(crate::doc::Doc::parse(&serde_json::to_string(&d).unwrap()).unwrap().play.one_thread, d.play.one_thread);
+}
+
+/// Bitwig finds the target of a modulator by what was moved last. So a knob the host does not know yet has to get a macro the moment it is touched, and
+/// the host has to see the movement on that one.
+#[test]
+fn a_touched_knob_is_known_to_the_host() {
+    let mut w = Screen::new();
+    w.host.1.store(true, Relaxed); // turning takes effect
+    let t = Target::Knob { block: "flt".into(), knob: "rail".into() };
+    let slot = |w: &Screen| w.doc().macros.iter().position(|m| m.as_ref() == Some(&t));
+    let was = slot(&w);
+    w.p.doc.lock().unwrap().macros.iter_mut().filter(|m| m.as_ref() == Some(&t)).for_each(|m| *m = None);
+    w.step(vec![]);
+    assert!(slot(&w).is_none());
+    let before = w.doc().lookup(&t).unwrap().1;
+    let at = w.find("rail")[0] - egui::vec2(0.0, 23.0);
+    w.drag(at, at - egui::vec2(0.0, 40.0));
+    let m = slot(&w).expect("a macro");
+    let (k, _) = w.doc().lookup(&t).unwrap();
+    let now = k.from_unit(w.p.macros[m].pos.unmodulated_normalized_value() as f64);
+    assert!(now > before + 0.5, "{before} -> {now}");
+    assert_eq!(w.p.macros[m].pos.name_now().unwrap(), "flt rail");
+    assert!(was.is_some());
+}
+
+/// A knob on a macro is turned in the host, not in the patch, and until 2026-12-29 "Undo" did not see it.
+#[test]
+fn undo_takes_back_a_turned_knob_and_only_that() {
+    let mut w = Screen::new();
+    w.host.1.store(true, Relaxed); // turning takes effect
+    let knob = |k: &str| Target::Knob { block: "flt".into(), knob: k.into() };
+    let at = w.find("rail")[0] - egui::vec2(0.0, 23.0);
+    let was = w.at(&knob("rail"));
+    w.drag(at, at - egui::vec2(0.0, 40.0));
+    let once = w.at(&knob("rail"));
+    w.drag(at, at - egui::vec2(0.0, 40.0));
+    assert!(w.at(&knob("rail")) > once && once > was);
+    // meanwhile the host moves another one
+    let m = w.doc().macros.iter().position(|m| m.as_ref() == Some(&knob("cutoff"))).unwrap();
+    turn(&ParamSetter::new(&w.host), &w.p.macros[m].pos, 0.77);
+    w.click("Undo", 0);
+    assert!((w.at(&knob("rail")) - once).abs() < 1e-4, "a whole drag is one step");
+    w.click("Undo", 0);
+    assert!((w.at(&knob("rail")) - was).abs() < 1e-4);
+    assert!((w.p.macros[m].pos.unmodulated_normalized_value() - 0.77).abs() < 1e-6, "the host's own movement stays");
+}
+
+/// A block from the menu is known to the host with all its knobs, and so is everything in a patch that is opened.
+#[test]
+fn new_blocks_and_patches_are_known_to_the_host() {
+    let mut w = Screen::new();
+    let missing = |w: &Screen| { let d = w.doc(); d.knobs(|_| true).into_iter().filter(|t| !d.macros.contains(&Some(t.clone()))).count() };
+    assert_eq!(missing(&w), 0, "in the first patch");
+    w.click("+ block", 0);
+    w.click("LFOs", 0);
+    w.click("LFO", 0);
+    assert!(w.doc().patch.blocks.iter().any(|b| b.kind == "lfo"), "not in the menu");
+    assert_eq!(missing(&w), 0, "after adding an LFO");
+    let m = w.doc().macros.iter().position(|m| matches!(m, Some(Target::Knob { block, knob }) if block == "LFO 1" && knob == "rate")).unwrap();
+    assert_eq!(w.p.macros[m].pos.name_now().unwrap(), "LFO 1 rate");
+    w.shot("80_lfo");
+    for d in doc::factory() {
+        let mut d = d.clone();
+        let (own, all) = (d.macros.iter().flatten().count(), d.knobs(|_| true));
+        d.automate(all.clone());
+        assert!(all.iter().all(|t| d.macros.contains(&Some(t.clone()))), "{}: {} knobs do not fit", d.name, all.len());
+        assert!(d.macros.iter().flatten().count() >= own);
+    }
 }

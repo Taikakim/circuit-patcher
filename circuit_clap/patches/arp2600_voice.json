@@ -12,11 +12,8 @@
    },
    {
     "id": "lfo",
-    "type": "vco",
-    "knobs": {
-     "f0": 1.0,
-     "semi": -6
-    }
+    "type": "lfo",
+    "knobs": {"rate": 0.707}
    },
    {
     "id": "vco",

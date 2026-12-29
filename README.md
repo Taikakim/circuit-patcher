@@ -16,7 +16,7 @@ Free, for Linux and Windows, as CLAP and VST3. There are two plugins: an instrum
 - **Play it.** Mono with slides, or up to eight voices whose parts differ a little, like those of real units.
 - **Widen it.** Two or four stereo copies of the whole circuit, each with its own settings: two tape echoes at different speeds, one left, one right. A spread knob takes them from mono to fully apart, and can be automated. Voices of a chord or an arpeggio can stand apart too.
 - **Sequence it.** Patterns with accents, slides and ties, picked or transposed from the keys.
-- **Automate it.** 64 macros that you assign to any knob; the host shows them by the knob's name. In CLAP hosts every note can have its own modulation.
+- **Automate it.** Every knob is there for the host under its own name; a patch can have 128 of them. In CLAP hosts every note can have its own modulation.
 
 | A patch | The step sequencer |
 |---|---|
@@ -62,7 +62,7 @@ Names of instruments and makers belong to their owners and only say which circui
 | Jupiter-8 oscillators | Roland, 1981: two oscillators, cross-modulation, sync, pulse width | its service notes |
 | SH-101 oscillator | Roland, 1982: oscillator with its 3340 chip, pulse width, sub-oscillator | its service notes |
 | SH-101 envelope | Roland, 1982: its one envelope, 1 ms to 10 s | its service notes |
-| SH-101 slow oscillator | Roland, 1982: triangle, square, random steps and the noise; with the two extra speed ranges of the Nova mod | its service notes; the Nova mod's sheet |
+| SH-101 LFO | Roland, 1982: triangle, square, random steps and the noise; with the two extra speed ranges of the Nova mod | its service notes; the Nova mod's sheet |
 | SH-101 filter | Roland, 1982: mixer, filter, volume; with the filter FM of the Nova mod | its service notes; the Nova mod's sheet |
 | Jupiter-8 filter | Roland, 1981: mixer, high-pass, filter, volume | its service notes |
 | Digisound 80 filter | module of the 1980s, 3320 chip | [part 23](https://www.eddybergman.com/2020/03/synthesizer-build-part-23-digisound-80.html) |

@@ -177,6 +177,8 @@ pub struct Wrapper<P: ClapPlugin> {
     /// circuit-patcher: the parameters' own names when the host was last told to forget all it knows, and whether to tell it so at the next `activate`.
     known_names: Mutex<Option<Vec<Option<String>>>>,
     names_stale: AtomicBool,
+    /// circuit-patcher: the names at the last rescan of any kind.
+    told_names: Mutex<Option<Vec<Option<String>>>>,
     /// The current latency in samples, as set by the plugin through the
     /// [`ProcessContext`](nice_plug_core::context::process::ProcessContext). Uses the latency
     /// extension.
@@ -500,14 +502,18 @@ impl<P: ClapPlugin> MainThreadExecutor<Task<P>> for Wrapper<P> {
                     unsafe_clap_call! { host_params=>rescan(&*self.host_callback, what) };
                 }
                 // Some hosts keep the names they read first whatever this says, and only believe a rescan of everything. That is allowed only while
-                // the plugin is not active, so it takes a restart, which interrupts the sound: only when another patch came, not for one knob.
+                // the plugin is not active, so it takes a restart, which interrupts the sound: only when another patch came, or a whole block while nothing
+                // sounds; never for one knob, which may be in the user's hand just now.
                 let now = self.names_now();
                 let changed = self.known_names.lock().as_ref().map_or(0, |old| old.iter().zip(&now).filter(|(a, b)| a != b).count());
+                let old = self.told_names.lock().replace(now.clone()).or_else(|| self.known_names.lock().clone()).unwrap_or_default();
+                let new = || old.iter().zip(&now).filter(|(a, b)| a != b);
+                let (new, other) = (new().count(), new().filter(|(a, _)| a.is_some()).count());
                 if changed > 0 {
                     self.names_stale.store(true, Ordering::SeqCst);
                     if !self.is_activated.load(Ordering::SeqCst) {
                         self.forget_names();
-                    } else if changed > 2 {
+                    } else if other > 2 || new > 2 && matches!(self.last_process_status.load(), ProcessStatus::Normal) {
                         self.request_restart();
                     }
                 }
@@ -677,6 +683,7 @@ impl<P: ClapPlugin> Wrapper<P> {
             is_activating: AtomicBool::new(false),
             known_names: Mutex::new(None),
             names_stale: AtomicBool::new(false),
+            told_names: Mutex::new(None),
             current_latency: AtomicU32::new(0),
             // This is initialized just before calling `Plugin::activate()` so that during the
             // process call buffers can be initialized without any allocations

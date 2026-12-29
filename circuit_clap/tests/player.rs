@@ -922,3 +922,41 @@ fn as_late_as_it_says_and_the_same_while_rendering() {
         }
     }
 }
+
+/// Eight keys at once on the Jupiter-8 and SH-101 presets, one voice each, first oscillator alone: every one of them on its note. Until 2026-12-29 the
+/// Jupiter-8's voices were up to three semitones off.
+#[test]
+fn eight_voices_of_a_preset_are_in_tune() {
+    for (name, alone) in [("Jupiter-8 voice", ("flt", "mix", [0.0, 1.0])), ("SH-101 voice", ("flt", "resonance", [0.0, 0.0]))] {
+        let mut d = factory().into_iter().find(|d| d.name.starts_with(name)).unwrap();
+        d.play.voices = 8;
+        for (block, knob, v) in [("osc", "detune", 0.0), ("amp", "sustain", 1.0), ("osc", "vibrato", 0.0)] {
+            let t = Target::Knob { block: block.into(), knob: knob.into() };
+            if d.lookup(&t).is_some() { d.set(&t, v); } // the SH-101 has one oscillator and nothing to detune
+        }
+        let mut worst = [0f64; 2];
+        for (side, worst) in worst.iter_mut().enumerate() {
+            d.set(&Target::Knob { block: alone.0.into(), knob: alone.1.into() }, alone.2[side]);
+            let ((mut p, _tx), m) = (start(&d, 48e3), positions(&d));
+            (57..65).for_each(|k| p.note_on(k, 0.8));
+            let y = play(&mut p, &m, 72_000)[24_000..].to_vec();
+            let loud = |f: f64| {
+                let (mut re, mut im) = (0.0, 0.0);
+                for (i, y) in y.iter().enumerate() {
+                    let (s, c) = (std::f64::consts::TAU * f * i as f64 / 48e3).sin_cos();
+                    let w = 0.5 - 0.5 * (std::f64::consts::TAU * i as f64 / 48_000.0).cos();
+                    re += w * *y as f64 * c;
+                    im += w * *y as f64 * s;
+                }
+                re * re + im * im
+            };
+            for k in 57..65 {
+                let want = 440.0 * 2f64.powf((k as f64 - 69.0) / 12.0);
+                let cents = (-24..=24).map(|c| 2.0 * c as f64).max_by(|a, b| loud(want * (a / 1200.0).exp2()).total_cmp(&loud(want * (b / 1200.0).exp2()))).unwrap();
+                *worst = worst.max(cents.abs());
+            }
+        }
+        println!("{name}: worst {worst:?} cents");
+        assert!(worst.iter().all(|w| *w <= 12.0), "{name}: {worst:?} cents");
+    }
+}

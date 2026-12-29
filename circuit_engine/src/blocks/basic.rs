@@ -152,6 +152,58 @@ impl Block for Vco {
     }
 }
 
+/// A slow oscillator. Edges are not rounded off: at up to 100 Hz they are heard as steps, which is what they are for.
+#[derive(Default)]
+pub struct Lfo {
+    dt: f64,
+    now: Turn,
+    trial: Turn,
+}
+#[derive(Clone, Copy, Default)]
+struct Turn {
+    begun: bool,
+    gate: bool,
+    /// Without the knob "phase", which so can be turned while it runs.
+    at: f64,
+    turns: u32,
+}
+impl Block for Lfo {
+    fn prepare(&mut self, sr: f64) {
+        self.dt = 1.0 / sr;
+    }
+    fn reset(&mut self) {
+        self.now = Turn::default();
+    }
+    fn eval(&mut self, i: &[f64], k: &[f64], o: &mut [f64]) {
+        let mut t = self.now;
+        let gate = i[1] > 1.0;
+        if !t.begun || gate && !t.gate {
+            t = Turn { at: 0.0, turns: t.turns.wrapping_add(t.begun as u32), begun: true, gate };
+        } else {
+            t.at += (k[0] * i[0].clamp(-20.0, 20.0).exp2()).min(1000.0) * self.dt;
+            if t.at >= 1.0 {
+                (t.at, t.turns) = (t.at.fract(), t.turns.wrapping_add(1));
+            }
+            t.gate = gate;
+        }
+        self.trial = t;
+        let (p, turn, size) = ((t.at + k[2]).fract(), k[1], 5.0 * k[3]);
+        let tri = if p < turn { 2.0 * p / turn - 1.0 } else { 1.0 - 2.0 * (p - turn) / (1.0 - turn) };
+        o[0] = size * tri;
+        o[1] = size * (std::f64::consts::FRAC_PI_2 * tri).sin();
+        o[2] = size * (2.0 * p - 1.0);
+        o[3] = if p < turn { size } else { -size };
+        // the same numbers after every start, so that a bounce sounds like the take before it
+        let mut h = (t.turns as u64 + 1).wrapping_mul(0x9e3779b97f4a7c15);
+        h = (h ^ (h >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+        h = (h ^ (h >> 27)).wrapping_mul(0x94d049bb133111eb);
+        o[4] = size * (((h ^ (h >> 31)) >> 11) as f64 / (1u64 << 52) as f64 - 1.0);
+    }
+    fn commit(&mut self) {
+        self.now = self.trial;
+    }
+}
+
 /// ADSR with RC curves, 0..5 V.
 #[derive(Default)]
 pub struct Env {

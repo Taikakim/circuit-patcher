@@ -232,7 +232,7 @@ struct Tone {
     note: u8,
     channel: u8,
     id: Option<i32>,
-    moved: u64, // one bit per macro
+    moved: u128, // one bit per macro
     by: [f32; MACROS],
 }
 const TONES: usize = 24; // as many as keys can be held, and a voice each for others that die away
@@ -352,7 +352,7 @@ impl Player {
             r.macros.iter().filter(|m| matches!(m.1, Slot::Spread)).for_each(|m| r.engine.set_spread(macros[m.0] as f64));
         }
         if (0..self.voices.len()).any(|v| self.moved(v) != 0) {
-            (0..self.voices()).for_each(|v| self.aim(v, u64::MAX, 0));
+            (0..self.voices()).for_each(|v| self.aim(v, u128::MAX, 0));
         } else if let Some(r) = &mut self.rig {
             let copies = r.engine.copies();
             for (i, slot, range, by) in &r.macros {
@@ -382,7 +382,7 @@ impl Player {
         self.rig.as_ref().map_or(1, |r| r.engine.voices())
     }
     /// The macros the host moves for this voice's note alone.
-    fn moved(&self, voice: usize) -> u64 {
+    fn moved(&self, voice: usize) -> u128 {
         self.voices[voice].tone.map_or(0, |t| self.tones[t].moved)
     }
     fn position(&self, voice: usize, m: usize) -> f32 {
@@ -392,7 +392,7 @@ impl Player {
         }
     }
     /// Sets the macros `which` of one voice; those in `now` do not glide there.
-    fn aim(&mut self, voice: usize, which: u64, now: u64) {
+    fn aim(&mut self, voice: usize, which: u128, now: u128) {
         let Some(mut rig) = self.rig.take() else { return };
         let copies = rig.engine.copies();
         for (m, slot, range, by) in rig.macros.iter().filter(|m| which >> m.0 & 1 == 1) {

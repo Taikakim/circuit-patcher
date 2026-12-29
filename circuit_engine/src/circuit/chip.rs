@@ -43,11 +43,11 @@ impl Chip {
             What::FlipFlops => flipflops::run(&v, s, h, power),
         };
     }
-    /// An oscillator: the current that charges its capacitor.
+    /// An oscillator: what charges its capacitor, as a current for a sawtooth of always the same height.
     pub fn charging(&self, v: [f64; 16]) -> Option<f64> {
         match self.what {
             What::Vco { .. } => Some(vco3340::current(&v)),
-            What::Saw(_) => Some(Core::current(&v)),
+            What::Saw(_) => Some(Core::current(&v) / (v[2] - v[3])), // up to a threshold that two resistors set
             What::Arp(_) => Some(arp4027::Core::current(&v)),
             _ => None,
         }

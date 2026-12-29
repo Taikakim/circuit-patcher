@@ -41,7 +41,7 @@ struct View {
     inside: Option<schematic::State>, // looking into a block instead of at the patch
     import: import::State,
     importing: bool, // the window shows that instead of the patch
-    undo: Vec<Doc>,
+    undo: Vec<Step>,
     in_gesture: bool, // everything done during one press of the mouse button is one undo step
 }
 
@@ -155,10 +155,21 @@ impl NiceEguiApp for App {
     }
 }
 
+/// The patch before a change, with the knobs where they stood, and the one that was turned, if one was.
+struct Step {
+    old: Doc,
+    turned: Option<Target>,
+}
+/// A knob on a macro is turned in the host and not in the patch, so whoever turns one says so here; once for a whole drag.
+pub(crate) fn turned(ui: &Ui, t: &Target) {
+    ui.data_mut(|m| m.insert_temp(egui::Id::unique("turned"), Some(t.clone())));
+}
+
 fn frame(ui: &mut Ui, view: &mut View, p: &PatcherParams, shared: &Shared, setter: &ParamSetter) {
     let before = p.doc.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let mut d = before.clone();
     let before_names: [Option<String>; MACROS] = std::array::from_fn(|m| before.slot_name(m));
+    let bases = p.bases();
     let all = ui.available_rect_before_wrap();
     let above = egui::Rect::from_min_max(all.min, egui::pos2(all.right(), (all.bottom() - help::HEIGHT).max(all.top())));
     let notes = view.canvas.notes.clone();
@@ -168,14 +179,20 @@ fn frame(ui: &mut Ui, view: &mut View, p: &PatcherParams, shared: &Shared, sette
     }).inner;
     help::bar(ui, egui::Rect::from_min_max(egui::pos2(all.left(), above.bottom() + 5.0), all.max));
     let held = ui.input(|i| i.pointer.any_down());
+    let came = |b: &circuit_engine::Instance| before.patch.blocks.iter().all(|o| (&o.id, &o.kind) != (&b.id, &b.kind));
+    if !undone && d.patch.blocks.iter().any(came) {
+        let new = d.knobs(came);
+        automate(&mut d, new, p, setter);
+    }
     if d != before && view.canvas.notes == notes {
         view.canvas.notes.clear(); // they were about the change before this one
     }
-    if d != before && commit(d, &before, p, shared) && !undone {
-        if !view.in_gesture {
+    let turned = ui.data_mut(|m| m.remove_temp::<Option<Target>>(egui::Id::unique("turned"))).flatten();
+    if (d != before && commit(d, &before, p, shared) || turned.is_some()) && !undone {
+        if !view.in_gesture || turned.is_some() {
             let mut old = before;
-            old.bake(&p.bases());
-            view.undo.push(old);
+            old.bake(&bases);
+            view.undo.push(Step { old, turned });
             if view.undo.len() > 100 {
                 view.undo.remove(0);
             }
@@ -296,7 +313,8 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
                     offer(ui, title, list.iter().map(|l| l.1.clone()).collect());
                 });
             }
-            if let Some(new) = chosen {
+            if let Some(mut new) = chosen {
+                new.automate(new.knobs(|_| true));
                 open(d, new, p, setter);
                 ui.close();
             }
@@ -306,11 +324,16 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
             view.save_as = Some(if folder.is_empty() { d.name.clone() } else { format!("{folder}/{}", d.name) });
         }
         if ui.add_enabled(!view.undo.is_empty(), egui::Button::new("Undo")).tip("Undo", "Takes back the last change to the patch, up to a hundred of them.").clicked() {
-            let old = view.undo.pop().unwrap();
+            let Step { old, turned } = view.undo.pop().unwrap();
             let kinds = |d: &Doc| d.patch.blocks.iter().map(|b| (b.id.clone(), b.kind.clone(), b.preset.clone())).collect::<Vec<_>>();
             if old.macros != d.macros || old.name != d.name || kinds(&old) != kinds(d) {
                 open(d, old, p, setter); // the macros meant something else then: put them back too
             } else {
+                // only the knob that was turned: the host may have moved others since
+                let at = turned.and_then(|t| Some((old.macros.iter().position(|m| m.as_ref() == Some(&t))?, old.lookup(&t)?)));
+                if let Some((m, (k, v))) = at {
+                    turn(setter, &p.macros[m].pos, k.to_unit(v) as f32);
+                }
                 *d = old;
             }
             undone = true;
@@ -698,11 +721,11 @@ fn macro_menu(ui: &mut Ui, d: &mut Doc, t: &Target, k: &Knob, v: f64, p: &Patche
     let free: Vec<usize> = (0..MACROS).filter(|m| d.macros[*m].is_none()).collect();
     if let Some(m) = on {
         ui.label(format!("Automated: \"{}\" in the host (M{})", d.slot_name(m).unwrap_or_default(), m + 1));
-        if ui.button("Stop automating").clicked() {
+        if ui.button("Stop automating").tip("Stop automating", "Takes it away from the host, until you turn it again. That frees its macro.").clicked() {
             to = Some(None);
         }
     } else if let Some(m) = free.first() {
-        let b = ui.button("Automate").tip("Automate", "The host then sees this value under its name, to record, draw or modulate.");
+        let b = ui.button("Automate").tip("Automate", "The host then sees this value under its name, to record, draw or modulate. Turning it does the same.");
         if b.clicked() {
             to = Some(Some(*m));
         }
@@ -788,10 +811,18 @@ fn host_items(ui: &mut Ui, mut items: &[HostMenuItem]) -> Option<u32> {
 }
 
 /// Slots for everything among `ts` that has none yet.
-fn automate(d: &mut Doc, ts: Vec<Target>, p: &PatcherParams, setter: &ParamSetter) {
+pub(crate) fn automate(d: &mut Doc, ts: Vec<Target>, p: &PatcherParams, setter: &ParamSetter) {
     for (m, u) in d.automate(ts) {
+        // The host answers a block later, and until then a circuit that is built faster would play wherever this macro stood before. Nothing hears it yet.
+        unsafe { p.macros[m].pos.as_ptr()._internal_set_normalized_value(u) };
         turn(setter, &p.macros[m].pos, u);
     }
+}
+
+/// The slot of a value that is about to be turned by hand; it gets one now if it has none. So the host learns of everything that is touched.
+pub(crate) fn touch(d: &mut Doc, t: &Target, p: &PatcherParams, setter: &ParamSetter) -> Option<usize> {
+    automate(d, vec![t.clone()], p, setter);
+    d.macros.iter().position(|m| m.as_ref() == Some(t))
 }
 
 /// The colour of what the host's modulators do.
@@ -891,7 +922,11 @@ fn row(ui: &mut Ui, d: &mut Doc, t: &Target, label: &str, p: &PatcherParams, set
         }
         help::knob(&bar, d, t, &k, &number(v), on);
         let new = value::over(ui, &bar, &number(v)).map(|v| k.from_unit(k.to_unit(v)));
+        let on = if copy == 0 && on.is_none() && (bar.drag_started() || bar.changed() || new.is_some()) { touch(d, t, p, setter) } else { on };
         let hand = on.filter(|_| copy == 0 && (bar.dragged() || bar.drag_stopped())).map(|m| &p.macros[m].pos);
+        if on.is_some() && copy == 0 && (bar.drag_started() || new.is_some() || bar.changed() && !bar.dragged()) {
+            turned(ui, t);
+        }
         if let Some(pos) = hand.filter(|_| bar.drag_started()) {
             setter.begin_set_parameter(pos);
         }

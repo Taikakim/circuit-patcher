@@ -106,6 +106,7 @@ pub struct Part {
     #[serde(default)]
     pub end: Option<f64>,
     /// "pitch" or "scale": the resistor whose value stands for this voice's own trimmer when an oscillator's parts have tolerances.
+    /// With "pitch2" and "scale2" for the second oscillator of a circuit that has two chips.
     /// "current" and "charge": the OTA and the capacitor that set such an oscillator's pitch, if no chip does.
     #[serde(default)]
     pub trim: Option<String>,

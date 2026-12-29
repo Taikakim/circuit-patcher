@@ -29,7 +29,8 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   - Mono: the last key wins. A key pressed while another is down slides on with the envelopes running, or restarts them, as you choose
     (`restart`). Letting go of it returns to the key still held, never with a new start. No effect on a control board that plays patterns.
   - Poly 2/4/8: every key gets its own copy of the whole patch. Resistors, capacitors, transistors and tuning differ from voice to voice by
-    up to the set amounts; another `seed` = other parts. Mono plays the printed values. When no voice is free, the oldest key loses its own.
+    up to the set amounts; another `seed` = other parts. Oscillators are then tuned voice by voice as their builder would, with the parts marked `trim` in their parts list
+    (`cargo run --release --example voice_pitch` in `circuit_engine` shows the result, `voice_cutoff` how far filters stand apart). Filters are not trimmed. Mono plays the printed values. When no voice is free, the oldest key loses its own.
   - For both, off unless switched on: "Parts make their own noise" (thermal and shot noise of every part, op-amps by their data sheets; within a third of ngspice's noise
     analysis in 23 circuits, most within 10 %) and "slow drift" (each transistor's temperature wanders a little, over some 15 s). On in the three Jupiter-8 patches.
     `../circuit_engine/src/circuit/bank/life.rs` says what is left out. It costs up to a third more CPU.
@@ -50,7 +51,7 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
 - Portamento is on the `keys` block (its description says how `glide`, `shape` and `always` work).
 - `editor.rs`: the window around it, the list view, undo. Every edit goes through `commit`: build a new engine, refuse it if it cannot play, hand it over
   through a triple buffer. Moving blocks around never touches the audio side.
-- Automation: right-click a knob, a cable's knob or a block's title: "Automate". The host sees 64 fixed macros (a plugin cannot add parameters while it runs) and the volume. A macro
+- Automation: the host sees 128 fixed macros (a plugin cannot add parameters while it runs) and the volume. Every knob gets one by itself, and with it its name: those of a patch when it is opened, those of a block when it is added, cables and older projects' knobs when they are first turned. When none is free, a knob works but the host does not see it. By hand: right-click a knob, a cable's knob or a block's title. A macro
   is called after what it turns ("flt cutoff"), and the host is told when that changes; a free one is "Macro 7". The host accepts typed values in the knob's own unit. Controller pages of eight.
   When another patch brings other names the CLAP restarts itself for a moment, because Bitwig otherwise keeps the old ones (test: `tests/names.c`).
   In CLAP the same menu then also shows the host's own entries for that knob (test: `tests/host_menu.c`).
@@ -151,7 +152,7 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
   | TB-303 with sequencer | 15 % (24) | 27 % (46) | 49 % (82) | 30 % (54) |
   | TB-303, the whole sound board | 17 % (27) | 30 % (49) | 52 % (86) | 44 % (69) |
 
-  The ARP 2600 voice, ARP 2600 basic and SH-101 voice are from 2026-12-28, with the Drafts of the ARP 2600 filter and the SH-101 slow oscillator (before: Draft 24, 12 and 37 %). Since then Draft
+  The ARP 2600 voice, ARP 2600 basic and SH-101 voice are from 2026-12-28, with the Drafts of the ARP 2600 filter and the SH-101 LFO (before: Draft 24, 12 and 37 %). Since then Draft
   also stops its passes at 3 mV instead of 0.1 mV (`TOL_DRAFT`; not for `basspp`, `prism` and `vco555`, where small errors add up over time).
   The three Jupiter-8 rows and the vintage VCA are from 2026-12-26, with their three models (Draft without: 26, 38, 40 and 3 %), and after the solver's stopping rule was loosened from 1e-5 to 1e-4 V (`TOL` in `../circuit_engine/src/circuit/mod.rs`,
   with what that costs in accuracy); the others are older and should be a little lower now. Slowest blocks with eight voices: 93, 98 and 45 %.

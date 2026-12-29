@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs, io, path::PathBuf};
 
 /// Slots the host can automate. More can be added at the end; fewer would break saved projects.
-pub const MACROS: usize = 64;
+pub const MACROS: usize = 128;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -102,7 +102,7 @@ pub struct Play {
 }
 impl Default for Play {
     fn default() -> Self {
-        Play { voices: 1, copies: 1, width: 1.0, fan: 0.0, rendering: None, one_thread: false, restart: false, spread: Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, tuning: 3.0, seed: 1, ..Spread::default() } }
+        Play { voices: 1, copies: 1, width: 1.0, fan: 0.0, rendering: None, one_thread: false, restart: false, spread: Spread { resistors: 1.0, capacitors: 5.0, transistors: 3.0, tuning: 3.0, seed: 1, ..Spread::default() } }
     }
 }
 
@@ -145,10 +145,11 @@ pub enum Target {
 /// The folders of the preset menu.
 pub const FOLDERS: [&str; 8] = ["Patches", "TB-303", "Oscillators", "Filters", "Wavefolders and ring modulators", "Distortion", "Echo", "Drums and envelopes"];
 /// The folders of the block menu. Every kind but "out" is in one of them.
-pub const BLOCK_FOLDERS: [(&str, &[&str]); 8] = [
+pub const BLOCK_FOLDERS: [(&str, &[&str]); 9] = [
     ("Keys and input", &["host", "control", "input"]),
     ("Whole voices", &["acid_bassline", "basspp"]),
-    ("Oscillators", &["vco", "arp2600_vco", "sh101_vco", "sh101_lfo", "jp8_vco", "chip_vco", "vco555", "prism", "trisine"]),
+    ("Oscillators", &["vco", "arp2600_vco", "sh101_vco", "jp8_vco", "chip_vco", "vco555", "prism", "trisine"]),
+    ("LFOs", &["lfo", "sh101_lfo"]),
     ("Filters", &["sh101_vcf", "jp8_vcf", "growler", "growler_parts", "shared_vcf", "acid_filter", "paired_ladder", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "punchy_filter", "chip_vcf", "synthex_vcf"]),
     ("Wavefolders and ring modulators", &["wavefolder", "west_folder", "ringmod", "metalizer"]),
     ("Distortion", &["tubebox", "tapedeck", "fuzz4", "opdist", "filtdist", "monotropa"]),
@@ -162,7 +163,8 @@ pub fn title(kind: &str) -> &str {
     }
     TITLES.iter().find(|t| t.0 == kind).map_or(kind, |t| t.1)
 }
-const TITLES: [(&str, &str); 46] = [
+const TITLES: [(&str, &str); 47] = [
+    ("lfo", "LFO"),
     ("pingpong", "ping-pong"),
     ("synthex_vcf", "Synthex filter"), ("tubebox", "Tube box"),
     ("tapedeck", "tape machine"), ("tapeloop", "tape echo, free heads"),
@@ -170,7 +172,7 @@ const TITLES: [(&str, &str); 46] = [
     ("chip_vcf", "Digisound 80 filter"), ("chip_vco", "Digisound 80 oscillator"), ("diode_chain", "Steiner-Parker filter"), ("echo3005", "Deluxe Memory Man"), ("echo3205", "echo with one delay chip"),
     ("filtdist", "RAT"), ("fuzz4", "Big Muff"), ("gritty_multi", "MS-20 filter"), ("gritty_twin", "early MS-20 filters"), ("growler", "Polivoks filter, fast"), ("growler_parts", "Polivoks filter"),
     ("jp8_vcf", "Jupiter-8 filter"), ("jp8_vco", "Jupiter-8 oscillators"), ("ladder", "Minimoog filter"), ("lowpass_gate", "Buchla 292 low-pass gate"), ("opdist", "Distortion+"), ("paired_ladder", "ARP 2600 filter"),
-    ("punchy_filter", "Pro-One filter"), ("rackdelay", "Yamaha E1010"), ("resonators", "PS-3100 resonators"), ("sh101_env", "SH-101 envelope"), ("sh101_lfo", "SH-101 slow oscillator"), ("sh101_vcf", "SH-101 filter"),
+    ("punchy_filter", "Pro-One filter"), ("rackdelay", "Yamaha E1010"), ("resonators", "PS-3100 resonators"), ("sh101_env", "SH-101 envelope"), ("sh101_lfo", "SH-101 LFO"), ("sh101_vcf", "SH-101 filter"),
     ("sh101_vco", "SH-101 oscillator"), ("shared_vcf", "shared-current filter"), ("tapeecho", "RE-501 tape echo"), ("prism", "Prism triangle oscillator"), ("trisine", "triangle and sine oscillator"), ("ringmod", "ring modulator"), ("precision_adsr", "precision envelope"), ("vactrol_vcf", "vactrol filter"), ("vco555", "VCO-555"), ("vintage_vca", "vintage VCA"), ("west_folder", "Buchla 259 folder"),
 ];
 /// How a block is called in the window and in the host. A block added from the menu before 2026-12-27 has an id made of its type, "buzzy_filter1": it is
@@ -493,13 +495,20 @@ impl Doc {
         Some(k.to_unit(v) as f32)
     }
 
-    /// Give every value among `ts` that has no slot yet a free one; returns them with the value they have now.
+    /// The knobs of the blocks that `which` picks.
+    pub fn knobs(&self, which: impl Fn(&Instance) -> bool) -> Vec<Target> {
+        self.patch.blocks.iter().filter(|b| which(b)).flat_map(|b| blocks::spec(&b.kind).map_or(vec![], |s| s.knobs).into_iter().map(|k| Target::Knob { block: b.id.clone(), knob: k.id })).collect()
+    }
+
+    /// Give every value among `ts` that has no slot yet a free one; returns them with the value they have now. Slots after the last one in use come first:
+    /// one that was given back may still have automation or a modulator in the host, which would now move something else.
     pub fn automate(&mut self, ts: Vec<Target>) -> Vec<(usize, f32)> {
         self.macros.resize(MACROS, None);
         let mut new = Vec::new();
         for t in ts {
             let (Some((k, v)), false) = (self.lookup(&t), self.macros.contains(&Some(t.clone()))) else { continue };
-            let Some(m) = self.macros.iter().position(Option::is_none) else { break };
+            let after = self.macros.iter().rposition(Option::is_some).map_or(0, |m| m + 1);
+            let Some(m) = (after < MACROS).then_some(after).or_else(|| self.macros.iter().position(Option::is_none)) else { break };
             self.macros[m] = Some(t);
             new.push((m, k.to_unit(v) as f32));
         }

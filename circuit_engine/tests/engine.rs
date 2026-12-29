@@ -171,3 +171,31 @@ fn bad_patches_are_refused_with_a_reason() {
     assert!(err(vec![block("v", "nonsense", &[]), block("out", "out", &[])], vec![]).contains("nonsense"));
     assert!(err(vec![block("v", "vco", &[("f0", 1e6)]), block("out", "out", &[])], vec![]).contains("f0"));
 }
+
+#[test]
+fn the_lfo_turns_as_fast_as_it_says() {
+    let run = |knobs: &[(&str, f64)], out: &str, gate: &dyn Fn(usize) -> bool| -> Vec<f64> {
+        let spec = circuit_engine::blocks::spec("lfo").unwrap();
+        let mut b = circuit_engine::blocks::create("lfo", &Default::default()).unwrap();
+        let k: Vec<f64> = spec.knobs.iter().map(|k| knobs.iter().find(|s| s.0 == k.id).map_or(k.default, |s| s.1)).collect();
+        let (mut o, at) = (vec![0.0; spec.outputs.len()], spec.outputs.iter().position(|p| p.id == out).unwrap());
+        b.prepare(1000.0);
+        (0..1000).map(|i| { b.eval(&[0.0, if gate(i) { 5.0 } else { 0.0 }], &k, &mut o); b.eval(&[0.0, if gate(i) { 5.0 } else { 0.0 }], &k, &mut o); b.commit(); o[at] }).collect()
+    };
+    let ups = |y: &[f64]| y.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count();
+    let free = |_: usize| false;
+    for out in ["tri", "sine", "saw"] {
+        let y = run(&[("rate", 4.0)], out, &free);
+        assert_eq!(ups(&y), 4, "{out}");
+        let (lo, hi) = y.iter().fold((9.0f64, -9.0f64), |(l, h), v| (l.min(*v), h.max(*v)));
+        assert!((lo + 5.0).abs() < 0.05 && (hi - 5.0).abs() < 0.05, "{out}: {lo} to {hi}");
+    }
+    let long = run(&[("rate", 4.0), ("shape", 0.9)], "square", &free).iter().filter(|v| **v > 0.0).count();
+    assert!((895..=905).contains(&long), "{long}");
+    assert!(run(&[("depth", 0.0)], "tri", &free).iter().all(|v| *v == 0.0));
+    let steps = run(&[("rate", 10.0)], "random", &free);
+    assert!((9..=10).contains(&steps.windows(2).filter(|w| w[0] != w[1]).count()) && steps.iter().all(|v| v.abs() <= 5.0));
+    // a gate starts it anew, once
+    let y = run(&[("rate", 1.0)], "saw", &|i| i >= 600);
+    assert!((y[599] - 0.99).abs() < 0.02 && (y[600] + 5.0).abs() < 1e-9 && (y[999] + 1.01).abs() < 0.02, "{} {} {}", y[599], y[600], y[999]);
+}

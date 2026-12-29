@@ -372,3 +372,46 @@ fn voices_with_their_own_knobs() {
         }
     }); });
 }
+
+/// Found by ear on 2026-12-29: eight voices of the Jupiter-8 up to 307 cents apart, since nobody had turned its trimmers. An oscillator with a pitch jack
+/// must say which parts are its trimmers, one pair for each chip, and then all voices play the same note.
+#[test]
+fn every_voice_is_in_tune_whatever_its_parts() {
+    let spread = Spread { resistors: 1.0, capacitors: 5.0, transistors: 10.0, ..Spread::default() };
+    let mut jobs = Vec::new();
+    for kind in blocks::circuits() {
+        let spec = blocks::spec(kind).unwrap();
+        let (chips, trims) = (spec.parts.iter().filter(|p| ["vco", "sawcore"].contains(&p.kind.as_str())).count(), spec.parts.iter().filter(|p| p.trim.as_deref().is_some_and(|t| t.starts_with("pitch"))).count());
+        if !spec.inputs.iter().any(|p| p.id == "voct") || chips == 0 { continue }
+        assert_eq!(chips, trims, "{kind}: an oscillator without a trimmer plays out of tune in every voice but the first");
+        for out in 0..chips { jobs.push((spec.clone(), out)); }
+    }
+    assert!(jobs.len() >= 5);
+    let spread = &spread;
+    std::thread::scope(|s| for (spec, out) in &jobs { s.spawn(move || {
+        let jack = spec.inputs.iter().position(|p| p.id == "voct").unwrap();
+        let knobs: Vec<f64> = spec.knobs.iter().map(|k| if k.id == "detune" { 0.0 } else { k.default }).collect();
+        let period = |v: usize, spread: &Spread, volts: f64| {
+            let mut c = Circuit::build_voice(spec, &Default::default(), "osc", v, spread).unwrap();
+            c.prepare(192e3);
+            let (mut x, mut o) = (vec![0.0; spec.inputs.len()], vec![0.0; spec.outputs.len()]);
+            x[jack] = volts;
+            let y: Vec<f64> = (0..24_000).map(|_| { c.eval(&x, &knobs, &mut o); c.commit(); o[*out] }).skip(9000).collect();
+            let (lo, hi) = y.iter().fold((f64::MAX, f64::MIN), |(l, h), v| (l.min(*v), h.max(*v)));
+            let (mut low, mut up) = (false, vec![]);
+            for i in 1..y.len() {
+                low |= y[i] < lo + 0.3 * (hi - lo);
+                let at = lo + 0.6 * (hi - lo);
+                if low && y[i] >= at { up.push(i as f64 - (y[i] - at) / (y[i] - y[i - 1])); low = false; }
+            }
+            (up[up.len() - 1] - up[0]) / (up.len() - 1) as f64
+        };
+        for volts in [2.0, 5.0] {
+            let want = period(0, &Spread::default(), volts);
+            for v in 0..8 {
+                let cents = 1200.0 * (want / period(v, spread, volts)).log2();
+                assert!(cents.abs() < 1.0, "{} {out}, voice {}, {volts} V: {cents:+.1} cents", spec.kind, v + 1);
+            }
+        }
+    }); });
+}

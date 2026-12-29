@@ -260,7 +260,7 @@
   "spread": {
    "resistors": 1.0,
    "capacitors": 5.0,
-   "transistors": 10.0,
+   "transistors": 3.0,
    "tuning": 3.0,
    "noise": true,
    "drift": 2.0,

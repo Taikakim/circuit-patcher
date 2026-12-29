@@ -25,6 +25,7 @@ const TABLE: &[(&str, &str, Make)] = &[
     ("input", include_str!("../../blocks/input.json"), Fast(|| Box::<basic::Input>::default())),
     ("out", include_str!("../../blocks/out.json"), Fast(|| Box::new(basic::Out))),
     ("vco", include_str!("../../blocks/vco.json"), Fast(|| Box::<basic::Vco>::default())),
+    ("lfo", include_str!("../../blocks/lfo.json"), Fast(|| Box::<basic::Lfo>::default())),
     ("env", include_str!("../../blocks/env.json"), Fast(|| Box::<basic::Env>::default())),
     ("vca", include_str!("../../blocks/vca.json"), Fast(|| Box::new(basic::Vca))),
     ("pingpong", include_str!("../../blocks/pingpong.json"), Fast(|| Box::<basic::PingPong>::default())),

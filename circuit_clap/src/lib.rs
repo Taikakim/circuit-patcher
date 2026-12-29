@@ -40,7 +40,8 @@ pub struct WindowSize {
     pub bar: bool,
 }
 
-/// A plugin cannot add parameters while it runs, so the host sees this fixed bank; the patch says what each one turns.
+/// A plugin cannot add parameters while it runs, so the host sees this fixed bank; the patch says what each one turns. Every knob gets one by itself:
+/// those of a patch when it is opened, those of a block when it is added, any other (cables, older projects) when it is first touched.
 #[derive(Params)]
 pub struct Macro {
     #[id = "macro"]
@@ -48,7 +49,8 @@ pub struct Macro {
 }
 
 impl PatcherParams {
-    pub fn starting_with(doc: Doc) -> Self {
+    pub fn starting_with(mut doc: Doc) -> Self {
+        doc.automate(doc.knobs(|_| true));
         let pos = doc.macro_positions();
         let doc = Arc::new(Mutex::new(doc));
         let size = doc::scale();

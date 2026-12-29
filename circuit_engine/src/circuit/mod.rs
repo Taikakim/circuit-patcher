@@ -589,6 +589,7 @@ impl Circuit {
         let still = vec![0.0; spec.inputs.len()];
         let part = |what: &str| spec.parts.iter().find(|p| p.trim.as_deref() == Some(what));
         let (Some(pitch), Some(scale), Some(jack)) = (part("pitch"), part("scale"), spec.inputs.iter().position(|p| p.id == "voct")) else { c.start(spec, &still, order)?; return Ok(c) };
+        let second = part("pitch2").zip(part("scale2"));
         let charge = match (part("current"), part("charge")) {
             (Some(ota), Some(cap)) => {
                 let at = |n: &String| c.names.iter().position(|m| m == n).unwrap();
@@ -597,9 +598,14 @@ impl Circuit {
             _ => None,
         };
         if spread.resistors != 0.0 || spread.capacitors != 0.0 || spread.transistors != 0.0 {
-            let want = Self::unplanned(spec, bom, "", 0, &Spread::default())?.notes(jack, charge)?;
-            let at = [pitch, scale].map(|p| c.refs.iter().position(|r| *r == p.id).unwrap());
-            c.trim(at, want, jack, charge);
+            let mut printed = Self::unplanned(spec, bom, "", 0, &Spread::default())?;
+            let find = |c: &Self, two: [&Part; 2]| two.map(|p| c.refs.iter().position(|r| *r == p.id).unwrap());
+            let at = find(&c, [pitch, scale]);
+            c.trim(at, printed.notes(jack, charge, 0)?, jack, charge, 0);
+            if let Some((pitch, scale)) = second {
+                let at = find(&c, [pitch, scale]);
+                c.trim(at, printed.notes(jack, None, 1)?, jack, None, 1);
+            }
             if let Some([_, _, cap]) = charge {
                 // The current is right now. How far the triangle goes depends on more parts, so listen to it as well: both trimmed ones at 440 Hz or so
                 let (Dev::Res { g, .. }, Dev::Res { g: scale, .. }) = (&c.devs[at[0]], &c.devs[at[1]]) else { unreachable!() };
@@ -640,8 +646,8 @@ impl Circuit {
     }
 
     /// Pitches in octaves (from anywhere) at 1 V and 5 V, from the current that charges the oscillator's capacitor: a chip's, or `charge` =
-    /// the control pin and lower supply of the OTA that does it, and the capacitor.
-    fn notes(&mut self, jack: usize, charge: Option<[usize; 3]>) -> Result<[f64; 2], String> {
+    /// the control pin and lower supply of the OTA that does it, and the capacitor. `which` = the how-manieth oscillator chip.
+    fn notes(&mut self, jack: usize, charge: Option<[usize; 3]>, which: usize) -> Result<[f64; 2], String> {
         let mut out = [0.0; 2];
         for (out, volts) in out.iter_mut().zip([1.0, 5.0]) {
             let mut x = vec![0.0; self.inputs.len()];
@@ -653,7 +659,7 @@ impl Circuit {
                     (self.s.v[pin] - self.s.v[low]) / (2.0 * VT * std::f64::consts::LN_2) - c.log2()
                 }
                 None => {
-                    let (v, s) = (&self.s.v, &mut self.chips); let Some((i, c)) = s.iter_mut().find_map(|o| Some((o.charging(o.n.map(|n| v[n]))?, *o.farads()?))) else { return Err("no oscillator chip to tune".into()) };
+                    let (v, s) = (&self.s.v, &mut self.chips); let Some((i, c)) = s.iter_mut().filter_map(|o| Some((o.charging(o.n.map(|n| v[n]))?, *o.farads()?))).nth(which) else { return Err("no oscillator chip to tune".into()) };
                     (i / c).log2()
                 }
             };
@@ -676,12 +682,12 @@ impl Circuit {
     }
 
     /// Newton's method on the two resistors. Parts that cannot be tuned (a changed part that stops the oscillator) stay as they are.
-    fn trim(&mut self, at: [usize; 2], want: [f64; 2], jack: usize, charge: Option<[usize; 3]>) {
+    fn trim(&mut self, at: [usize; 2], want: [f64; 2], jack: usize, charge: Option<[usize; 3]>, which: usize) {
         let put = |c: &mut Self, g: [f64; 2]| at.iter().zip(g).for_each(|(at, new)| if let Dev::Res { g, .. } = &mut c.devs[*at] { *g = new });
         let first = at.map(|i| if let Dev::Res { g, .. } = self.devs[i] { g } else { 0.0 });
         let mut g = first;
         for _ in 0..4 {
-            let mut off = |g: [f64; 2]| { put(self, g); self.notes(jack, charge).map(|n| [n[0] - want[0], n[1] - want[1]]) };
+            let mut off = |g: [f64; 2]| { put(self, g); self.notes(jack, charge, which).map(|n| [n[0] - want[0], n[1] - want[1]]) };
             let (Ok(e), Ok(a), Ok(b)) = (off(g), off([g[0] * 1.001, g[1]]), off([g[0], g[1] * 1.001])) else { return put(self, first) };
             let (a, b) = ([a[0] - e[0], a[1] - e[1]], [b[0] - e[0], b[1] - e[1]]);
             let det = a[0] * b[1] - a[1] * b[0];

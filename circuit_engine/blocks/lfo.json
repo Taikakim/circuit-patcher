@@ -1,0 +1,21 @@
+{
+ "type": "lfo",
+ "what": "Slow oscillator with triangle, sine, sawtooth, square and random steps, +-5 V. Ideal, not a circuit model.",
+ "inputs": [
+  {"id": "speed", "signal": "cv"},
+  {"id": "restart", "signal": "gate"}
+ ],
+ "outputs": [
+  {"id": "tri", "signal": "cv"},
+  {"id": "sine", "signal": "cv"},
+  {"id": "saw", "signal": "cv"},
+  {"id": "square", "signal": "cv"},
+  {"id": "random", "signal": "cv"}
+ ],
+ "knobs": [
+  {"id": "rate", "about": "Turns per second, in Hz: from one in 50 seconds up to 100. A volt at the jack \"speed\" doubles it.", "min": 0.02, "max": 100, "default": 1, "log": true},
+  {"id": "shape", "about": "Where triangle and sine turn round. 0.5: up as long as down. Towards 0: up at once, slowly down. Towards 1: slowly up, down at once. For the square: how long it is up.", "min": 0.02, "max": 0.98, "default": 0.5},
+  {"id": "phase", "about": "Where in its turn it begins, when the patch starts and at every gate at \"restart\". Without a cable there it runs freely.", "min": 0, "max": 1, "default": 0},
+  {"id": "depth", "about": "How far all outputs swing. 1: 5 V to either side.", "min": 0, "max": 1, "default": 1}
+ ]
+}
