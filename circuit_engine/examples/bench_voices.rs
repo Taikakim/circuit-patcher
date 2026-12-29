@@ -1,6 +1,6 @@
 //! cargo run --release --example bench_voices [kind] [voices]    cost of 1, 2, 4 and 8 voices of a circuit, per wide-instruction set
-//! LIFE=1: parts make noise and drift. SAME_NOTES=1: all voices play the same. SPREAD=0: all voices have the printed part values.
-use circuit_engine::{block::Block, blocks, circuit::{bank::{bank, Level}, Circuit, Spread}};
+//! LIFE=1: parts make noise and drift. SAME_NOTES=1: all voices play the same. SPREAD=0: all voices have the printed part values. DRAFT=1: the Draft model.
+use circuit_engine::{block::Block, blocks::{self, stage::Stage}, circuit::{bank::{bank, Level}, Spread}};
 use std::time::Instant;
 
 fn main() {
@@ -10,8 +10,9 @@ fn main() {
     let (k, apart) = (set("SPREAD", 1.0), 1.0 - set("SAME_NOTES", 0.0));
     let spread = Spread { resistors: 2.0 * k, capacitors: 5.0 * k, transistors: 10.0 * k, noise: set("LIFE", 0.0) > 0.0, drift: 3.0 * set("LIFE", 0.0), ..Spread::default() };
     let sr = 96e3;
+    let stage = if set("DRAFT", 0.0) > 0.0 { Stage::Draft } else { Stage::Normal };
     let t = Instant::now();
-    let build = |v| { let mut c = Circuit::build_voice(&spec, &Default::default(), "b", v, &spread).unwrap(); c.prepare(sr); c };
+    let build = |v| { let mut c = blocks::circuit_at(stage, &kind, &Default::default(), "b", v, &spread).unwrap().unwrap().0; c.prepare(sr); c };
     let knobs: Vec<f64> = spec.knobs.iter().map(|k| k.default).collect();
     let mut one = build(0);
     println!("{kind}: building one voice {:.1} ms", t.elapsed().as_secs_f64() * 1e3);

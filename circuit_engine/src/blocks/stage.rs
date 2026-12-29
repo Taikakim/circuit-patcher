@@ -4,7 +4,7 @@
 //!
 //! A Draft file has a circuit's parts list with ports and knobs left out, and three things more: kind "value" is a node that holds a number,
 //! worked out when the circuit loads from the original's part values by their names (`R12`, and `TR5_is`, `TR5_bf`, `TR5_vaf`, `TR5_cjc` of a transistor), so other
-//! values and each voice's tolerances reach the curves; values of `res` are such formulas too; and a part without a value is the original's own.
+//! values and each voice's tolerances reach the curves (within the limits the file may give, beyond them Normal plays); values of `res` are such formulas too; and a part without a value is the original's own.
 use crate::block::{BlockSpec, Part};
 use crate::circuit::{models, Expr, Name, Spread};
 use std::collections::BTreeMap;
@@ -32,6 +32,9 @@ const HQ: [&str; 3] = ["jp8_vcf", "sh101_vcf", "vintage_vca"];
 #[derive(serde::Deserialize)]
 struct Draft {
     parts: Vec<Part>,
+    /// Part values (named as in the formulas) for which its curves were made. A printed value outside of it: Normal.
+    #[serde(default)]
+    within: BTreeMap<String, [f64; 2]>,
 }
 
 /// Every circuit that has a model of its own at a stage.
@@ -56,15 +59,15 @@ pub fn spec(stage: Stage, of: &BlockSpec, bom: &BTreeMap<String, String>, id: &s
         Stage::Normal => None,
         Stage::Hq => HQ.contains(&of.kind.as_str()).then(|| Ok((hq(of, bom), *spread))),
         Stage::Draft => {
-            static ALL: std::sync::OnceLock<Vec<(&str, Vec<Part>)>> = std::sync::OnceLock::new();
-            let all = ALL.get_or_init(|| DRAFT.iter().map(|d| (d.0, serde_json::from_str::<Draft>(d.1).unwrap_or_else(|e| panic!("draft/{}.json: {e}", d.0)).parts)).collect());
-            let parts = &all.iter().find(|d| d.0 == of.kind)?.1;
-            draft(of, parts, bom, id, voice, spread).transpose()
+            static ALL: std::sync::OnceLock<Vec<(&str, Draft)>> = std::sync::OnceLock::new();
+            let all = ALL.get_or_init(|| DRAFT.iter().map(|d| (d.0, serde_json::from_str::<Draft>(d.1).unwrap_or_else(|e| panic!("draft/{}.json: {e}", d.0)))).collect());
+            let one = &all.iter().find(|d| d.0 == of.kind)?.1;
+            draft(of, one, bom, id, voice, spread).transpose()
         }
     }
 }
 
-fn draft(of: &BlockSpec, parts: &[Part], bom: &BTreeMap<String, String>, id: &str, voice: usize, spread: &Spread) -> Result<Option<(BlockSpec, Spread)>, String> {
+fn draft(of: &BlockSpec, Draft { parts, within }: &Draft, bom: &BTreeMap<String, String>, id: &str, voice: usize, spread: &Spread) -> Result<Option<(BlockSpec, Spread)>, String> {
     let off = |percent: f64, what: String| 1.0 + percent / 100.0 * spread.draw(voice, id, &what);
     let mut known: Vec<(String, f64, usize)> = vec![]; // name, number, which part it is of
     for (i, p) in of.parts.iter().enumerate() {
@@ -84,8 +87,18 @@ fn draft(of: &BlockSpec, parts: &[Part], bom: &BTreeMap<String, String>, id: &st
             _ => {}
         }
     }
+    // as printed, before tolerances: all voices must run the same model
+    let printed = |name: &str| {
+        let (id, which) = name.split_once('_').unwrap_or((name, ""));
+        let p = of.parts.iter().find(|p| p.id == id)?;
+        let text = bom.get(id).unwrap_or(&p.value);
+        match which { "" => crate::circuit::ohms(text), "is" => Some(models::main_values(text)?[0]), "bf" => Some(models::main_values(text)?[1]), "vaf" => Some(models::main_values(text)?[2]), _ => None }
+    };
+    if within.iter().any(|(name, [low, high])| !printed(name).is_some_and(|v| (*low..=*high).contains(&v))) {
+        return Ok(None);
+    }
     let numbers: Vec<f64> = known.iter().map(|k| k.1).collect();
-    let used = std::cell::RefCell::new(vec![false; of.parts.len()]);
+    let used = std::cell::RefCell::new(of.parts.iter().map(|p| within.keys().any(|k| k.split('_').next() == Some(&p.id))).collect::<Vec<bool>>());
     let mut made = vec![];
     for p in parts {
         let mut p = p.clone();

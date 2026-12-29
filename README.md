@@ -25,7 +25,7 @@ Free, for Linux and Windows, as CLAP and VST3. There are two plugins: an instrum
 This is a first version. It needs a fast processor: if the sound crackles, choose "Draft" in the top bar.
 
 **Three qualities.** Draft uses half the CPU or less, Normal is the usual one, and "HQ offline" is for rendering. The Jupiter-8 and SH-101 filters and the vintage VCA also have three models (the ARP 2600 amplifier two, as it has no chips to open up):
-in Draft whole stages are curves worked out from the same parts, so changed values and each voice's tolerances still count; in HQ every transistor inside the amplifier chips is there. Draft
+in Draft whole stages are curves worked out from the same parts, so changed values and each voice's tolerances still count (the ARP 2600 filter learned its curves by itself, from measurements of its own circuit; with a part far from its printed value it runs as Normal); in HQ every transistor inside the amplifier chips is there. Draft
 is tested against Normal partial by partial, sidebands included. More circuits will follow. While you look into a circuit it plays as in Normal, so that the drawing shows its real voltages.
 
 ## Licence

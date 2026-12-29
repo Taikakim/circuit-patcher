@@ -122,7 +122,7 @@ const SH101: [Set; 5] = [&[("pulse", 0.8)], &[("pulse", 0.8), ("cutoff", 0.4), (
 const VCA: [Set; 3] = [&[], &[("gain", 1.0)], &[("gain", 0.3), ("cv_amount", 0.3)]];
 const ARP: [Set; 4] = [&[("level2", 1.0)], &[("level2", 1.0), ("lin_amount", 0.0), ("exp_amount", 1.0)], &[("level2", 1.0), ("exp_amount", 0.6), ("gain", 0.1)], &[("lin_amount", 0.0), ("gain", 0.7)]];
 
-const PAIRED: [Set; 5] = [&[("resonance", 0.6)], &[("resonance", 0.0), ("cutoff", 0.7)], &[("resonance", 0.6), ("cutoff", 0.35)], &[("resonance", 0.7), ("cutoff", 0.6)], &[("level", 0.4), ("level2", 0.4)]];
+const PAIRED: [Set; 7] = [&[("cutoff", 0.0), ("resonance", 0.5), ("cv2_amount", 0.3)], &[("cutoff", 0.57), ("resonance", 0.5), ("cv1_amount", 0.5), ("cv2_amount", 0.8)], &[("resonance", 0.6)], &[("resonance", 0.0), ("cutoff", 0.7)], &[("resonance", 0.6), ("cutoff", 0.35)], &[("resonance", 0.7), ("cutoff", 0.6)], &[("level", 0.4), ("level2", 0.4)]];
 
 fn cases() -> Vec<(&'static str, Set)> {
     JP8.iter().map(|s| ("jp8_vcf", *s)).chain(SH101.iter().map(|s| ("sh101_vcf", *s))).chain(VCA.iter().map(|s| ("vintage_vca", *s))).chain(ARP.iter().map(|s| ("arp2600_vca", *s))).chain(PAIRED.iter().map(|s| ("paired_ladder", *s))).collect()
@@ -161,7 +161,7 @@ fn draft_follows_changed_parts_and_tolerances() {
         ("sh101_vcf", &[("C47", "470p"), ("R129", "3.3k"), ("R131", "8.2k"), ("R192", "47k"), ("R196", "82k"), ("VR8", "20k")], SH101[0]),
         ("vintage_vca", &[("R10", "47k"), ("R2", "1k"), ("R12", "68k"), ("C1", "4.7n")], VCA[0]),
         ("arp2600_vca", &[("R13", "12k"), ("R4", "2.7k"), ("R26", "22k"), ("R189", "47k"), ("R9", "68k"), ("R6", "1Meg")], ARP[2]),
-        ("paired_ladder", &[("C3", "390p"), ("C6", "560p"), ("R44", "18k"), ("R12", "12k"), ("R20", "270"), ("R24", "1.5k"), ("R45", "39k"), ("R29", "12k")], PAIRED[0]),
+        ("paired_ladder", &[("C3", "390p"), ("C6", "560p"), ("R44", "18k"), ("R12", "12k"), ("R20", "270"), ("R24", "1.5k"), ("R45", "39k"), ("R29", "12k")], PAIRED[2]),
     ];
     let mut work: Vec<(String, Box<dyn Fn() -> bool + Send>)> = vec![];
     for (kind, parts, k) in PARTS {
@@ -261,6 +261,11 @@ fn a_part_that_draft_does_not_know_makes_it_normal() {
     assert_eq!(ran(Stage::Draft, &[("R8", "12k")]), Ok(Stage::Normal));
     assert_eq!(ran(Stage::Draft, &[("R8", "6.8k")]), Ok(Stage::Draft)); // what it was anyway
     assert_eq!(ran(Stage::Hq, &[("R8", "12k"), ("IC2", "CA3080")]), Ok(Stage::Hq));
+    // the curves of this one were learned, and hold for parts not too far from the printed ones
+    let arp = |b: Bom, spread: &Spread| (0..8).map(|v| blocks::circuit_at(Stage::Draft, "paired_ladder", &bom(b), "", v, spread).unwrap().unwrap().1).collect::<Vec<_>>();
+    assert_eq!(arp(&[("R12", "11k"), ("C3", "1n"), ("R16", "1k")], &WIDE), [Stage::Draft; 8]);
+    assert_eq!(arp(&[("R12", "22k")], &WIDE), [Stage::Normal; 8]);
+    assert_eq!(arp(&[("Q3", "BC557C")], &WIDE), [Stage::Normal; 8]);
     assert!(ran(Stage::Draft, &[("R99", "1k")]).unwrap_err().contains("R99"));
     assert!(ran(Stage::Draft, &[("R2", "much")]).unwrap_err().contains("R2"));
     assert_eq!(blocks::circuit_at(Stage::Draft, "ladder", &bom(&[]), "", 0, &Spread::default()).unwrap().unwrap().1, Stage::Normal);
