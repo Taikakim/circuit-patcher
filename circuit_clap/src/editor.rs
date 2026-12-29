@@ -9,10 +9,10 @@ mod schematic;
 #[path = "sequencer.rs"]
 mod sequencer;
 
-use crate::doc::{Quality, self, Doc, Target, MACROS};
+use crate::doc::{Quality, self, Doc, Play, Target, MACROS};
 use crate::player::{self, Parcel, Rig};
 use crate::{help::{self, Tip}, value, PatcherParams, Shared};
-use circuit_engine::{block::Knob, blocks};
+use circuit_engine::{block::Knob, blocks, circuit::Spread};
 use egui::{Color32, RichText, Ui};
 use nice_plug::prelude::*;
 use nice_plug::editor::{dpi::{NativeSize, PhysicalSize}, HostMethods, ParentWindowHandle, SpawnedEditor};
@@ -149,6 +149,7 @@ impl NiceEguiApp for App {
         self.params.window.lock().unwrap_or_else(|e| e.into_inner()).size = (now.physical.width as u32, now.physical.height as u32);
     }
     fn editor_closed(&mut self) {
+        self.shared.loose.lock().unwrap_or_else(|e| e.into_inner()).finish(&self.params, &self.shared);
         self.shared.probe.block.store(0, Relaxed); // nobody looks inside any more, so the circuit may sleep
         look_into(None, &self.params.doc.lock().unwrap_or_else(|e| e.into_inner()).clone(), &self.shared);
         self.host = None;
@@ -166,6 +167,9 @@ pub(crate) fn turned(ui: &Ui, t: &Target) {
 }
 
 fn frame(ui: &mut Ui, view: &mut View, p: &PatcherParams, shared: &Shared, setter: &ParamSetter) {
+    if shared.loose.lock().unwrap_or_else(|e| e.into_inner()).go_on(p, shared) {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(15));
+    }
     let before = p.doc.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let mut d = before.clone();
     let before_names: [Option<String>; MACROS] = std::array::from_fn(|m| before.slot_name(m));
@@ -209,12 +213,115 @@ fn frame(ui: &mut Ui, view: &mut View, p: &PatcherParams, shared: &Shared, sette
 
 /// Build the patch and hand it to the audio side, if that is running.
 fn send(d: &Doc, shared: &Shared) -> Result<(), String> {
-    let running = f32::from_bits(shared.sample_rate.load(Relaxed)) as f64;
-    let rig = Rig::build_open(d, if running > 0.0 { running } else { 48e3 }, shared.rendering.load(Relaxed), shared.open.lock().unwrap_or_else(|e| e.into_inner()).as_ref())?;
-    if running > 0.0 {
-        shared.tx.lock().unwrap_or_else(|e| e.into_inner()).write(Parcel(Some(Box::new(rig))));
-    }
+    shared.loose.lock().unwrap_or_else(|e| e.into_inner()).overtaken();
+    let now = Running::now(shared);
+    let rig = now.build(d)?;
+    now.hand_over(rig, shared);
     Ok(())
+}
+
+/// What the host and the window want at the moment.
+#[derive(Clone, PartialEq)]
+struct Running {
+    rate: f32, // 0 = not running
+    rendering: bool,
+    open: Option<String>,
+}
+impl Running {
+    fn now(shared: &Shared) -> Running {
+        Running { rate: f32::from_bits(shared.sample_rate.load(Relaxed)), rendering: shared.rendering.load(Relaxed), open: shared.open.lock().unwrap_or_else(|e| e.into_inner()).clone() }
+    }
+    fn build(&self, d: &Doc) -> Result<Rig, String> {
+        Rig::build_open(d, if self.rate > 0.0 { self.rate as f64 } else { 48e3 }, self.rendering, self.open.as_ref())
+    }
+    fn hand_over(&self, rig: Rig, shared: &Shared) {
+        if self.rate > 0.0 {
+            shared.tx.lock().unwrap_or_else(|e| e.into_inner()).write(Parcel(Some(Box::new(rig))));
+        }
+    }
+}
+
+/// Other tolerances mean other part values in every voice, and finding all their resting points can take longer than a frame of the window. So this is
+/// done beside the window, one build at a time and always the newest wish: the slider follows the mouse, and the sound follows as fast as it can.
+#[derive(Default)]
+pub struct Loose {
+    busy: Option<Job>,
+    again: bool,          // the sliders have moved on since that job began
+    good: Option<Spread>, // the last tolerances that could be built
+}
+struct Job {
+    doc: Doc,
+    running: Running,
+    thread: std::thread::JoinHandle<Result<Rig, String>>,
+}
+impl Loose {
+    fn wish(&mut self, before: &Doc) {
+        self.good.get_or_insert(before.play.spread);
+        self.again = true;
+    }
+    /// The whole patch is built anew by somebody else, with the newest tolerances.
+    fn overtaken(&mut self) {
+        self.again = false;
+        self.good = None;
+        if let Some(job) = &mut self.busy {
+            job.running.rate = -1.0; // nobody waits for this one now
+        }
+    }
+    /// Called with every frame. True: there is still something to do.
+    fn go_on(&mut self, p: &PatcherParams, shared: &Shared) -> bool {
+        if self.busy.as_ref().is_some_and(|j| j.thread.is_finished()) {
+            let Job { doc, running, thread } = self.busy.take().unwrap();
+            let made = thread.join().unwrap_or_else(|_| Err("the voices could not be built".into()));
+            let mut now = p.doc.lock().unwrap_or_else(|e| e.into_inner());
+            if running == Running::now(shared) && same_sound(&Doc { play: Play { spread: now.play.spread, ..doc.play.clone() }, ..doc.clone() }, &now) {
+                let mut error = shared.error.lock().unwrap_or_else(|e| e.into_inner());
+                match made {
+                    Ok(rig) => {
+                        running.hand_over(rig, shared);
+                        self.good = Some(doc.play.spread);
+                        error.clear();
+                    }
+                    Err(e) if !self.again => {
+                        now.play.spread = self.good.unwrap_or(now.play.spread);
+                        *error = e;
+                    }
+                    Err(_) => {} // the next one may work
+                }
+            }
+        }
+        if self.busy.is_none() && std::mem::take(&mut self.again) {
+            let doc = p.doc.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let running = Running::now(shared);
+            let (d, r) = (doc.clone(), running.clone());
+            match std::thread::Builder::new().stack_size(8 << 20).spawn(move || r.build(&d)) {
+                Ok(thread) => self.busy = Some(Job { doc, running, thread }),
+                Err(_) => if let Ok(rig) = running.build(&doc) { running.hand_over(rig, shared) }, // no thread to be had: the window waits
+            }
+        }
+        if self.busy.is_none() {
+            self.good = None;
+        }
+        self.busy.is_some()
+    }
+    /// The window closes: what was asked for still has to happen.
+    fn finish(&mut self, p: &PatcherParams, shared: &Shared) {
+        while self.go_on(p, shared) {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    }
+}
+/// The host may unload this code right after the plugin is gone, so the thread has to be gone first.
+impl Drop for Loose {
+    fn drop(&mut self) {
+        if let Some(job) = self.busy.take() {
+            let _ = job.thread.join();
+        }
+    }
+}
+
+/// Do they differ in nothing that the audio side knows?
+fn same_sound(d: &Doc, old: &Doc) -> bool {
+    Doc { layout: old.layout.clone(), name: old.name.clone(), render_high: old.render_high, ..d.clone() } == *old
 }
 
 /// Another drawing was opened, or closed. In Draft and HQ the block then changes its model, so the patch has to be built again.
@@ -230,9 +337,10 @@ fn look_into(open: Option<&str>, d: &Doc, shared: &Shared) {
 /// Keep an edit only if it can be played, and hand it to the audio side. Moving blocks around does not concern the audio.
 fn commit(mut d: Doc, before: &Doc, p: &PatcherParams, shared: &Shared) -> bool {
     d.prune();
-    let silent = Doc { layout: before.layout.clone(), name: before.name.clone(), render_high: before.render_high, ..d.clone() } == *before;
-    let mut error = shared.error.lock().unwrap_or_else(|e| e.into_inner());
-    if !silent {
+    if !same_sound(&d, before) && same_sound(&Doc { play: Play { spread: before.play.spread, ..d.play.clone() }, ..d.clone() }, before) {
+        shared.loose.lock().unwrap_or_else(|e| e.into_inner()).wish(before);
+    } else if !same_sound(&d, before) {
+        let mut error = shared.error.lock().unwrap_or_else(|e| e.into_inner());
         if let Err(e) = send(&d, shared) {
             *error = e;
             return false;
@@ -516,6 +624,23 @@ fn copy_tabs(ui: &mut Ui, d: &mut Doc, p: &PatcherParams, setter: &ParamSetter, 
     });
 }
 
+/// For all circuits of the patch at once. Blocks that are formulas have no parts, so of these sliders they only follow the tuning.
+fn tolerances(ui: &mut Ui, s: &mut Spread, keys: bool) {
+    for (v, most, unit, label) in [(&mut s.resistors, 10.0, " %", "resistors"), (&mut s.capacitors, 20.0, " %", "capacitors"),
+                                   (&mut s.transistors, 50.0, " %", "transistors, diodes"), (&mut s.tuning, 50.0, " cents", "tuning")] {
+        if label == "tuning" && !keys {
+            continue; // there are no notes to be out of tune
+        }
+        let bar = ui.add(egui::Slider::new(v, 0.0..=most).suffix(unit).max_decimals(1).text(label));
+        if let Some(new) = value::over(ui, &bar, &format!("{v:.1}")) {
+            *v = new.clamp(0.0, most);
+        }
+    }
+    if ui.button("Other parts from the same bins").clicked() {
+        s.seed = s.seed.wrapping_add(1);
+    }
+}
+
 fn voices_menu(ui: &mut Ui, d: &mut Doc) {
     let (effect, keys) = (d.is_effect(), d.has_keys());
     let play = &mut d.play;
@@ -538,17 +663,7 @@ fn voices_menu(ui: &mut Ui, d: &mut Doc) {
                 ui.label(RichText::new("Patterns of a control board go their own way.").weak());
             } else {
                 ui.label("Every voice is its own copy of the circuit. Parts differ by up to");
-                let s = &mut play.spread;
-                for (v, most, unit, label) in [(&mut s.resistors, 10.0, " %", "resistors"), (&mut s.capacitors, 20.0, " %", "capacitors"),
-                                               (&mut s.transistors, 50.0, " %", "transistors, diodes"), (&mut s.tuning, 50.0, " cents", "tuning")] {
-                    let bar = ui.add(egui::Slider::new(v, 0.0..=most).suffix(unit).max_decimals(1).text(label));
-                    if let Some(new) = value::over(ui, &bar, &format!("{v:.1}")) {
-                        *v = new.clamp(0.0, most);
-                    }
-                }
-                if ui.button("Other parts from the same bins").clicked() {
-                    s.seed = s.seed.wrapping_add(1);
-                }
+                tolerances(ui, &mut play.spread, true);
             }
         } else {
             ui.label(RichText::new("No keys play this effect, so it has one voice.").weak());
@@ -560,6 +675,10 @@ fn voices_menu(ui: &mut Ui, d: &mut Doc) {
                 ui.selectable_value(&mut play.copies, n, if n == 1 { "none".into() } else { format!("{n} copies") });
             }
         });
+        if play.copies > 1 && (!keys || play.voices == 1) {
+            ui.label("Each copy has parts of its own. They differ by up to");
+            tolerances(ui, &mut play.spread, keys);
+        }
         let mut other = play.rendering.is_some();
         if ui.checkbox(&mut other, "Other numbers while rendering")
             .tip("Other numbers while rendering", "More voices and copies when the host writes a file, where it does not matter how long that takes. Up to eight processor cores work side by side.").changed() {

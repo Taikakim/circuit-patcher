@@ -24,6 +24,7 @@ pub(crate) use expr::{Expr, Name};
 use lu::{dense, Sparse};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// How far the parts of one voice may lie from the printed values: plus or minus so many percent, and cents for the tuning.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -338,8 +339,15 @@ struct State {
     ic: Vec<f64>, // capacitor currents, then what each oscillator chip remembers
 }
 
-/// Finished circuits kept for the next build, see `build_voice`.
-const KEEP: usize = 64;
+/// Finished circuits kept for the next build, see `build_voice`. Enough for 32 voices with four circuits each.
+const KEEP: usize = 128;
+/// How an oscillator with its printed values is tuned, see `trim`: for each of its cores the pitch in octaves at 1 V and 5 V, and how far each of
+/// those moves (first index) with the logarithm of each trimmer; then the length of a period, if that is needed too.
+struct Pitch {
+    notes: Vec<[f64; 2]>,
+    slope: Vec<[[f64; 2]; 2]>,
+    period: Option<f64>,
+}
 /// The kinds of parts that become a `Chip`.
 const CHIPS: [&str; 6] = ["vco", "sawcore", "bbd", "tape", "flipflops", "chance"];
 
@@ -553,7 +561,9 @@ impl Circuit {
         static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Vec::new());
         let kept = || KEPT.lock().unwrap_or_else(|e| e.into_inner());
         let own = (spread.resistors, spread.capacitors, spread.transistors) != (0.0, 0.0, 0.0);
-        let key = format!("{spec:?}{bom:?}{}{:?}", spread.noise, own.then_some((id, voice, spread)));
+        // the tuning is the engine's business, and the drift is put in below: neither changes a part
+        let parts = Spread { tuning: 0.0, drift: 0.0, ..*spread };
+        let key = format!("{spec:?}{bom:?}{}{:?}", spread.noise, own.then_some((id, voice, parts)));
         let found = {
             let mut all = kept();
             all.iter().position(|k| k.0 == key).map(|i| { let k = all.remove(i); let c = k.1.clone(); all.push(k); c })
@@ -588,33 +598,26 @@ impl Circuit {
         let mut c = Self::unplanned(spec, bom, id, voice, spread)?;
         let still = vec![0.0; spec.inputs.len()];
         let part = |what: &str| spec.parts.iter().find(|p| p.trim.as_deref() == Some(what));
-        let (Some(pitch), Some(scale), Some(jack)) = (part("pitch"), part("scale"), spec.inputs.iter().position(|p| p.id == "voct")) else { c.start(spec, &still, order)?; return Ok(c) };
-        let second = part("pitch2").zip(part("scale2"));
+        let place = |c: &Self, p: &Part| c.refs.iter().position(|r| *r == p.id).unwrap();
+        let at: Vec<[usize; 2]> = [("pitch", "scale"), ("pitch2", "scale2")].iter().map_while(|(p, s)| Some([place(&c, part(p)?), place(&c, part(s)?)])).collect();
+        let (false, Some(jack)) = (at.is_empty(), spec.inputs.iter().position(|p| p.id == "voct")) else { c.start(spec, &still, order)?; return Ok(c) };
         let charge = match (part("current"), part("charge")) {
             (Some(ota), Some(cap)) => {
                 let at = |n: &String| c.names.iter().position(|m| m == n).unwrap();
-                Some([at(&ota.nodes[3]), at(&ota.nodes[5]), c.refs.iter().position(|r| *r == cap.id).unwrap()])
+                Some([at(&ota.nodes[3]), at(&ota.nodes[5]), place(&c, cap)])
             }
             _ => None,
         };
         if spread.resistors != 0.0 || spread.capacitors != 0.0 || spread.transistors != 0.0 {
-            let mut printed = Self::unplanned(spec, bom, "", 0, &Spread::default())?;
-            let find = |c: &Self, two: [&Part; 2]| two.map(|p| c.refs.iter().position(|r| *r == p.id).unwrap());
-            let at = find(&c, [pitch, scale]);
-            c.trim(at, printed.notes(jack, charge, 0)?, jack, charge, 0);
-            if let Some((pitch, scale)) = second {
-                let at = find(&c, [pitch, scale]);
-                c.trim(at, printed.notes(jack, None, 1)?, jack, None, 1);
-            }
+            let ideal = Self::printed_pitch(spec, bom, &at, jack, charge, &order)?;
+            c.trim(&at, &ideal, jack, charge);
             if let Some([_, _, cap]) = charge {
                 // The current is right now. How far the triangle goes depends on more parts, so listen to it as well: both trimmed ones at 440 Hz or so
-                let (Dev::Res { g, .. }, Dev::Res { g: scale, .. }) = (&c.devs[at[0]], &c.devs[at[1]]) else { unreachable!() };
-                let trimmed = [*g, *scale];
-                let mut plain = Self::unplanned(spec, bom, "", 0, &Spread::default())?;
-                let heard = [&mut plain, &mut c].map(|c| c.settle(&still).and_then(|_| c.plan(order.clone())).ok().and_then(|_| c.period(jack, cap)));
-                let ratio = match heard { [Some(want), Some(is)] if (0.5..2.0).contains(&(is / want)) => is / want, _ => 1.0 };
+                let trimmed = at[0].map(|i| c.siemens(i));
+                let heard = c.settle(&still).and_then(|_| c.plan(order.clone())).ok().and_then(|_| c.period(jack, cap));
+                let ratio = match (ideal.period, heard) { (Some(want), Some(is)) if (0.5..2.0).contains(&(is / want)) => is / want, _ => 1.0 };
                 c = Self::unplanned(spec, bom, id, voice, spread)?;
-                at.iter().zip([trimmed[0] * ratio, trimmed[1]]).for_each(|(at, new)| if let Dev::Res { g, .. } = &mut c.devs[*at] { *g = new });
+                c.put(at[0], [trimmed[0] * ratio, trimmed[1]]);
             }
         }
         c.start(spec, &still, order)?;
@@ -645,24 +648,55 @@ impl Circuit {
         Ok(bank::frozen_file(c, &spec.kind))
     }
 
-    /// Pitches in octaves (from anywhere) at 1 V and 5 V, from the current that charges the oscillator's capacitor: a chip's, or `charge` =
-    /// the control pin and lower supply of the OTA that does it, and the capacitor. `which` = the how-manieth oscillator chip.
-    fn notes(&mut self, jack: usize, charge: Option<[usize; 3]>, which: usize) -> Result<[f64; 2], String> {
-        let mut out = [0.0; 2];
-        for (out, volts) in out.iter_mut().zip([1.0, 5.0]) {
+    /// What the trimmers of every voice are turned towards. The same for all voices, and finding it lets the circuit settle six times, so it is kept.
+    fn printed_pitch(spec: &BlockSpec, bom: &BTreeMap<String, String>, at: &[[usize; 2]], jack: usize, charge: Option<[usize; 3]>, order: &Option<lu::Order>) -> Result<Arc<Pitch>, String> {
+        static KNOWN: std::sync::Mutex<Vec<(String, Arc<Pitch>)>> = std::sync::Mutex::new(Vec::new());
+        let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner()); // held while measuring: the other voices need the same one
+        let key = format!("{spec:?}{bom:?}");
+        if let Some(k) = known.iter().find(|k| k.0 == key) {
+            return Ok(k.1.clone());
+        }
+        let mut c = Self::unplanned(spec, bom, "", 0, &Spread::default())?;
+        let notes = c.notes(at.len(), jack, charge)?;
+        let first: Vec<[f64; 2]> = at.iter().map(|two| two.map(|i| c.siemens(i))).collect();
+        let mut slope = vec![[[0.0; 2]; 2]; at.len()];
+        for which in 0..2 {
+            at.iter().zip(&first).for_each(|(at, g)| { let mut g = *g; g[which] *= f64::exp(0.001); c.put(*at, g) });
+            let moved = c.notes(at.len(), jack, charge)?;
+            slope.iter_mut().zip(moved.iter().zip(&notes)).for_each(|(s, (m, n))| (0..2).for_each(|v| s[v][which] = (m[v] - n[v]) / 0.001));
+        }
+        let period = charge.and_then(|[_, _, cap]| {
+            let mut c = Self::unplanned(spec, bom, "", 0, &Spread::default()).ok()?;
+            c.settle(&vec![0.0; spec.inputs.len()]).and_then(|_| c.plan(order.clone())).ok()?;
+            c.period(jack, cap)
+        });
+        let new = Arc::new(Pitch { notes, slope, period });
+        if known.len() == 16 {
+            known.remove(0);
+        }
+        known.push((key, new.clone()));
+        Ok(new)
+    }
+
+    /// Pitches of the first `count` oscillators in octaves (from anywhere) at 1 V and 5 V, from the current that charges the capacitor: a chip's, or
+    /// `charge` = the control pin and lower supply of the OTA that does it, and the capacitor.
+    fn notes(&mut self, count: usize, jack: usize, charge: Option<[usize; 3]>) -> Result<Vec<[f64; 2]>, String> {
+        let mut out = vec![[0.0; 2]; count];
+        for (n, volts) in [1.0, 5.0].into_iter().enumerate() {
             let mut x = vec![0.0; self.inputs.len()];
             x[jack] = volts;
             self.settle_until(&x, charge.map(|c| c[0]))?;
-            *out = match charge {
-                Some([pin, low, cap]) => {
-                    let Dev::Cap { c, .. } = &self.devs[cap] else { return Err("only a capacitor can be charged".into()) };
-                    (self.s.v[pin] - self.s.v[low]) / (2.0 * VT * std::f64::consts::LN_2) - c.log2()
-                }
-                None => {
-                    let (v, s) = (&self.s.v, &mut self.chips); let Some((i, c)) = s.iter_mut().filter_map(|o| Some((o.charging(o.n.map(|n| v[n]))?, *o.farads()?))).nth(which) else { return Err("no oscillator chip to tune".into()) };
-                    (i / c).log2()
-                }
-            };
+            let v = &self.s.v;
+            if let Some([pin, low, cap]) = charge {
+                let Dev::Cap { c, .. } = &self.devs[cap] else { return Err("only a capacitor can be charged".into()) };
+                out[0][n] = (v[pin] - v[low]) / (2.0 * VT * std::f64::consts::LN_2) - c.log2();
+                continue;
+            }
+            let mut all = self.chips.iter_mut().filter_map(|o| Some((o.charging(o.n.map(|n| v[n]))?, *o.farads()?)));
+            for out in &mut out {
+                let (i, c) = all.next().ok_or("no oscillator chip to tune")?;
+                out[n] = (i / c).log2();
+            }
         }
         Ok(out)
     }
@@ -681,23 +715,51 @@ impl Circuit {
         (up.len() > 2 && hi - lo > 0.1).then(|| h * (up[up.len() - 1] - up[0]) / (up.len() - 1) as f64)
     }
 
-    /// Newton's method on the two resistors. Parts that cannot be tuned (a changed part that stops the oscillator) stay as they are.
-    fn trim(&mut self, at: [usize; 2], want: [f64; 2], jack: usize, charge: Option<[usize; 3]>, which: usize) {
-        let put = |c: &mut Self, g: [f64; 2]| at.iter().zip(g).for_each(|(at, new)| if let Dev::Res { g, .. } = &mut c.devs[*at] { *g = new });
-        let first = at.map(|i| if let Dev::Res { g, .. } = self.devs[i] { g } else { 0.0 });
-        let mut g = first;
-        for _ in 0..4 {
-            let mut off = |g: [f64; 2]| { put(self, g); self.notes(jack, charge, which).map(|n| [n[0] - want[0], n[1] - want[1]]) };
-            let (Ok(e), Ok(a), Ok(b)) = (off(g), off([g[0] * 1.001, g[1]]), off([g[0], g[1] * 1.001])) else { return put(self, first) };
-            let (a, b) = ([a[0] - e[0], a[1] - e[1]], [b[0] - e[0], b[1] - e[1]]);
-            let det = a[0] * b[1] - a[1] * b[0];
-            let step = [(b[0] * e[1] - b[1] * e[0]) / det, (a[1] * e[0] - a[0] * e[1]) / det].map(|s| 1.0 + 0.001 * s);
-            g = [g[0] * step[0], g[1] * step[1]];
-            if !g.iter().zip(first).all(|(g, f)| (0.5..2.0).contains(&(g / f))) {
-                return put(self, first);
+    fn siemens(&self, dev: usize) -> f64 {
+        if let Dev::Res { g, .. } = self.devs[dev] { g } else { 0.0 }
+    }
+    fn put(&mut self, at: [usize; 2], new: [f64; 2]) {
+        at.iter().zip(new).for_each(|(at, new)| if let Dev::Res { g, .. } = &mut self.devs[*at] { *g = new });
+    }
+
+    /// Turns each oscillator's two resistors until its pitches are the printed ones, to 0.02 cents. The first step takes the slopes of the printed
+    /// circuit; what each step then did corrects them (Broyden's method), so one look at the circuit per step is enough. An oscillator that cannot be
+    /// tuned (a changed part that stops it) stays as it is.
+    fn trim(&mut self, at: &[[usize; 2]], ideal: &Pitch, jack: usize, charge: Option<[usize; 3]>) {
+        struct One { at: [usize; 2], first: [f64; 2], g: [f64; 2], slope: [[f64; 2]; 2], last: Option<([f64; 2], [f64; 2])>, over: bool }
+        let mut all: Vec<One> = at.iter().zip(&ideal.slope).map(|(at, slope)| {
+            let g = at.map(|i| self.siemens(i));
+            One { at: *at, first: g, g, slope: *slope, last: None, over: false }
+        }).collect();
+        for _ in 0..12 {
+            let Ok(notes) = self.notes(all.len(), jack, charge) else { return all.iter().for_each(|o| self.put(o.at, o.first)) };
+            for (o, (is, want)) in all.iter_mut().zip(notes.iter().zip(&ideal.notes)) {
+                let e = [is[0] - want[0], is[1] - want[1]];
+                if o.over || e.iter().all(|e| e.abs() < 2e-5) {
+                    o.last = None; // nothing was turned, so the next look says nothing about the slopes
+                    continue;
+                }
+                let j = &mut o.slope;
+                if let Some((step, before)) = o.last {
+                    let long = step[0] * step[0] + step[1] * step[1];
+                    for v in 0..2 {
+                        let wrong = (e[v] - before[v] - j[v][0] * step[0] - j[v][1] * step[1]) / long;
+                        (0..2).for_each(|k| j[v][k] += wrong * step[k]);
+                    }
+                }
+                let det = j[0][0] * j[1][1] - j[0][1] * j[1][0];
+                let step = [(j[0][1] * e[1] - j[1][1] * e[0]) / det, (j[1][0] * e[0] - j[0][0] * e[1]) / det];
+                o.g = [o.g[0] * step[0].exp(), o.g[1] * step[1].exp()];
+                if !o.g.iter().zip(o.first).all(|(g, f)| (0.5..2.0).contains(&(g / f))) {
+                    (o.g, o.over) = (o.first, true);
+                }
+                o.last = (!o.over).then_some((step, e));
+                self.put(o.at, o.g);
+            }
+            if all.iter().all(|o| o.last.is_none()) {
+                return;
             }
         }
-        put(self, g);
     }
 
     fn unplanned(spec: &BlockSpec, bom: &BTreeMap<String, String>, id: &str, voice: usize, spread: &Spread) -> Result<Circuit, String> {

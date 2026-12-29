@@ -123,6 +123,7 @@ pub struct Shared {
     /// The block whose drawing is on the screen; never locked by the audio side.
     pub open: Mutex<Option<String>>,
     pub ahead: Ahead,
+    pub loose: Mutex<editor::Loose>,
 }
 
 /// Circuits whose resting point takes long to find (30 to 400 ms) are built once in the background when the window opens; the engine keeps them, and
@@ -193,7 +194,7 @@ pub type PatcherFx = Machine<true>;
 impl<const FX: bool> Default for Machine<FX> {
     fn default() -> Self {
         let (player, tx) = Player::new();
-        let shared = Shared { sample_rate: AtomicU32::new(0), troubles: AtomicU64::new(0), load: AtomicU32::new(0), awake: AtomicU32::new(0), rendering: AtomicBool::new(false), rendered: AtomicU32::new(0), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone(), open: Mutex::default(), ahead: Ahead::default() };
+        let shared = Shared { sample_rate: AtomicU32::new(0), troubles: AtomicU64::new(0), load: AtomicU32::new(0), awake: AtomicU32::new(0), rendering: AtomicBool::new(false), rendered: AtomicU32::new(0), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone(), open: Mutex::default(), ahead: Ahead::default(), loose: Mutex::default() };
         let params = Arc::new(if FX { PatcherParams::starting_with(doc::first_effect()) } else { PatcherParams::default() });
         Machine { params, player, shared: Arc::new(shared), dry: Dry { kept: [[0.0; 256]; 2], at: 0 }, away: 0.0 }
     }

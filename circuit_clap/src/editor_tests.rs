@@ -68,7 +68,7 @@ impl Screen {
     }
     fn new() -> Screen {
         let (player, tx) = Player::new();
-        let shared = Shared { sample_rate: 48e3f32.to_bits().into(), troubles: 0.into(), load: 0.43f32.to_bits().into(), awake: 1.into(), rendering: false.into(), rendered: 0.into(), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone(), open: Mutex::default(), ahead: Default::default() };
+        let shared = Shared { sample_rate: 48e3f32.to_bits().into(), troubles: 0.into(), load: 0.43f32.to_bits().into(), awake: 1.into(), rendering: false.into(), rendered: 0.into(), error: Mutex::default(), tx: Mutex::new(tx), probe: player.probe.clone(), open: Mutex::default(), ahead: Default::default(), loose: Default::default() };
         let mut w = Screen { ctx: egui::Context::default(), view: View::default(), p: PatcherParams::starting_with(doc::factory().into_iter().find(|d| d.name == "Polivoks feedback").unwrap()), shared, host: Host::default(), player,
                              time: 0.0, texture: (0, 0, vec![]), out: Default::default(), held: Default::default() };
         look(&w.ctx);
@@ -3186,4 +3186,81 @@ fn new_blocks_and_patches_are_known_to_the_host() {
         assert!(all.iter().all(|t| d.macros.contains(&Some(t.clone()))), "{}: {} knobs do not fit", d.name, all.len());
         assert!(d.macros.iter().flatten().count() >= own);
     }
+}
+
+/// Until 2026-12-30 every step of a tolerance slider built all voices before the window went on: 0.7 s each on the Jupiter-8 preset.
+#[test]
+fn the_window_does_not_wait_for_new_tolerances() {
+    let mut w = Screen::new();
+    *w.p.doc.lock().unwrap() = doc::factory().into_iter().find(|d| d.name.starts_with("Jupiter-8 voice")).unwrap();
+    w.step(vec![]);
+    let name = w.texts().into_iter().find(|t| t.starts_with("Poly") && t.ends_with("  v")).unwrap();
+    w.click(&name, 0);
+    let first = w.doc().play.spread;
+    let at = w.find("capacitors")[0];
+    let bar = |x: f32| egui::pos2(x, at.y);
+    let left = w.find("resistors")[0].x - 215.0; // the slider lies left of its number and name
+    let mut seen = vec![];
+    w.step(vec![egui::Event::PointerMoved(bar(left + 60.0))]);
+    w.step(vec![egui::Event::PointerButton { pos: bar(left + 60.0), button: egui::PointerButton::Primary, pressed: true, modifiers: Default::default() }]);
+    for i in 0..12 {
+        w.step(vec![egui::Event::PointerMoved(bar(left + 60.0 + 3.0 * i as f32))]);
+        seen.push(w.doc().play.spread.capacitors);
+        assert!(w.shared.loose.lock().unwrap().busy.is_some() || seen.windows(2).last().is_none_or(|s| s[0] == s[1]), "built in the window: {seen:?}");
+    }
+    w.step(vec![egui::Event::PointerButton { pos: bar(left + 93.0), button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default() }]);
+    seen.dedup();
+    assert!(seen.len() > 5, "the slider did not follow: {seen:?}");
+    let last = |w: &Screen| w.shared.loose.lock().unwrap().busy.as_ref().map(|j| j.doc.play.spread);
+    let mut built = last(&w);
+    for _ in 0..2000 {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        w.step(vec![]);
+        let Some(now) = last(&w) else { break };
+        built = Some(now);
+    }
+    assert!(last(&w).is_none() && built == Some(w.doc().play.spread), "the last position is the one that is heard");
+    let m = w.p.positions();
+    assert!(w.player.begin_block(&m) && w.shared.error.lock().unwrap().is_empty());
+    // a whole drag is one step back
+    w.click("Undo", 0);
+    assert_eq!(w.doc().play.spread, first);
+}
+
+/// Tolerances with which a circuit cannot be built go back to the last ones that worked, and an edit in between wins over a build that is still running.
+#[test]
+fn a_late_build_never_replaces_a_newer_patch() {
+    let mut w = Screen::new();
+    w.p.doc.lock().unwrap().play.voices = 4;
+    let old = w.doc();
+    let mut d = old.clone();
+    d.play.spread.resistors = 7.0;
+    assert!(commit(d.clone(), &old, &w.p, &w.shared));
+    w.step(vec![]);
+    assert!(w.shared.loose.lock().unwrap().busy.is_some());
+    let before = w.doc();
+    d.play.voices = 8;
+    assert!(commit(d, &before, &w.p, &w.shared));
+    let m = w.p.positions();
+    assert!(w.player.begin_block(&m) && w.player.voices() == 8);
+    for _ in 0..400 {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        w.step(vec![]);
+        if w.shared.loose.lock().unwrap().busy.is_none() { break }
+    }
+    w.player.begin_block(&m);
+    assert_eq!(w.player.voices(), 8);
+}
+
+/// Copies differ in their parts as voices do, so their tolerances are on the menu too, for one voice and for effects.
+#[test]
+fn tolerances_are_shown_wherever_they_count() {
+    let mut w = Screen::new();
+    w.click("Mono  v", 0);
+    assert!(w.find("resistors").is_empty(), "one voice has the printed parts");
+    w.click("2 copies", 0);
+    assert_eq!(w.doc().play.copies, 2);
+    w.step(vec![]);
+    assert!(w.find("resistors").len() == 1 && w.find("tuning").len() == 1);
+    w.shot("81_copies");
 }
