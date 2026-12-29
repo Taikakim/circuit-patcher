@@ -600,6 +600,27 @@ fn add_menu(ui: &mut Ui, d: &mut Doc, at: Option<[f32; 2]>) {
             ui.indent(n, |ui| list(ui, &here));
         }
     }
+    let (own, bad) = doc::user_circuits();
+    if !own.is_empty() || !bad.is_empty() {
+        let n = doc::BLOCK_FOLDERS.len();
+        let all = |ui: &mut Ui| {
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            list(ui, &own.iter().map(|k| k.as_str()).collect::<Vec<_>>());
+            for (file, why) in &bad {
+                ui.label(RichText::new(format!("{file} can't be used")).weak()).tip(file, why);
+            }
+        };
+        if at.is_none() {
+            value::menu(ui, "Your circuits", all);
+        } else {
+            if ui.selectable_label(open == Some(n), "Your circuits").clicked() {
+                open = if open == Some(n) { None } else { Some(n) };
+            }
+            if open == Some(n) {
+                ui.indent(n, all);
+            }
+        }
+    }
     ui.data_mut(|m| match open {
         Some(n) => { m.insert_temp(id, n); }
         None => m.remove::<usize>(id),

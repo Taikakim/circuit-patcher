@@ -2,6 +2,7 @@
 mod basic;
 pub mod control;
 mod growler;
+pub mod own;
 mod shared;
 pub mod stage;
 
@@ -89,7 +90,7 @@ pub fn circuits() -> impl Iterator<Item = &'static str> {
 pub fn spec(kind: &str) -> Option<BlockSpec> {
     static ALL: std::sync::OnceLock<Vec<BlockSpec>> = std::sync::OnceLock::new();
     let all = ALL.get_or_init(|| TABLE.iter().map(|t| serde_json::from_str(t.1).unwrap_or_else(|e| panic!("blocks/{}.json: {e}", t.0))).collect());
-    all.iter().find(|s| s.kind == kind).cloned()
+    all.iter().find(|s| s.kind == kind).cloned().or_else(|| own::spec(kind))
 }
 
 /// A block that hears its stereo copies. It gets what they said, and its input "back", one inner sample late, so that an echo around it is no loop to solve.
@@ -121,7 +122,7 @@ pub fn circuit(kind: &str, bom: &BTreeMap<String, String>, id: &str, voice: usiz
 }
 /// `circuit` as the model of this stage, and the stage it really has: Normal where there is no other model.
 pub fn circuit_at(stage: Stage, kind: &str, bom: &BTreeMap<String, String>, id: &str, voice: usize, spread: &Spread) -> Option<Result<(Circuit, Stage), String>> {
-    let of = TABLE.iter().find(|t| t.0 == kind && matches!(t.2, Parts)).map(|_| spec(kind).unwrap())?;
+    let of = if own::is_own(kind) { spec(kind)? } else { TABLE.iter().find(|t| t.0 == kind && matches!(t.2, Parts)).map(|_| spec(kind).unwrap())? };
     if let Some(r) = bom.keys().find(|r| !of.parts.iter().any(|p| p.id == **r)) {
         return Some(Err(format!("no part called '{r}'")));
     }

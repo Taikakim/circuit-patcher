@@ -136,7 +136,7 @@ fn panel(ui: &mut Ui, d: &mut Doc, b: &Instance, origin: egui::Vec2, st: &mut St
     });
     let paint = ui.painter().clone();
     paint.rect(rect, 5.0, PANEL, Stroke::new(1.0_f32, if head.hovered() { ACCENT } else { LINE }), egui::StrokeKind::Inside);
-    let opens = b.kind == "control" || !schematic::drawings(&b.kind).is_empty();
+    let opens = b.kind == "control" || schematic::opens(&b.kind);
     let buttons = if opens { 64.0 } else { 22.0 };
     let mut name = egui::text::LayoutJob::simple_singleline(shown(&b.id), FontId::proportional(13.0), ACCENT);
     name.wrap = egui::text::TextWrapping::truncate_at_width(rect.width() - buttons - 10.0);

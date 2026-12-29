@@ -155,7 +155,17 @@ Names of instruments and makers belong to their owners and only say which circui
 - `circuit_engine/`: the sound, no plugin code. Patches, circuit solver, blocks, parts lists (`circuits/*.json`), control board.
 - `circuit_clap/`: the plugin and its window. Build, install, tests and known limits: `circuit_clap/README.md`.
 - `release/`: the script that makes a release.
-- `tools/import_netlist.py`: makes a parts list from a KiCad netlist or a simple SPICE one, also from an unfinished drawing. It reports what it left out or replaced by a similar model.
+- `tools/import_netlist.py`: brings in your own circuit, see below.
+
+**Your own circuit.** Export the netlist from KiCad (File > Export > Netlist), or take a simple SPICE one, and name the nets where sound goes in and comes out:
+
+```
+python3 tools/import_netlist.py my_filter.net --in IN=audio --in CV=cv --out OUT --install
+```
+
+In the plugin it is then under **+ block > Your circuits**: a block with your jacks and pots, a schematic drawn by the program, live voltages, and parts you can change. Projects and presets carry
+it along. The drawing may be unfinished; the tool reports what it left out or replaced by a similar model. Such a circuit runs without the generated code the built-in ones have, so it takes more
+CPU: a board with a few op-amps about a tenth of a core, a stereo filter with 159 parts more than a whole one at Normal.
 
 **Which parts matter?** Look inside a block and press "What matters?": every part is put a little off its value, and the parts that change the sound most glow. The same for any parts list, also an imported one:
 

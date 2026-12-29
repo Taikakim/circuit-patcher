@@ -9,6 +9,8 @@ use egui::{pos2, vec2, Align2, FontId, Pos2, Rect, Sense, Stroke, Vec2};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::sync::{atomic::AtomicBool, Arc, Mutex};
+#[path = "autodraw.rs"]
+mod autodraw;
 
 /// One page of a circuit. Names on it connect to the same name on every page.
 #[derive(Deserialize)]
@@ -118,11 +120,29 @@ const TAPE_NAMES: [&str; 16] = ["rec", "play 1", "play 2", "play 3", "gnd", "spe
 pub fn drawings(kind: &str) -> &'static [Drawing] {
     static ALL: std::sync::OnceLock<Vec<(&str, Vec<Drawing>)>> = std::sync::OnceLock::new();
     let all = ALL.get_or_init(|| DRAWINGS.iter().map(|(k, s)| (*k, serde_json::from_str(s).expect("drawing file"))).collect());
-    all.iter().find(|d| d.0 == kind).map_or(&[], |d| &d.1)
+    all.iter().find(|d| d.0 == kind).map_or_else(|| drawn(kind), |d| &d.1)
+}
+/// Can this kind be looked into? Quicker than asking for the drawing, which may have to be made first.
+pub fn opens(kind: &str) -> bool {
+    blocks::own::is_own(kind) || DRAWINGS.iter().any(|d| d.0 == kind)
+}
+/// The drawing of an imported circuit, made when it is first looked at. It stays for as long as the program runs: there are never many.
+fn drawn(kind: &str) -> &'static [Drawing] {
+    static MADE: Mutex<BTreeMap<String, &'static [Drawing]>> = Mutex::new(BTreeMap::new());
+    if !blocks::own::is_own(kind) {
+        return &[];
+    }
+    let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(d) = made.get(kind) {
+        return d;
+    }
+    let Some(spec) = blocks::spec(kind) else { return &[] };
+    let d: &'static [Drawing] = Box::leak(Box::new([autodraw::draw(&spec)]));
+    made.insert(kind.into(), d);
+    d
 }
 
 /// Where each node of the part comes out, before turning. Formula parts drawn as a box have none: wires end on the box.
-#[cfg(test)]
 pub fn pins(part: &Part, at: &Place) -> &'static [[f32; 2]] {
     if at.boxed {
         return &[];
@@ -402,6 +422,14 @@ fn reading(st: &State, node: &str) -> Option<[f32; 4]> {
     st.seen.as_ref()?.nodes.get(i).copied()
 }
 
+/// "+9 V" for a node of an imported circuit that a plain number supplies.
+fn supply_of(spec: &BlockSpec, node: &str) -> Option<String> {
+    if !blocks::own::is_own(&spec.kind) { return None }
+    let v = &spec.parts.iter().find(|p| p.kind == "volts" && p.nodes.first().is_some_and(|n| n == node))?.value;
+    let v: f64 = v.strip_prefix("0-").map_or_else(|| v.parse().ok(), |v| v.parse::<f64>().ok().map(|v| -v))?;
+    (v != 0.0).then(|| format!("{v:+} V"))
+}
+
 fn draw(ui: &Ui, dr: &Drawing, spec: &BlockSpec, bom: &BTreeMap<String, String>, st: &State, under: Option<&Pick>, o: Vec2) {
     let paint = ui.painter();
     let ink = |pick: &Pick, base: Color32| if *pick == st.pick { ACCENT } else if Some(pick) == under { Color32::WHITE } else { base };
@@ -456,11 +484,12 @@ fn draw(ui: &Ui, dr: &Drawing, spec: &BlockSpec, bom: &BTreeMap<String, String>,
             "vn15" => Some("-15 V"),
             _ => None,
         };
+        let supply = supply.map(String::from).or_else(|| supply_of(spec, &f.node));
         if supply.is_some() {
             paint.line_segment([p - vec2(8.0, 0.0), p + vec2(8.0, 0.0)], Stroke::new(2.0_f32, c));
         }
         let (by, align) = beside(&f.side);
-        paint.text(p + by, align, supply.unwrap_or(&f.node), FontId::proportional(11.0), if c == WIRE { INK } else { c });
+        paint.text(p + by, align, supply.as_deref().unwrap_or(&f.node), FontId::proportional(11.0), if c == WIRE { INK } else { c });
     }
     for f in &dr.readings {
         let Some([lo, hi, mean, _]) = reading(st, &f.node) else { continue };

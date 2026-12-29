@@ -34,6 +34,24 @@ pub struct Doc {
     /// Where the second, third and fourth copy differ from the first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub apart: Vec<Apart>,
+    /// The imported circuits it plays, so that it also opens where they were never imported. `carry` keeps them up to date.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub circuits: Vec<Carried>,
+}
+
+/// A circuit inside a file. Reading it makes it known to the engine.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(transparent)]
+pub struct Carried(#[serde(serialize_with = "inner")] std::sync::Arc<serde_json::Value>);
+fn inner<S: serde::Serializer>(v: &std::sync::Arc<serde_json::Value>, s: S) -> Result<S::Ok, S::Error> {
+    v.as_ref().serialize(s)
+}
+impl<'de> Deserialize<'de> for Carried {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let v = serde_json::Value::deserialize(d)?;
+        blocks::own::register(&v).map_err(serde::de::Error::custom)?;
+        Ok(Carried(v.into()))
+    }
 }
 
 /// One setting of a copy: so far from the first copy's, in knob travel. When that one is turned or automated, all move along.
@@ -139,6 +157,9 @@ pub const BLOCK_FOLDERS: [(&str, &[&str]); 8] = [
 ];
 /// What the menus call a block. Files keep the type, so that old patches load; types not listed here are shown as they are.
 pub fn title(kind: &str) -> &str {
+    if let Some(name) = blocks::own::name(kind) {
+        return name;
+    }
     TITLES.iter().find(|t| t.0 == kind).map_or(kind, |t| t.1)
 }
 const TITLES: [(&str, &str); 46] = [
@@ -549,6 +570,13 @@ impl Doc {
             self.layout.insert(id.clone(), at);
         }
         self.patch.blocks.push(Instance { id, kind: kind.into(), knobs: Default::default(), bom: Default::default(), ..Default::default() });
+        self.carry();
+    }
+
+    /// Take along the imported circuits that are played, and only those.
+    fn carry(&mut self) {
+        let used: std::collections::BTreeSet<&str> = self.patch.blocks.iter().map(|b| b.kind.as_str()).filter(|k| blocks::own::is_own(k)).collect();
+        self.circuits = used.into_iter().filter_map(blocks::own::json).map(|v| Carried(v.into())).collect();
     }
 
     /// Kinds that can still be added (one output and at most one source of notes per patch).
@@ -563,6 +591,7 @@ impl Doc {
         }
         self.macros.resize(MACROS, None);
         self.renew();
+        self.carry();
         self.place();
     }
 
@@ -641,10 +670,17 @@ impl Doc {
         let mut known = known.into_iter();
         self.apart.retain(|_| known.next().unwrap());
         self.layout.retain(|id, _| self.patch.blocks.iter().any(|b| &b.id == id));
+        self.carry();
         self.place();
     }
 }
 
+/// The unit tests have a folder of their own: they must never touch the presets of whoever runs them.
+#[cfg(test)]
+pub(crate) fn data_dir() -> Option<PathBuf> {
+    Some(std::env::temp_dir().join(format!("circuit-patcher-tests-{}", std::process::id())))
+}
+#[cfg(not(test))]
 fn data_dir() -> Option<PathBuf> {
     Some(directories::ProjectDirs::from("online", "aavepyora", "circuit-patcher")?.data_dir().into())
 }
@@ -698,12 +734,36 @@ fn json_files(dir: Option<PathBuf>) -> impl Iterator<Item = PathBuf> {
 pub fn user_modules() -> Vec<Module> {
     let mut all: Vec<Module> = blocks::kinds()
         .flat_map(|k| [Some(k), blocks::once_called(k)]).flatten()
-        .flat_map(|k| json_files(data_dir().map(|d| d.join("modules").join(k))))
+        .map(String::from).chain(blocks::own::kinds())
+        .flat_map(|k| json_files(data_dir().and_then(|d| Some(d.join("modules").join(safe(&k)?)))))
         .filter_map(|p| serde_json::from_str(&fs::read_to_string(p).ok()?).ok())
         .map(|mut m: Module| { renew_knobs(&m.kind, &mut m.knobs); m })
         .collect();
     all.sort_by(|a, b| a.name.cmp(&b.name));
     all
+}
+
+/// The circuits the user has imported, by kind, and what is wrong with files that can't be used. Files are read again when they change.
+pub fn user_circuits() -> (Vec<String>, Vec<(String, String)>) {
+    type Read = BTreeMap<PathBuf, (Option<std::time::SystemTime>, Result<String, String>)>;
+    static READ: std::sync::Mutex<Read> = std::sync::Mutex::new(BTreeMap::new());
+    let mut read = READ.lock().unwrap_or_else(|e| e.into_inner());
+    let (mut good, mut bad) = (vec![], vec![]);
+    let mut files: Vec<PathBuf> = json_files(data_dir().map(|d| d.join("circuits"))).collect();
+    files.sort();
+    for p in files {
+        let when = fs::metadata(&p).and_then(|m| m.modified()).ok();
+        if read.get(&p).is_none_or(|r| r.0 != when) {
+            let it = fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string())).and_then(|v| blocks::own::register(&v));
+            read.insert(p.clone(), (when, it));
+        }
+        match &read[&p].1 {
+            Ok(kind) if !good.contains(kind) => good.push(kind.clone()),
+            Ok(_) => {}
+            Err(e) => bad.push((p.file_name().unwrap_or_default().to_string_lossy().into_owned(), e.clone())),
+        }
+    }
+    (good, bad)
 }
 
 pub fn save_module(m: &Module) -> io::Result<()> {

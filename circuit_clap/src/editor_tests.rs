@@ -507,83 +507,102 @@ fn blocks_are_added_where_you_click() {
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
     for kind in ["tubebox", "synthex_vcf", "arp2600_vco", "arp2600_vca", "vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "tapedeck", "tapeloop", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
-        let spec = blocks::spec(kind).unwrap();
-        let pages = schematic::drawings(kind);
-        let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
-        drawn.sort();
-        let mut listed: Vec<&String> = spec.parts.iter().map(|p| &p.id).collect();
-        listed.sort();
-        assert_eq!(drawn, listed, "every part once");
-        for k in &spec.knobs {
-            assert!(pages.iter().any(|d| d.knobs.contains_key(&k.id)), "no knob {}", k.id);
-        }
-        assert!(pages.iter().flat_map(|d| d.knobs.keys()).all(|k| spec.knobs.iter().any(|o| &o.id == k)));
-        // all wires, then all names, of all pages are the things that get joined
-        let total: usize = pages.iter().map(|d| d.wires.len() + d.flags.len()).sum();
-        let mut group: Vec<usize> = (0..total).collect();
-        let mut join = |a: usize, b: usize| { let (x, y) = (group[a], group[b]); group.iter_mut().filter(|g| **g == x).for_each(|g| *g = y) };
-        let mut used = std::collections::BTreeMap::<String, Vec<usize>>::new();
-        let mut named = std::collections::BTreeMap::<&str, usize>::new();
-        let mut first = 0; // number of this page's first wire
-        for d in pages {
-            let on = |p: egui::Pos2, w: &schematic::Wire| w.path.windows(2).any(|s| {
-                assert!(s[0][0] == s[1][0] || s[0][1] == s[1][1], "slanted wire {s:?}");
-                egui::Rect::from_two_pos(s[0].into(), s[1].into()).expand(0.5).contains(p)
-            });
-            // two wires touch where an end of one lies on the other; crossings do not connect
-            let ends = |w: &schematic::Wire| [w.path[0].into(), (*w.path.last().unwrap()).into()];
-            let n = d.wires.len();
-            for a in 0..n {
-                for b in 0..n {
-                    if a != b && ends(&d.wires[a]).iter().any(|p| on(*p, &d.wires[b])) {
-                        assert_eq!(d.wires[a].node, d.wires[b].node, "{}: wires touch at {:?}", d.name, d.wires[a].path);
-                        join(first + a, first + b);
-                    }
+        honest(&blocks::spec(kind).unwrap(), schematic::drawings(kind));
+    }
+}
+
+/// Every built-in circuit, as if it had been imported without a drawing.
+#[test]
+fn a_drawing_made_by_the_program_is_honest_too() {
+    for kind in blocks::circuits() {
+        let mut v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("../circuit_engine/circuits/{kind}.json")).unwrap()).unwrap();
+        v["type"] = kind.into();
+        let own = blocks::own::register(&v).unwrap();
+        let t = std::time::Instant::now();
+        let d = schematic::drawings(&own);
+        let took = t.elapsed();
+        let spec = blocks::spec(&own).unwrap();
+        println!("{kind}: {} parts, {:.0} ms, {} wires, {} names", spec.parts.len(), took.as_secs_f64() * 1e3, d[0].wires.len(), d[0].flags.len());
+        honest(&spec, d);
+        assert!(std::ptr::eq(d, schematic::drawings(&own)), "drawn once");
+    }
+}
+
+fn honest(spec: &circuit_engine::BlockSpec, pages: &[schematic::Drawing]) {
+    let mut drawn: Vec<&String> = pages.iter().flat_map(|d| d.parts.keys()).collect();
+    drawn.sort();
+    let mut listed: Vec<&String> = spec.parts.iter().map(|p| &p.id).collect();
+    listed.sort();
+    assert_eq!(drawn, listed, "every part once");
+    for k in &spec.knobs {
+        assert!(pages.iter().any(|d| d.knobs.contains_key(&k.id)), "no knob {}", k.id);
+    }
+    assert!(pages.iter().flat_map(|d| d.knobs.keys()).all(|k| spec.knobs.iter().any(|o| &o.id == k)));
+    // all wires, then all names, of all pages are the things that get joined
+    let total: usize = pages.iter().map(|d| d.wires.len() + d.flags.len()).sum();
+    let mut group: Vec<usize> = (0..total).collect();
+    let mut join = |a: usize, b: usize| { let (x, y) = (group[a], group[b]); group.iter_mut().filter(|g| **g == x).for_each(|g| *g = y) };
+    let mut used = std::collections::BTreeMap::<String, Vec<usize>>::new();
+    let mut named = std::collections::BTreeMap::<&str, usize>::new();
+    let mut first = 0; // number of this page's first wire
+    for d in pages {
+        let on = |p: egui::Pos2, w: &schematic::Wire| w.path.windows(2).any(|s| {
+            assert!(s[0][0] == s[1][0] || s[0][1] == s[1][1], "slanted wire {s:?}");
+            egui::Rect::from_two_pos(s[0].into(), s[1].into()).expand(0.5).contains(p)
+        });
+        // two wires touch where an end of one lies on the other; crossings do not connect
+        let ends = |w: &schematic::Wire| [w.path[0].into(), (*w.path.last().unwrap()).into()];
+        let n = d.wires.len();
+        for a in 0..n {
+            for b in 0..n {
+                if a != b && ends(&d.wires[a]).iter().any(|p| on(*p, &d.wires[b])) {
+                    assert_eq!(d.wires[a].node, d.wires[b].node, "{}: wires touch at {:?}", d.name, d.wires[a].path);
+                    join(first + a, first + b);
                 }
             }
-            for (i, f) in d.flags.iter().enumerate() {
-                let me = first + n + i;
-                for w in (0..n).filter(|w| on(f.at.into(), &d.wires[*w])) {
-                    assert_eq!(d.wires[w].node, f.node, "{}: a name on another wire at {:?}", d.name, f.at);
-                    join(me, first + w);
-                }
-                join(me, *named.entry(&f.node).or_insert(me));
-            }
-            for p in &spec.parts {
-                let Some(place) = d.parts.get(&p.id) else { continue };
-                let body = place.body(p);
-                let pins = schematic::pins(p, place);
-                for (pin, node) in pins.iter().zip(&p.nodes) {
-                    let at = place.point(*pin);
-                    let mut hit: Vec<usize> = (0..n).filter(|w| on(at, &d.wires[*w])).collect();
-                    assert!(hit.iter().all(|w| &d.wires[*w].node == node), "{} pin {node} sits on another wire", p.id);
-                    for (i, f) in d.flags.iter().enumerate().filter(|(_, f)| egui::Pos2::from(f.at).distance(at) < 0.5) {
-                        assert_eq!(&f.node, node, "{} pin {node} carries another name", p.id);
-                        hit.push(n + i);
-                    }
-                    assert!(!hit.is_empty(), "{} pin {node} at {at:?} is not connected", p.id);
-                    used.entry(node.clone()).or_default().extend(hit.iter().map(|h| first + h));
-                }
-                if p.kind == "volts" || p.kind == "amps" { // formula parts: every node in the formula, and only those, arrives at the body
-                    let edge = |w: &schematic::Wire| ends(w).iter().any(|e| body.expand(0.5).contains(*e) && !body.shrink(0.5).contains(*e));
-                    let touch: std::collections::BTreeSet<&str> = d.wires.iter().filter(|w| edge(w)).map(|w| w.node.as_str()).collect();
-                    let words: std::collections::BTreeSet<&str> = p.value.split(|c: char| !c.is_alphanumeric() && c != '_').collect();
-                    let own = |n: &str| p.nodes.iter().any(|o| o == n);
-                    let nodes: std::collections::BTreeSet<&str> = spec.parts.iter().flat_map(|q| &q.nodes).chain(spec.inputs.iter().map(|i| &i.id)).map(|s| s.as_str())
-                        .filter(|n| *n != "0" && if pins.is_empty() { words.contains(n) || own(n) } else { words.contains(n) && !own(n) }).collect();
-                    assert_eq!(touch, nodes, "{}", p.id);
-                    for (w, wire) in d.wires.iter().enumerate().filter(|(_, w)| edge(w)) {
-                        used.entry(wire.node.clone()).or_default().push(first + w);
-                    }
-                }
-            }
-            first += n + d.flags.len();
-            let known: Vec<&String> = spec.parts.iter().flat_map(|p| &p.nodes).chain(spec.inputs.iter().map(|i| &i.id)).collect();
-            assert!(d.wires.iter().map(|w| &w.node).chain(d.flags.iter().chain(&d.readings).map(|f| &f.node)).all(|n| known.contains(&n)));
         }
-        for (node, things) in used {
-            assert!(things.windows(2).all(|w| group[w[0]] == group[w[1]]), "'{node}' is drawn in pieces that do not meet");
+        for (i, f) in d.flags.iter().enumerate() {
+            let me = first + n + i;
+            for w in (0..n).filter(|w| on(f.at.into(), &d.wires[*w])) {
+                assert_eq!(d.wires[w].node, f.node, "{}: a name on another wire at {:?}", d.name, f.at);
+                join(me, first + w);
+            }
+            join(me, *named.entry(&f.node).or_insert(me));
         }
+        for p in &spec.parts {
+            let Some(place) = d.parts.get(&p.id) else { continue };
+            let body = place.body(p);
+            let pins = schematic::pins(p, place);
+            for (pin, node) in pins.iter().zip(&p.nodes) {
+                let at = place.point(*pin);
+                let mut hit: Vec<usize> = (0..n).filter(|w| on(at, &d.wires[*w])).collect();
+                assert!(hit.iter().all(|w| &d.wires[*w].node == node), "{} pin {node} sits on another wire", p.id);
+                for (i, f) in d.flags.iter().enumerate().filter(|(_, f)| egui::Pos2::from(f.at).distance(at) < 0.5) {
+                    assert_eq!(&f.node, node, "{} pin {node} carries another name", p.id);
+                    hit.push(n + i);
+                }
+                assert!(!hit.is_empty(), "{} pin {node} at {at:?} is not connected", p.id);
+                used.entry(node.clone()).or_default().extend(hit.iter().map(|h| first + h));
+            }
+            if p.kind == "volts" || p.kind == "amps" { // formula parts: every node in the formula, and only those, arrives at the body
+                let edge = |w: &schematic::Wire| ends(w).iter().any(|e| body.expand(0.5).contains(*e) && !body.shrink(0.5).contains(*e));
+                let touch: std::collections::BTreeSet<&str> = d.wires.iter().filter(|w| edge(w)).map(|w| w.node.as_str()).collect();
+                let words: std::collections::BTreeSet<&str> = p.value.split(|c: char| !c.is_alphanumeric() && c != '_').collect();
+                let own = |n: &str| p.nodes.iter().any(|o| o == n);
+                let nodes: std::collections::BTreeSet<&str> = spec.parts.iter().flat_map(|q| &q.nodes).chain(spec.inputs.iter().map(|i| &i.id)).map(|s| s.as_str())
+                    .filter(|n| *n != "0" && if pins.is_empty() { words.contains(n) || own(n) } else { words.contains(n) && !own(n) }).collect();
+                assert_eq!(touch, nodes, "{}", p.id);
+                for (w, wire) in d.wires.iter().enumerate().filter(|(_, w)| edge(w)) {
+                    used.entry(wire.node.clone()).or_default().push(first + w);
+                }
+            }
+        }
+        first += n + d.flags.len();
+        let known: Vec<&String> = spec.parts.iter().flat_map(|p| &p.nodes).chain(spec.inputs.iter().map(|i| &i.id)).collect();
+        assert!(d.wires.iter().map(|w| &w.node).chain(d.flags.iter().chain(&d.readings).map(|f| &f.node)).all(|n| known.contains(&n)));
+    }
+    for (node, things) in used {
+        assert!(things.windows(2).all(|w| group[w[0]] == group[w[1]]), "'{node}' is drawn in pieces that do not meet");
     }
 }
 
@@ -680,6 +699,81 @@ fn it_says_which_parts_matter() {
     w.click("x2", 0);
     w.play(1100);
     assert!(w.look().asked.is_none());
+}
+
+/// A circuit from a file, as tools/import_netlist.py leaves it. PATCHER_OWN=<file.json> takes another one, for its picture.
+#[test]
+fn an_imported_circuit_can_be_played_opened_and_carried_along() {
+    let file = std::env::var("PATCHER_OWN").unwrap_or("../circuit_engine/circuits/arp2600_vca.json".into());
+    let mut v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    v["type"] = "my board".into();
+    let dir = doc::data_dir().unwrap().join("circuits");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("board.json"), v.to_string()).unwrap();
+    std::fs::write(dir.join("broken.json"), "{ not a circuit").unwrap();
+
+    let mut w = Screen::new();
+    let mut d = doc::first_effect();
+    let (ear, out) = (d.patch.blocks.iter().find(|b| b.kind == "input").unwrap().id.clone(), d.patch.blocks.iter().find(|b| b.kind == "out").unwrap().id.clone());
+    d.patch.blocks.retain(|b| b.kind == "input" || b.kind == "out");
+    d.macros.fill(None);
+    d.prune();
+    *w.p.doc.lock().unwrap() = d;
+    (0..3).for_each(|_| w.step(vec![]));
+    w.click("+ block", 0);
+    (0..3).for_each(|_| w.step(vec![]));
+    assert_eq!(w.find("Your circuits").len(), 1);
+    w.click("Your circuits", 0);
+    (0..3).for_each(|_| w.step(vec![]));
+    assert_eq!(w.find("broken.json can't be used").len(), 1);
+    w.click("my board", 0);
+    (0..3).for_each(|_| w.step(vec![]));
+    let b = w.doc().patch.blocks.last().unwrap().clone();
+    assert!(b.id == "my board 1" && blocks::own::name(&b.kind) == Some("my board"), "{b:?}");
+    assert_eq!(w.doc().circuits.len(), 1, "the project takes it along");
+
+    let s = blocks::spec(&b.kind).unwrap();
+    {
+        let mut d = w.p.doc.lock().unwrap();
+        d.connect(&format!("{ear}.out"), &format!("{}.{}", b.id, s.inputs[0].id));
+        if s.knobs.iter().any(|k| k.id == "gain") { d.patch.blocks.last_mut().unwrap().knobs.insert("gain".into(), 0.5); }
+        d.connect(&format!("{}.{}", b.id, s.outputs[0].id), &format!("{out}.in"));
+    }
+    let rig = Rig::build(&w.doc(), 48e3, false).unwrap();
+    w.player.install(Some(rig), 48e3);
+    let loud = (0..20).map(|_| w.play(1100)).fold(0.0f32, f32::max);
+    assert!(loud > 1e-4, "silent: {loud}");
+    w.click("open", 0);
+    w.play(1100);
+    assert_eq!(w.look().block, b.id);
+    w.shot("9_imported");
+    for (n, part) in s.parts.iter().map(|p| &p.id).filter(|p| p.starts_with('R')).take(40).enumerate() {
+        if n % 8 == 0 && w.find(part).len() == 1 {
+            w.click(part, 0);
+            w.play(1100);
+            assert_eq!(w.look().pick, schematic::Pick::Part(part.clone()));
+        }
+    }
+
+    // the file of the project, on a computer that never saw this circuit: another value makes it unknown here
+    let text = serde_json::to_string(&w.doc()).unwrap();
+    assert!(!text.contains("broken"));
+    let mut far: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let value = far["circuits"][0]["parts"][0]["value"].as_str().unwrap().to_string();
+    far["circuits"][0]["parts"][0]["role"] = "seen nowhere before".into();
+    let kind = { let mut c = far["circuits"][0].clone(); c["type"] = "my board".into(); c };
+    assert!(!value.is_empty() && blocks::own::kinds().iter().all(|k| blocks::own::json(k).unwrap()["parts"][0]["role"] != "seen nowhere before"));
+    let new = blocks::own::kind_of(&kind).unwrap();
+    far["patch"]["blocks"].as_array_mut().unwrap().iter_mut().filter(|o| o["type"] == b.kind.as_str()).for_each(|o| o["type"] = new.clone().into());
+    let back = Doc::parse(&far.to_string()).unwrap();
+    assert!(blocks::spec(&new).is_some() && back.circuits.len() == 1 && Rig::build(&back, 48e3, false).is_ok());
+    // removed from the patch, it is no longer carried
+    let mut d = back;
+    d.patch.blocks.retain(|o| o.kind != new);
+    d.prune();
+    assert!(d.circuits.is_empty() && !serde_json::to_string(&d).unwrap().contains("circuits"));
+    std::fs::remove_file(dir.join("board.json")).unwrap();
+    std::fs::remove_file(dir.join("broken.json")).unwrap();
 }
 
 #[test]

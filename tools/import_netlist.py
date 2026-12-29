@@ -7,11 +7,12 @@
 Reads KiCad's own netlist (File > Export > Netlist, .net) and simple SPICE netlists (.cir, .sp: R C D Q J V X lines). A name after --in or --out is a net
 of the drawing. The rest is told in a report: parts that were replaced by a similar model, parts that are not known ("black boxes", left out), nets that were left
 hanging by that and are tied to ground through 1 G, and pots, each of which becomes a knob. Nothing is guessed silently. Unfinished drawings are fine.
+Play it: add --install, then in the plugin + block > Your circuits.
 Try the result:  cargo run --release --example circuit_run -- my_filter.json in.f64 out.f64 96000
                  cargo run --release --example matter -- my_filter.json
 
 The idea of black boxes and unfinished drawings is from sindr's `import` (S. Dybvik, MIT/Apache-2.0); no code of it is used."""
-import argparse, json, re, sys
+import argparse, json, os, re, sys
 from pathlib import Path
 
 NPN = {"2N3904": "2N3904", "MMBT3904": "2N3904", "2N5088": "2N5088", "2N5089": "2N5088", "BC847": "BC547C", "BCM847": "BC547C", "BC547": "BC547C", "BC548": "BC547C", "BC549": "BC547C", "BC550": "BC547C", "BC547C": "BC547C", "BC549C": "BC547C", "BC550C": "BC547C", "2SC1623": "2SC1623", "CA3046": "CA3046"}
@@ -302,6 +303,15 @@ class Import:
         return "\n".join(say)
 
 
+def plugin_folder():
+    home = Path.home()
+    if sys.platform == "win32":
+        return Path(os.environ["APPDATA"]) / "aavepyora" / "circuit-patcher" / "data" / "circuits"
+    if sys.platform == "darwin":
+        return home / "Library" / "Application Support" / "online.aavepyora.circuit-patcher" / "circuits"
+    return Path(os.environ.get("XDG_DATA_HOME") or home / ".local" / "share") / "circuit-patcher" / "circuits"
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("netlist", type=Path)
@@ -310,6 +320,7 @@ def main():
     a.add_argument("--join", action="append", default=[], metavar="J1=J2", help="two connectors that are plugged into each other")
     a.add_argument("-o", type=Path)
     a.add_argument("--what", default="")
+    a.add_argument("--install", action="store_true", help="put it where the plugin finds it: + block > Your circuits")
     a = a.parse_args()
     text = a.netlist.read_text(errors="replace")
     ins = [(n, s or "audio") for n, _, s in (i.partition("=") for i in a.ins)]
@@ -318,6 +329,9 @@ def main():
     got = Import(kicad(text) if text.lstrip().startswith("(export") else spice(text), ins, a.outs, [j.split("=", 1) for j in a.join])
     name = re.sub(r"\W+", "_", (a.o or a.netlist).stem).lower()
     out = a.o or Path(name + ".json")
+    if a.install:
+        out = plugin_folder() / (name + ".json")
+        out.parent.mkdir(parents=True, exist_ok=True)
     if out.exists() and out.resolve() == a.netlist.resolve():
         sys.exit("that would overwrite the netlist")
     out.write_text(json.dumps(dict(type=name, what=a.what or f"Imported from {a.netlist.name}, not checked.", inputs=got.inputs, outputs=got.outputs, knobs=got.knobs, parts=got.parts), indent=1))
