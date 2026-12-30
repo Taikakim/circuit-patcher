@@ -489,7 +489,8 @@ fn a_ssi2131_starts_with_a_wrong_trim() {
         for _ in 0..4800 {
             b.eval(&[], &[], &mut o);
             b.commit();
-            assert!((-0.7..5.2).contains(&o[0]), "{cv} V: {}", o[0]);
+            // (the first sample is the resting point it starts from)
+            assert!((-1.0..5.2).contains(&o[0]), "{cv} V: {}", o[0]);
         }
         assert_eq!(b.failures(), 0);
     }

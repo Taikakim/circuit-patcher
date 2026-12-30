@@ -125,6 +125,7 @@ mod chance;
 mod chip;
 mod flipflops;
 pub(crate) mod latch;
+mod split;
 mod arp4027;
 pub(crate) mod sawcore;
 mod vco3340;
@@ -366,7 +367,7 @@ pub struct Circuit {
     chips: Vec<Chip>,
     n_cap: usize,
     latches: Vec<latch::Latch>,
-    fix: Vec<[f64; 2]>, // what jumps in this sample add to each output, now and in the next
+    fix: Vec<[f64; 2]>, // what jumps in this sample add to each output, before them and after
     values: Vec<(usize, f64)>, // nodes that hold a number, see `blocks::stage`
     fixed: Vec<(usize, Expr)>, // nodes that follow inputs and knobs only
     late: Vec<(usize, Expr)>, // the same from the solution, for nodes nothing else looks at
@@ -382,6 +383,12 @@ pub struct Circuit {
     none: usize, // the slot for entries that do not exist
     key: (f64, bool), // step and knobs that `raw` and `base` belong to
     key_knobs: Vec<f64>,
+    kept: Vec<Kept>,
+    split: Vec<split::Stage>, // the same again in stages, for `bank`; empty: it runs in one
+    still: Vec<f64>, // the inputs at rest
+    whole: f64, // a sample
+    trying: bool, // only to see whether a latch changes: then nothing but that needs to be right
+    pulls_was: Vec<f64>,
     raw: Vec<f64>,
     base: Vec<f64>, // `raw` after `Sparse::reduce`
     jac: Vec<f64>,
@@ -604,7 +611,11 @@ impl Circuit {
         let part = |what: &str| spec.parts.iter().find(|p| p.trim.as_deref() == Some(what));
         let place = |c: &Self, p: &Part| c.refs.iter().position(|r| *r == p.id).unwrap();
         let at: Vec<[usize; 2]> = [("pitch", "scale"), ("pitch2", "scale2")].iter().map_while(|(p, s)| Some([place(&c, part(p)?), place(&c, part(s)?)])).collect();
-        let (false, Some(jack)) = (at.is_empty(), spec.inputs.iter().position(|p| p.id == "voct")) else { c.start(spec, &still, order)?; return Ok(c) };
+        let (false, Some(jack)) = (at.is_empty(), spec.inputs.iter().position(|p| p.id == "voct")) else {
+            c.start(spec, &still, order)?;
+            c.split = split::stages(&c, spec, bom, id, voice, spread);
+            return Ok(c);
+        };
         let charge = match (part("current"), part("charge")) {
             (Some(ota), Some(cap)) => {
                 let at = |n: &String| c.names.iter().position(|m| m == n).unwrap();
@@ -1142,7 +1153,7 @@ impl Circuit {
         let (xs, ks): (Vec<f64>, Vec<f64>) = (vec![0.0; spec.inputs.len()], spec.knobs.iter().map(|k| k.default).collect());
         let mut c = Circuit {
             names, refs, devs, otas, noise: spread.noise, calm: spec.knobs.iter().position(|k| k.id == "hiss"), drift: spread.drift, luck: spread.draw(voice, id, "noise").to_bits(), chips, n_cap, fix: vec![[0.0; 2]; outputs.len()], latches, values, fixed, late, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
-            turn: Turn { tip, ..Turn::default() }, alone: spec.runs_alone, nudge, patience: spec.settles.unwrap_or(1.5), tips, restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
+            turn: Turn { tip, ..Turn::default() }, alone: spec.runs_alone, nudge, patience: spec.settles.unwrap_or(1.5), tips, restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), kept: vec![], split: vec![], still: vec![0.0; spec.inputs.len()], whole: 0.0, trying: false, pulls_was: vec![], raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
             lim: vec![0.0; n_lim], args: vec![0.0; n_lim], exps: vec![0.0; n_lim], reach, range, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, tol: if spread.noise { TOL_NOISY } else { TOL }, quick: false, ok: true, failed: 0, passes: 0,
         };
         c.slots();
@@ -1272,7 +1283,7 @@ impl Circuit {
 
     /// From the resting point: which entries of the matrix are ever used, and in which order to solve it.
     fn plan(&mut self, order: Option<lu::Order>) -> Result<(), String> {
-        let (inputs, knobs) = (vec![0.0; self.inputs.len()], self.defaults.clone());
+        let (inputs, knobs) = (self.still.clone(), self.defaults.clone());
         self.euler = false;
         self.h = 1.0 / 192e3;
         self.reset();
@@ -1355,11 +1366,11 @@ impl Circuit {
             v[l.n] = self.s.v[l.n];
         }
         for (n, f) in &self.fixed {
-            v[*n] = self.power * f.eval(v, knobs).0;
+            v[*n] = self.power * f.value(v, knobs);
         }
         self.linear(knobs);
         if self.key != (self.h, self.euler) || self.key_knobs != knobs {
-            self.conductances(knobs);
+            self.stepped(knobs);
         }
         for d in &self.devs {
             match d {
@@ -1383,7 +1394,7 @@ impl Circuit {
             Some(i) if self.power == 1.0 && self.turn.try_fall.is_none() => self.s.v[self.unknown[i]].signum(),
             _ => 0.0,
         };
-        let mut on_edge = false;
+        let (mut on_edge, mut last_big) = (false, 0.0f64);
         // coming to rest: patience while the power comes up; after that an oscillator's long steps are bound to fail
         let settling = if self.tips.is_some() && self.power == 1.0 && self.h > 1e-7 { 48 } else { 4 * MOST_PASSES };
         for pass in 0..if self.lu.is_none() { settling } else if self.turn.try_fall.is_some() { LEAP_PASSES } else if last_resort && self.tips.is_some() { 4 * MOST_PASSES } else { MOST_PASSES } {
@@ -1398,6 +1409,9 @@ impl Circuit {
                 break;
             }
             let big = self.dx.iter().fold(0.0f64, |m, d| m.max(d.abs()));
+            // Near the answer the error is squared in every pass, so two passes tell how far off the next would find it: if that is nothing, it need not be made.
+            let next = if limited || self.latches.is_empty() || self.lu.is_none() { f64::INFINITY } else { big * (big / last_big) * (big / last_big) };
+            last_big = if limited { 0.0 } else { big };
             // A node between switched-off transistors hangs on almost nothing and would be sent billions of volts away: hold
             // such nodes back one by one (never the whole step, or the others freeze). A node that keeps jumping back and
             // forth over the bend of a curve gets half the room each time it turns round. Not the one that tips over, once a sample is in slices: when its state is
@@ -1439,7 +1453,17 @@ impl Circuit {
                     }
                 }
             }
-            if big < self.tol && !limited {
+            if self.trying && !limited && big >= self.tol {
+                let pulls = self.pulls(&self.t.v, knobs);
+                let settled = pass > 0 && pulls.iter().zip(&self.pulls_was).all(|(a, b)| (a - b).abs() < 1e-7);
+                let changes = pulls.iter().any(|p| *p > 0.0);
+                self.pulls_was = pulls;
+                if settled && changes {
+                    self.ok = true;
+                    break;
+                }
+            }
+            if (big < self.tol || next < 0.1 * self.tol) && !limited {
                 if let (Some(lu), false) = (&self.lu, self.by_dense) {
                     self.turn.now = lu.per_last();
                 }
@@ -1451,7 +1475,7 @@ impl Circuit {
             self.t.v.copy_from_slice(&self.s.v);
         }
         for (n, f) in &self.late {
-            self.t.v[*n] = self.power * f.eval(&self.t.v, knobs).0;
+            self.t.v[*n] = self.power * f.value(&self.t.v, knobs);
         }
         for d in &self.devs {
             let (i, c, now, was) = match d {
@@ -1641,6 +1665,34 @@ impl Circuit {
             self.full.copy_from_slice(&self.jac[..n * n]);
         }
         dense(n, &mut self.full, &mut self.f[..n], &mut self.dx)
+    }
+
+    /// `conductances`, or what it found before for this step. After every change of a `latch` the same two short steps follow, and then a whole one again.
+    fn stepped(&mut self, knobs: &[f64]) {
+        if self.latches.is_empty() || self.lu.is_none() || self.power != 1.0 {
+            return self.conductances(knobs);
+        }
+        if self.key_knobs != knobs || self.key.0 == 0.0 {
+            self.kept.clear();
+        }
+        let key = (self.h, self.euler);
+        let lu = self.lu.as_mut().unwrap();
+        if let Some(k) = self.kept.iter().find(|k| k.key == key) {
+            self.raw.copy_from_slice(&k.raw);
+            self.base.copy_from_slice(&k.base);
+            lu.reduced().copy_from_slice(&k.inv);
+            for d in &mut self.devs {
+                if let Dev::Cap { c, g, .. } = d {
+                    *g = if self.euler { *c / self.h } else { 2.0 * *c / self.h };
+                }
+            }
+            self.key = key;
+            return;
+        }
+        self.conductances(knobs);
+        if self.kept.len() < 3 && latch::comes_back(key, self.whole) {
+            self.kept.push(Kept { key, raw: self.raw.clone(), base: self.base.clone(), inv: self.lu.as_mut().unwrap().reduced().to_vec() });
+        }
     }
 
     /// The slopes that only change with the knobs and the step: resistors, pots, capacitors. Prepared for the solver.
@@ -1984,6 +2036,10 @@ fn jumped(was: &[f64], now: &[f64]) -> bool {
     was.iter().zip(now).any(|(a, b)| (a - b).abs() > 0.1)
 }
 
+/// The outcome of `conductances` for one step.
+#[derive(Clone)]
+struct Kept { key: (f64, bool), raw: Vec<f64>, base: Vec<f64>, inv: Vec<f64> }
+
 /// Where a junction's current starts to run away.
 fn knee(vt: f64, is: f64) -> f64 {
     vt * (vt / (std::f64::consts::SQRT_2 * is)).ln()
@@ -2011,7 +2067,10 @@ fn limit(last: &mut f64, new: f64, vt: f64, crit: f64) -> bool {
 #[inline(always)]
 fn aim(k: &Opamp, h: f64, keep: f64, last: f64, new: f64) -> (f64, f64) {
     let [top, low] = [k.top, k.low].map(|v| v * (k.cc / h + k.gm / k.a0));
+    let near = 0.999 * top.min(low) - keep.abs();
     let stop = |u: f64| {
+        // tanh(u) is never above u: this near the middle it can't be at a stop, and that is where feedback keeps it
+        if k.imax * u.abs() < near { return 0.0 }
         let i = k.imax * curve(u) + keep;
         (i > top) as i32 as f64 - (i < -low) as i32 as f64
     };
@@ -2087,6 +2146,9 @@ impl Bjt {
 impl Block for Circuit {
     fn prepare(&mut self, sample_rate: f64) {
         self.h = 1.0 / sample_rate;
+        self.whole = self.h;
+        self.split.iter_mut().for_each(|s| s.prepare(sample_rate));
+        self.kept.clear();
         (self.failed, self.passes, self.cut) = (0, 0, 0);
         self.reset();
     }
@@ -2097,7 +2159,7 @@ impl Block for Circuit {
         self.t.ic.copy_from_slice(&self.start.ic);
         self.old_v.copy_from_slice(&self.start.v);
         self.turn.forget();
-        self.x_was.fill(0.0);
+        self.x_was.copy_from_slice(&self.still);
         self.k_was.copy_from_slice(&self.defaults);
         self.ok = true;
     }
@@ -2117,7 +2179,7 @@ impl Block for Circuit {
             for (k, (o, f)) in outputs.iter_mut().zip(&self.fix).enumerate() {
                 let [now, next] = [self.s.ic[at + 2 * k + 1] + f[0], f[1]];
                 (self.t.ic[at + 2 * k], self.t.ic[at + 2 * k + 1]) = (now, next);
-                *o += now;
+                *o = self.s.v[self.outputs[k]] + now;
             }
         }
     }

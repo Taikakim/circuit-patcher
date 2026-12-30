@@ -183,6 +183,11 @@ impl Sparse {
         true
     }
 
+    /// What `reduce` leaves outside of `w`.
+    pub fn reduced(&mut self) -> &mut [f64] {
+        &mut self.inv[..self.ahead]
+    }
+
     /// One over the product of the last `watch` pivots of the latest `solve`.
     pub fn per_last(&self) -> f64 {
         self.inv[self.n.saturating_sub(self.watch)..].iter().product()

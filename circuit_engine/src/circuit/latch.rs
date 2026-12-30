@@ -17,6 +17,11 @@ const NEAR: f64 = 1e-5;
 /// Samples after a change, with backward Euler, which does not ring: what follows at once, and what follows soon.
 const AFTER: [f64; 2] = [0.1, 0.01];
 
+/// Is this a step that follows every change, or a whole sample?
+pub(super) fn comes_back(key: (f64, bool), whole: f64) -> bool {
+    if key.1 { AFTER.iter().any(|a| key.0 == whole * a) } else { key.0 == whole }
+}
+
 pub(crate) fn split(value: &str) -> Result<(&str, &str), String> {
     value.split_once(';').filter(|v| !v.1.contains(';')).ok_or_else(|| "it takes two formulas, \"set; reset\"".to_string())
 }
@@ -24,8 +29,8 @@ pub(crate) fn split(value: &str) -> Result<(&str, &str), String> {
 impl Latch {
     /// Above 0: it changes. Goes through 0 without a jump.
     pub fn pull(&self, v: &[f64], knobs: &[f64]) -> f64 {
-        let set = self.set.eval(v, knobs).0;
-        if v[self.n] < 0.5 { set } else { self.reset.eval(v, knobs).0.min(-set) }
+        let set = self.set.value(v, knobs);
+        if v[self.n] < 0.5 { set } else { self.reset.value(v, knobs).min(-set) }
     }
 }
 
@@ -49,7 +54,7 @@ impl Circuit {
         any
     }
 
-    fn pulls(&self, v: &[f64], knobs: &[f64]) -> Vec<f64> {
+    pub(super) fn pulls(&self, v: &[f64], knobs: &[f64]) -> Vec<f64> {
         self.latches.iter().map(|l| l.pull(v, knobs)).collect()
     }
 
@@ -66,7 +71,9 @@ impl Circuit {
         let mut go = |c: &mut Self, done: f64, to: f64, euler: bool| {
             x.iter_mut().zip(c.x_was.iter().zip(inputs)).for_each(|(m, (a, b))| *m = a + (b - a) * to);
             k.iter_mut().zip(c.k_was.iter().zip(knobs)).for_each(|(m, (a, b))| *m = a + (b - a) * to);
-            c.h = whole * (to - done).max(1e-3);
+            // the usual steps to the last bit, wherever in the sample they are
+            let part = AFTER.into_iter().find(|a| euler && (to - done - a).abs() < 1e-9).unwrap_or(to - done);
+            c.h = whole * part.max(1e-3);
             c.euler = euler;
             c.advance(&x, &k);
         };
@@ -79,7 +86,9 @@ impl Circuit {
             let mut to = if trouble { done + step } else if after > 0 { done + AFTER[after - 1] } else { 1.0 };
             if to > 1.0 - 1e-3 { to = 1.0 }
             let euler = after > 0 || trouble;
+            self.trying = left > 0;
             go(self, done, to, euler);
+            self.trying = false;
             if !self.ok {
                 step = 0.25 * (to - done);
                 if step < 1e-9 { break }
@@ -109,12 +118,13 @@ impl Circuit {
                 }
                 to = high;
             }
-            // what jumped, as far as it did so at once
+            // What jumped, as far as it did so at once: rounded over the sample before and the one after. (That is why the outputs come one sample late.
+            // Rounded over this one and the next, a jump would be late against the ramp around it, and that offset follows the pitch: a tone, with FM.)
             if let Some(was) = jumped.take() {
                 let r = 1.0 - done;
                 for ((f, n), w) in self.fix.iter_mut().zip(&self.outputs).zip(was) {
                     let d = self.t.v[*n] - w;
-                    f[0] -= (1.0 - 0.5 * r * r) * d;
+                    f[0] += 0.5 * r * r * d;
                     f[1] -= 0.5 * (1.0 - r) * (1.0 - r) * d;
                 }
             }
@@ -254,7 +264,7 @@ mod tests {
     fn several_voices_sound_like_each_alone() {
         let s = spec(json!([["q", "latch", "in-5.9; 3.9-in", ["q"]], ["d", "volts", "10*(1-q)", ["y"]], ["r", "res", "100k", ["y", "in"]], ["c", "cap", "10n", ["in", "0"]], ["rx", "res", "220k", ["cv", "in"]],
             ["r2", "res", "10k", ["y", "z"]], ["d1", "diode", "1N4148", ["z", "0"]]]), &["cv"], &["y", "z"], json!([]));
-        let make = |v: usize| { let mut c = Circuit::build_voice(&s, &Default::default(), "a", v, &Spread { resistors: 5.0, capacitors: 5.0, ..Default::default() }).unwrap(); c.prepare(48e3); c };
+        let make = |v: usize| { let mut c = Circuit::build_voice(&s, &Default::default(), "a", v, &Spread { resistors: 5.0, capacitors: 5.0, ..Default::default() }).unwrap(); c.split.clear(); c.prepare(48e3); c };
         let mut all = bank((0..4).map(make).collect());
         let mut one: Vec<Circuit> = (0..4).map(make).collect();
         let (mut worst, mut a, mut b, mut top) = (0.0f64, [0.0; 8], [0.0; 2], 0.0f64);

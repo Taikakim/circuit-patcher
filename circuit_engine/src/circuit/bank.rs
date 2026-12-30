@@ -403,6 +403,9 @@ pub trait Voices: Send {
 
 /// `lanes` = the same circuit once per voice, already prepared. 1, 2, 4 or 8 of them.
 pub fn bank(lanes: Vec<Circuit>) -> Box<dyn Voices> {
+    if !lanes[0].split.is_empty() {
+        return Box::new(super::split::Split::new(lanes));
+    }
     match lanes.len() {
         1 => Box::new(Bank::<1>::new(lanes, frozen::find::<f64, 1>)),
         2 => Box::new(Bank::<2>::new(lanes, frozen::find::<frozen::F64x2, 2>)),
@@ -1103,7 +1106,7 @@ impl<const W: usize> Voices for Bank<W> {
                     let f = self.lane[l].fix[i];
                     let now = self.ic[at + 2 * i + 1].0[l] + f[0];
                     (self.ic_t[at + 2 * i].0[l], self.ic_t[at + 2 * i + 1].0[l]) = (now, f[1]);
-                    outputs[l * n_out + i] += now;
+                    outputs[l * n_out + i] = self.v[self.lane[l].outputs[i]].0[l] + now;
                 }
             }
         }
@@ -1150,7 +1153,8 @@ impl<const W: usize> Voices for Bank<W> {
             self.ic.iter_mut().zip(&c.start.ic).for_each(|(a, b)| a.0[l] = *b);
         }
         self.old.copy_from_slice(&self.v);
-        self.x_was.fill(0.0);
+        let n_in = self.x_was.len() / W;
+        self.lane.iter().enumerate().for_each(|(l, c)| self.x_was[l * n_in..][..n_in].copy_from_slice(&c.still));
         self.k_was.iter_mut().zip(&self.lane[0].defaults).for_each(|(a, b)| *a = V::all(*b));
         self.by_hand = [false; W];
     }

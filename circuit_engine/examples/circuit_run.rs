@@ -1,4 +1,4 @@
-//! cargo run --release --example circuit_run -- kind in.f64 out.f64 rate knob=value ... [REF:value ...] [@node]
+//! cargo run --release --example circuit_run -- kind in.f64 out.f64 rate knob=value ... [REF:value ...] [@node] [--plugin]
 //! `kind` can also be a file from examples/import_netlist.rs. Runs one circuit block on its own. in.f64: one row per sample with all inputs; out.f64: likewise with all outputs (raw f64).
 use circuit_engine::{block::Block, blocks::{self, stage::{self, Stage}}, circuit::Circuit, BlockSpec};
 use std::{env, fs, time::Instant};
@@ -22,7 +22,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut knobs: Vec<f64> = spec.knobs.iter().map(|k| k.default).collect();
     let mut bom = std::collections::BTreeMap::new();
     let mut spec = spec;
+    let mut plugin = false;
     for s in &a[5..] {
+        if s == "--plugin" { plugin = true; continue }
         if let Some(node) = s.strip_prefix('@') {
             spec.outputs = vec![circuit_engine::block::Port { id: node.into(), signal: "audio".into() }]; // look at an inner node instead
             continue;
@@ -43,6 +45,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let x: Vec<f64> = fs::read(&a[2])?.chunks_exact(8).map(|b| f64::from_le_bytes(b.try_into().unwrap())).collect();
     let (mut o, mut out) = (vec![0.0; spec.outputs.len()], Vec::new());
     let (rows, t) = (x.len() / spec.inputs.len(), Instant::now());
+    if plugin {
+        // the way the plugin runs it: several voices at once (here one), and with latches in stages
+        let mut b = circuit_engine::circuit::bank::bank(vec![c]);
+        for row in x.chunks_exact(spec.inputs.len()) {
+            b.eval(row, &knobs, &mut o);
+            b.commit();
+            o.iter().for_each(|v| out.extend(v.to_le_bytes()));
+        }
+        println!("{:.2} passes and {:.2} us per sample, {} failures", b.passes() as f64 / rows as f64, t.elapsed().as_secs_f64() * 1e6 / rows as f64, b.failures());
+        fs::write(&a[3], out)?;
+        return Ok(());
+    }
     for row in x.chunks_exact(spec.inputs.len()) {
         c.eval(row, &knobs, &mut o);
         c.commit();
