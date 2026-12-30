@@ -601,7 +601,7 @@ fn honest(spec: &circuit_engine::BlockSpec, pages: &[schematic::Drawing]) {
                 assert!(!hit.is_empty(), "{} pin {node} at {at:?} is not connected", p.id);
                 used.entry(node.clone()).or_default().extend(hit.iter().map(|h| first + h));
             }
-            if p.kind == "volts" || p.kind == "amps" { // formula parts: every node in the formula, and only those, arrives at the body
+            if matches!(p.kind.as_str(), "volts" | "amps" | "latch") { // formula parts: every node in the formula, and only those, arrives at the body
                 let edge = |w: &schematic::Wire| ends(w).iter().any(|e| body.expand(0.5).contains(*e) && !body.shrink(0.5).contains(*e));
                 let touch: std::collections::BTreeSet<&str> = d.wires.iter().filter(|w| edge(w)).map(|w| w.node.as_str()).collect();
                 let words: std::collections::BTreeSet<&str> = p.value.split(|c: char| !c.is_alphanumeric() && c != '_').collect();

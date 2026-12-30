@@ -135,7 +135,7 @@ pub fn draw(spec: &BlockSpec) -> Drawing {
     lay.items.iter_mut().for_each(|i| i.place.at[1] += top);
     let down = top + (high * CELL[1] * G) as f32;
     // nodes that the boxes below use too have to say their name up here
-    let below: Vec<bool> = names.iter().map(|n| apart.iter().any(|p| p.nodes.iter().any(|o| o == n) || matches!(p.kind.as_str(), "volts" | "amps") && words(p).contains(n))).collect();
+    let below: Vec<bool> = names.iter().map(|n| apart.iter().any(|p| p.nodes.iter().any(|o| o == n) || matches!(p.kind.as_str(), "volts" | "amps" | "latch") && words(p).contains(n))).collect();
     route(&lay, &names, &below, [((wide + 2) * CELL[0]) as usize + 1, (down as i32 / G) as usize + 1], &mut dr);
     for it in &lay.items {
         match it.part {
@@ -154,7 +154,7 @@ pub fn draw(spec: &BlockSpec) -> Drawing {
     let (mut x, mut y, mut tall) = (150.0f32, down + 30.0, 0.0f32);
     let jacks: Vec<&str> = spec.inputs.iter().map(|i| i.id.as_str()).collect();
     for p in apart {
-        let boxed = matches!(p.kind.as_str(), "volts" | "amps");
+        let boxed = matches!(p.kind.as_str(), "volts" | "amps" | "latch");
         let mut here = Place { at: [0.0; 2], turn: false, flip: false, up: false, boxed };
         let half = here.body(p).size() / 2.0;
         if x + half.x + 90.0 > across.max(700.0) {

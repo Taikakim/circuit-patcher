@@ -1,0 +1,27 @@
+{
+ "chip": "NE556",
+ "called": ["556"],
+ "what": "Two 555 timers in one case.",
+ "source": "NE555 data sheet (Texas Instruments, SLFS022K), typical values at 25 degrees; pins: NE556 data sheet",
+ "pins": {"1": "dis1", "2": "thr1", "3": "ctl1", "4": "rst1", "5": "out1", "6": "trig1", "7": "gnd", "8": "trig2", "9": "out2", "10": "rst2", "11": "ctl2", "12": "thr2", "13": "dis2", "14": "vcc"},
+ "supplies": ["vcc"],
+ "simplified": ["it switches at once; a real one takes about 0.1 to 0.3 microseconds", "the discharge pin takes any current, a real one gives way far above 10 mA", "the dip it makes in the supply when it switches is left out"],
+ "parts": [
+  {"ref": "ra1", "kind": "res", "value": "5k", "nodes": ["vcc", "ctl1"], "role": "timer 1: the divider that sets both thresholds", "status": "OK"},
+  {"ref": "rb1", "kind": "res", "value": "5k", "nodes": ["ctl1", "low1"], "role": "timer 1: divider", "status": "OK"},
+  {"ref": "rc1", "kind": "res", "value": "5k", "nodes": ["low1", "gnd"], "role": "timer 1: divider", "status": "OK"},
+  {"ref": "q1", "kind": "latch", "value": "min(low1-trig1,rst1-gnd-0.7); max(thr1-ctl1,0.7-(rst1-gnd))", "nodes": ["on1"], "role": "timer 1: on below the trigger level, off above the threshold; reset wins", "status": "OK"},
+  {"ref": "dr1", "kind": "volts", "value": "gnd+on1*(vcc-gnd-1.3)", "nodes": ["x1"], "role": "timer 1: output, 1.3 V below the supply when high", "status": "OK"},
+  {"ref": "ro1", "kind": "res", "value": "5", "nodes": ["x1", "out1"], "role": "timer 1: output", "status": "OK"},
+  {"ref": "dis1", "kind": "amps", "value": "(1-on1)*(dis1-gnd)/19", "nodes": ["dis1", "gnd"], "role": "timer 1: discharge, 0.15 V at 8 mA", "status": "OK"},
+  {"ref": "rr1", "kind": "res", "value": "100k", "nodes": ["vcc", "rst1"], "role": "timer 1: holds an open reset pin up", "status": "ASSUMED"},
+  {"ref": "ra2", "kind": "res", "value": "5k", "nodes": ["vcc", "ctl2"], "role": "timer 2: the divider that sets both thresholds", "status": "OK"},
+  {"ref": "rb2", "kind": "res", "value": "5k", "nodes": ["ctl2", "low2"], "role": "timer 2: divider", "status": "OK"},
+  {"ref": "rc2", "kind": "res", "value": "5k", "nodes": ["low2", "gnd"], "role": "timer 2: divider", "status": "OK"},
+  {"ref": "q2", "kind": "latch", "value": "min(low2-trig2,rst2-gnd-0.7); max(thr2-ctl2,0.7-(rst2-gnd))", "nodes": ["on2"], "role": "timer 2: on below the trigger level, off above the threshold; reset wins", "status": "OK"},
+  {"ref": "dr2", "kind": "volts", "value": "gnd+on2*(vcc-gnd-1.3)", "nodes": ["x2"], "role": "timer 2: output, 1.3 V below the supply when high", "status": "OK"},
+  {"ref": "ro2", "kind": "res", "value": "5", "nodes": ["x2", "out2"], "role": "timer 2: output", "status": "OK"},
+  {"ref": "dis2", "kind": "amps", "value": "(1-on2)*(dis2-gnd)/19", "nodes": ["dis2", "gnd"], "role": "timer 2: discharge, 0.15 V at 8 mA", "status": "OK"},
+  {"ref": "rr2", "kind": "res", "value": "100k", "nodes": ["vcc", "rst2"], "role": "timer 2: holds an open reset pin up", "status": "ASSUMED"}
+ ]
+}

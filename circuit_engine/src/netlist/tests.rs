@@ -274,7 +274,7 @@ fn chip_files_say_what_is_wrong() {
 #[test]
 fn every_kind_in_a_chip_file_can_be_built() {
     for (kind, count, named) in chips::KINDS {
-        let values: Vec<&str> = if named { crate::circuit::models::names(kind).to_vec() } else { vec!["1u"] };
+        let values: Vec<&str> = if named { crate::circuit::models::names(kind).to_vec() } else if kind == "latch" { vec!["n0; 0-n0"] } else { vec!["1u"] };
         for value in values {
             let nodes: Vec<String> = (0..count).map(|n| format!("n{n}")).collect();
             let mut parts = vec![json!({"ref": "x", "kind": kind, "value": value, "nodes": nodes})];
@@ -375,10 +375,75 @@ fn every_stand_in_on_offer_fits_somewhere() {
     for (name, _) in stand_ins::likes() {
         let ground = chips::all().iter().find(|c| c.chip == name).and_then(|c| c.pins.iter().find(|p| p.1 == "gnd").map(|p| p.0.clone()));
         let nets: Vec<(String, String)> = (1..=40).map(|n| n.to_string()).map(|n| (n.clone(), if Some(&n) == ground.as_ref() { "GND".into() } else { format!("/n{n}") })).collect();
-        let draw = [drawn("U1", "Xy99", "", &nets.iter().map(|n| (n.0.as_str(), "", n.1.as_str())).collect::<Vec<_>>())];
+        let pins: Vec<_> = nets.iter().map(|n| (n.0.as_str(), "", n.1.as_str())).collect();
+        let draw = [drawn("U1", "Xy99", "", &pins), drawn("J1", "", "Conn", &pins)];
         let mut a = ask(&[], &[]);
         a.stands.insert("XY99".into(), Stand::Like(name.clone()));
         let i = Import::new(&draw, &a).unwrap();
-        assert!(i.holes.is_empty() && i.stood.len() == 1 && !i.parts.is_empty(), "{name}: {}", said(&i));
+        assert!(i.holes.len() == 1 && i.stood.len() == 1 && !i.parts.is_empty(), "{name}: {}", said(&i));
     }
+}
+
+/// Seconds between rises through `at` of the only output, once it runs.
+fn period_of(draw: &[Drawn], at: f64) -> f64 {
+    let got = Import::new(draw, &ask(&[], &["out"])).unwrap();
+    assert!(!said(&got).contains("LEFT OUT") && !said(&got).contains("as supply"), "{}", said(&got));
+    let kind = crate::blocks::own::register(&got.json("osc", "")).unwrap();
+    let mut b = crate::blocks::create(&kind, &Default::default()).unwrap();
+    b.prepare(48e3);
+    let mut o = [0.0];
+    let y: Vec<f64> = (0..48000).map(|_| { b.eval(&[], &[], &mut o); b.commit(); o[0] }).collect();
+    assert_eq!(b.failures(), 0);
+    let up: Vec<f64> = y.windows(2).enumerate().skip(9000).filter(|(_, w)| w[0] < at && w[1] >= at).map(|(n, w)| n as f64 + (at - w[0]) / (w[1] - w[0])).collect();
+    (up[up.len() - 1] - up[0]) / (up.len() - 1) as f64 / 48e3
+}
+fn cents(a: f64, b: f64) -> f64 { 1200.0 * (a / b).log2() }
+
+#[test]
+fn a_40106_oscillates_and_a_4013_divides_it() {
+    let gate: Vec<(String, String)> = (1..=14).map(|n| (n.to_string(), match n { 1 => "/a".into(), 2 => "/b".into(), 7 => "GND".into(), 14 => "+12V".into(), n => format!("unconnected-(U1-Pad{n})") })).collect();
+    let gate = drawn("U1", "CD40106BE", "40106", &gate.iter().map(|p| (p.0.as_str(), "", p.1.as_str())).collect::<Vec<_>>());
+    let rc = [res("R1", "100k", "/b", "/a"), drawn("C1", "10n", "C", &[("1", "", "/a"), ("2", "", "GND")]), gate];
+    // 12 V: up at 7.03, down at 4.63; the gate's own 300 ohm add to the resistor
+    let want = 100.3e3 * 10e-9 * (((12.0f64 - 4.63) / (12.0 - 7.03)).ln() + (7.03f64 / 4.63).ln());
+    let mut one = rc.to_vec();
+    one.push(res("R2", "100k", "/b", "/out"));
+    one.push(res("R3", "10meg", "/out", "GND"));
+    let p = period_of(&one, 6.0);
+    assert!(cents(want, p).abs() < 1.0, "{} Hz, not {}", 1.0 / p, 1.0 / want);
+    // one gate drawn and nothing of the others, as KiCad leaves them out: the same, and no more parts than it needs
+    let mut few = one.clone();
+    few[2].pins.retain(|p| !p.net.starts_with("unconnected"));
+    assert_eq!(period_of(&few, 6.0), p);
+    let i = Import::new(&few, &ask(&[], &["out"])).unwrap();
+    assert!(i.parts.iter().filter(|p| p.id.starts_with("U1")).count() == 3 && !said(&i).contains("not in the netlist"), "{}", said(&i));
+    // a pin that goes to a jack only is wired too
+    let bare = [drawn("U1", "CD40106", "", &[("1", "", "/in"), ("2", "", "/out"), ("7", "", "GND"), ("14", "", "+12V")])];
+    assert!(Import::new(&bare, &ask(&["in"], &["out"])).unwrap().parts.iter().any(|p| p.kind == "latch"));
+    // without its supply it is of no use
+    few[2].pins.retain(|p| p.number != "14");
+    assert!(said(&Import::new(&few, &ask(&[], &["out"])).unwrap()).contains("LEFT OUT"));
+    // both halves, D from the other output, clocked one by the other: two octaves down
+    let flip: Vec<(String, String)> = (1..=14).map(|n| (n.to_string(), match n { 3 => "/b", 2 | 5 => "/n1", 1 | 11 => "/q1", 12 | 9 => "/n2", 13 => "/out", 14 => "+12V", _ => "GND" }.into())).collect();
+    let mut two = rc.to_vec();
+    two.push(drawn("U2", "CD4013", "4013", &flip.iter().map(|p| (p.0.as_str(), "", p.1.as_str())).collect::<Vec<_>>()));
+    two.push(res("R2", "100k", "/out", "GND"));
+    let p = period_of(&two, 6.0);
+    assert!(cents(4.0 * want, p).abs() < 1.0, "{} Hz, not {}", 1.0 / p, 0.25 / want);
+}
+
+/// The data sheet's oscillator: 0.693 (RA + 2 RB) C.
+#[test]
+fn a_555_keeps_the_time_of_its_data_sheet() {
+    let pins = [("1", "", "GND"), ("2", "", "/c"), ("3", "", "/out"), ("4", "", "+15V"), ("5", "", "unconnected-(U1-CV-Pad5)"), ("6", "", "/c"), ("7", "", "/d"), ("8", "", "+15V")];
+    let mut draw = vec![res("RA", "10k", "+15V", "/d"), res("RB", "100k", "/d", "/c"), drawn("C1", "10n", "C", &[("1", "", "/c"), ("2", "", "GND")]), res("R3", "10k", "/out", "GND"), drawn("U1", "NE555P", "NE555P", &pins)];
+    // the discharge transistor's 19 ohm leave 28 mV
+    let left = 15.0f64 * 19.0 / 10019.0;
+    let want = 110e3 * 10e-9 * 2f64.ln() + 100e3 * 10e-9 * ((10.0 - left) / (5.0 - left)).ln();
+    let p = period_of(&draw, 7.0);
+    assert!(cents(want, p).abs() < 1.0, "{} Hz, not {}", 1.0 / p, 1.0 / want);
+    assert!(cents(0.693 * 210e3 * 10e-9, p).abs() < 5.0);
+    // the reset pin left open does not stop it
+    draw[4].pins[3].net = "unconnected-(U1-R-Pad4)".into();
+    assert!(cents(want, period_of(&draw, 7.0)).abs() < 1.0);
 }

@@ -34,6 +34,7 @@ remembered for the next drawing (`stand-ins.json` beside the folder `chips`), an
 | `res`, `cap` | 2 | "4.7k", "1meg", "220p" |
 | `volts` | 1 | a formula: this node has that voltage, against ground |
 | `amps` | from, to | a formula: this current flows from the first to the second node, through the part |
+| `latch` | 1 | a memory, two formulas: "set; reset". Its node is 1 or 0: it goes to 1 while the first is above 0, else to 0 while the second is, and stays otherwise |
 | `switch` | 2 | a formula: 0 is open, 1 is closed (300 ohm) |
 | `diode` | anode, cathode | a model, as "1N4148" |
 | `npn`, `pnp` | collector, base, emitter | a model, as "2N3904" |
@@ -42,4 +43,5 @@ remembered for the next drawing (`stand-ins.json` beside the folder `chips`), an
 | `ota` | +, -, output, control, + supply, - supply | "LM13700", "CA3080" |
 
 A formula knows `+ - * /`, `tanh exp exp2 ln sinh sqrt abs`, `min(a,b) max(a,b) pwr(a,b)`, numbers as "1.5m", and the voltages of up to 10 nodes by their names. It has no memory: what changes over time
-is done with capacitors. Rounded limits (`tanh`) are solved faster than sharp ones (`min`, `max`). If something is wrong, the window says which part and why.
+is done with capacitors, and what remembers with a `latch`. A Schmitt trigger that turns up at 5 V and down at 3: `in-5; 3-in`. When a latch changes is found exactly, wherever in a sample it is, so
+oscillators keep their pitch. A flip-flop with a clock is two latches in a row, see `cd4013.json`. Rounded limits (`tanh`) are solved faster than sharp ones (`min`, `max`). If something is wrong, the window says which part and why.

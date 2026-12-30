@@ -11,6 +11,7 @@
 //!   chance [out, ground (, clock)]  a hissing transistor, or a new random voltage at every rise of the clock, see `chance`
 //!   inverter [in, out, supply, low supply]  one gate of a CMOS chip without buffers (CD4069UB), used as an amplifier
 //!   switch [a, b] formula: 0 = open (1 Gohm), 1 = closed (300 ohm, a CMOS switch), gradual in between
+//!   latch [a] "set; reset", two formulas: node a is 1 or 0 and remembers which, see `latch`
 //!   volts [a] formula: node a is held at this voltage     amps [a, b] formula: this current flows from a to b
 //! Left out compared with ngspice's cards: series resistances inside transistors and diodes, and how their capacitance varies.
 pub mod bank;
@@ -123,6 +124,7 @@ mod tape;
 mod chance;
 mod chip;
 mod flipflops;
+pub(crate) mod latch;
 mod arp4027;
 pub(crate) mod sawcore;
 mod vco3340;
@@ -363,6 +365,8 @@ pub struct Circuit {
     luck: u64, // where this voice's random numbers start
     chips: Vec<Chip>,
     n_cap: usize,
+    latches: Vec<latch::Latch>,
+    fix: Vec<[f64; 2]>, // what jumps in this sample add to each output, now and in the next
     values: Vec<(usize, f64)>, // nodes that hold a number, see `blocks::stage`
     fixed: Vec<(usize, Expr)>, // nodes that follow inputs and knobs only
     late: Vec<(usize, Expr)>, // the same from the solution, for nodes nothing else looks at
@@ -520,13 +524,13 @@ impl Turn {
 fn loose(spec: &BlockSpec) -> Vec<&str> {
     let mut held: Vec<&str> = ["0", "vp", "vn"].into_iter().chain(spec.inputs.iter().map(|p| p.id.as_str())).collect();
     held.extend(spec.parts.iter().filter_map(|p| match p.kind.as_str() {
-        "volts" => p.nodes.first(),
+        "volts" | "latch" => p.nodes.first(),
         "opamp" | "norton" => p.nodes.get(2),
         _ => None,
     }).map(String::as_str));
     loop {
         let before = held.len();
-        for p in spec.parts.iter().filter(|p| !matches!(p.kind.as_str(), "cap" | "volts" | "opamp")) {
+        for p in spec.parts.iter().filter(|p| !matches!(p.kind.as_str(), "cap" | "volts" | "latch" | "opamp")) {
             if p.nodes.iter().any(|n| held.contains(&n.as_str())) {
                 p.nodes.iter().for_each(|n| if !held.contains(&n.as_str()) { held.push(n) });
             }
@@ -811,6 +815,19 @@ impl Circuit {
             is_fixed[i] = true;
             values.push((n, x));
         }
+        let mut latches = vec![];
+        for (i, p) in spec.parts.iter().enumerate().filter(|(_, p)| p.kind == "latch") {
+            let [n] = &p.nodes[..] else { return Err(format!("{}: latch takes one node", p.id)) };
+            let n = node(n, &names);
+            if std::mem::replace(&mut known[n], true) {
+                return Err(format!("{}: node '{}' already has a voltage", p.id, names[n]));
+            }
+            is_fixed[i] = true;
+            let text = val(p);
+            let read = |t: &str| Expr::parse(t, &|s| name_of(s, &names)).map_err(|e| format!("{}: {e}", p.id));
+            let (set, reset) = latch::split(&text).map_err(|e| format!("{}: {e}", p.id))?;
+            latches.push(latch::Latch { n, set: read(set)?, reset: read(reset)? });
+        }
         loop {
             let before = fixed.len();
             for (i, p) in spec.parts.iter().enumerate().filter(|(_, p)| p.kind == "volts") {
@@ -835,11 +852,14 @@ impl Circuit {
             if matches!(p.kind.as_str(), "volts" | "amps" | "switch") {
                 n.extend(formula(p, &names)?.deps);
             }
+            if let Some(l) = latches.iter().find(|l: &&latch::Latch| p.kind == "latch" && l.n == n[0]) {
+                n.extend(l.set.deps.iter().chain(&l.reset.deps));
+            }
             Ok(n)
         }).collect::<Result<_, String>>()?;
         let mut late: Vec<(usize, Expr)> = Vec::new();
         while let Some((i, n)) = spec.parts.iter().enumerate().filter(|(i, p)| p.kind == "volts" && !is_fixed[*i]).map(|(i, _)| (i, reads[i][0]))
-            .find(|(i, n)| !known[*n] && !reads[*i][1..].contains(n) && !reads.iter().enumerate().any(|(j, r)| j != *i && !is_fixed[j] && r.contains(n))) {
+            .find(|(i, n)| !known[*n] && !reads[*i][1..].contains(n) && !reads.iter().enumerate().any(|(j, r)| j != *i && (!is_fixed[j] || spec.parts[j].kind == "latch") && r.contains(n))) {
             is_fixed[i] = true;
             known[n] = true;
             late.insert(0, (n, formula(&spec.parts[i], &names)?));
@@ -1118,10 +1138,10 @@ impl Circuit {
                 range[row[x]] = (ground - 1.0, top + 1.0);
             }
         }
-        let zero = State { v: vec![0.0; nn], ic: vec![0.0; n_cap + chip::STATE * chips.len()] };
+        let zero = State { v: vec![0.0; nn], ic: vec![0.0; n_cap + chip::STATE * chips.len() + if latches.is_empty() { 0 } else { 2 * outputs.len() }] };
         let (xs, ks): (Vec<f64>, Vec<f64>) = (vec![0.0; spec.inputs.len()], spec.knobs.iter().map(|k| k.default).collect());
         let mut c = Circuit {
-            names, refs, devs, otas, noise: spread.noise, calm: spec.knobs.iter().position(|k| k.id == "hiss"), drift: spread.drift, luck: spread.draw(voice, id, "noise").to_bits(), chips, n_cap, values, fixed, late, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
+            names, refs, devs, otas, noise: spread.noise, calm: spec.knobs.iter().position(|k| k.id == "hiss"), drift: spread.drift, luck: spread.draw(voice, id, "noise").to_bits(), chips, n_cap, fix: vec![[0.0; 2]; outputs.len()], latches, values, fixed, late, inputs: (3..given).collect(), outputs, defaults: spec.knobs.iter().map(|k| k.default).collect(), row, unknown,
             turn: Turn { tip, ..Turn::default() }, alone: spec.runs_alone, nudge, patience: spec.settles.unwrap_or(1.5), tips, restless: false, by_dense: false, h: 1.0, euler: true, power: 1.0, lu: None, none: n * n, key: (0.0, true), key_knobs: ks.clone(), raw: vec![0.0; n * n + 1], base: vec![0.0; n * n + 1], jac: vec![0.0; n * n + 1], full: vec![0.0; n * n], f0: vec![0.0; n + 1], f: vec![0.0; n + 1], dx: vec![0.0; n],
             lim: vec![0.0; n_lim], args: vec![0.0; n_lim], exps: vec![0.0; n_lim], reach, range, room: vec![0.0; n], moved: vec![0.0; n], start: zero.clone(), s: zero.clone(), old_v: vec![0.0; nn], t: zero.clone(), hold: zero, x_now: xs.clone(), k_now: ks.clone(), x_was: xs.clone(), k_was: ks.clone(), x_mid: xs, k_mid: ks, cut: 0, tol: if spread.noise { TOL_NOISY } else { TOL }, quick: false, ok: true, failed: 0, passes: 0,
         };
@@ -1205,6 +1225,7 @@ impl Circuit {
         self.h = 1e-6;
         let (mut power, mut step, mut quiet) = (if on { 1.0 } else { 0.0 }, 0.02, 0.0);
         let (mut tries, mut turned_back, mut ran) = (0, 0, 0.0);
+        let mut changes = 50; // an oscillator would go on
         while power < 1.0 || self.h < 1e4 {
             self.power = f64::min(power + step, 1.0);
             self.chips(0.0);
@@ -1220,6 +1241,7 @@ impl Circuit {
                 }
                 self.commit();
                 if power == 1.0 {
+                    self.change_over(&knobs, None, &mut changes);
                     ran += self.h;
                     self.h *= 2.0;
                 } else {
@@ -1306,7 +1328,7 @@ impl Circuit {
             }
             self.restless = true;
         }
-        self.turn.sign = if self.restless { sound } else { 0.0 };
+        self.turn.sign = if self.restless && self.latches.is_empty() { sound } else { 0.0 };
         self.reset();
         (self.failed, self.passes) = (0, 0);
         Ok(())
@@ -1328,6 +1350,9 @@ impl Circuit {
         }
         for (n, x) in &self.values {
             v[*n] = *x;
+        }
+        for l in &self.latches {
+            v[l.n] = self.s.v[l.n];
         }
         for (n, f) in &self.fixed {
             v[*n] = self.power * f.eval(v, knobs).0;
@@ -1460,6 +1485,9 @@ impl Circuit {
     /// One sample. A jump too big to solve in one go is cut into slices of time, with inputs and knobs sliding across, as SPICE
     /// does; those slices use backward Euler, which cannot ring.
     fn sample(&mut self, inputs: &[f64], knobs: &[f64]) {
+        if !self.latches.is_empty() {
+            return self.sample_with_latches(inputs, knobs);
+        }
         if !self.turn_round(inputs, knobs, 1.0) {
             self.advance(inputs, knobs);
             if !self.ok {
@@ -2078,10 +2106,19 @@ impl Block for Circuit {
         self.k_now.copy_from_slice(knobs);
         self.chips(self.h);
         self.turn.fell = false;
+        self.fix.fill([0.0; 2]);
         self.sample(inputs, knobs);
         self.remember();
         for (o, n) in outputs.iter_mut().zip(&self.outputs) {
             *o = self.t.v[*n];
+        }
+        if !self.latches.is_empty() {
+            let at = self.fixes();
+            for (k, (o, f)) in outputs.iter_mut().zip(&self.fix).enumerate() {
+                let [now, next] = [self.s.ic[at + 2 * k + 1] + f[0], f[1]];
+                (self.t.ic[at + 2 * k], self.t.ic[at + 2 * k + 1]) = (now, next);
+                *o += now;
+            }
         }
     }
     fn commit(&mut self) {

@@ -162,7 +162,7 @@ pub fn pins(part: &Part, at: &Place) -> &'static [[f32; 2]] {
         "chance" => &CHANCE_PINS[..part.nodes.len()],
         "tape" => &TAPE_PINS[..part.nodes.len()],
         "pot" => &[[0.0, -20.0], [20.0, 0.0], [0.0, 20.0]],
-        "volts" => &[],
+        "volts" | "latch" => &[],
         _ => &[[0.0, -20.0], [0.0, 20.0]],
     }
 }
@@ -176,7 +176,7 @@ impl Place {
     fn grip(&self, part: &Part) -> Rect {
         let mut r = self.body(part).expand(2.0);
         match part.kind.as_str() {
-            "volts" => {}
+            "volts" | "latch" => {}
             _ if self.boxed => {}
             "opamp" | "norton" | "ota" | "inverter" => r.min.y -= 13.0,
             "triode" | "pentode" => r.max.x += 24.0,
@@ -192,7 +192,7 @@ impl Place {
     }
     pub fn body(&self, part: &Part) -> Rect {
         let half = match part.kind.as_str() {
-            "volts" => BOX / 2.0,
+            "volts" | "latch" => BOX / 2.0,
             _ if self.boxed => BOX / 2.0,
             "opamp" | "norton" | "ota" | "inverter" => vec2(20.0, 20.0),
             "triode" | "pentode" => vec2(20.0, 20.0),
@@ -514,7 +514,7 @@ fn draw(ui: &Ui, dr: &Drawing, spec: &BlockSpec, bom: &BTreeMap<String, String>,
         let out = if at.flip { (-1.0, Align2::RIGHT_CENTER) } else { (1.0, Align2::LEFT_CENTER) };
         let text = |by: Vec2, align, s: &str, c| paint.text(mid + by, align, s, small.clone(), c);
         match part.kind.as_str() {
-            _ if part.kind == "volts" || at.boxed => {
+            _ if matches!(part.kind.as_str(), "volts" | "latch") || at.boxed => {
                 text(vec2(0.0, -8.0), Align2::CENTER_CENTER, &part.role, c);
                 text(vec2(0.0, 8.0), Align2::CENTER_CENTER, if value.len() < 24 { value } else { &part.id }, shown);
             }
@@ -831,6 +831,7 @@ fn part_ui(ui: &mut Ui, d: &mut Doc, st: &mut State, at: usize, spec: &BlockSpec
             "tape" => "magnetic tape with its heads",
             "pot" => "potentiometer",
             "volts" => "ideal voltage",
+            "latch" => "memory, 0 or 1: goes to 1 while the first formula is above 0, to 0 while the second is",
             "amps" => "ideal current",
             k => k,
         };
@@ -878,7 +879,7 @@ fn part_ui(ui: &mut Ui, d: &mut Doc, st: &mut State, at: usize, spec: &BlockSpec
     }
     if let Some((.., c)) = &st.built {
         let i = c.part_refs().iter().position(|r| r == id);
-        match i.filter(|_| st.seen.is_some() && !matches!(part.kind.as_str(), "cap" | "volts")) {
+        match i.filter(|_| st.seen.is_some() && !matches!(part.kind.as_str(), "cap" | "volts" | "latch")) {
             Some(i) => ui.label(RichText::new(format!("{} on average", eng(st.current[i], "A"))).color(LIVE)),
             None => ui.label(RichText::new("no current reading for this kind of part").weak().size(10.0)),
         };

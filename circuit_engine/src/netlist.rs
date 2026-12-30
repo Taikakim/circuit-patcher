@@ -617,16 +617,21 @@ impl Import {
     fn chip(&mut self, p: &Drawn, chip: &Chip) -> Option<()> {
         let id = plain(&p.id);
         let missing: Vec<&str> = chip.pins.keys().filter(|n| p.net(n).is_none()).map(|n| n.as_str()).collect();
-        if missing.len() * 2 > chip.pins.len() {
+        let fixed = |n: &str| n == "gnd" || chip.supplies.iter().any(|s| s == n);
+        // gates that were not drawn are fine, as long as the rest has its supplies
+        if missing.len() == chip.pins.len() || missing.len() * 2 > chip.pins.len() && missing.iter().any(|n| fixed(&chip.pins[*n])) {
             return self.hole(p, format!("most pins of a {} are not in the netlist", chip.chip));
         }
+        let jack = |net: &str| self.names.get(net).is_some_and(|n| self.inputs.iter().any(|i| &i.0 == n) || self.outputs.contains(n));
+        let used = chip.used(&fixed, &|pin| p.net(pin).is_some_and(|n| self.volts(n).is_some() || jack(n) || self.pins.get(n).is_some_and(|n| *n > 1)));
+        let missing: Vec<&str> = missing.into_iter().filter(|n| used.contains(chip.pins[*n].as_str())).collect();
         if !missing.is_empty() {
             self.notes.push(format!("{}: pin {} not in the netlist, taken as not wired", p.id, missing.join(", ")));
         }
         let mut at: BTreeMap<&str, String> = BTreeMap::new();
         let mut held: BTreeMap<&str, f64> = BTreeMap::new();
         let mut open = vec![];
-        for (number, name) in &chip.pins {
+        for (number, name) in chip.pins.iter().filter(|p| used.contains(p.1.as_str())) {
             let node = match p.net(number) {
                 Some(net) => {
                     self.volts(net).and_then(|v| held.insert(name, v));
@@ -634,12 +639,14 @@ impl Import {
                 }
                 None => self.node(&format!("{id}\0{name}")),
             };
-            if self.volts(p.net(number).unwrap_or("")).is_none() && p.net(number).is_none_or(|n| self.pins.get(n).is_none_or(|n| *n < 2)) {
+            if self.volts(p.net(number).unwrap_or("")).is_none() && p.net(number).is_none_or(|n| self.pins.get(n).is_none_or(|n| *n < 2))
+                && !chip.parts.iter().any(|i| i.kind() == "res" && i.nodes.contains(name)) {
                 open.push(node.clone());
             }
             at.insert(name, node);
         }
-        for i in &chip.parts {
+        let inside: Vec<&chips::Inside> = chip.parts.iter().filter(|i| i.nodes.iter().all(|n| used.contains(n.as_str()))).collect();
+        for i in &inside {
             for n in &i.nodes {
                 if !at.contains_key(n.as_str()) {
                     let node = self.node(&format!("{id}\0{n}"));
@@ -654,7 +661,7 @@ impl Import {
             self.notes.push(format!("{}: its ground pin is not on ground. The model counts from ground all the same", p.id));
         }
         let from = format!("{}, from the netlist", if p.value.is_empty() { &chip.chip } else { &p.value });
-        for i in &chip.parts {
+        for i in &inside {
             let mut hears = vec![];
             // a fixed supply goes in as a number: nothing to work out while playing
             let value = if i.is_formula() {
@@ -707,11 +714,11 @@ impl Import {
     /// Ends left hanging by black boxes or an unfinished drawing.
     fn tie(&mut self) {
         let mut hold: BTreeSet<String> = std::iter::once("0".into()).chain(self.inputs.iter().map(|i| i.0.clone())).collect();
-        hold.extend(self.parts.iter().filter_map(|p| match p.kind { "volts" => Some(p.nodes[0].clone()), "opamp" => Some(p.nodes[2].clone()), _ => None }));
+        hold.extend(self.parts.iter().filter_map(|p| match p.kind { "volts" | "latch" => Some(p.nodes[0].clone()), "opamp" => Some(p.nodes[2].clone()), _ => None }));
         let mut ties = 0;
         loop {
             let n = hold.len();
-            for p in self.parts.iter().filter(|p| !["cap", "volts", "opamp"].contains(&p.kind)) {
+            for p in self.parts.iter().filter(|p| !["cap", "volts", "latch", "opamp"].contains(&p.kind)) {
                 if p.nodes.iter().any(|x| hold.contains(x)) {
                     hold.extend(p.nodes.iter().cloned());
                 }

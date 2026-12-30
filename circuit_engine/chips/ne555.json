@@ -1,0 +1,19 @@
+{
+ "chip": "NE555",
+ "called": ["555"],
+ "what": "Timer: two thresholds, a memory, an output and a transistor that discharges.",
+ "source": "NE555 data sheet (Texas Instruments, SLFS022K), typical values at 25 degrees",
+ "pins": {"1": "gnd", "2": "trig", "3": "out", "4": "rst", "5": "ctl", "6": "thr", "7": "dis", "8": "vcc"},
+ "supplies": ["vcc"],
+ "simplified": ["it switches at once; a real one takes about 0.1 to 0.3 microseconds", "the discharge pin takes any current, a real one gives way far above 10 mA", "the dip it makes in the supply when it switches is left out"],
+ "parts": [
+  {"ref": "ra", "kind": "res", "value": "5k", "nodes": ["vcc", "ctl"], "role": "timer: the divider that sets both thresholds", "status": "OK"},
+  {"ref": "rb", "kind": "res", "value": "5k", "nodes": ["ctl", "low"], "role": "timer: divider", "status": "OK"},
+  {"ref": "rc", "kind": "res", "value": "5k", "nodes": ["low", "gnd"], "role": "timer: divider", "status": "OK"},
+  {"ref": "q", "kind": "latch", "value": "min(low-trig,rst-gnd-0.7); max(thr-ctl,0.7-(rst-gnd))", "nodes": ["on"], "role": "timer: on below the trigger level, off above the threshold; reset wins", "status": "OK"},
+  {"ref": "dr", "kind": "volts", "value": "gnd+on*(vcc-gnd-1.3)", "nodes": ["x"], "role": "timer: output, 1.3 V below the supply when high", "status": "OK"},
+  {"ref": "ro", "kind": "res", "value": "5", "nodes": ["x", "out"], "role": "timer: output", "status": "OK"},
+  {"ref": "dis", "kind": "amps", "value": "(1-on)*(dis-gnd)/19", "nodes": ["dis", "gnd"], "role": "timer: discharge, 0.15 V at 8 mA", "status": "OK"},
+  {"ref": "rr", "kind": "res", "value": "100k", "nodes": ["vcc", "rst"], "role": "timer: holds an open reset pin up", "status": "ASSUMED"}
+ ]
+}

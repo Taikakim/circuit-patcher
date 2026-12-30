@@ -1,0 +1,23 @@
+{
+ "chip": "CD4013",
+ "called": ["4013"],
+ "what": "Two flip-flops: Q takes over D when the clock rises.",
+ "source": "CD4013B data sheet (Texas Instruments), truth table and pins",
+ "pins": {"1": "q1", "2": "nq1", "3": "clk1", "4": "rst1", "5": "d1", "6": "set1", "7": "vss", "8": "set2", "9": "d2", "10": "rst2", "11": "clk2", "12": "nq2", "13": "q2", "14": "vcc"},
+ "supplies": ["vcc", "vss"],
+ "simplified": ["it switches at once, at half the supply; a real one takes about 0.1 microseconds", "with set and reset both high, Q is high and the other output low; at a real one both are high"],
+ "parts": [
+  {"ref": "first1", "kind": "latch", "value": "max(set1-(vcc+vss)/2,min(d1-(vcc+vss)/2,(vcc+vss)/2-clk1)); max(rst1-(vcc+vss)/2,min((vcc+vss)/2-d1,(vcc+vss)/2-clk1))", "nodes": ["m1"], "role": "half 1: takes D while the clock is low", "status": "OK"},
+  {"ref": "second1", "kind": "latch", "value": "max(set1-(vcc+vss)/2,min(clk1-(vcc+vss)/2,m1-0.5)); max(rst1-(vcc+vss)/2,min(clk1-(vcc+vss)/2,0.5-m1))", "nodes": ["s1"], "role": "half 1: shows it when the clock rises", "status": "OK"},
+  {"ref": "dq1", "kind": "volts", "value": "vss+(vcc-vss)*s1", "nodes": ["x1"], "role": "half 1: Q", "status": "OK"},
+  {"ref": "dnq1", "kind": "volts", "value": "vcc-(vcc-vss)*s1", "nodes": ["nx1"], "role": "half 1: Q upside down", "status": "OK"},
+  {"ref": "rq1", "kind": "res", "value": "300", "nodes": ["x1", "q1"], "role": "half 1: output", "status": "ASSUMED"},
+  {"ref": "rnq1", "kind": "res", "value": "300", "nodes": ["nx1", "nq1"], "role": "half 1: other output", "status": "ASSUMED"},
+  {"ref": "first2", "kind": "latch", "value": "max(set2-(vcc+vss)/2,min(d2-(vcc+vss)/2,(vcc+vss)/2-clk2)); max(rst2-(vcc+vss)/2,min((vcc+vss)/2-d2,(vcc+vss)/2-clk2))", "nodes": ["m2"], "role": "half 2: takes D while the clock is low", "status": "OK"},
+  {"ref": "second2", "kind": "latch", "value": "max(set2-(vcc+vss)/2,min(clk2-(vcc+vss)/2,m2-0.5)); max(rst2-(vcc+vss)/2,min(clk2-(vcc+vss)/2,0.5-m2))", "nodes": ["s2"], "role": "half 2: shows it when the clock rises", "status": "OK"},
+  {"ref": "dq2", "kind": "volts", "value": "vss+(vcc-vss)*s2", "nodes": ["x2"], "role": "half 2: Q", "status": "OK"},
+  {"ref": "dnq2", "kind": "volts", "value": "vcc-(vcc-vss)*s2", "nodes": ["nx2"], "role": "half 2: Q upside down", "status": "OK"},
+  {"ref": "rq2", "kind": "res", "value": "300", "nodes": ["x2", "q2"], "role": "half 2: output", "status": "ASSUMED"},
+  {"ref": "rnq2", "kind": "res", "value": "300", "nodes": ["nx2", "nq2"], "role": "half 2: other output", "status": "ASSUMED"}
+ ]
+}

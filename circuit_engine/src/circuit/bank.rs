@@ -547,8 +547,10 @@ impl<const W: usize> Bank<W> {
             lim: z(n_lim), lim_amp: z(n_amp), args: z(n_exp), exps: z(n_exp), scratch: vec![(V::ZERO, [V::ZERO; MAX_DEPS]); expr::STACK],
             x_was: vec![0.0; W * n_in], x_now: vec![0.0; W * n_in], k_was: z(first_knobs.len()), per_last: V::ZERO, by_hand: [false; W], level: Level::best(), handed_over: 0, passes: 0, lane,
         };
-        let (code, sides) = b.freeze();
-        (b.k, b.sides, b.frozen) = (z(sides.len()), sides, find(freeze::fingerprint(&code)));
+        if b.lane[0].latches.is_empty() { // no code is ever written for those
+            let (code, sides) = b.freeze();
+            (b.k, b.sides, b.frozen) = (z(sides.len()), sides, find(freeze::fingerprint(&code)));
+        }
         // so that a circuit without knobs gets its conductances too
         b.set_knobs(&first_knobs);
         b.conductances();
@@ -688,6 +690,9 @@ impl<const W: usize> Bank<W> {
         }
         for (i, (n, _)) in c.values.iter().enumerate() {
             v[*n] = V(std::array::from_fn(|l| self.lane[l].values[i].1));
+        }
+        for q in &c.latches {
+            v[q.n] = self.v[q.n];
         }
         for (n, f) in &c.fixed {
             let y = f.eval_v(v, &self.knobs, &mut self.scratch).0;
@@ -1054,6 +1059,16 @@ impl<const W: usize> Voices for Bank<W> {
                 *good &= self.t[q].0[l] * self.v[q].0[l] > 0.0; // only its own circuit lets it turn
             }
         }
+        let latched = !self.lane[0].latches.is_empty();
+        if latched {
+            self.lane.iter_mut().for_each(|c| c.fix.fill([0.0; 2]));
+            for (l, good) in good.iter_mut().enumerate().filter(|g| *g.1) {
+                self.t.iter().zip(&mut self.lane[l].t.v).for_each(|(a, b)| *b = a.0[l]);
+                self.own.iter_mut().zip(&self.knobs).for_each(|(a, b)| *a = b.0[l]);
+                let c = &self.lane[l];
+                *good = !c.latches.iter().any(|q| q.pull(&c.t.v, &self.own) > 0.0); // one that changes does so in its own circuit
+            }
+        }
         let n_in = inputs.len() / W;
         for l in (0..W).filter(|l| !good[*l]) {
             self.hand(l);
@@ -1061,7 +1076,7 @@ impl<const W: usize> Voices for Bank<W> {
             self.own.iter_mut().zip(&self.knobs).for_each(|(a, b)| *a = b.0[l]);
             let (c, knobs) = (&mut self.lane[l], &self.own[..]);
             let x = &inputs[l * n_in..][..n_in];
-            if self.by_hand[l] {
+            if self.by_hand[l] || latched {
                 c.sample(x, knobs);
             } else {
                 c.sample_by_hand(x, knobs); // in one go it would fail the same way again
@@ -1079,6 +1094,17 @@ impl<const W: usize> Voices for Bank<W> {
         for (i, n) in self.lane[0].outputs.iter().enumerate() {
             for l in 0..W {
                 outputs[l * n_out + i] = self.t[*n].0[l];
+            }
+        }
+        if latched {
+            let at = self.lane[0].fixes();
+            for l in 0..W {
+                for i in 0..n_out {
+                    let f = self.lane[l].fix[i];
+                    let now = self.ic[at + 2 * i + 1].0[l] + f[0];
+                    (self.ic_t[at + 2 * i].0[l], self.ic_t[at + 2 * i + 1].0[l]) = (now, f[1]);
+                    outputs[l * n_out + i] += now;
+                }
             }
         }
     }

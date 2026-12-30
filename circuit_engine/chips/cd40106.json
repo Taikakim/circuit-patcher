@@ -1,0 +1,29 @@
+{
+ "chip": "CD40106",
+ "called": ["40106"],
+ "what": "Six inverters with Schmitt trigger inputs.",
+ "source": "CD40106B data sheet (Texas Instruments), typical values at 25 degrees: thresholds 2.9 and 1.9 V at 5 V, 5.9 and 3.9 at 10 V, 8.8 and 5.8 at 15 V",
+ "pins": {"1": "in1", "2": "out1", "3": "in2", "4": "out2", "5": "in3", "6": "out3", "7": "vss", "8": "out4", "9": "in4", "10": "out5", "11": "in5", "12": "out6", "13": "in6", "14": "vcc"},
+ "supplies": ["vcc", "vss"],
+ "simplified": ["it switches at once; a real one takes about 0.1 microseconds", "the diodes from its inputs to the supplies are left out", "a real one's thresholds may lie up to a third off, so an oscillator with it may be far from this pitch"],
+ "parts": [
+  {"ref": "q1", "kind": "latch", "value": "in1-vss-(0.59*(vcc-vss)-50m); 0.39*(vcc-vss)-50m-(in1-vss)", "nodes": ["q1"], "role": "gate 1: up at 0.59, down at 0.39 of the supply", "status": "OK"},
+  {"ref": "d1", "kind": "volts", "value": "vss+(vcc-vss)*(1-q1)", "nodes": ["x1"], "role": "gate 1: upside down", "status": "OK"},
+  {"ref": "r1", "kind": "res", "value": "300", "nodes": ["x1", "out1"], "role": "gate 1: its output", "status": "ASSUMED"},
+  {"ref": "q2", "kind": "latch", "value": "in2-vss-(0.59*(vcc-vss)-50m); 0.39*(vcc-vss)-50m-(in2-vss)", "nodes": ["q2"], "role": "gate 2: up at 0.59, down at 0.39 of the supply", "status": "OK"},
+  {"ref": "d2", "kind": "volts", "value": "vss+(vcc-vss)*(1-q2)", "nodes": ["x2"], "role": "gate 2: upside down", "status": "OK"},
+  {"ref": "r2", "kind": "res", "value": "300", "nodes": ["x2", "out2"], "role": "gate 2: its output", "status": "ASSUMED"},
+  {"ref": "q3", "kind": "latch", "value": "in3-vss-(0.59*(vcc-vss)-50m); 0.39*(vcc-vss)-50m-(in3-vss)", "nodes": ["q3"], "role": "gate 3: up at 0.59, down at 0.39 of the supply", "status": "OK"},
+  {"ref": "d3", "kind": "volts", "value": "vss+(vcc-vss)*(1-q3)", "nodes": ["x3"], "role": "gate 3: upside down", "status": "OK"},
+  {"ref": "r3", "kind": "res", "value": "300", "nodes": ["x3", "out3"], "role": "gate 3: its output", "status": "ASSUMED"},
+  {"ref": "q4", "kind": "latch", "value": "in4-vss-(0.59*(vcc-vss)-50m); 0.39*(vcc-vss)-50m-(in4-vss)", "nodes": ["q4"], "role": "gate 4: up at 0.59, down at 0.39 of the supply", "status": "OK"},
+  {"ref": "d4", "kind": "volts", "value": "vss+(vcc-vss)*(1-q4)", "nodes": ["x4"], "role": "gate 4: upside down", "status": "OK"},
+  {"ref": "r4", "kind": "res", "value": "300", "nodes": ["x4", "out4"], "role": "gate 4: its output", "status": "ASSUMED"},
+  {"ref": "q5", "kind": "latch", "value": "in5-vss-(0.59*(vcc-vss)-50m); 0.39*(vcc-vss)-50m-(in5-vss)", "nodes": ["q5"], "role": "gate 5: up at 0.59, down at 0.39 of the supply", "status": "OK"},
+  {"ref": "d5", "kind": "volts", "value": "vss+(vcc-vss)*(1-q5)", "nodes": ["x5"], "role": "gate 5: upside down", "status": "OK"},
+  {"ref": "r5", "kind": "res", "value": "300", "nodes": ["x5", "out5"], "role": "gate 5: its output", "status": "ASSUMED"},
+  {"ref": "q6", "kind": "latch", "value": "in6-vss-(0.59*(vcc-vss)-50m); 0.39*(vcc-vss)-50m-(in6-vss)", "nodes": ["q6"], "role": "gate 6: up at 0.59, down at 0.39 of the supply", "status": "OK"},
+  {"ref": "d6", "kind": "volts", "value": "vss+(vcc-vss)*(1-q6)", "nodes": ["x6"], "role": "gate 6: upside down", "status": "OK"},
+  {"ref": "r6", "kind": "res", "value": "300", "nodes": ["x6", "out6"], "role": "gate 6: its output", "status": "ASSUMED"}
+ ]
+}

@@ -1,12 +1,12 @@
 // Owner: SENDAI (created 2026-12-30). Spec: SAO/docs/superpowers/specs/2026-12-23-modular-circuit-builder-design.md §14b
 //! Chips as files: which pin is which, and what sits between them, in the parts and formulas of `circuits/*.json`. So a chip can be added without a new
 //! version of the program. Ours are in `chips/`; the plugin adds those of the user's folder. The format is told in `chips/README.md`.
-use crate::circuit::{models, ohms, value, Expr, Name};
+use crate::circuit::{latch::split, models, ohms, value, Expr, Name};
 use serde::Deserialize;
-use std::{cell::RefCell, collections::{BTreeMap, BTreeSet}, sync::{Arc, LazyLock, RwLock}};
+use std::{collections::{BTreeMap, BTreeSet}, sync::{Arc, LazyLock, RwLock}};
 
 /// kind, nodes, whether its value names a model
-pub(super) const KINDS: [(&str, usize, bool); 11] = [("res", 2, false), ("cap", 2, false), ("volts", 1, false), ("amps", 2, false), ("switch", 2, false), ("diode", 2, true), ("npn", 3, true), ("pnp", 3, true), ("opamp", 3, true),
+pub(super) const KINDS: [(&str, usize, bool); 12] = [("res", 2, false), ("cap", 2, false), ("volts", 1, false), ("amps", 2, false), ("switch", 2, false), ("latch", 1, false), ("diode", 2, true), ("npn", 3, true), ("pnp", 3, true), ("opamp", 3, true),
     ("ota", 6, true), ("norton", 5, true)];
 
 #[derive(Debug, Deserialize)]
@@ -58,7 +58,7 @@ impl Inside {
         ["GENERIC", "ASSUMED", "IDEAL"].into_iter().find(|s| *s == self.status).unwrap_or("OK")
     }
     pub(super) fn is_formula(&self) -> bool {
-        ["volts", "amps", "switch"].contains(&self.kind())
+        ["volts", "amps", "switch", "latch"].contains(&self.kind())
     }
 }
 
@@ -98,13 +98,33 @@ impl Chip {
                 return bad(format!("can't read the value '{}'", p.value));
             }
             if p.is_formula() {
-                let used = RefCell::new(0);
-                if let Err(e) = Expr::parse(&p.value, &|s| nodes.contains(s).then(|| { *used.borrow_mut() += 1; Name::Node(nodes.iter().position(|n| *n == s).unwrap()) })) {
-                    return bad(e);
+                let (one, two) = if p.kind == "latch" { match split(&p.value) { Ok(v) => (v.0, Some(v.1)), Err(e) => return bad(e) } } else { (&*p.value, None) };
+                for f in [Some(one), two].into_iter().flatten() {
+                    if let Err(e) = Expr::parse(f, &|s| nodes.iter().position(|n| *n == s).map(Name::Node)) {
+                        return bad(e);
+                    }
                 }
             }
         }
         Ok(c)
+    }
+
+    /// The nodes of those of its units that have a wire. Units are what hangs together inside other than through the supplies: a gate, one amplifier of four.
+    pub(super) fn used(&self, fixed: &dyn Fn(&str) -> bool, wired: &dyn Fn(&str) -> bool) -> BTreeSet<&str> {
+        let mut used: BTreeSet<&str> = self.pins.iter().filter(|p| wired(p.0) && !fixed(p.1)).map(|p| p.1.as_str()).collect();
+        let sets: Vec<Vec<&str>> = self.parts.iter().map(|i| {
+            let words = if i.is_formula() { i.value.split(|c: char| !(c.is_alphanumeric() || c == '_')).collect() } else { vec![] };
+            i.nodes.iter().map(|n| n.as_str()).chain(words.into_iter().filter(|w| self.pins.values().chain(self.parts.iter().flat_map(|p| &p.nodes)).any(|n| n == w))).filter(|n| !fixed(n)).collect()
+        }).collect();
+        loop {
+            let n = used.len();
+            for s in sets.iter().filter(|s| s.iter().any(|n| used.contains(n))).collect::<Vec<_>>() {
+                used.extend(s);
+            }
+            if used.len() == n { break }
+        }
+        used.extend(self.pins.values().map(|n| n.as_str()).filter(|n| fixed(n)));
+        used
     }
 
     fn is(&self, text: &str) -> bool {
@@ -132,7 +152,8 @@ pub(super) fn renamed(formula: &str, to: &mut dyn FnMut(&str) -> Option<String>)
     out
 }
 
-static OURS: LazyLock<Vec<Arc<Chip>>> = LazyLock::new(|| [include_str!("../../chips/cem3320.json"), include_str!("../../chips/ssm2164.json")].iter().map(|t| Arc::new(Chip::read(t).expect("our own chip file"))).collect());
+static OURS: LazyLock<Vec<Arc<Chip>>> = LazyLock::new(|| [include_str!("../../chips/cem3320.json"), include_str!("../../chips/ssm2164.json"), include_str!("../../chips/cd40106.json"), include_str!("../../chips/cd4013.json"),
+    include_str!("../../chips/ne555.json"), include_str!("../../chips/ne556.json")].iter().map(|t| Arc::new(Chip::read(t).expect("our own chip file"))).collect());
 static THEIRS: RwLock<Vec<Arc<Chip>>> = RwLock::new(vec![]);
 
 /// The user's chips, instead of those given before. They go before ours, so a better file can replace one.
