@@ -1,4 +1,5 @@
 use super::*;
+use crate::block::Block;
 
 fn drawn(id: &str, value: &str, symbol: &str, pins: &[(&str, &str, &str)]) -> Drawn {
     Drawn { id: id.into(), value: value.into(), symbol: symbol.into(), pins: pins.iter().map(|(n, name, net)| Pin { number: n.to_string(), name: name.to_string(), net: net.to_string() }).collect() }
@@ -146,7 +147,7 @@ fn values_as_people_write_them() {
 #[test]
 fn no_file_makes_it_panic() {
     let whole = written(&[res("R1", "1k", "/in", "/out"), drawn("U1", "LM13700", "LM13700", &[("1", "", "/in"), ("3", "", "/out")]), drawn("RV1", "A10k", "R_POT", &[("1", "", "/in"), ("2", "", "GND"), ("3", "", "/out")]),
-        drawn("V1", "é", "V", &[("1", "", "/x"), ("2", "", "GND")]), drawn("D1", "", "D", &[("1", "", "/x"), ("7", "", "/in")]), drawn("Qé", "BCé", "", &[("1", "C", "/x"), ("2", "B", "/in"), ("3", "E", "/in")])]);
+        drawn("U2", "CEM3320", "", &[("1", "", "/in"), ("2", "", "/x"), ("3", "", "GND"), ("6", "", "/x"), ("7", "", "/out"), ("8", "", "/in"), ("9", "", "/x"), ("12", "", "/x"), ("14", "", "+12V"), ("18", "", "é")]), drawn("V1", "é", "V", &[("1", "", "/x"), ("2", "", "GND")]), drawn("D1", "", "D", &[("1", "", "/x"), ("7", "", "/in")]), drawn("Qé", "BCé", "", &[("1", "C", "/x"), ("2", "B", "/in"), ("3", "E", "/in")])]);
     let spice = "t\nR1 in out 1k\nV1 a\nQ\nX\nX1 a\nJ1 a b c d\n+\n+ + +\nC1 in out é\n.model\n.model a\n;\n,\né a b\n";
     let mut dice = 1u64;
     let mut roll = |n: usize| { dice = dice.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (dice >> 33) as usize % n };
@@ -168,4 +169,124 @@ fn no_file_makes_it_panic() {
     }
     assert!(played > 500, "{played}");
     assert!(read(&"(".repeat(100_000)).is_err() && read("").is_err() && read("(kicad_sch (version 1))").is_err_and(|e| e.contains("Export")));
+}
+
+/// The Digisound filter, drawn with a 3320 as one part, plays like our own parts list of it.
+#[test]
+fn a_chip_from_a_file_plays_like_the_circuit_made_by_hand() {
+    let was: Value = serde_json::from_str(include_str!("../../circuits/chip_vcf.json")).unwrap();
+    let net = |n: &str| match n { "0" => "GND".into(), "vp15" => "+15V".into(), "vn15" => "-15V".into(), n => format!("/{n}") };
+    let mut parts = vec![res("REE", "1.5k", "-15V", "/vee")];
+    for p in was["parts"].as_array().unwrap() {
+        let (id, kind) = (p["ref"].as_str().unwrap(), p["kind"].as_str().unwrap());
+        let (symbol, pins): (&str, &[&str]) = match kind { _ if id.starts_with("IC_") => continue, "res" => ("R", &["1", "2"]), "cap" => ("C", &["1", "2"]), "pot" => ("R_Potentiometer", &["1", "2", "3"]), "opamp" => ("Opamp", &["3", "2", "6"]), _ => continue };
+        let nets: Vec<String> = p["nodes"].as_array().unwrap().iter().map(|n| net(n.as_str().unwrap())).collect();
+        let value = p["value"].as_str().unwrap();
+        parts.push(drawn(id, if kind == "opamp" { "TL071" } else { value }, symbol, &pins.iter().zip(&nets).map(|(p, n)| (*p, "", n.as_str())).collect::<Vec<_>>()));
+    }
+    let chip = chips::find("AS3320", "").unwrap();
+    let nets: Vec<(&String, String)> = chip.pins.iter().map(|(n, name)| (n, net(match name.as_str() { "gnd" => "0", "vcc" => "vp15", n => n }))).collect();
+    parts.push(drawn("IC3", "AS3320", "DIP18", &nets.iter().map(|(n, net)| (n.as_str(), "", net.as_str())).collect::<Vec<_>>()));
+    let ids = |k: &str| was[k].as_array().unwrap().iter().map(|i| i["id"].as_str().unwrap()).collect::<Vec<_>>();
+    let got = Import::new(&read(&written(&parts)).unwrap(), &ask(&ids("inputs"), &ids("outputs"))).unwrap();
+    assert!(got.holes.is_empty() && got.parts.iter().all(|p| p.status != "OPEN") && !said(&got).contains("NOTHING") && said(&got).contains("IC3: AS3320 plays as CEM3320"), "{}", said(&got));
+
+    let ours: crate::BlockSpec = serde_json::from_value(was.clone()).unwrap();
+    let mut theirs: crate::BlockSpec = serde_json::from_value(got.json("back", "")).unwrap();
+    theirs.kind = "file back".into();
+    // the same place for every knob, and the same course of each
+    let set = |id: &str| match id { "cutoff" => 0.6, "resonance" => 0.7, "level" | "level2" => 0.5, "cv1_amount" => 0.4, _ => ours.knobs.iter().find(|k| k.id == id).unwrap().default };
+    let mut spec = [ours.clone(), theirs];
+    for p in was["parts"].as_array().unwrap().iter().filter(|p| p["kind"] == "pot") {
+        let id = p["ref"].as_str().unwrap();
+        let k = spec[1].knobs.iter_mut().find(|k| k.id == id.to_lowercase()).unwrap();
+        k.default = set(p["knob"].as_str().unwrap());
+        let mine = ours.parts.iter().find(|q| q.id == id).unwrap().clone();
+        let part = spec[1].parts.iter_mut().find(|q| q.id == id).unwrap();
+        *part = crate::block::Part { knob: part.knob.clone(), nodes: part.nodes.clone(), ..mine };
+    }
+    spec[0].knobs.iter_mut().for_each(|k| k.default = set(&k.id));
+    let rate = 96e3;
+    let mut heard: Vec<Vec<f64>> = vec![];
+    for s in &spec {
+        let mut c = crate::circuit::Circuit::build(s, &Default::default()).unwrap();
+        c.prepare(rate);
+        let knobs: Vec<f64> = s.knobs.iter().map(|k| k.default).collect();
+        let mut o = [0.0];
+        heard.push((0..19200).map(|n| {
+            let t = n as f64 / rate;
+            let x: Vec<f64> = s.inputs.iter().map(|i| match i.id.as_str() { "in" => 10.0 * (t * 110.0).fract() - 5.0, "cv1" => 2.0 * (t * 220.0 * std::f64::consts::TAU).sin(), _ => 0.0 }).collect();
+            c.eval(&x, &knobs, &mut o);
+            c.commit();
+            o[0]
+        }).collect());
+        assert_eq!(c.failures(), 0);
+    }
+    let (most, off) = (heard[0].iter().fold(0.0f64, |m, v| m.max(v.abs())), heard[0].iter().zip(&heard[1]).fold(0.0f64, |m, (a, b)| m.max((a - b).abs())));
+    assert!(most > 1.0 && off < 1e-3 * most, "{off} of {most} V");
+}
+
+#[test]
+fn a_chip_with_loose_ends_still_starts() {
+    // two of four stages used, the supply's name says nothing, one pin is not even in the netlist
+    let mut pins: Vec<(String, String, String)> = chips::find("CEM3320", "").unwrap().pins.iter().filter(|p| p.0 != "8").map(|(n, _)| (n.clone(), String::new(), format!("unconnected-(U1-Pad{n})"))).collect();
+    for (n, net) in [("1", "/a"), ("7", "/b"), ("3", "GND"), ("14", "VCC"), ("5", "/c"), ("12", "GND")] { pins.iter_mut().find(|p| p.0 == n).unwrap().2 = net.into(); }
+    let pins: Vec<_> = pins.iter().map(|p| (p.0.as_str(), p.1.as_str(), p.2.as_str())).collect();
+    let draw = [res("R1", "100k", "/in", "/a"), res("R2", "100k", "/a", "/b"), res("R3", "1k", "/b", "/out"), drawn("C1", "1n", "C", &[("1", "", "/c"), ("2", "", "GND")]), drawn("U1", "", "CEM3320", &pins)];
+    let mut a = ask(&["in"], &["out"]);
+    let got = said(&Import::new(&draw, &a).unwrap());
+    assert!(got.contains("Mark 'vcc' as supply") && got.contains("pin 8 not in the netlist"), "{got}");
+    a.supplies.insert("VCC".into(), 12.0);
+    let got = Import::new(&draw, &a).unwrap();
+    assert!(!said(&got).contains("as supply"));
+    let kind = crate::blocks::own::register(&got.json("loose", "")).unwrap();
+    let mut b = crate::blocks::create(&kind, &Default::default()).unwrap();
+    b.prepare(48e3);
+    let mut o = [0.0];
+    (0..2000).for_each(|_| { b.eval(&[0.0], &[], &mut o); b.commit(); });
+    // at rest R2 carries the chip's own 48.7 uA and the 6.5 uA that R1 takes to ground, less what the cell's 1 megohm brings: (x - 0.65)/100k = 55.2u - (x - 5.52)/1M
+    assert!((o[0] - 6.11).abs() < 0.03, "{}", o[0]);
+}
+
+#[test]
+fn chip_files_say_what_is_wrong() {
+    let text = include_str!("../../chips/README.md");
+    let good = text.split("```json").nth(1).unwrap().split("```").next().unwrap();
+    let c = Chip::read(good).unwrap();
+    for (change, words) in [((r#""1meg""#, r#""1 mug""#), "rin: can't read"), ((r#"["in", "gnd"]"#, r#"["in"]"#), "has 2 nodes"), (("max(in,1)", "max(inn,1)"), "gain: 'inn'"), ((r#""kind": "res""#, r#""kind": "coil""#), "no part of the kind 'coil'"),
+        ((r#""supplies": ["vcc"]"#, r#""supplies": ["vdd"]"#), "no pin is called 'vdd'"), ((r#""1": "in""#, r#""1": "0""#), "can't be the name"), ((r#""what""#, r#""whta""#), "whta"), ((r#""ref": "rout""#, r#""ref": "rin""#), "of its own")] {
+        assert!(good.contains(change.0), "{change:?}");
+        let e = Chip::read(&good.replace(change.0, change.1)).unwrap_err();
+        assert!(e.contains(words), "{e}");
+    }
+    // the user's go first and are found by any of their names, but numbers in numbers are not
+    assert!(chips::find("BUF1", "").is_none());
+    chips::set_own(vec![std::sync::Arc::new(c)]);
+    assert_eq!(chips::find("BUF1A", "").unwrap().chip, "Buffer 1");
+    chips::set_own(vec![]);
+    for (value, is) in [("CEM3320P", true), ("as3320", true), ("33200", false), ("13320", false), ("332", false)] {
+        assert_eq!(chips::find(value, "").is_some(), is, "{value}");
+    }
+    assert_eq!(chips::renamed("2.5m*max(a, 1meg)-exp (b)/a1+1e-3", &mut |w| (w == "a" || w == "b").then(|| "ä_9".into())), "2.5m*max(ä_9, 1meg)-exp (ä_9)/a1+1e-3");
+}
+
+/// What the format promises, the engine builds: one part of every kind, with every model it names.
+#[test]
+fn every_kind_in_a_chip_file_can_be_built() {
+    for (kind, count, named) in chips::KINDS {
+        let values: Vec<&str> = if named { crate::circuit::models::names(kind).to_vec() } else { vec!["1u"] };
+        for value in values {
+            let nodes: Vec<String> = (0..count).map(|n| format!("n{n}")).collect();
+            let mut parts = vec![json!({"ref": "x", "kind": kind, "value": value, "nodes": nodes})];
+            parts.extend(nodes.iter().enumerate().map(|(n, node)| json!({"ref": format!("r{n}"), "kind": "res", "value": "10k", "nodes": [node, "gnd"]})));
+            let file = json!({"chip": "Test", "called": ["TEST"], "pins": {"1": "n0", "2": "gnd"}, "parts": parts}).to_string();
+            let chip = Chip::read(&file).unwrap_or_else(|e| panic!("{kind} {value}: {e}"));
+            let draw = [res("R1", "10k", "/in", "/a"), res("R2", "10k", "/a", "/out"), drawn("U1", "x", "", &[("1", "", "/a"), ("2", "", "GND")])];
+            let mut i = Import::new(&draw, &ask(&["in"], &["out"])).unwrap();
+            i.chip(&draw[2], &chip).unwrap();
+            i.tie();
+            let made = crate::blocks::own::register(&i.json("kinds", "")).and_then(|k| crate::blocks::create(&k, &Default::default()).map(|_| ()));
+            assert!(made.is_ok(), "{kind} {value}: {made:?}");
+        }
+    }
 }

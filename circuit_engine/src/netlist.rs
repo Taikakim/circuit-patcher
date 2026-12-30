@@ -7,17 +7,20 @@
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub mod chips;
+use chips::Chip;
+
 const NPN: &[(&str, &str)] = &[("2N3904", "2N3904"), ("MMBT3904", "2N3904"), ("2N5088", "2N5088"), ("2N5089", "2N5088"), ("BC847", "BC547C"), ("BCM847", "BC547C"), ("BC547", "BC547C"), ("BC548", "BC547C"),
     ("BC549", "BC547C"), ("BC550", "BC547C"), ("2SC1623", "2SC1623"), ("CA3046", "CA3046")];
 const PNP: &[(&str, &str)] = &[("2N3906", "2N3906"), ("MMBT3906", "2N3906"), ("BC857", "BC557C"), ("BCM857", "BC557C"), ("BC556", "BC557C"), ("BC557", "BC557C"), ("BC558", "BC557C"), ("BC559", "BC557C"), ("BC560", "BC557C")];
 const DIODE: &[(&str, &str)] = &[("1N4148", "1N4148"), ("1N914", "1N4148"), ("LL4148", "1N4148"), ("1N270", "1N270"), ("BAT85", "BAT85")];
 
-struct Chip { name: &'static str, units: usize, at12: &'static str, at15: &'static str, itself: bool }
-const fn chip(name: &'static str, units: usize, at12: &'static str, at15: &'static str, itself: bool) -> Chip {
-    Chip { name, units, at12, at15, itself }
+struct OpAmp { name: &'static str, units: usize, at12: &'static str, at15: &'static str, itself: bool }
+const fn chip(name: &'static str, units: usize, at12: &'static str, at15: &'static str, itself: bool) -> OpAmp {
+    OpAmp { name, units, at12, at15, itself }
 }
 /// How many op-amps (0: by the number of pins), the model at +-12 V and at +-15 V, and whether that is the chip itself.
-const OPAMP: [Chip; 11] = [chip("TL071", 1, "TL072", "TL074 +-15V", true), chip("TL072", 2, "TL072", "TL074 +-15V", true), chip("TL074", 4, "TL072", "TL074 +-15V", true), chip("TL08", 0, "TL072", "TL074 +-15V", true),
+const OPAMP: [OpAmp; 11] = [chip("TL071", 1, "TL072", "TL074 +-15V", true), chip("TL072", 2, "TL072", "TL074 +-15V", true), chip("TL074", 4, "TL072", "TL074 +-15V", true), chip("TL08", 0, "TL072", "TL074 +-15V", true),
     chip("NE5532", 2, "NE5532", "NE5532", true), chip("LM358", 2, "LM358", "LM358", true), chip("LM324", 4, "LM358", "LM358", false), chip("4558", 2, "4558 +-15 V", "4558 +-15 V", true),
     chip("1458", 2, "1458 +-15 V", "1458 +-15 V", true), chip("741", 1, "UA741", "UA741", true), chip("LM301", 1, "LM301 30 pF", "LM301 30 pF", true)];
 /// +, -, out: the usual pins
@@ -308,7 +311,9 @@ pub struct Ask {
     pub joins: Vec<(String, String)>,
 }
 
-struct Piece { id: String, kind: &'static str, value: String, nodes: Vec<String>, role: String, status: &'static str, knob: Option<String>, audio: bool }
+struct Piece { id: String, kind: &'static str, value: String, nodes: Vec<String>, role: String, status: &'static str, knob: Option<String>, audio: bool,
+    /// Nodes its formula listens to.
+    hears: Vec<String> }
 struct Hole { id: String, value: String, why: String, nodes: BTreeSet<String> }
 
 pub struct Import {
@@ -324,13 +329,15 @@ pub struct Import {
     supplies: BTreeMap<String, f64>,
     called: BTreeMap<String, String>,
     highest: f64,
+    /// Pins on each net.
+    pins: BTreeMap<String, usize>,
 }
 
 impl Import {
     pub fn new(parts: &[Drawn], ask: &Ask) -> Result<Import, String> {
         let mut parts = parts.to_vec();
         let mut s = Import { parts: vec![], inputs: vec![], outputs: vec![], knobs: vec![], holes: vec![], swaps: vec![], notes: vec![], names: BTreeMap::new(), taken: ["0", "vp", "vn"].map(String::from).into(),
-            supplies: ask.supplies.clone(), called: ask.called.clone(), highest: 12.0 };
+            supplies: ask.supplies.clone(), called: ask.called.clone(), highest: 12.0, pins: BTreeMap::new() };
         let mut joined: BTreeMap<String, String> = BTreeMap::new(); // a net that is gone -> the one it became
         for (a, b) in &ask.joins { // a plug in its socket: equal pins meet
             let find = |id: &str| parts.iter().find(|p| p.id == id).ok_or_else(|| format!("no part called '{id}'"));
@@ -350,6 +357,7 @@ impl Import {
                 }
             }
         }
+        parts.iter().flat_map(|p| &p.pins).for_each(|p| *s.pins.entry(p.net.clone()).or_default() += 1);
         let nets: BTreeSet<String> = parts.iter().flat_map(|p| &p.pins).map(|p| p.net.clone()).collect();
         // names first, sockets before all others: what a net is called must not depend on what is asked for, or the same circuit would be another one tomorrow
         for n in nets.iter().filter(|n| ask.called.contains_key(*n)).chain(nets.iter().filter(|n| !is_unnamed(n))) {
@@ -418,7 +426,7 @@ impl Import {
     }
 
     fn add(&mut self, id: &str, kind: &'static str, value: impl Into<String>, nodes: Vec<String>, role: String, status: &'static str) {
-        self.parts.push(Piece { id: id.into(), kind, value: value.into(), nodes, role, status, knob: None, audio: false });
+        self.parts.push(Piece { id: id.into(), kind, value: value.into(), nodes, role, status, knob: None, audio: false, hears: vec![] });
     }
 
     /// The model for a type, and "OK" or "GENERIC".
@@ -499,7 +507,7 @@ impl Import {
                     three.swap(0, 2); // up is louder
                 }
                 let id = if order.len() == 6 { format!("{id}{}", ["a", "b"][n_th]) } else { id.into() };
-                self.parts.push(Piece { id, kind: "pot", value: n.clone(), nodes: three, role: role.clone(), status: "OK", knob: Some(knob.clone()), audio });
+                self.parts.push(Piece { id, kind: "pot", value: n.clone(), nodes: three, role: role.clone(), status: "OK", knob: Some(knob.clone()), audio, hears: vec![] });
             }
             return Some(());
         }
@@ -534,6 +542,9 @@ impl Import {
                 self.add(&format!("{id}{}", if many { n } else { "" }), if pnp { "pnp" } else { "npn" }, m, q, role.clone(), ok);
             }
             return Some(());
+        }
+        if let Some(chip) = chips::find(value, &p.symbol) {
+            return self.chip(p, &chip);
         }
         if let Some(hit) = OPAMP.iter().find(|o| v.contains(o.name) || s.contains(o.name)) {
             let n = if hit.units > 0 { hit.units } else { match p.pins.len() { 8 => 2, 14 => 4, _ => 1 } };
@@ -575,19 +586,89 @@ impl Import {
             self.add(id, "ota", "CA3080", nodes, role, "OK");
             return Some(());
         }
-        self.hole(p, "not a part this tool knows")
+        self.hole(p, "not a part this tool knows; a chip file can teach it")
+    }
+
+    /// A chip from a file: its inside, between the nets its pins are on.
+    fn chip(&mut self, p: &Drawn, chip: &Chip) -> Option<()> {
+        let id = plain(&p.id);
+        let missing: Vec<&str> = chip.pins.keys().filter(|n| p.net(n).is_none()).map(|n| n.as_str()).collect();
+        if missing.len() * 2 > chip.pins.len() {
+            return self.hole(p, format!("most pins of a {} are not in the netlist", chip.chip));
+        }
+        if !missing.is_empty() {
+            self.notes.push(format!("{}: pin {} not in the netlist, taken as not wired", p.id, missing.join(", ")));
+        }
+        let mut at: BTreeMap<&str, String> = BTreeMap::new();
+        let mut held: BTreeMap<&str, f64> = BTreeMap::new();
+        let mut open = vec![];
+        for (number, name) in &chip.pins {
+            let node = match p.net(number) {
+                Some(net) => {
+                    self.volts(net).and_then(|v| held.insert(name, v));
+                    self.node(net)
+                }
+                None => self.node(&format!("{id}\0{name}")),
+            };
+            if self.volts(p.net(number).unwrap_or("")).is_none() && p.net(number).is_none_or(|n| self.pins.get(n).is_none_or(|n| *n < 2)) {
+                open.push(node.clone());
+            }
+            at.insert(name, node);
+        }
+        for i in &chip.parts {
+            for n in &i.nodes {
+                if !at.contains_key(n.as_str()) {
+                    let node = self.node(&format!("{id}\0{n}"));
+                    at.insert(n, node);
+                }
+            }
+        }
+        for n in chip.supplies.iter().filter(|n| !held.contains_key(n.as_str())) {
+            self.notes.push(format!("{}: nothing says what voltage its supply has. Mark '{}' as supply", p.id, at[n.as_str()]));
+        }
+        if held.get("gnd").copied().or(at.get("gnd").is_none().then_some(0.0)) != Some(0.0) {
+            self.notes.push(format!("{}: its ground pin is not on ground. The model counts from ground all the same", p.id));
+        }
+        let from = format!("{}, from the netlist", if p.value.is_empty() { &chip.chip } else { &p.value });
+        for i in &chip.parts {
+            let mut hears = vec![];
+            // a fixed supply goes in as a number: nothing to work out while playing
+            let value = if i.is_formula() {
+                chips::renamed(&i.value, &mut |w| {
+                    if let Some(v) = held.get(w) { return Some(format!("({})", signed(*v))) }
+                    let n = at.get(w)?;
+                    hears.push(n.clone());
+                    Some(n.clone())
+                })
+            } else { i.value.clone() };
+            let nodes = i.nodes.iter().map(|n| at[n.as_str()].clone()).collect();
+            self.add(&format!("{id}_{}", i.id), i.kind(), value, nodes, format!("{from}: {}", if i.role.is_empty() { &i.id } else { &i.role }), i.status());
+            self.parts.last_mut().unwrap().hears = hears;
+        }
+        for (k, n) in open.into_iter().enumerate() {
+            self.add(&format!("{id}_open{}", k + 1), "res", "1000k", vec![n, "0".into()], format!("{}: a pin without a wire", p.id), "OPEN");
+        }
+        let (value, name) = (p.value.to_uppercase(), chip.chip.to_uppercase());
+        if !value.contains(&name) {
+            self.swaps.push(format!("{}: {} plays as {}", p.id, if p.value.is_empty() { &p.symbol } else { &p.value }, chip.chip));
+        }
+        for t in &chip.simplified {
+            self.notes.push(format!("{}: {t}", p.id));
+        }
+        Some(())
     }
 
     /// Does the sound get from the jacks to the outputs?
     fn reach(&mut self) {
-        let quiet: BTreeSet<&String> = self.parts.iter().filter(|p| p.kind == "volts").map(|p| &p.nodes[0]).collect();
+        let quiet: BTreeSet<&String> = self.parts.iter().filter(|p| p.kind == "volts" && p.hears.is_empty()).map(|p| &p.nodes[0]).collect();
         let quiet = |n: &String| n == "0" || quiet.contains(n);
         let mut got: BTreeSet<&String> = self.inputs.iter().map(|i| &i.0).collect();
         loop {
             let n = got.len();
             for p in &self.parts {
-                if p.nodes.iter().any(|x| got.contains(x) && !quiet(x)) {
-                    got.extend(p.nodes.iter().filter(|x| !quiet(x)));
+                let ends = || p.nodes.iter().chain(&p.hears).filter(|x| !quiet(x));
+                if ends().any(|x| got.contains(x)) {
+                    got.extend(ends());
                 }
             }
             if got.len() == n { break }

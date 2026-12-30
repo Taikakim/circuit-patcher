@@ -826,6 +826,15 @@ fn a_netlist_is_imported_in_the_window() {
     w.click("Other file", 0);
     w.click("my amp.cir", 0);
     assert!(w.find("9.0").len() == 1, "{:?}", w.texts());
+    // a chip nobody knows, until there is a file for it
+    assert!(on(&w, "Xx nonsense: not a part this tool knows"));
+    let chips = doc::chip_dir().unwrap();
+    std::fs::create_dir_all(&chips).unwrap();
+    std::fs::write(chips.join("nonsense.json"), r#"{"chip": "Nonsense", "called": ["NONSENSE"], "pins": {"1": "a", "2": "b", "3": "gnd", "4": "c"}, "parts": [{"ref": "r", "kind": "res", "value": "1k", "nodes": ["a", "b"]}, {"ref": "g", "kind": "amps", "value": "a/1k", "nodes": ["c", "gnd"]}]}"#).unwrap();
+    std::fs::write(chips.join("broken.json"), "{").unwrap();
+    w.click("Read again", 0);
+    assert!(!on(&w, "Xx nonsense") && !on(&w, "LEFT OUT, and the sound") && on(&w, "Chip files that can't be used") && on(&w, "broken.json: "), "{:?}", w.texts());
+    std::fs::remove_dir_all(&chips).unwrap();
     // PATCHER_NET=<netlist>: a picture of what the window makes of it
     if let Ok(net) = std::env::var("PATCHER_NET") {
         w.click("Other file", 0);

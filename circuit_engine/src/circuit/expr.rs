@@ -130,8 +130,8 @@ impl Parser<'_> {
                 w = String::from_utf8_lossy(&self.s[a..self.i]).into();
             }
             self.out.code.push(Op::Num(value(&w).ok_or_else(|| format!("'{w}' is not a number"))?));
-        } else if c.is_ascii_alphabetic() || c == b'_' {
-            let w = self.word(|c| c.is_ascii_alphanumeric() || *c == b'_');
+        } else if c.is_ascii_alphabetic() || c == b'_' || c >= 0x80 { // nets have names in every language
+            let w = self.word(|c| c.is_ascii_alphanumeric() || *c == b'_' || *c >= 0x80);
             if self.peek() == b'(' {
                 self.i += 1;
                 self.sum()?;

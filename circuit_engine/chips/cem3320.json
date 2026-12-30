@@ -1,0 +1,28 @@
+{
+ "chip": "CEM3320",
+ "called": ["CEM3320", "AS3320", "V3320", "3320"],
+ "what": "Filter chip: four stages with one cutoff, and a resonance amplifier.",
+ "source": "CEM3320 data sheet (Curtis Electromusic, 1980)",
+ "pins": {"1": "i1", "2": "i2", "3": "gnd", "4": "s2", "5": "s1", "6": "o2", "7": "o1", "8": "q", "9": "rc", "10": "o4", "11": "s4", "12": "fc", "13": "vee", "14": "vcc", "15": "o3", "16": "s3", "17": "i3", "18": "i4"},
+ "supplies": ["vcc"],
+ "simplified": ["control voltage feedthrough and its trimmer do nothing"],
+ "parts": [
+  {"ref": "a", "kind": "volts", "value": "0.9*exp2(0-fc/17.93m)*pwr(1+pwr(0.3*exp2(0-fc/17.93m),8),0-0.125)", "nodes": ["ica"], "role": "gain of all four stages: 18 mV per octave, 0.9 at 0 V, 3 at most", "status": "OK"},
+  {"ref": "in1", "kind": "amps", "value": "(0.46*vcc-0.65)/100k*exp(min((i1-0.65)/25.87m,3))*(1+max((i1-0.65)/25.87m-3,0))", "nodes": ["i1", "gnd"], "role": "stage 1: input, a diode", "status": "OK"},
+  {"ref": "cell1", "kind": "amps", "value": "ica*((0.46*vcc-0.65)/100k*(1-exp(min((i1-0.65)/25.87m,3))*(1+max((i1-0.65)/25.87m-3,0)))-(s1-0.46*vcc)/1meg)-1m*(max(s1-(0.96*vcc-1.5),0)+min(s1-(1.5-0.04*vcc),0))", "nodes": ["gnd", "s1"], "role": "stage 1: variable gain, 1 megohm at its output; swings to 1.5 V from the ends", "status": "OK"},
+  {"ref": "buf1", "kind": "amps", "value": "(o1-s1)/100", "nodes": ["o1", "gnd"], "role": "stage 1: buffer, 100 ohm", "status": "OK"},
+  {"ref": "in2", "kind": "amps", "value": "(0.46*vcc-0.65)/100k*exp(min((i2-0.65)/25.87m,3))*(1+max((i2-0.65)/25.87m-3,0))", "nodes": ["i2", "gnd"], "role": "stage 2: input, a diode", "status": "OK"},
+  {"ref": "cell2", "kind": "amps", "value": "ica*((0.46*vcc-0.65)/100k*(1-exp(min((i2-0.65)/25.87m,3))*(1+max((i2-0.65)/25.87m-3,0)))-(s2-0.46*vcc)/1meg)-1m*(max(s2-(0.96*vcc-1.5),0)+min(s2-(1.5-0.04*vcc),0))", "nodes": ["gnd", "s2"], "role": "stage 2: variable gain, 1 megohm at its output; swings to 1.5 V from the ends", "status": "OK"},
+  {"ref": "buf2", "kind": "amps", "value": "(o2-s2)/100", "nodes": ["o2", "gnd"], "role": "stage 2: buffer, 100 ohm", "status": "OK"},
+  {"ref": "in3", "kind": "amps", "value": "(0.46*vcc-0.65)/100k*exp(min((i3-0.65)/25.87m,3))*(1+max((i3-0.65)/25.87m-3,0))", "nodes": ["i3", "gnd"], "role": "stage 3: input, a diode", "status": "OK"},
+  {"ref": "cell3", "kind": "amps", "value": "ica*((0.46*vcc-0.65)/100k*(1-exp(min((i3-0.65)/25.87m,3))*(1+max((i3-0.65)/25.87m-3,0)))-(s3-0.46*vcc)/1meg)-1m*(max(s3-(0.96*vcc-1.5),0)+min(s3-(1.5-0.04*vcc),0))", "nodes": ["gnd", "s3"], "role": "stage 3: variable gain, 1 megohm at its output; swings to 1.5 V from the ends", "status": "OK"},
+  {"ref": "buf3", "kind": "amps", "value": "(o3-s3)/100", "nodes": ["o3", "gnd"], "role": "stage 3: buffer, 100 ohm", "status": "OK"},
+  {"ref": "in4", "kind": "amps", "value": "(0.46*vcc-0.65)/100k*exp(min((i4-0.65)/25.87m,3))*(1+max((i4-0.65)/25.87m-3,0))", "nodes": ["i4", "gnd"], "role": "stage 4: input, a diode", "status": "OK"},
+  {"ref": "cell4", "kind": "amps", "value": "ica*((0.46*vcc-0.65)/100k*(1-exp(min((i4-0.65)/25.87m,3))*(1+max((i4-0.65)/25.87m-3,0)))-(s4-0.46*vcc)/1meg)-1m*(max(s4-(0.96*vcc-1.5),0)+min(s4-(1.5-0.04*vcc),0))", "nodes": ["gnd", "s4"], "role": "stage 4: variable gain, 1 megohm at its output; swings to 1.5 V from the ends", "status": "OK"},
+  {"ref": "buf4", "kind": "amps", "value": "(o4-s4)/100", "nodes": ["o4", "gnd"], "role": "stage 4: buffer, 100 ohm", "status": "OK"},
+  {"ref": "rin", "kind": "res", "value": "3.6k", "nodes": ["q", "gnd"], "role": "resonance input", "status": "OK"},
+  {"ref": "rc", "kind": "res", "value": "500", "nodes": ["rc", "gnd"], "role": "resonance control: 'a potential near ground'", "status": "ASSUMED"},
+  {"ref": "res", "kind": "amps", "value": "max(rc/500,0)*tanh(q/(51.7m+444*max(rc/500,0)))", "nodes": ["i1", "gnd"], "role": "resonance amplifier, into stage 1", "status": "OK"},
+  {"ref": "reg", "kind": "amps", "value": "min(vee+1.9,0)/100", "nodes": ["vee", "gnd"], "role": "holds the negative supply pin at about -2.7 V", "status": "OK"}
+ ]
+}

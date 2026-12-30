@@ -28,6 +28,8 @@ struct Open {
     called: BTreeMap<String, String>,
     joins: Vec<(String, String)>,
     name: String,
+    /// Chip files that can't be used, and why.
+    bad_chips: Vec<(String, String)>,
     /// The outcome for these choices.
     seen: Option<(Ask, Result<Import, String>)>,
 }
@@ -68,6 +70,7 @@ impl Open {
             return Err(format!("{} is not a netlist", label(file)));
         }
         let parts = netlist::read(&String::from_utf8_lossy(&std::fs::read(file).map_err(told)?)).map_err(|e| format!("{}: {e}", label(file)))?;
+        let bad_chips = doc::load_chips();
         let mut on: BTreeMap<&str, (Vec<String>, bool)> = BTreeMap::new();
         for p in &parts {
             for n in &p.pins {
@@ -83,7 +86,7 @@ impl Open {
         // what has a name and goes to a connector is most likely a jack
         nets.sort_by_key(|n| (n.unnamed(), netlist::volts(&n.name).is_some(), !n.connector));
         let name = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-        let mut o = Open { file: file.into(), parts, nets, jobs: BTreeMap::new(), called: at.into_iter().map(|a| (a.0, a.2)).collect(), joins: vec![], name, seen: None };
+        let mut o = Open { file: file.into(), parts, nets, jobs: BTreeMap::new(), called: at.into_iter().map(|a| (a.0, a.2)).collect(), joins: vec![], name, bad_chips, seen: None };
         if !o.as_last_time() {
             o.by_name();
         }
@@ -315,6 +318,13 @@ fn nets(ui: &mut Ui, d: &mut Doc, o: &mut Open, join: &mut (String, String), unn
         ui.vertical(|ui| {
             egui::ScrollArea::vertical().id_salt("report").auto_shrink(false).show(ui, |ui| {
                 let out = o.ask().outputs.is_empty();
+                if !o.bad_chips.is_empty() {
+                    ui.label(RichText::new("Chip files that can't be used").strong().color(WARN));
+                    for (file, why) in &o.bad_chips {
+                        ui.add(egui::Label::new(format!("{file}: {why}")).wrap());
+                    }
+                    ui.add_space(4.0);
+                }
                 match o.outcome() {
                     Err(e) => { ui.label(RichText::new(e).color(WARN)); }
                     Ok(i) => {

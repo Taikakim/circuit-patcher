@@ -3,6 +3,7 @@ use circuit_engine::circuit::Spread;
 use circuit_engine::{
     block::{BlockSpec, Knob},
     blocks::{self, control::Setup},
+    netlist::chips::{self, Chip},
     Cable, Instance, Patch,
 };
 use serde::{Deserialize, Serialize};
@@ -795,6 +796,25 @@ pub fn user_circuits() -> (Vec<String>, Vec<(String, String)>) {
         }
     }
     (good, bad)
+}
+
+/// Reads the user's chip files for the import, and returns what is wrong with those that can't be used.
+pub fn load_chips() -> Vec<(String, String)> {
+    let (mut good, mut bad) = (vec![], vec![]);
+    let mut files: Vec<PathBuf> = json_files(chip_dir()).collect();
+    files.sort();
+    for p in files {
+        match fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| Chip::read(&t)) {
+            Ok(c) => good.push(c.into()),
+            Err(e) => bad.push((p.file_name().unwrap_or_default().to_string_lossy().into_owned(), e)),
+        }
+    }
+    chips::set_own(good);
+    bad
+}
+/// Where chip files of the user lie, see circuit_engine/chips/README.md.
+pub fn chip_dir() -> Option<PathBuf> {
+    Some(data_dir()?.join("chips"))
 }
 
 /// The file of an imported circuit. None: it needs a name.

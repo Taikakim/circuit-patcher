@@ -159,7 +159,8 @@ Names of instruments and makers belong to their owners and only say which circui
 
 **Your own circuit.** Export the netlist from KiCad (File > Export > Netlist), or take a simple SPICE one. In the plugin choose **+ block > Import a circuit**, pick the file and click which nets are
 jacks. You get a block with those jacks and your pots as knobs, a schematic drawn by the program, live voltages, and parts you can change. It is also kept under **+ block > Your circuits**, and projects
-and presets carry it along. The drawing may be unfinished; the window lists what was left out or replaced by a similar model. After a change in KiCad: export, "Read again", "Renew it in the patch".
+and presets carry it along. The drawing may be unfinished; the window lists what was left out or replaced by a similar model. A chip it does not know
+can be taught with a small text file: [circuit_engine/chips/README.md](circuit_engine/chips/README.md). After a change in KiCad: export, "Read again", "Renew it in the patch".
 The same without the plugin: `cd circuit_engine && cargo run --release --example import_netlist -- my_filter.net --in IN=audio --in CV=cv --out OUT`. Such a circuit runs without the generated code the built-in ones have, so it takes more
 CPU: a board with a few op-amps about a tenth of a core, a stereo filter with 159 parts more than a whole one at Normal.
 
