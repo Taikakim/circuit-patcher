@@ -1,0 +1,23 @@
+{
+ "chip": "SSM2164",
+ "called": ["SSM2164", "SSI2164", "V2164", "AS2164", "2164"],
+ "what": "Four amplifiers with voltage control: current in, current out.",
+ "source": "SSM2164 data sheet, rev. 0 (Analog Devices)",
+ "pins": {"1": "mode", "2": "i1", "3": "c1", "4": "o1", "5": "o2", "6": "c2", "7": "i2", "8": "gnd", "9": "vee", "10": "i3", "11": "c3", "12": "o3", "13": "o4", "14": "c4", "15": "i4", "16": "vcc"},
+ "simplified": ["the mode pin changes nothing: the 0.02 to 0.3 % distortion of classes A and AB is left out", "its outputs are meant for the input of an op-amp; a real one stops at about 0.1 V from ground, this one does not"],
+ "parts": [
+  {"ref": "in1", "kind": "res", "value": "10", "nodes": ["i1", "gnd"], "role": "amplifier 1: its input holds itself near ground", "status": "ASSUMED"},
+  {"ref": "vc1", "kind": "res", "value": "5k", "nodes": ["c1", "gnd"], "role": "amplifier 1: control input", "status": "OK"},
+  {"ref": "cell1", "kind": "amps", "value": "exp2(max(min(0-c1/0.19868,3.3219),0-16.61))*1.33m*tanh(i1/13.3m)", "nodes": ["gnd", "o1"], "role": "amplifier 1: 33 mV less is 1 dB more, from -100 to +20 dB; 1 % distortion at 0.46 mA", "status": "OK"},
+  {"ref": "in2", "kind": "res", "value": "10", "nodes": ["i2", "gnd"], "role": "amplifier 2: its input holds itself near ground", "status": "ASSUMED"},
+  {"ref": "vc2", "kind": "res", "value": "5k", "nodes": ["c2", "gnd"], "role": "amplifier 2: control input", "status": "OK"},
+  {"ref": "cell2", "kind": "amps", "value": "exp2(max(min(0-c2/0.19868,3.3219),0-16.61))*1.33m*tanh(i2/13.3m)", "nodes": ["gnd", "o2"], "role": "amplifier 2: 33 mV less is 1 dB more, from -100 to +20 dB; 1 % distortion at 0.46 mA", "status": "OK"},
+  {"ref": "in3", "kind": "res", "value": "10", "nodes": ["i3", "gnd"], "role": "amplifier 3: its input holds itself near ground", "status": "ASSUMED"},
+  {"ref": "vc3", "kind": "res", "value": "5k", "nodes": ["c3", "gnd"], "role": "amplifier 3: control input", "status": "OK"},
+  {"ref": "cell3", "kind": "amps", "value": "exp2(max(min(0-c3/0.19868,3.3219),0-16.61))*1.33m*tanh(i3/13.3m)", "nodes": ["gnd", "o3"], "role": "amplifier 3: 33 mV less is 1 dB more, from -100 to +20 dB; 1 % distortion at 0.46 mA", "status": "OK"},
+  {"ref": "in4", "kind": "res", "value": "10", "nodes": ["i4", "gnd"], "role": "amplifier 4: its input holds itself near ground", "status": "ASSUMED"},
+  {"ref": "vc4", "kind": "res", "value": "5k", "nodes": ["c4", "gnd"], "role": "amplifier 4: control input", "status": "OK"},
+  {"ref": "cell4", "kind": "amps", "value": "exp2(max(min(0-c4/0.19868,3.3219),0-16.61))*1.33m*tanh(i4/13.3m)", "nodes": ["gnd", "o4"], "role": "amplifier 4: 33 mV less is 1 dB more, from -100 to +20 dB; 1 % distortion at 0.46 mA", "status": "OK"},
+  {"ref": "bias", "kind": "amps", "value": "(mode-0.6)/100", "nodes": ["mode", "gnd"], "role": "mode pin, a diode above ground", "status": "ASSUMED"}
+ ]
+}

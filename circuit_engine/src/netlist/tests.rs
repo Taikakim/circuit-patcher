@@ -290,3 +290,31 @@ fn every_kind_in_a_chip_file_can_be_built() {
         }
     }
 }
+
+/// The data sheet's typical circuit: 30k in, 30k back over an op-amp.
+#[test]
+fn a_2164_follows_its_data_sheet() {
+    let pins: Vec<(String, &str)> = (1..=16).map(|n| (n.to_string(), match n { 2 => "/i", 3 => "/cv", 4 => "/o", 8 => "GND", 9 => "-15V", 16 => "+15V", _ => "" })).collect();
+    let nets: Vec<String> = pins.iter().map(|p| if p.1.is_empty() { format!("unconnected-(U1-Pad{})", p.0) } else { p.1.into() }).collect();
+    let chip = drawn("U1", "V2164D", "SSM2164", &pins.iter().zip(&nets).map(|(p, n)| (p.0.as_str(), "", n.as_str())).collect::<Vec<_>>());
+    let draw = [res("R1", "30k", "/in", "/i"), res("R2", "10k", "/o", "/out"), drawn("U2", "TL071", "TL071", &[("3", "", "GND"), ("2", "", "/o"), ("6", "", "/out"), ("7", "", "+15V"), ("4", "", "-15V")]), chip];
+    let got = Import::new(&draw, &ask(&["in", "cv"], &["out"])).unwrap();
+    assert!(!said(&got).contains("LEFT OUT") && !said(&got).contains("NOTHING"), "{}", said(&got));
+    let kind = crate::blocks::own::register(&got.json("vca", "")).unwrap();
+    let mut b = crate::blocks::create(&kind, &Default::default()).unwrap();
+    b.prepare(48e3);
+    let mut gain = |x: f64, cv: f64| {
+        let mut o = [0.0];
+        (0..200).for_each(|_| { b.eval(&[x, cv], &[], &mut o); b.commit(); });
+        o[0] / x * 3.0
+    };
+    // inverted, 33 mV per dB, no more than +20 dB and no less than -100
+    for (cv, db) in [(0.0, 0.0), (0.33, -10.0), (1.32, -40.0), (-0.33, 10.0), (-0.66, 20.0), (-2.0, 20.0)] {
+        let g = gain(0.5, cv);
+        assert!(g < 0.0 && ((-g).log10() * 20.0 - db).abs() < 0.1, "{cv} V: {g}");
+    }
+    assert!(gain(0.5, 5.0).abs() < 3e-3, "{}", gain(0.5, 5.0)); // the op-amp's own offset is in it
+    // at 0.46 mA it has begun to give way
+    let bend = gain(13.8, 0.0) / gain(0.5, 0.0);
+    assert!((0.95..0.97).contains(&bend), "{bend}");
+}
