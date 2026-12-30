@@ -835,6 +835,35 @@ fn a_netlist_is_imported_in_the_window() {
     w.click("Read again", 0);
     assert!(!on(&w, "Xx nonsense") && !on(&w, "LEFT OUT, and the sound") && on(&w, "Chip files that can't be used") && on(&w, "broken.json: "), "{:?}", w.texts());
     std::fs::remove_dir_all(&chips).unwrap();
+    // or something stands in for it
+    std::fs::write(&file, board("22k").replace("Xx p q r s nonsense", "XU OUT b 0 p HOT spare q r nonsense2")).unwrap();
+    w.click("Read again", 0);
+    assert!(on(&w, "Parts this tool doesn't know") && on(&w, "XU: NONSENSE2"), "{:?}", w.texts());
+    w.click("left out", 0);
+    w.shot("13_stand_ins");
+    w.click("bypassed", 0);
+    assert!(on(&w, "choose the two pins"), "{:?}", w.texts());
+    for n in ["pin 1", "pin 2"] {
+        w.click("pin", 0); // the first that is still open
+        w.click(n, w.find(n).len() - 1);
+    }
+    assert!(on(&w, "XU: NONSENSE2 is bypassed, with a wire from pin 1 to pin 2"), "{:?}", w.texts());
+    w.shot("14_bypassed");
+    assert!(doc::stand_ins().is_empty());
+    let ready = if on(&w, "Renew it in the patch") { "Renew it in the patch" } else { "Add to the patch" };
+    w.click(ready, 0);
+    assert_eq!(doc::stand_ins().len(), 1, "{:?}", w.texts());
+    assert!(blocks::spec(&w.doc().patch.blocks.last().unwrap().kind).unwrap().parts.iter().any(|p| p.id == "XU_wire1"));
+    // remembered for another drawing, and can be another one
+    w.click("+ block", 0);
+    w.click("Import a circuit...", 0);
+    w.click("Other file", 0);
+    w.click("my amp.cir", 0);
+    assert!(on(&w, "is bypassed, with a wire from pin 1 to pin 2"), "{:?}", w.texts());
+    w.click("bypassed", 0);
+    w.click("left out", 0);
+    assert!(on(&w, "XU nonsense2: not a part this tool knows"), "{:?}", w.texts());
+    std::fs::remove_file(doc::data_dir().unwrap().join("stand-ins.json")).unwrap();
     // PATCHER_NET=<netlist>: a picture of what the window makes of it
     if let Ok(net) = std::env::var("PATCHER_NET") {
         w.click("Other file", 0);

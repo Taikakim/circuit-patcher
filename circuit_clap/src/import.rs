@@ -3,7 +3,7 @@
 //! The files are shown by the window itself: a file dialog of the system can lock up a host, and looks different in every one.
 use super::{ACCENT, WARN};
 use crate::{doc::{self, Doc}, help::Tip, player::Rig};
-use circuit_engine::{blocks, netlist::{self, Ask, Drawn, Import, Signal}};
+use circuit_engine::{blocks, netlist::{self, stand_ins::{likes, Stand, Unknown}, Ask, Drawn, Import, Signal}};
 use egui::{RichText, Ui};
 use std::{collections::BTreeMap, path::{Path, PathBuf}};
 
@@ -30,6 +30,8 @@ struct Open {
     name: String,
     /// Chip files that can't be used, and why.
     bad_chips: Vec<(String, String)>,
+    unknown: Vec<Unknown>,
+    stands: BTreeMap<String, Stand>,
     /// The outcome for these choices.
     seen: Option<(Ask, Result<Import, String>)>,
 }
@@ -86,7 +88,10 @@ impl Open {
         // what has a name and goes to a connector is most likely a jack
         nets.sort_by_key(|n| (n.unnamed(), netlist::volts(&n.name).is_some(), !n.connector));
         let name = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-        let mut o = Open { file: file.into(), parts, nets, jobs: BTreeMap::new(), called: at.into_iter().map(|a| (a.0, a.2)).collect(), joins: vec![], name, bad_chips, seen: None };
+        let unknown = Import::unknown(&parts);
+        // chosen before, for the same type in any drawing
+        let stands = doc::stand_ins().into_iter().filter(|s| unknown.iter().any(|u| u.called == s.0)).collect();
+        let mut o = Open { file: file.into(), parts, nets, jobs: BTreeMap::new(), called: at.into_iter().map(|a| (a.0, a.2)).collect(), joins: vec![], name, bad_chips, unknown, stands, seen: None };
         if !o.as_last_time() {
             o.by_name();
         }
@@ -108,7 +113,7 @@ impl Open {
     /// The jacks of the circuit that was made of a netlist of this name before.
     fn as_last_time(&mut self) -> bool {
         let Some(old) = doc::circuit_file(&self.name).and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str::<circuit_engine::BlockSpec>(&t).ok()) else { return false };
-        let Ok(i) = Import::new(&self.parts, &Ask { called: self.called.clone(), ..Default::default() }) else { return false };
+        let Ok(i) = Import::new(&self.parts, &Ask { called: self.called.clone(), stands: self.stands.clone(), ..Default::default() }) else { return false };
         for (net, node) in i.names().iter().filter(|n| netlist::volts(n.0).is_none()) {
             let job = old.outputs.iter().any(|o| &o.id == node).then_some(Job::Out)
                 .or_else(|| old.inputs.iter().find(|p| &p.id == node).map(|p| Job::In(match p.signal.as_str() { "cv" => Signal::Cv, "gate" => Signal::Gate, _ => Signal::Audio })));
@@ -121,7 +126,7 @@ impl Open {
     }
 
     fn ask(&self) -> Ask {
-        let mut a = Ask { joins: self.joins.clone(), called: self.called.clone(), ..Default::default() };
+        let mut a = Ask { joins: self.joins.clone(), called: self.called.clone(), stands: self.stands.clone(), ..Default::default() };
         for n in &self.nets { // in the order of the list
             match self.jobs.get(&n.name) {
                 Some(Job::In(s)) => a.inputs.push((n.name.clone(), *s)),
@@ -144,6 +149,20 @@ impl Open {
         &self.seen.as_ref().unwrap().1
     }
 
+    /// What was chosen for unknown parts holds for the next drawing too.
+    fn remember(&self) -> std::io::Result<()> {
+        let was = doc::stand_ins();
+        let mut all = was.clone();
+        for u in &self.unknown {
+            let chosen = match self.stands.get(&u.called) {
+                Some(Stand::Wires(w)) => Some(Stand::Wires(w.iter().filter(|w| !w.0.is_empty() && !w.1.is_empty()).cloned().collect())).filter(|s| *s != Stand::Wires(vec![])),
+                other => other.cloned(),
+            };
+            match chosen { Some(s) => all.insert(u.called.clone(), s), None => all.remove(&u.called) };
+        }
+        if all == was { Ok(()) } else { doc::save_stand_ins(&all) }
+    }
+
     /// Put it among the user's circuits and into the patch. `renew`: instead of the blocks that were made of it before.
     fn play(&mut self, d: &mut Doc, renew: bool) -> Result<(), String> {
         let (name, what) = (self.name.trim().to_string(), format!("Imported from {}, not checked.", label(&self.file)));
@@ -157,7 +176,7 @@ impl Open {
         }
         new.prune();
         Rig::build(&new, 48e3, false).map_err(|e| format!("It does not start. {e}"))?;
-        doc::save_circuit(&name, &v).map_err(|e| format!("not saved: {e}"))?;
+        doc::save_circuit(&name, &v).and_then(|()| self.remember()).map_err(|e| format!("not saved: {e}"))?;
         *d = new;
         Ok(())
     }
@@ -171,12 +190,13 @@ pub fn show(ui: &mut Ui, d: &mut Doc, st: &mut State) -> bool {
         if let Some(o) = &st.open {
             ui.label(label(&o.file)).tip("File", &o.file.display().to_string());
             if ui.button("Read again").tip("Read again", "Reads the file once more, after you changed the drawing and exported it again. What you chose for the nets stays.").clicked() {
-                let (jobs, joins, name) = (o.jobs.clone(), o.joins.clone(), o.name.clone());
+                let (jobs, joins, name, stands) = (o.jobs.clone(), o.joins.clone(), o.name.clone(), o.stands.clone());
                 match Open::read(&o.file) {
                     Ok(mut new) => {
                         new.jobs = jobs.into_iter().filter(|j| new.nets.iter().any(|n| n.name == j.0)).collect();
                         new.joins = joins.into_iter().filter(|(a, b)| [a, b].iter().all(|x| new.parts.iter().any(|p| &&p.id == x))).collect();
                         new.name = name;
+                        new.stands = stands.into_iter().filter(|s| new.unknown.iter().any(|u| u.called == s.0)).collect();
                         st.open = Some(new);
                         st.error.clear();
                     }
@@ -325,6 +345,7 @@ fn nets(ui: &mut Ui, d: &mut Doc, o: &mut Open, join: &mut (String, String), unn
                     }
                     ui.add_space(4.0);
                 }
+                strangers(ui, o);
                 match o.outcome() {
                     Err(e) => { ui.label(RichText::new(e).color(WARN)); }
                     Ok(i) => {
@@ -348,6 +369,55 @@ fn nets(ui: &mut Ui, d: &mut Doc, o: &mut Open, join: &mut (String, String), unn
         error.clear();
     }
     done
+}
+
+/// Parts nobody knows: what stands in for each.
+fn strangers(ui: &mut Ui, o: &mut Open) {
+    if o.unknown.is_empty() {
+        return;
+    }
+    ui.label(RichText::new("Parts this tool doesn't know").strong().color(ACCENT));
+    for u in &o.unknown {
+        let mut stand = o.stands.get(&u.called).cloned();
+        let ids = u.ids.join(", ");
+        ui.horizontal_wrapped(|ui| {
+            ui.label(format!("{ids}: {}", u.called));
+            let now = match &stand { None => "left out".to_string(), Some(Stand::Like(l)) => format!("works like {l}"), Some(Stand::Wires(_)) => "bypassed".into() };
+            egui::ComboBox::from_id_salt(("stand", &u.called)).width(150.0).selected_text(now).show_ui(ui, |ui| {
+                ui.selectable_value(&mut stand, None, "left out").tip("left out", "Nothing is in its place.");
+                if ui.selectable_label(matches!(stand, Some(Stand::Wires(_))), "bypassed").tip("bypassed", "It is left out, and a wire goes from one of its pins to another, so that the sound gets past it.").clicked() && !matches!(stand, Some(Stand::Wires(_))) {
+                    stand = Some(Stand::Wires(vec![Default::default()]));
+                }
+                if u.pins.len() > 4 {
+                    for (name, about) in likes() {
+                        ui.selectable_value(&mut stand, Some(Stand::Like(name.clone())), format!("works like {name}")).tip(&name, &format!("{about} Only right if the part has the same pins: the data sheet tells."));
+                    }
+                }
+            }).response.tip("Stand-in", "What takes the place of this part. It is remembered for the next drawing with the same part. A chip file teaches it properly.");
+        });
+        if let Some(Stand::Wires(wires)) = &mut stand {
+            let mut gone = None;
+            for (i, (a, b)) in wires.iter_mut().enumerate() {
+                ui.horizontal(|ui| {
+                    for (end, text, pin) in [(0, "wire from", a), (1, "to", b)] {
+                        ui.label(text);
+                        egui::ComboBox::from_id_salt(("pin", &u.called, i, end)).width(70.0).selected_text(if pin.is_empty() { "pin".into() } else { format!("pin {pin}") }).show_ui(ui, |ui| for (number, name) in &u.pins {
+                            ui.selectable_value(pin, number.clone(), if name.is_empty() || name == number { format!("pin {number}") } else { format!("pin {number} {name}") });
+                        });
+                    }
+                    if ui.small_button("x").tip("Remove", "Takes this wire away.").clicked() {
+                        gone = Some(i);
+                    }
+                });
+            }
+            gone.map(|i| wires.remove(i));
+            if ui.small_button("another wire").tip("Another wire", "For chips with more than one channel.").clicked() {
+                wires.push(Default::default());
+            }
+        }
+        match stand { Some(s) => o.stands.insert(u.called.clone(), s), None => o.stands.remove(&u.called) };
+    }
+    ui.add_space(4.0);
 }
 
 /// Two boards, one plugged into the other.

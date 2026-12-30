@@ -1,7 +1,7 @@
-//! cargo run --release --example import_netlist -- board.net --in IN_L=audio --in CTRL=cv --out LP_L [--supply VCC=9] [--join J1=J2] [-o my_filter.json] [--what "..."]
+//! cargo run --release --example import_netlist -- board.net --in IN_L=audio --in CTRL=cv --out LP_L [--supply VCC=9] [--join J1=J2] [--like SSI2131=CEM3320] [--wire SSI2131=3-6] [-o my_filter.json] [--what "..."]
 //! A netlist of KiCad or SPICE as a parts list, with a report of what was understood. The plugin does the same in its window: + block > Import a circuit.
 //! The result goes into the other examples: circuit_run, matter, render.
-use circuit_engine::netlist::{read, Ask, Import, Signal};
+use circuit_engine::netlist::{read, stand_ins::{likes, Stand}, Ask, Import, Signal};
 
 fn main() {
     if let Err(e) = run() {
@@ -31,6 +31,21 @@ fn run() -> Result<(), String> {
             "--supply" => {
                 let (net, volts) = pair.ok_or("--supply NET=volts")?;
                 ask.supplies.insert(net, volts.parse().map_err(|_| format!("'{volts}' is not a voltage"))?);
+            }
+            "--like" => {
+                let (part, like) = pair.ok_or("--like UNKNOWN=KNOWN")?;
+                if !likes().iter().any(|l| l.0 == like) {
+                    return Err(format!("nothing called '{like}'. There are: {}", likes().into_iter().map(|l| l.0).collect::<Vec<_>>().join(", ")));
+                }
+                ask.stands.insert(part.to_uppercase(), Stand::Like(like));
+            }
+            "--wire" => {
+                let (part, pins) = pair.ok_or("--wire UNKNOWN=pin-pin")?;
+                let (a, b) = pins.split_once('-').ok_or("--wire UNKNOWN=pin-pin")?;
+                match ask.stands.entry(part.to_uppercase()).or_insert_with(|| Stand::Wires(vec![])) {
+                    Stand::Wires(w) => w.push((a.into(), b.into())),
+                    Stand::Like(_) => return Err(format!("{part}: either --like or --wire")),
+                }
             }
             "-o" => to = Some(std::path::PathBuf::from(v)),
             "--what" => what = Some(v),

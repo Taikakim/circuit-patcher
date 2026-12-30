@@ -8,7 +8,9 @@ use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub mod chips;
+pub mod stand_ins;
 use chips::Chip;
+use stand_ins::Stand;
 
 const NPN: &[(&str, &str)] = &[("2N3904", "2N3904"), ("MMBT3904", "2N3904"), ("2N5088", "2N5088"), ("2N5089", "2N5088"), ("BC847", "BC547C"), ("BCM847", "BC547C"), ("BC547", "BC547C"), ("BC548", "BC547C"),
     ("BC549", "BC547C"), ("BC550", "BC547C"), ("2SC1623", "2SC1623"), ("CA3046", "CA3046")];
@@ -309,12 +311,22 @@ pub struct Ask {
     pub called: BTreeMap<String, String>,
     /// Two connectors that are plugged into each other.
     pub joins: Vec<(String, String)>,
+    /// What stands in for parts that are not known, by `Drawn::called`. A part that is known does not ask.
+    pub stands: BTreeMap<String, Stand>,
 }
 
 struct Piece { id: String, kind: &'static str, value: String, nodes: Vec<String>, role: String, status: &'static str, knob: Option<String>, audio: bool,
     /// Nodes its formula listens to.
     hears: Vec<String> }
-struct Hole { id: String, value: String, why: String, nodes: BTreeSet<String> }
+struct Hole { id: String, value: String, why: String, nodes: BTreeSet<String>,
+    /// Something may stand in for it.
+    unknown: bool }
+impl Hole {
+    /// Nothing that makes sound.
+    fn fitting(&self) -> bool {
+        self.nodes.len() < 2 || starts(&self.id, &["J", "CN", "PWR", "TP", "SW"]) || self.id.strip_prefix(['H', 'P']).is_some_and(|t| t.starts_with(|c: char| c.is_ascii_digit()))
+    }
+}
 
 pub struct Import {
     parts: Vec<Piece>,
@@ -331,13 +343,16 @@ pub struct Import {
     highest: f64,
     /// Pins on each net.
     pins: BTreeMap<String, usize>,
+    stands: BTreeMap<String, Stand>,
+    /// What stands in for what.
+    stood: Vec<String>,
 }
 
 impl Import {
     pub fn new(parts: &[Drawn], ask: &Ask) -> Result<Import, String> {
         let mut parts = parts.to_vec();
         let mut s = Import { parts: vec![], inputs: vec![], outputs: vec![], knobs: vec![], holes: vec![], swaps: vec![], notes: vec![], names: BTreeMap::new(), taken: ["0", "vp", "vn"].map(String::from).into(),
-            supplies: ask.supplies.clone(), called: ask.called.clone(), highest: 12.0, pins: BTreeMap::new() };
+            supplies: ask.supplies.clone(), called: ask.called.clone(), highest: 12.0, pins: BTreeMap::new(), stands: ask.stands.clone(), stood: vec![] };
         let mut joined: BTreeMap<String, String> = BTreeMap::new(); // a net that is gone -> the one it became
         for (a, b) in &ask.joins { // a plug in its socket: equal pins meet
             let find = |id: &str| parts.iter().find(|p| p.id == id).ok_or_else(|| format!("no part called '{id}'"));
@@ -442,7 +457,7 @@ impl Import {
 
     fn hole(&mut self, p: &Drawn, why: impl Into<String>) -> Option<()> {
         let nodes = p.pins.iter().map(|n| self.node(&n.net)).collect();
-        self.holes.push(Hole { id: p.id.clone(), value: p.value.clone(), why: why.into(), nodes });
+        self.holes.push(Hole { id: p.id.clone(), value: p.value.clone(), why: why.into(), nodes, unknown: false });
         Some(())
     }
 
@@ -543,9 +558,18 @@ impl Import {
             }
             return Some(());
         }
+        if self.ic(p)? { Some(()) } else { self.stand_in(p) }
+    }
+
+    /// A chip that is known? None: a pin is missing.
+    fn ic(&mut self, p: &Drawn) -> Option<bool> {
+        let (id, value, s, v) = (p.id.as_str(), p.value.as_str(), p.symbol.to_uppercase(), p.value.to_uppercase());
         if let Some(chip) = chips::find(value, &p.symbol) {
-            return self.chip(p, &chip);
+            return self.chip(p, &chip).map(|_| true);
         }
+        let nodes: BTreeMap<&str, String> = p.pins.iter().map(|n| (n.number.as_str(), self.node(&n.net))).collect();
+        let net = |pin: &str| nodes.get(pin).cloned();
+        let role = format!("{value}, from the netlist");
         if let Some(hit) = OPAMP.iter().find(|o| v.contains(o.name) || s.contains(o.name)) {
             let n = if hit.units > 0 { hit.units } else { match p.pins.len() { 8 => 2, 14 => 4, _ => 1 } };
             let mut model = if self.highest < 13.5 { hit.at12 } else { hit.at15 };
@@ -562,7 +586,7 @@ impl Import {
                     None => self.notes.push(format!("{id}{unit}: not wired, left out")),
                 }
             }
-            return Some(());
+            return Some(true);
         }
         let wired = |pin: &str| p.net(pin).is_some_and(|n| !n.starts_with("unconnected"));
         if (value.contains("13700") || value.contains("13600")) && p.pins.len() >= 14 {
@@ -579,14 +603,14 @@ impl Import {
             if wired("2") || wired("15") {
                 self.notes.push(format!("{id}: its linearising diodes are left out"));
             }
-            return Some(());
+            return Some(true);
         }
         if v.contains("CA") && v.contains("3080") {
             let nodes = ["3", "2", "6", "5", "7", "4"].iter().map(|p| net(p)).collect::<Option<Vec<_>>>()?;
             self.add(id, "ota", "CA3080", nodes, role, "OK");
-            return Some(());
+            return Some(true);
         }
-        self.hole(p, "not a part this tool knows; a chip file can teach it")
+        Some(false)
     }
 
     /// A chip from a file: its inside, between the nets its pins are on.
@@ -715,6 +739,7 @@ impl Import {
             if p.audio { m.insert("taper".into(), "audio".into()); }
             m.into()
         }).collect();
+        let what = if self.stood.is_empty() { what.to_string() } else { format!("{what} Stand-ins: {}.", self.stood.join("; ")) };
         json!({"type": name, "what": what, "parts": parts,
             "inputs": self.inputs.iter().map(|(i, s)| json!({"id": i, "signal": s.name()})).collect::<Vec<_>>(),
             "outputs": self.outputs.iter().map(|o| json!({"id": o, "signal": "audio"})).collect::<Vec<_>>(),
@@ -727,10 +752,11 @@ impl Import {
         self.parts.iter().for_each(|p| *kinds.entry(p.kind).or_default() += 1);
         let mut kinds: Vec<_> = kinds.into_iter().collect();
         kinds.sort_by_key(|k| std::cmp::Reverse(k.1));
-        let (fittings, real): (Vec<&Hole>, Vec<&Hole>) = self.holes.iter().partition(|h| h.nodes.len() < 2 || starts(&h.id, &["J", "CN", "PWR", "TP", "SW"]) || h.id.strip_prefix(['H', 'P']).is_some_and(|t| t.starts_with(|c: char| c.is_ascii_digit())));
+        let (fittings, real): (Vec<&Hole>, Vec<&Hole>) = self.holes.iter().partition(|h| h.fitting());
         let all = [
             ("NOT READY", self.notes.iter().filter(|n| n.starts_with("NOTHING")).cloned().collect()),
             ("LEFT OUT, and the sound depends on them", real.iter().map(|h| format!("{} {}: {}. Between {}", h.id, h.value, h.why, h.nodes.iter().cloned().collect::<Vec<_>>().join(", "))).collect()),
+            ("Stand-ins you chose: not the real part", self.stood.clone()),
             ("Played by a similar model", self.swaps.clone()),
             ("Tied to ground through 1 G, because nothing else sets their voltage", self.parts.iter().filter(|p| p.id.starts_with("TIE") && p.status == "OPEN").map(|p| p.nodes[0].clone()).collect()),
             ("Good to know", self.notes.iter().filter(|n| !n.starts_with("NOTHING")).cloned().collect()),

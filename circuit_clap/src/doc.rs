@@ -3,7 +3,7 @@ use circuit_engine::circuit::Spread;
 use circuit_engine::{
     block::{BlockSpec, Knob},
     blocks::{self, control::Setup},
-    netlist::chips::{self, Chip},
+    netlist::{chips::{self, Chip}, stand_ins::Stand},
     Cable, Instance, Patch,
 };
 use serde::{Deserialize, Serialize};
@@ -812,6 +812,17 @@ pub fn load_chips() -> Vec<(String, String)> {
     chips::set_own(good);
     bad
 }
+/// What the user has let stand in for parts that are not known, by `Drawn::called`.
+pub fn stand_ins() -> BTreeMap<String, Stand> {
+    stand_in_file().and_then(|f| fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+pub fn save_stand_ins(all: &BTreeMap<String, Stand>) -> io::Result<()> {
+    write(stand_in_file(), all)
+}
+fn stand_in_file() -> Option<PathBuf> {
+    Some(data_dir()?.join("stand-ins.json"))
+}
+
 /// Where chip files of the user lie, see circuit_engine/chips/README.md.
 pub fn chip_dir() -> Option<PathBuf> {
     Some(data_dir()?.join("chips"))

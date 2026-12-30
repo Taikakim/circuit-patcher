@@ -318,3 +318,67 @@ fn a_2164_follows_its_data_sheet() {
     let bend = gain(13.8, 0.0) / gain(0.5, 0.0);
     assert!((0.95..0.97).contains(&bend), "{bend}");
 }
+
+#[test]
+fn an_unknown_chip_works_like_another_or_is_bypassed() {
+    // a made-up double op-amp: an inverting stage of gain 10, its other half not wired
+    let pins = [("1", "", "/out"), ("2", "", "/a"), ("3", "", "GND"), ("4", "", "-15V"), ("5", "", "unconnected-(U1-5)"), ("6", "", "unconnected-(U1-6)"), ("7", "", "unconnected-(U1-7)"), ("8", "", "+15V"), ("9", "", "/a")];
+    let draw = [res("R1", "10k", "/in", "/a"), res("R2", "100k", "/a", "/out"), drawn("U1", "Xy99", "Mystery", &pins)];
+    let mut a = ask(&["in"], &["out"]);
+    let gain = |a: &Ask| {
+        let i = Import::new(&draw, a).unwrap();
+        let kind = crate::blocks::own::register(&i.json("stand", "Told.")).unwrap();
+        let mut b = crate::blocks::create(&kind, &Default::default()).unwrap();
+        b.prepare(48e3);
+        let mut at = |x: f64| { let mut o = [0.0]; (0..500).for_each(|_| { b.eval(&[x], &[], &mut o); b.commit(); }); o[0] };
+        (at(0.1) - at(0.0)) / 0.1
+    };
+    let u = Import::unknown(&draw);
+    assert!(u.len() == 1 && u[0].called == "XY99" && u[0].ids == ["U1"] && u[0].pins.len() == 9, "{u:?}");
+    assert!(said(&Import::new(&draw, &a).unwrap()).contains("U1 Xy99: not a part this tool knows"));
+
+    a.stands.insert("XY99".into(), Stand::Like("TL072".into()));
+    let i = Import::new(&draw, &a).unwrap();
+    let text = said(&i);
+    assert!(text.contains("U1: XY99 works like TL072, pin for pin. A TL072 has no pin 9") && !text.contains("LEFT OUT"), "{text}");
+    assert!(i.parts.iter().filter(|p| p.kind == "opamp").all(|p| p.status == "GENERIC" && p.role.starts_with("in place of U1")));
+    assert!(i.json("x", "Told.")["what"].as_str().unwrap().starts_with("Told. Stand-ins: U1: XY99 works like TL072"));
+    assert!((gain(&a) + 10.0).abs() < 0.05, "{}", gain(&a));
+    assert_eq!(Import::unknown(&draw), u, "it can still be changed");
+
+    a.stands.insert("XY99".into(), Stand::Wires(vec![("2".into(), "1".into()), ("".into(), "3".into())]));
+    assert!(said(&Import::new(&draw, &a).unwrap()).contains("U1: XY99 is bypassed, with a wire from pin 2 to pin 1\""));
+    assert!((gain(&a) - 1.0).abs() < 1e-3, "{}", gain(&a));
+
+    // what can't be is told, and leaves nothing behind
+    for (stand, words) in [(Stand::Like("SSM2164".into()), "its ground at pin 8, and here it is not"), (Stand::Like("LM13700".into()), "too many"), (Stand::Like("Gone".into()), "not known here"),
+        (Stand::Wires(vec![]), "choose the two pins"), (Stand::Wires(vec![("4".into(), "8".into())]), "short out a supply"), (Stand::Wires(vec![("2".into(), "77".into())]), "pin 77 is not in")] {
+        a.stands.insert("XY99".into(), stand);
+        let i = Import::new(&draw, &a).unwrap();
+        assert!(said(&i).contains(words) && said(&i).contains("LEFT OUT") && !i.parts.iter().any(|p| p.id.starts_with("U1")) && i.stood.is_empty(), "{words}: {}", said(&i));
+    }
+    // the same pins, but a supply where the other one has its output
+    let mut turned = draw.clone();
+    turned[2].pins[6].net = "+15V".into();
+    a.stands.insert("XY99".into(), Stand::Like("TL072".into()));
+    let i = Import::new(&turned, &a).unwrap();
+    assert!(said(&i).contains("an output at pin 7, and here a supply is on it") && i.parts.iter().all(|p| p.kind != "opamp"), "{}", said(&i));
+    // a part that is known does not listen
+    a.stands.insert("TL072".into(), Stand::Wires(vec![("1".into(), "2".into())]));
+    let known = [draw[0].clone(), draw[1].clone(), Drawn { value: "TL072".into(), ..draw[2].clone() }];
+    assert!(Import::unknown(&known).is_empty() && Import::new(&known, &a).unwrap().stood.is_empty());
+}
+
+/// Every stand-in on offer can be put in, where the pins are free.
+#[test]
+fn every_stand_in_on_offer_fits_somewhere() {
+    for (name, _) in stand_ins::likes() {
+        let ground = chips::all().iter().find(|c| c.chip == name).and_then(|c| c.pins.iter().find(|p| p.1 == "gnd").map(|p| p.0.clone()));
+        let nets: Vec<(String, String)> = (1..=40).map(|n| n.to_string()).map(|n| (n.clone(), if Some(&n) == ground.as_ref() { "GND".into() } else { format!("/n{n}") })).collect();
+        let draw = [drawn("U1", "Xy99", "", &nets.iter().map(|n| (n.0.as_str(), "", n.1.as_str())).collect::<Vec<_>>())];
+        let mut a = ask(&[], &[]);
+        a.stands.insert("XY99".into(), Stand::Like(name.clone()));
+        let i = Import::new(&draw, &a).unwrap();
+        assert!(i.holes.is_empty() && i.stood.len() == 1 && !i.parts.is_empty(), "{name}: {}", said(&i));
+    }
+}
