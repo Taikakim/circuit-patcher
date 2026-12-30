@@ -153,7 +153,7 @@ pub(super) fn renamed(formula: &str, to: &mut dyn FnMut(&str) -> Option<String>)
 }
 
 static OURS: LazyLock<Vec<Arc<Chip>>> = LazyLock::new(|| [include_str!("../../chips/cem3320.json"), include_str!("../../chips/ssm2164.json"), include_str!("../../chips/cd40106.json"), include_str!("../../chips/cd4013.json"),
-    include_str!("../../chips/ne555.json"), include_str!("../../chips/ne556.json")].iter().map(|t| Arc::new(Chip::read(t).expect("our own chip file"))).collect());
+    include_str!("../../chips/ne555.json"), include_str!("../../chips/ne556.json"), include_str!("../../chips/ssi2131.json"), include_str!("../../chips/74hc74.json")].iter().map(|t| Arc::new(Chip::read(t).expect("our own chip file"))).collect());
 static THEIRS: RwLock<Vec<Arc<Chip>>> = RwLock::new(vec![]);
 
 /// The user's chips, instead of those given before. They go before ours, so a better file can replace one.

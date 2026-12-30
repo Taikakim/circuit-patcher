@@ -214,8 +214,8 @@ fn number(text: &str, cap: bool) -> Option<String> {
     let mut unit = "";
     if t.get(..3).is_some_and(|m| m.eq_ignore_ascii_case("meg")) {
         (unit, t) = ("M", &t[3..]);
-    } else if let Some(c) = t.chars().next().filter(|c| "pnumkMGRrK".contains(*c)) {
-        unit = match c { 'R' | 'r' => "", 'K' => "k", _ => &t[..1] };
+    } else if let Some(c) = t.chars().next().filter(|c| "pnumkMGRrKPNU".contains(*c)) {
+        unit = match c { 'R' | 'r' => "", 'K' => "k", 'P' => "p", 'N' => "n", 'U' => "u", _ => &t[..1] };
         t = &t[1..];
     }
     let more = digits(t);
@@ -254,6 +254,18 @@ pub fn volts(net: &str) -> Option<f64> {
 /// A net that nobody gave a name.
 pub fn is_unnamed(net: &str) -> bool {
     starts(net, &["Net-(", "unconnected"])
+}
+
+/// The nets at sockets for a cable, or behind a resistor at one. Empty if the drawing has none: then any connector may be a jack. Headers go to the next
+/// board, and a socket's switch contacts (TN, RN, SN) to what plays while nothing is plugged in: neither is a jack.
+pub fn at_sockets(parts: &[Drawn]) -> BTreeSet<String> {
+    let socket = |p: &Drawn| p.is_connector() && [&p.symbol, &p.value].iter().any(|t| ["JACK", "PJ301", "PJ398", "THONK"].iter().any(|w| t.to_uppercase().contains(w)));
+    let live = |n: &&Pin| volts(&n.net).is_none() && !n.net.starts_with("unconnected") && ![&n.name, &n.number].iter().any(|t| ["TN", "RN", "SN"].contains(&t.as_str()));
+    let mut nets: BTreeSet<String> = parts.iter().filter(|p| socket(p)).flat_map(|p| p.pins.iter().filter(live).map(|n| n.net.clone())).collect();
+    let behind: Vec<String> = parts.iter().filter(|p| p.pins.len() == 2 && p.id.starts_with('R')).flat_map(|p| [(0, 1), (1, 0)].map(|(a, b)| (&p.pins[a].net, &p.pins[b])))
+        .filter(|(a, b)| is_unnamed(a) && nets.contains(*a) && !is_unnamed(&b.net) && live(b)).map(|(_, b)| b.net.clone()).collect();
+    nets.extend(behind);
+    nets
 }
 
 /// Nets without a name that end at a connector, called after it: the socket J_IN_L1 behind a resistor gives "IN_L". (net, connector, name)
@@ -320,7 +332,9 @@ struct Piece { id: String, kind: &'static str, value: String, nodes: Vec<String>
     hears: Vec<String> }
 struct Hole { id: String, value: String, why: String, nodes: BTreeSet<String>,
     /// Something may stand in for it.
-    unknown: bool }
+    unknown: bool,
+    /// All its nets are held at a voltage: a regulator, what smooths a supply. Without it nothing changes.
+    supply: bool }
 impl Hole {
     /// Nothing that makes sound.
     fn fitting(&self) -> bool {
@@ -457,7 +471,9 @@ impl Import {
 
     fn hole(&mut self, p: &Drawn, why: impl Into<String>) -> Option<()> {
         let nodes = p.pins.iter().map(|n| self.node(&n.net)).collect();
-        self.holes.push(Hole { id: p.id.clone(), value: p.value.clone(), why: why.into(), nodes, unknown: false });
+        let loose = |net: &str| self.pins.get(net).is_none_or(|n| *n < 2) && self.names.get(net).is_none_or(|n| !self.outputs.contains(n) && self.inputs.iter().all(|i| &i.0 != n));
+        let supply = p.pins.iter().filter(|n| self.volts(&n.net).is_some()).count() > 1 && p.pins.iter().all(|n| self.volts(&n.net).is_some() || loose(&n.net));
+        self.holes.push(Hole { id: p.id.clone(), value: p.value.clone(), why: why.into(), nodes, unknown: false, supply });
         Some(())
     }
 
@@ -759,7 +775,9 @@ impl Import {
         self.parts.iter().for_each(|p| *kinds.entry(p.kind).or_default() += 1);
         let mut kinds: Vec<_> = kinds.into_iter().collect();
         kinds.sort_by_key(|k| std::cmp::Reverse(k.1));
-        let (fittings, real): (Vec<&Hole>, Vec<&Hole>) = self.holes.iter().partition(|h| h.fitting());
+        let (supply, rest): (Vec<&Hole>, Vec<&Hole>) = self.holes.iter().partition(|h| h.supply && !h.fitting());
+        let (fittings, real): (Vec<&Hole>, Vec<&Hole>) = rest.into_iter().partition(|h| h.fitting());
+        let names = |h: Vec<&Hole>| if h.is_empty() { vec![] } else { vec![h.iter().map(|h| h.id.as_str()).collect::<Vec<_>>().join(", ")] };
         let all = [
             ("NOT READY", self.notes.iter().filter(|n| n.starts_with("NOTHING")).cloned().collect()),
             ("LEFT OUT, and the sound depends on them", real.iter().map(|h| format!("{} {}: {}. Between {}", h.id, h.value, h.why, h.nodes.iter().cloned().collect::<Vec<_>>().join(", "))).collect()),
@@ -768,7 +786,8 @@ impl Import {
             ("Tied to ground through 1 G, because nothing else sets their voltage", self.parts.iter().filter(|p| p.id.starts_with("TIE") && p.status == "OPEN").map(|p| p.nodes[0].clone()).collect()),
             ("Good to know", self.notes.iter().filter(|n| !n.starts_with("NOTHING")).cloned().collect()),
             ("Knobs", self.knobs.iter().map(|(k, about)| format!("{k}: {about}")).collect()),
-            ("Left out (connectors, switches, holes)", if fittings.is_empty() { vec![] } else { vec![fittings.iter().map(|h| h.id.as_str()).collect::<Vec<_>>().join(", ")] }),
+            ("Left out (connectors, switches, holes)", names(fittings)),
+            ("Not needed: between supplies only, and those are taken as steady", names(supply)),
         ];
         std::iter::once((format!("{} parts: {}", self.parts.len(), kinds.iter().map(|(k, n)| format!("{n} {k}")).collect::<Vec<_>>().join(", ")), vec![]))
             .chain(all.into_iter().filter(|a: &(_, Vec<String>)| !a.1.is_empty()).map(|(t, l)| (t.to_string(), l))).collect()

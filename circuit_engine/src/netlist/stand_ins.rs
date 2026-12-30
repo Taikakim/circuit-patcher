@@ -58,7 +58,7 @@ impl Import {
     pub fn unknown(parts: &[Drawn]) -> Vec<Unknown> {
         let Ok(i) = Import::new(parts, &Default::default()) else { return vec![] };
         let mut all: Vec<Unknown> = vec![];
-        for h in i.holes.iter().filter(|h| h.unknown && (!h.fitting() || h.id.starts_with("SW") && h.nodes.len() > 1)) {
+        for h in i.holes.iter().filter(|h| h.unknown && !h.supply && (!h.fitting() || h.id.starts_with("SW") && h.nodes.len() > 1)) {
             let Some(p) = parts.iter().find(|p| p.id == h.id) else { continue };
             let called = p.called();
             let n = all.iter().position(|u| u.called == called).unwrap_or_else(|| { all.push(Unknown { called, ids: vec![], pins: vec![] }); all.len() - 1 });
@@ -77,6 +77,8 @@ impl Import {
 
     pub(super) fn stand_in(&mut self, p: &Drawn) -> Option<()> {
         let done = match self.stands.get(&p.called()).cloned() {
+            None if ["78", "L78", "LM78", "79", "L79", "LM79", "LM317", "LM337", "LM40", "TL431", "LM336", "LM385", "REF"].iter().any(|r| p.value.to_uppercase().starts_with(r)) =>
+                Err("it makes a steady voltage. Mark the net it feeds as a supply and give its voltage".to_string()),
             None => Err("not a part this tool knows. Choose a stand-in, or teach it with a chip file".to_string()),
             Some(Stand::Like(name)) => self.like(p, &name),
             Some(Stand::Wires(wires)) => self.wires(p, &wires),

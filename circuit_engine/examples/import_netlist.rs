@@ -1,7 +1,7 @@
-//! cargo run --release --example import_netlist -- board.net --in IN_L=audio --in CTRL=cv --out LP_L [--supply VCC=9] [--join J1=J2] [--like SSI2131=CEM3320] [--wire SSI2131=3-6] [-o my_filter.json] [--what "..."]
+//! cargo run --release --example import_netlist -- board.net --in IN_L=audio --in CTRL=cv --out LP_L [--supply VCC=9] [--join J1=J2] [--like SSI2131=CEM3320] [--wire SSI2131=3-6] [--chip my_chip.json] [-o my_filter.json] [--what "..."]
 //! A netlist of KiCad or SPICE as a parts list, with a report of what was understood. The plugin does the same in its window: + block > Import a circuit.
 //! The result goes into the other examples: circuit_run, matter, render.
-use circuit_engine::netlist::{read, stand_ins::{likes, Stand}, Ask, Import, Signal};
+use circuit_engine::netlist::{chips::{set_own, Chip}, read, stand_ins::{likes, Stand}, Ask, Import, Signal};
 
 fn main() {
     if let Err(e) = run() {
@@ -11,7 +11,7 @@ fn main() {
 }
 
 fn run() -> Result<(), String> {
-    let (mut file, mut to, mut what, mut ask) = (None, None, None, Ask::default());
+    let (mut file, mut to, mut what, mut ask, mut own) = (None, None, None, Ask::default(), vec![]);
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         if !a.starts_with('-') {
@@ -47,11 +47,13 @@ fn run() -> Result<(), String> {
                     Stand::Like(_) => return Err(format!("{part}: either --like or --wire")),
                 }
             }
+            "--chip" => own.push(std::sync::Arc::new(Chip::read(&std::fs::read_to_string(&v).map_err(|e| format!("{v}: {e}"))?).map_err(|e| format!("{v}: {e}"))?)),
             "-o" => to = Some(std::path::PathBuf::from(v)),
             "--what" => what = Some(v),
             _ => return Err(format!("what is {a}?")),
         }
     }
+    set_own(own);
     let file = file.ok_or("which netlist?")?;
     let parts = read(&String::from_utf8_lossy(&std::fs::read(&file).map_err(|e| format!("{}: {e}", file.display()))?))?;
     if ask.outputs.is_empty() {

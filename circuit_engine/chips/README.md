@@ -3,6 +3,8 @@
 A chip file tells the import which pin of a chip is which, and what sits between them. It needs no new version of the program: put yours into the folder `chips` beside your presets
 (Linux: `~/.local/share/circuit-patcher/chips/`), then press "Read again" in the import window. A file of yours goes before one of ours for the same chip.
 
+On the command line: `import_netlist board.net --chip my_chip.json --out OUT`.
+
 No data for a chip, or no time for a file? In the import window choose what stands in for it: "works like" takes a known chip with the same pins, "bypassed" puts a wire from one pin to another. That is
 remembered for the next drawing (`stand-ins.json` beside the folder `chips`), and a chip file for the part goes before it.
 

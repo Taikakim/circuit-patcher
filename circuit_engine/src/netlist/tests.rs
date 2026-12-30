@@ -128,10 +128,10 @@ fn a_socket_behind_a_resistor_gives_its_name() {
 #[test]
 fn values_as_people_write_them() {
     for (text, cap, is) in [("4k7", false, "4.7k"), ("4R7", false, "4.7"), ("10K", false, "10k"), ("1meg", false, "1M"), ("2.2M", false, "2.2M"), ("100nF/50V", true, "100n"), ("0,1µF", true, "0.1u"), ("470 ohm", false, "470"),
-        ("2.2mF", true, "2200u"), ("0", false, "0"), (".5", false, ".5"), ("10ohm", false, "10"), ("4n7", true, "4.7n")] {
+        ("2.2mF", true, "2200u"), ("0", false, "0"), (".5", false, ".5"), ("10ohm", false, "10"), ("4n7", true, "4.7n"), ("10N", true, "10n"), ("3N9", true, "3.9n"), ("10UF", true, "10u"), ("100P", true, "100p")] {
         assert_eq!(number(text, cap).as_deref(), Some(is), "{text}");
     }
-    for (text, cap) in [("", false), ("?", false), ("10k", true), ("10n", false), ("DNP", false), ("1.2.3", false), ("4.", false), ("k", false), ("é", false), ("10é", false), ("1megé", false)] {
+    for (text, cap) in [("", false), ("?", false), ("10k", true), ("10n", false), ("10N", false), ("DNP", false), ("1.2.3", false), ("4.", false), ("k", false), ("é", false), ("10é", false), ("1megé", false)] {
         assert_eq!(number(text, cap), None, "{text}");
     }
     for (net, v) in [("+12V", Some(12.0)), ("/-15V", Some(-15.0)), ("3V3", Some(3.3)), ("+3.3V", Some(3.3)), ("GND", Some(0.0)), ("VCC", None), ("OUT", None), ("V", None), ("1V2V3", None), ("+", None)] {
@@ -446,4 +446,75 @@ fn a_555_keeps_the_time_of_its_data_sheet() {
     // the reset pin left open does not stop it
     draw[4].pins[3].net = "unconnected-(U1-R-Pad4)".into();
     assert!(cents(want, period_of(&draw, 7.0)).abs() < 1.0);
+}
+
+/// The data sheet's figure 1 with a scale resistor that gives exactly 20 uA per octave, and the pitch input at `cv` volts.
+fn an_ssi2131(cv: f64, out: &str, trim: bool) -> Vec<Drawn> {
+    let pin = |n: &str| if n == out { "/out".to_string() } else { format!("unconnected-(U1-{n})") };
+    let (saw, pulse, tri) = (pin("saw"), pin("pulse"), pin("tri"));
+    let pins = [("1", "", saw.as_str()), ("2", "", pulse.as_str()), ("3", "", "/pw"), ("4", "", tri.as_str()), ("5", "", "/hft"), ("6", "", "/e"), ("7", "", "-5V"), ("8", "", "/c"), ("9", "", "GND"), ("10", "", "GND"),
+        ("11", "", "unconnected-(U1-SS)"), ("12", "", "/l"), ("13", "", "/s"), ("14", "", "+2.5V"), ("15", "", "/bw"), ("16", "", "+5V")];
+    let mut d = vec![drawn("U1", "SSI2131", "SSI2131", &pins), res("R1", "26.5k", "+2.5V", "/s"), res("R2", "500k", "+2.5V", "/l"), drawn("C1", "3.9n", "C", &[("1", "", "/c"), ("2", "", "GND")]),
+        res("R3", "100k", "+2.5V", "/pw"), res("R4", "100k", "/pw", "GND"), res("R5", "100k", "/out", "GND"), res("R6", &format!("{}k", 5.0 * 50.0 / cv), "+5V", "/e")];
+    if trim {
+        d.extend([res("R7", "4.32k", "/hft", "GND"), res("R8", "267k", "/hft", "/e")]);
+    }
+    d
+}
+
+#[test]
+fn a_ssi2131_follows_its_data_sheet() {
+    // f = Ilin 2^(...) / (2 Vref C)
+    let want = |cv: f64| 5e-6 * (1700.0 / 0.026 * (cv / 50e3 * 50e-6 / (2.5 / 26.5e3) - 78e-6)).exp() / (2.0 * 2.5 * 3.9e-9);
+    assert!((want(5.0) / want(4.0) - 2.0).abs() < 2e-3);
+    for (cv, out) in [(6.0, "tri"), (9.0, "saw"), (10.0, "pulse"), (12.0, "tri")] {
+        let off = cents(1.0 / period_of(&an_ssi2131(cv, out, true), 1.25), want(cv));
+        assert!(off.abs() < 0.2, "{cv} V {out}: {off} cents");
+    }
+    // without the trim resistors it goes flat towards the top
+    let off = cents(1.0 / period_of(&an_ssi2131(12.0, "tri", false), 1.25), want(12.0));
+    assert!((-130.0..-90.0).contains(&off), "{off}");
+}
+
+/// The trim turned up far too high has two resting points: it must still start, and stay between its supplies.
+#[test]
+fn a_ssi2131_starts_with_a_wrong_trim() {
+    for cv in [3.0, 8.0, 14.0] {
+        let mut d = an_ssi2131(cv, "tri", true);
+        d.last_mut().unwrap().value = "50k".into();
+        let kind = crate::blocks::own::register(&Import::new(&d, &ask(&[], &["out"])).unwrap().json("osc", "")).unwrap();
+        let mut b = crate::blocks::create(&kind, &Default::default()).unwrap();
+        b.prepare(48e3);
+        let mut o = [0.0];
+        for _ in 0..4800 {
+            b.eval(&[], &[], &mut o);
+            b.commit();
+            assert!((-0.7..5.2).contains(&o[0]), "{cv} V: {}", o[0]);
+        }
+        assert_eq!(b.failures(), 0);
+    }
+}
+
+#[test]
+fn a_74hc74_halves_a_clock_and_regulators_are_not_missed() {
+    let pins = [("7", "", "GND"), ("8", "", "/d"), ("9", "", "/q"), ("10", "", "+3.3V"), ("11", "", "/clk"), ("12", "", "/d"), ("13", "", "+3.3V"), ("14", "", "+3.3V")];
+    let mut d = an_ssi2131(9.0, "tri", true);
+    d[0].pins[3].net = "/clk".into();
+    d[0].pins[1].net = "/p".into();
+    d.iter_mut().filter(|p| p.id == "R5").for_each(|p| p.pins[0].net = "/p".into());
+    let full = d.clone();
+    d.extend([drawn("U8", "SN74HCS74", "SN74HCS74", &pins), res("R9", "10k", "/q", "/out"), res("R10", "10k", "/out", "GND"), drawn("U2", "L78L05", "L78L05", &[("1", "", "+5V"), ("2", "", "GND"), ("3", "", "+12V")])]);
+    let one = { let mut f = full; f.push(res("R9", "10k", "/clk", "/out")); f.push(res("R10", "1meg", "/out", "GND")); period_of(&f, 1.25) };
+    let two = period_of(&d, 1.25) / one;
+    assert!((two - 2.0).abs() < 1e-4, "{two}");
+    let said = said(&Import::new(&d, &ask(&[], &["out"])).unwrap());
+    assert!(said.contains("Not needed") && said.contains("U2") && !said.contains("LEFT OUT"), "{said}");
+}
+
+#[test]
+fn sockets_are_jacks_and_headers_are_not() {
+    let d = [drawn("J1", "WQP-PJ398", "Jack_WQP-PJ398", &[("S", "", "GND"), ("T", "", "CV-1VOCT"), ("TN", "", "CV-BUS")]), drawn("J2", "WQP-PJ398", "Jack_WQP-PJ398", &[("S", "", "GND"), ("T", "", "Net-(J2-PadT)")]),
+        res("R3", "1k", "OUT-SAW", "Net-(J2-PadT)"), drawn("J10", "Conn_Front", "Conn_01x02", &[("1", "", "CV-COARSE"), ("2", "", "OUT-SAW")])];
+    assert_eq!(at_sockets(&d).into_iter().collect::<Vec<_>>(), ["CV-1VOCT", "Net-(J2-PadT)", "OUT-SAW"]);
+    assert!(at_sockets(&d[2..]).is_empty());
 }

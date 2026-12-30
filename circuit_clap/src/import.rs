@@ -82,9 +82,10 @@ impl Open {
             }
         }
         let at = netlist::at_connectors(&parts);
+        let sockets = netlist::at_sockets(&parts);
         let shown = |net: &str| at.iter().find(|a| a.0 == net).map_or(net.trim_start_matches('/'), |a| if at.iter().filter(|b| b.1 == a.1).count() > 1 { &a.2 } else { &a.1 }).to_string();
         let mut nets: Vec<Net> = on.into_iter().filter(|n| !n.0.starts_with("unconnected") && netlist::volts(n.0) != Some(0.0))
-            .map(|(name, (pins, connector))| Net { name: name.into(), shown: shown(name), count: pins.len(), pins: pins.join(", "), connector }).collect();
+            .map(|(name, (pins, connector))| Net { name: name.into(), shown: shown(name), count: pins.len(), pins: pins.join(", "), connector: if sockets.is_empty() { connector } else { sockets.contains(name) } }).collect();
         // what has a name and goes to a connector is most likely a jack
         nets.sort_by_key(|n| (n.unnamed(), netlist::volts(&n.name).is_some(), !n.connector));
         let name = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
