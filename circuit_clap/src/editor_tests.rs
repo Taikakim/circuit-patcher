@@ -523,7 +523,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["growler_euro", "tubebox", "synthex_vcf", "arp2600_vco", "arp2600_vca", "vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "tapedeck", "tapeloop", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
+    for kind in ["jp4_vco", "growler_euro", "tubebox", "synthex_vcf", "arp2600_vco", "arp2600_vca", "vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "tapedeck", "tapeloop", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         honest(&blocks::spec(kind).unwrap(), schematic::drawings(kind));
     }
 }
@@ -1442,6 +1442,69 @@ fn what_the_sh101_oscillators_hints_promise_is_true() {
         ("R92", 2.0, size(("R92", 2.0)) / size(none), 0.8, 0.88),
     ];
     let offered: Vec<(String, f64)> = schematic::drawings("sh101_vco").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+    println!("{measured:?}");
+    assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
+    assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
+}
+
+/// The Jupiter-4's oscillator: pitch, waves, and what its page says about its parts.
+#[test]
+fn the_hints_of_the_jupiter_4_oscillator_are_true() {
+    use circuit_engine::{block::Block, circuit::expr};
+    const SR: f64 = 192e3;
+    // pitch, size, and how much of the time it is in the upper half
+    let run = |jacks: [f64; 4], knobs: &[(&str, f64)], (name, factor): (&str, f64)| {
+        let spec = blocks::spec("jp4_vco").unwrap();
+        let bom = spec.parts.iter().filter(|p| p.id == name).map(|p| (p.id.clone(), format!("{:e}", expr::value(&p.value).unwrap() * factor))).collect();
+        let mut c = circuit_engine::circuit::Circuit::build(&spec, &bom).unwrap();
+        c.prepare(SR);
+        let k: Vec<f64> = spec.knobs.iter().map(|q| knobs.iter().find(|k| k.0 == q.id).map_or(q.default, |k| k.1)).collect();
+        let mut o = [0.0];
+        let y: Vec<f64> = (0..(0.25 * SR) as usize).map(|_| { c.eval(&jacks, &k, &mut o); c.commit(); o[0] }).skip((0.1 * SR) as usize).collect();
+        assert_eq!(c.failures(), 0);
+        let (low, high) = (y.iter().copied().fold(f64::MAX, f64::min), y.iter().copied().fold(f64::MIN, f64::max));
+        let middle = 0.5 * (low + high);
+        let ups: Vec<f64> = (1..y.len()).filter(|i| y[i - 1] < middle && y[*i] >= middle).map(|i| i as f64 - (y[i] - middle) / (y[i] - y[i - 1])).collect();
+        let (first, last) = (ups[0], ups[ups.len() - 1]);
+        // how far the middle of the way is from the middle of the time: 0 for a straight sawtooth
+        let period = (last - first) / (ups.len() - 1) as f64;
+        let end = &y[y.len() - (0.03 * SR) as usize..]; // the coupling capacitor has nearly settled there
+        let (low, high) = (end.iter().copied().fold(f64::MAX, f64::min), end.iter().copied().fold(f64::MIN, f64::max));
+        let steps: Vec<f64> = y.windows(2).map(|w| w[1] - w[0]).filter(|d| *d > 0.0).collect();
+        let bent = steps.iter().copied().fold(0.0, f64::max) / (steps.iter().sum::<f64>() / steps.len() as f64);
+        (SR / period, high - low, y[first as usize..last as usize].iter().filter(|v| **v > middle).count() as f64 / (last - first), bent)
+    };
+    let none = ("", 1.0);
+    let note = |volts: f64, knobs: &[(&str, f64)], p| run([volts, 0.0, 0.0, 0.0], knobs, p).0;
+    let cents = |a: f64, b: f64| 1200.0 * (a / b).log2();
+    let square = ("wave", 2.0);
+    for (v, range) in [(0.0, 0.0), (3.0, 0.0), (5.0, 0.0), (1.0, 2.0), (0.0, 3.0)] {
+        let off = cents(note(v, &[("range", range), square], none), 55.0 * 0.5 * (v + range).exp2());
+        assert!(off.abs() < 4.0, "{v} V, range {range}: {off:+.2} cents");
+    }
+    let plain = note(2.0, &[square], none);
+    assert!((cents(note(2.0, &[square, ("tune", 1.0)], none), plain) - 100.0).abs() < 1.0);
+    assert!((cents(run([2.0, 1.0, 0.0, 0.0], &[square, ("vibrato", 1.0)], none).0, plain) - 1200.0).abs() < 6.0);
+    let width = |w: f64, hand: f64, pw: f64| run([2.0, 0.0, pw, 0.0], &[("wave", 1.0), ("width", w), ("by_hand", hand)], none).2;
+    let half = run([2.0, 0.0, 0.0, 0.0], &[square], none).2;
+    println!("square {half}, pulse {} {}, by jack {}", width(0.0, 1.0, 0.0), width(1.0, 1.0, 0.0), width(1.0, 0.0, 5.0));
+    assert!((half - 0.5).abs() < 2e-3 && (width(0.0, 1.0, 0.0) - 0.5).abs() < 0.03 && (0.86..0.98).contains(&width(1.0, 1.0, 0.0)) && (width(1.0, 0.0, 5.0) - width(1.0, 1.0, 0.0)).abs() < 1e-3);
+    // the sub-oscillator alone can't be had: what it adds to the square
+    let size = |knobs: &[(&str, f64)], p| run([2.0, 0.0, 0.0, 0.0], knobs, p).1;
+    let high = |knobs: &[(&str, f64)], p| run([4.0, 0.0, 0.0, 0.0], knobs, p).1;
+    let below = |p| high(&[square, ("sub", 1.0)], p) - high(&[square], p);
+    let bent = |p| run([4.0, 0.0, 0.0, 0.0], &[("range", 3.0)], p).3;
+    let measured = [
+        ("R1", 2.0, cents(note(3.0, &[square], ("R1", 2.0)), note(1.0, &[square], ("R1", 2.0))) / 2400.0, 0.49, 0.51),
+        ("R7", 0.1, cents(note(6.0, &[square], ("R7", 0.1)), note(1.0, &[square], ("R7", 0.1))) - 6000.0, -200.0, -8.0),
+        ("R12b", 2.0, note(2.0, &[square], ("R12b", 2.0)) / plain, 1.97, 2.03),
+        ("C3", 2.0, cents(note(2.0, &[square], ("C3", 2.0)), plain), -0.2, 0.2),
+        ("C8", 2.0, size(&[], ("C8", 2.0)) / size(&[], none), 0.48, 0.52),
+        ("C6", 10.0, (bent(("C6", 10.0)) - 1.0) / (bent(none) - 1.0), 0.0, 0.35),
+        ("R30", 0.5, size(&[square], ("R30", 0.5)) / size(&[square], none), 1.97, 2.03),
+        ("C9", 10.0, below(("C9", 10.0)) / below(none), 0.4, 0.6),
+    ];
+    let offered: Vec<(String, f64)> = schematic::drawings("jp4_vco").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
     println!("{measured:?}");
     assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
     assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
@@ -2423,6 +2486,8 @@ fn the_growler_opens_page_by_page() {
 #[test]
 fn the_three_newer_filters_open_page_by_page() {
     for (name, shot, pages) in [
+        ("Jupiter-4 oscillator", "11c_jp4", [("What sets the pitch", "R1"), ("Volts into speed", "Q19"), ("Pulses and counter", "CORE")]),
+        ("Jupiter-4 oscillator", "11d_jp4", [("How tall the sawtooth gets", "R16"), ("Waves and sub-oscillator", "IC10"), ("Volts into speed", "R7")]),
         ("Erica Synths Polivoks filter", "11b_euro", [("Filter", "R25"), ("Output", "SW1b"), ("Cutoff control", "IS")]),
         ("Minimoog filter,", "13_ladder", [("Ladder", "Q4"), ("Input and output", "R29"), ("Cutoff control", "U1c")]),
         ("Yamaha CS", "14_brass", [("Filter", "R3"), ("Cutoff and resonance", "R12"), ("Input and output", "R24")]),

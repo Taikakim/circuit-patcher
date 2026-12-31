@@ -11,7 +11,7 @@ Free, for Linux and Windows, as CLAP and VST3. There are two plugins: an instrum
 ## What it does
 
 - **Patch freely.** Drag cables between jacks; every cable has its own amount knob.
-- **Look inside.** 47 circuits open as schematics with live voltages and waveforms.
+- **Look inside.** 48 circuits open as schematics with live voltages and waveforms.
 - **Change the parts.** Another value, another transistor, and you hear it at once. Hints suggest changes worth trying.
 - **Play it.** Mono with slides, or up to eight voices whose parts differ a little, like those of real units.
 - **Widen it.** Two or four stereo copies of the whole circuit, each with its own settings: two tape echoes at different speeds, one left, one right. A spread knob takes them from mono to fully apart, and can be automated. Voices of a chord or an arpeggio can stand apart too.
@@ -60,6 +60,7 @@ Names of instruments and makers belong to their owners and only say which circui
 | TB-303 filter | Roland, 1982 | its service notes |
 | Yamaha CS filter | Eddy Bergman, round Yamaha's IG00156 chip | [build page](https://www.eddybergman.com/2025/02/Yamaha%20CS%20VCF.html) |
 | Pro-One filter | Sequential, 1981; 3320 chip | [part 6](https://www.eddybergman.com/2019/12/synthesizer-build-part-6-prophet-5.html), [Electric Druid](https://electricdruid.net/cem3320-filter-designs/) |
+| Jupiter-4 oscillator | Roland, 1978: pulse core, divided down to four octaves, with a sawtooth rebuilt from the pulses; pulse width, sub-oscillator | its circuit diagram, as explained by T. Wiltshire, [Electric Druid](https://electricdruid.net/jupiter4osc/) |
 | Jupiter-8 oscillators | Roland, 1981: two oscillators, cross-modulation, sync, pulse width | its service notes |
 | SH-101 oscillator | Roland, 1982: oscillator with its 3340 chip, pulse width, sub-oscillator | its service notes |
 | SH-101 envelope | Roland, 1982: its one envelope, 1 ms to 10 s | its service notes |
@@ -125,6 +126,7 @@ Names of instruments and makers belong to their owners and only say which circui
 - **Early MS-20 filters:** R101 cannot be read in either scan we have, so its value is assumed.
 - **Both Polivoks filters:** the two op-amps are a model of ours, from the data sheet of a similar chip. How early they run out of speed is not settled, so there is a knob for it, `wildness`; at 0 it follows the data sheet. The cutoff control is simplified to one octave per volt.
 - **Erica Synths Polivoks filter:** its parts list and its drawing disagree on the resonance knob; we took the parts list, a linear one. The gain option and the protection diodes at the input are left out.
+- **Jupiter-4 oscillator:** its digital chips are followed as one block: pulses, counter, the sawtooth's integrator and the pulse width comparator, whose edges are faster than the real ones. The heated transistor pair and the other transistors are stand-ins, the three trimmers stand where the instrument is in tune, and the pulse width control is ours. The output op-amp is a faster one.
 - **Yamaha CS filter:** the inside of its chip is partly guessed.
 - **Synthex filter:** its cutoff control and output amplifier are ours. One resistor reads 820k in the drawing; with that its stage could not work, so we took 82k.
 - **Tube box:** the tubes follow data sheets, except the current into a grid driven positive, which is a rough figure from the literature. The transformer is a simple model with a core that fills up, without the core's memory; its size and losses are our choice.

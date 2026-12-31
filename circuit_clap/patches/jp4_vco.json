@@ -1,0 +1,185 @@
+{
+ "name": "Jupiter-4 oscillator, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.05,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "lfo",
+    "type": "lfo",
+    "knobs": {
+     "rate": 0.707
+    }
+   },
+   {
+    "id": "vco",
+    "type": "jp4_vco",
+    "knobs": {
+     "range": 1,
+     "wave": 0,
+     "sub": 1,
+     "by_hand": 0,
+     "width": 0.6
+    }
+   },
+   {
+    "id": "amp",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.25,
+     "sustain": 0.8,
+     "release": 0.1
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.voct"
+   },
+   {
+    "from": "vco.out",
+    "to": "vca.in",
+    "amount": 0.4
+   },
+   {
+    "from": "lfo.tri",
+    "to": "vco.fm",
+    "amount": 0.0
+   },
+   {
+    "from": "lfo.tri",
+    "to": "vco.pw",
+    "amount": 0.8
+   },
+   {
+    "from": "keys.gate",
+    "to": "amp.gate"
+   },
+   {
+    "from": "amp.out",
+    "to": "vca.cv"
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "range"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "wave"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "sub"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "width"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "vibrato"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "tune"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "by_hand"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "lfo": [
+   20,
+   235
+  ],
+  "vco": [
+   215,
+   20
+  ],
+  "vca": [
+   520,
+   20
+  ],
+  "amp": [
+   460,
+   250
+  ],
+  "out": [
+   700,
+   20
+  ]
+ },
+ "quality": "draft"
+}

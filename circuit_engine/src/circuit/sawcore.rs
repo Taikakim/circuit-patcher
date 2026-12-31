@@ -13,7 +13,7 @@ use super::chip::{Out, STATE};
 /// in (the current that charges, drawn out of this pin), sawtooth, upper threshold, ground, sync, pulse width, threshold of the square, pulse, square,
 /// fold, capacitor
 pub(super) const PINS: usize = 11;
-pub(super) const NAMES: &[&str] = &["JP-8 VCO-1", "JP-8 VCO-2", super::arp4027::NAME];
+pub(super) const NAMES: &[&str] = &["JP-8 VCO-1", "JP-8 VCO-2", super::arp4027::NAME, super::jp4::NAME];
 /// (pin, pin, ohms), pins from 0. The first is R17, seen from the pair that draws the current: behind it lies the integrator's input, as good as ground.
 pub(super) const INSIDE: [(usize, usize, f64); 5] = [(0, 3, SERIES), (1, 3, OUT), (7, 3, OUT), (8, 3, OUT), (10, 3, 1.0)];
 pub(super) const SERIES: f64 = 270.0;

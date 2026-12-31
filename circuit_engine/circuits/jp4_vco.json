@@ -1,0 +1,152 @@
+{
+ "type": "jp4_vco",
+ "what": "The oscillator of a Jupiter-4 voice, part by part: a fast pulse core, divided down to four octaves, with a sawtooth rebuilt from its pulses.",
+ "inputs": [
+  {
+   "id": "voct",
+   "signal": "cv"
+  },
+  {
+   "id": "fm",
+   "signal": "cv"
+  },
+  {
+   "id": "pw",
+   "signal": "cv"
+  },
+  {
+   "id": "noise",
+   "signal": "audio"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "range",
+   "about": "Octave: 0 = 16', 1 = 8', 2 = 4', 3 = 2'. It picks a tap of a counter; the lower the octave, the straighter the sawtooth.",
+   "min": 0,
+   "max": 3,
+   "default": 1
+  },
+  {
+   "id": "wave",
+   "about": "0 sawtooth: bright, a little lumpy at the high octaves. 1 pulse: hollow to thin, see \"width\". 2 square: hollow.",
+   "min": 0,
+   "max": 2,
+   "default": 0
+  },
+  {
+   "id": "sub",
+   "about": "Adds a square one octave below, dulled. It fades by itself on high notes.",
+   "min": 0,
+   "max": 1,
+   "default": 0,
+   "switch": true
+  },
+  {
+   "id": "width",
+   "about": "How far the pulse leaves the even square. Far up it gets thin and nasal.",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "by_hand",
+   "about": "1: \"width\" sets the pulse by itself. 0: the jack \"pw\" moves it, and \"width\" says how far.",
+   "min": 0,
+   "max": 1,
+   "default": 1,
+   "switch": true
+  },
+  {
+   "id": "vibrato",
+   "about": "How much the jack \"fm\" bends the pitch, in octaves per volt.",
+   "min": 0,
+   "max": 1,
+   "default": 0.1
+  },
+  {
+   "id": "tune",
+   "about": "Fine tuning in semitones.",
+   "min": -1,
+   "max": 1,
+   "default": 0
+  }
+ ],
+ "parts": [
+  {"ref": "PS1", "kind": "volts", "value": "15", "nodes": ["vp15"], "role": "supply", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "PS2", "kind": "volts", "value": "0-15", "nodes": ["vn15"], "role": "supply", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R1", "kind": "res", "value": "100k", "nodes": ["voct", "z"], "role": "pitch", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "CV", "kind": "volts", "value": "fm*vibrato+tune/12+-0.3844", "nodes": ["vc"], "role": "tune and vibrato, before R2", "source": "ours", "status": "IDEAL"},
+  {"ref": "R2", "kind": "res", "value": "100k", "nodes": ["vc", "z"], "role": "pitch", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R3", "kind": "res", "value": "220k", "nodes": ["z", "r4"], "role": "tuning", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK", "trim": "pitch"},
+  {"ref": "R4", "kind": "res", "value": "6.8k", "nodes": ["r4", "r4b"], "role": "tuning", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "VR1", "kind": "res", "value": "5k", "nodes": ["r4b", "l"], "role": "trimmer VCO TUNE, where it stands", "source": "assumed", "status": "OK"},
+  {"ref": "R5", "kind": "res", "value": "2k", "nodes": ["z", "r5"], "role": "octave width", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK", "trim": "scale"},
+  {"ref": "VR2", "kind": "res", "value": "31.91", "nodes": ["r5", "b"], "role": "trimmer VCO WIDTH, where it stands", "source": "assumed", "status": "OK"},
+  {"ref": "IC1a", "kind": "opamp", "value": "4558 +-15 V", "nodes": ["0", "z", "k"], "role": "pitch mixer", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R6", "kind": "res", "value": "1k", "nodes": ["k", "b"], "role": "pitch mixer", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R6b", "kind": "res", "value": "1k", "nodes": ["b", "0"], "role": "pitch mixer, no number in the drawing", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "HOT", "kind": "volts", "value": "b*298/338", "nodes": ["bh"], "role": "heated chip, 65 C", "source": "assumed: uA726 with 100k; warmer, so the same voltage gives less current", "status": "IDEAL"},
+  {"ref": "IC2a", "kind": "npn", "value": "CA3046", "nodes": ["c1", "bh", "e"], "role": "exponential converter, half a uA726", "source": "Jupiter-4 module board 181-020, Roland", "status": "ASSUMED"},
+  {"ref": "IC2b", "kind": "npn", "value": "CA3046", "nodes": ["s", "0", "e2"], "role": "exponential converter, half a uA726", "source": "Jupiter-4 module board 181-020, Roland", "status": "ASSUMED"},
+  {"ref": "RE", "kind": "res", "value": "5.4", "nodes": ["e2", "e"], "role": "resistance inside the chip, which R7 makes up for", "source": "assumed", "status": "ASSUMED"},
+  {"ref": "R11", "kind": "res", "value": "100k", "nodes": ["vp15", "c1"], "role": "reference current", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "IC1b", "kind": "opamp", "value": "4558 +-15 V", "nodes": ["g", "c1", "y"], "role": "keeps the reference current", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R9", "kind": "res", "value": "100k", "nodes": ["g", "0"], "role": "reference current", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "C2", "kind": "cap", "value": "1n", "nodes": ["y", "c1"], "role": "calms the loop", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R10", "kind": "res", "value": "4.7k", "nodes": ["y", "q"], "role": "reference current", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "Q19", "kind": "pnp", "value": "BC557C", "nodes": ["l", "q", "e"], "role": "takes both currents", "source": "Jupiter-4 module board 181-020, Roland", "status": "ASSUMED"},
+  {"ref": "R7", "kind": "res", "value": "1k", "nodes": ["l", "vn15"], "role": "keeps high notes in tune", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "IC5b", "kind": "opamp", "value": "TL072", "nodes": ["0", "s", "w"], "role": "compares the pulses with the converter", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "C1", "kind": "cap", "value": "2.2n", "nodes": ["w", "s"], "role": "how fast the pitch can follow", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R12", "kind": "res", "value": "33k", "nodes": ["w", "m"], "role": "speed of the core", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "Q1", "kind": "npn", "value": "2SC1623", "nodes": ["m", "m", "0"], "role": "mirror", "source": "Jupiter-4 module board 181-020, Roland", "status": "ASSUMED"},
+  {"ref": "Q2", "kind": "npn", "value": "2SC1623", "nodes": ["i", "m", "0"], "role": "mirror: runs the core", "source": "Jupiter-4 module board 181-020, Roland", "status": "ASSUMED"},
+  {"ref": "D1", "kind": "volts", "value": "min(max(per*(11.6-i),0),14.4)", "nodes": ["d1"], "role": "pulses back, evened out", "source": "Jupiter-4 module board 181-020, Roland; two inverters and D1 leave 14.4 V for as long as a pulse lasts", "status": "IDEAL"},
+  {"ref": "R12b", "kind": "res", "value": "100k", "nodes": ["d1", "s"], "role": "pulses back to the loop, no number in the drawing", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "RNG", "kind": "volts", "value": "range", "nodes": ["rg"], "role": "range switch", "source": "Jupiter-4 module board 181-020, Roland", "status": "IDEAL"},
+  {"ref": "PWC", "kind": "volts", "value": "0-5.55-5*width*(by_hand+pw/5*(1-by_hand))", "nodes": ["pwc"], "role": "pulse width control", "source": "ours", "status": "IDEAL"},
+  {"ref": "CORE", "kind": "sawcore", "value": "JP-4 VCO", "nodes": ["i", "saw", "rg", "0", "ir", "pwc", "c8", "pu", "t", "sq", "c3", "per"], "role": "IC4, IC3, IC6, IC7, IC5a, Q17, Q18, IC9a: core, counter, ramp", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "C3", "kind": "cap", "value": "150p", "nodes": ["c3", "0"], "role": "core", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "C8", "kind": "cap", "value": "680p", "nodes": ["c8", "0"], "role": "ramp", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "D3", "kind": "amps", "value": "t/14.9*(14.9-0.6-f*0.3188)/(3100.0+14.99k)", "nodes": ["0", "v17"], "role": "555 through VR3 and D3", "source": "assumed: where the trimmer SAW LEVEL (VR3, 3.1k) stands; 0.6 V at the diode, which conducts for exactly as long as the pulse lasts", "status": "IDEAL"},
+  {"ref": "R17", "kind": "res", "value": "22k", "nodes": ["v17", "0"], "role": "height of the ramp", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R14", "kind": "res", "value": "47k", "nodes": ["v17", "f"], "role": "height of the ramp", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "C6", "kind": "cap", "value": "22n", "nodes": ["f", "0"], "role": "smooths the pulses, not quite", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R20", "kind": "res", "value": "56k", "nodes": ["f", "yy0"], "role": "ramp at range 0", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R16", "kind": "res", "value": "680k", "nodes": ["yy0", "y0"], "role": "ramp at range 0", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "IC7a", "kind": "switch", "value": "max(1-abs(range-0),0)", "nodes": ["y0", "ir"], "role": "range 0", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R19", "kind": "res", "value": "12k", "nodes": ["f", "yy1"], "role": "ramp at range 1", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R15", "kind": "res", "value": "330k", "nodes": ["yy1", "y1"], "role": "ramp at range 1", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "IC7b", "kind": "switch", "value": "max(1-abs(range-1),0)", "nodes": ["y1", "ir"], "role": "range 1", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R21", "kind": "res", "value": "150k", "nodes": ["f", "y2"], "role": "ramp at range 2", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "IC7c", "kind": "switch", "value": "max(1-abs(range-2),0)", "nodes": ["y2", "ir"], "role": "range 2", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R18", "kind": "res", "value": "39k", "nodes": ["f", "y3"], "role": "ramp at range 3", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "IC7d", "kind": "switch", "value": "max(1-abs(range-3),0)", "nodes": ["y3", "ir"], "role": "range 3", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "IC10", "kind": "flipflops", "value": "4013", "nodes": ["sq", "su", "nc", "vp15", "0"], "role": "sub-oscillator, one half used (DN819)", "source": "Jupiter-4 module board 181-020, Roland", "status": "ASSUMED"},
+  {"ref": "R35", "kind": "res", "value": "100k", "nodes": ["su", "sf"], "role": "sub-oscillator", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "C9", "kind": "cap", "value": "3.3n", "nodes": ["sf", "0"], "role": "dulls the sub-oscillator", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R_nc", "kind": "res", "value": "1meg", "nodes": ["nc", "0"], "role": "nothing connected", "source": "ours", "status": "IDEAL"},
+  {"ref": "R25", "kind": "res", "value": "100k", "nodes": ["saw", "x0"], "role": "sawtooth", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R26", "kind": "res", "value": "56k", "nodes": ["x0", "vp15"], "role": "sawtooth", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "IC8a", "kind": "switch", "value": "max(1-abs(wave-0),0)", "nodes": ["x0", "mix"], "role": "sawtooth", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R34", "kind": "res", "value": "100k", "nodes": ["pu", "x1"], "role": "pulse", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R33", "kind": "res", "value": "100k", "nodes": ["x1", "vp15"], "role": "pulse", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "IC8b", "kind": "switch", "value": "max(1-abs(wave-1),0)", "nodes": ["x1", "x1b"], "role": "pulse", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R31", "kind": "res", "value": "100k", "nodes": ["x1b", "mix"], "role": "pulse", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "IC8c", "kind": "switch", "value": "max(1-abs(wave-2),0)", "nodes": ["sq", "x2"], "role": "square", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R30", "kind": "res", "value": "220k", "nodes": ["x2", "mix"], "role": "square", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "IC8d", "kind": "switch", "value": "sub", "nodes": ["sf", "x3"], "role": "sub-oscillator", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R32", "kind": "res", "value": "56k", "nodes": ["x3", "mix"], "role": "sub-oscillator", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "R36", "kind": "res", "value": "100k", "nodes": ["noise", "mix"], "role": "noise", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "C10", "kind": "cap", "value": "10u", "nodes": ["mix", "n9"], "role": "coupling", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"},
+  {"ref": "IC9b", "kind": "opamp", "value": "TL072", "nodes": ["0", "n9", "out"], "role": "output", "source": "Roland: 4558; ours is a faster one, because its slowness only matters above hearing and gives false tones when calculated", "status": "ASSUMED"},
+  {"ref": "R28", "kind": "res", "value": "100k", "nodes": ["n9", "out"], "role": "output", "source": "Jupiter-4 module board 181-020, Roland", "status": "OK"}
+ ]
+}

@@ -127,6 +127,7 @@ mod flipflops;
 pub(crate) mod latch;
 mod split;
 mod arp4027;
+mod jp4;
 pub(crate) mod sawcore;
 mod vco3340;
 use chip::{Chip, What};
@@ -1002,12 +1003,13 @@ impl Circuit {
                     Dev::Res { a: n[a], b: n[b], g: 1.0 / ohms, j: [0; 4] }
                 }
                 "sawcore" => {
-                    want(sawcore::PINS)?;
-                    let core = if text == arp4027::NAME { What::Arp(arp4027::Core { c: 0.0, slow: 0.0 }) } else { What::Saw(sawcore::Core::new(&text).ok_or_else(unknown)?) };
+                    want(if text == jp4::NAME { jp4::PINS } else { sawcore::PINS })?;
+                    let core = if text == arp4027::NAME { What::Arp(arp4027::Core { c: 0.0, slow: 0.0 }) } else if text == jp4::NAME { What::Jp4(jp4::Core { c: 0.0, ramp: 0.0 }) } else { What::Saw(sawcore::Core::new(&text).ok_or_else(unknown)?) };
                     chips.push(Chip::new(&n, devs.len(), core));
-                    let inside = sawcore::INSIDE.map(|(a, b, ohms)| Dev::Res { a: n[a], b: n[b], g: 1.0 / ohms, j: [0; 4] });
-                    let [first @ .., last] = inside;
-                    for d in first {
+                    let inside: &[_] = if text == jp4::NAME { &jp4::INSIDE } else { &sawcore::INSIDE };
+                    let mut inside: Vec<Dev> = inside.iter().map(|&(a, b, ohms)| Dev::Res { a: n[a], b: n[b], g: 1.0 / ohms, j: [0; 4] }).collect();
+                    let last = inside.pop().unwrap();
+                    for d in inside {
                         devs.push(d);
                         refs.push(p.id.clone());
                     }

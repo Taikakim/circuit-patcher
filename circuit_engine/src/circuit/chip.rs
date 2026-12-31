@@ -1,7 +1,7 @@
 //! Chips that are described by what they do instead of by their parts: a few ordinary resistors at their pins, and currents out of the pins worked
 //! out once per sample from the voltages of the sample before, so there is nothing for the solver to iterate on. Outputs with edges are a
 //! weighted mean over two samples (weights rise over the first and fall over the second), which softens the edges just enough for the sample rate.
-use super::{arp4027, bbd::Bbd, chance::Chance, flipflops, sawcore::Core, tape::Tape, vco3340};
+use super::{arp4027, jp4, bbd::Bbd, chance::Chance, flipflops, sawcore::Core, tape::Tape, vco3340};
 
 /// Numbers remembered between samples. They are taken back if a sample is worked out again; anything else a chip keeps must come out the same then.
 pub(super) const STATE: usize = 7;
@@ -15,6 +15,7 @@ pub(super) enum What {
     Tape(Box<Tape>),
     Saw(Core),
     Arp(arp4027::Core),
+    Jp4(jp4::Core),
     FlipFlops,
     Chance(Chance),
 }
@@ -39,6 +40,7 @@ impl Chip {
             What::Tape(t) => t.run(&v, s, h, power),
             What::Saw(c) => c.run(&v, s, h, power),
             What::Arp(c) => c.run(&v, s, h, power),
+            What::Jp4(c) => c.run(&v, s, h, power),
             What::Chance(c) => c.run(&v, s, h, power),
             What::FlipFlops => flipflops::run(&v, s, h, power),
         };
@@ -49,13 +51,14 @@ impl Chip {
             What::Vco { .. } => Some(vco3340::current(&v)),
             What::Saw(_) => Some(Core::current(&v) / (v[2] - v[3])), // up to a threshold that two resistors set
             What::Arp(_) => Some(arp4027::Core::current(&v)),
+            What::Jp4(_) => Some(jp4::Core::current(&v) / jp4::SWING), // the loop round it has settled by then
             _ => None,
         }
     }
     /// An oscillator's capacitor, which it works out by itself.
     pub fn farads(&mut self) -> Option<&mut f64> {
         match &mut self.what {
-            What::Vco { c } | What::Saw(Core { c, .. }) | What::Arp(arp4027::Core { c, .. }) => Some(c),
+            What::Vco { c } | What::Saw(Core { c, .. }) | What::Arp(arp4027::Core { c, .. }) | What::Jp4(jp4::Core { c, .. }) => Some(c),
             _ => None,
         }
     }
@@ -63,6 +66,7 @@ impl Chip {
     pub fn more_farads(&mut self) -> Option<(usize, &mut f64)> {
         match &mut self.what {
             What::Arp(c) => Some((self.n[6], &mut c.slow)),
+            What::Jp4(c) => Some((self.n[6], &mut c.ramp)),
             _ => None,
         }
     }
