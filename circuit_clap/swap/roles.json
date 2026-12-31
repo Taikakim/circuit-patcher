@@ -42,6 +42,7 @@
   {"name": "Amplifiers", "kinds": {
    "vca": {"audio": ["in"], "amp": "cv", "out": {"out": "out"}, "volts": 5.0},
    "arp2600_vca": {"full": 10.0, "audio": ["in:level", "in2:level2"], "amp": "lin", "out": {"out": "out"}, "set": {"level": 0.9, "level2": 0.9}, "volts": 5.0, "amp_too": ["exp"]},
+   "tube_vca": {"audio": ["in:level"], "amp": "env", "out": {"out": "out"}, "volts": 5.0, "amp_too": ["cv"]},
    "vintage_vca": {"audio": ["in"], "amp": "env", "out": {"out": "out"}, "volts": 5.0, "amp_too": ["cv"]}
   }},
   {"name": "Wavefolders", "kinds": {

@@ -155,7 +155,7 @@ pub const BLOCK_FOLDERS: [(&str, &[&str]); 9] = [
     ("Wavefolders and ring modulators", &["wavefolder", "west_folder", "ringmod", "metalizer"]),
     ("Distortion", &["tubebox", "tapedeck", "fuzz4", "opdist", "filtdist", "monotropa"]),
     ("Echo", &["tapeecho", "tapeloop", "rackdelay", "echo3005", "echo3205", "pingpong"]),
-    ("Envelopes and level", &["env", "sh101_env", "precision_adsr", "vca", "arp2600_vca", "vintage_vca"]),
+    ("Envelopes and level", &["env", "sh101_env", "precision_adsr", "vca", "arp2600_vca", "vintage_vca", "tube_vca"]),
 ];
 /// What the menus call a block. Files keep the type, so that old patches load; types not listed here are shown as they are.
 pub fn title(kind: &str) -> &str {
@@ -164,10 +164,10 @@ pub fn title(kind: &str) -> &str {
     }
     TITLES.iter().find(|t| t.0 == kind).map_or(kind, |t| t.1)
 }
-const TITLES: [(&str, &str); 51] = [
+const TITLES: [(&str, &str); 52] = [
     ("lfo", "LFO"),
     ("pingpong", "ping-pong"),
-    ("tube_vco", "Gas tube oscillator"), ("tube_vcf", "One-tube band-pass filter"),
+    ("tube_vco", "Gas tube oscillator"), ("tube_vcf", "One-tube band-pass filter"), ("tube_vca", "Balanced tube amplifier"),
     ("synthex_vcf", "Synthex filter"), ("tubebox", "Tube box"),
     ("tapedeck", "tape machine"), ("tapeloop", "tape echo, free heads"),
     ("acid_bassline", "TB-303 sound board"), ("acid_filter", "TB-303 filter"), ("arp2600_vca", "ARP 2600 amplifier"), ("arp2600_vco", "ARP 2600 oscillator"), ("basspp", "Bass++ drum"), ("brass_filter", "Yamaha CS filter"), ("buzzy_filter", "Wasp filter"),
@@ -187,7 +187,7 @@ pub fn shown(id: &str) -> String {
 pub fn shown_end(end: &str) -> String {
     end.split_once('.').map_or(end.into(), |(id, jack)| format!("{}.{jack}", shown(id)))
 }
-const FACTORY: [(&str, &str); 74] = [
+const FACTORY: [(&str, &str); 75] = [
     ("Patches", include_str!("../patches/start.json")), // what a new plugin opens with: no feedback cables, two envelopes
     ("Patches", include_str!("../patches/growler_feedback.json")),
     ("Patches", include_str!("../patches/growler_acid.json")),
@@ -234,6 +234,7 @@ const FACTORY: [(&str, &str); 74] = [
     ("Drums and envelopes", include_str!("../patches/precision_adsr.json")),
     ("Drums and envelopes", include_str!("../patches/vintage_vca.json")),
     ("Drums and envelopes", include_str!("../patches/arp2600_vca.json")),
+    ("Drums and envelopes", include_str!("../patches/tube_vca.json")),
     ("TB-303", include_str!("../patches/acid_filter.json")),
     ("TB-303", include_str!("../patches/acid_board.json")),
     ("TB-303", include_str!("../patches/acid_sequencer.json")),

@@ -11,7 +11,7 @@ Free, for Linux and Windows, as CLAP and VST3. There are two plugins: an instrum
 ## What it does
 
 - **Patch freely.** Drag cables between jacks; every cable has its own amount knob.
-- **Look inside.** 50 circuits open as schematics with live voltages and waveforms.
+- **Look inside.** 51 circuits open as schematics with live voltages and waveforms.
 - **Change the parts.** Another value, another transistor, and you hear it at once. Hints suggest changes worth trying.
 - **Play it.** Mono with slides, or up to eight voices whose parts differ a little, like those of real units.
 - **Widen it.** Two or four stereo copies of the whole circuit, each with its own settings: two tape echoes at different speeds, one left, one right. A spread knob takes them from mono to fully apart, and can be automated. Voices of a chord or an arpeggio can stand apart too.
@@ -120,6 +120,7 @@ Names of instruments and makers belong to their owners and only say which circui
 | Bass++ drum | Thomas Henry, who holds the copyright | Eddy Bergman, part 59 |
 | Precision ADSR | [Kassutronics](https://kassu2000.blogspot.com/2015/05/precision-adsr.html) | [build page](https://www.eddybergman.com/2025/04/Kassutronic-precision-adsr.html) |
 | Vintage VCA, LM13700 | [Electric Druid](https://electricdruid.net/design-a-eurorack-vintage-vca-with-the-lm13700/) (Tom Wiltshire), 2020 | his article; its input of the next module, 100k, is ours |
+| Balanced tube amplifier | ours: E. Barbour's one-tube amplifier ("Audio Synthesis via Vacuum Tubes", 1997) twice, in balance, with a splitter before and a transformer after it, so that the envelope's thump cancels | his article for the EF86 stage; the rest is ours |
 
 <details>
 <summary><b>Where we guessed or changed something</b></summary>
@@ -133,6 +134,7 @@ Names of instruments and makers belong to their owners and only say which circui
 - **Synthex filter:** its cutoff control and output amplifier are ours. One resistor reads 820k in the drawing; with that its stage could not work, so we took 82k.
 - **Gas tube oscillator:** the gas tube is followed as one block: a switch that closes at a firing voltage and opens when the capacitor is empty. That it lights at 70 V with the grid at 0 V is Barbour's figure; how the voltage falls when the grids go positive, and what current they take, is our guess, set so that the grid moves the pitch by a little over two octaves, as he measured. Real gas tubes differ from one to the next and drift; this one does not. The keyboard's resistors are computed from 1 V per octave, and the output is a tenth of the real one.
 - **One-tube band-pass filter:** the tube follows Philips's curves. Below 60 V on its screen, where this filter works, there are none: there it follows what Barbour reports. When its grid begins to take current is a guess, set so that the filter begins to whistle about where he says (ours: 16 to 18 V, his: 17 to 20 V). The light-dependent resistor is our model of a VTL5C3, and the lamp's curve is ours. R5 and R9 differ from his drawing, so that both knobs reach the useful range.
+- **Balanced tube amplifier:** the control voltages are added and amplified in one ideal block. The transformer is the simple one of the tube box. The same guesses about the EF86 as in the band-pass filter, and it matters more here: at low volume the tubes work where no data sheet has curves. The tubes themselves are always a perfect pair; only the resistors and capacitors around them differ when tolerances are on.
 - **Tube box:** the tubes follow data sheets, except the current into a grid driven positive, which is a rough figure from the literature. The transformer is a simple model with a core that fills up, without the core's memory; its size and losses are our choice.
 - **RE-501, dry sound:** the original has a switch for it; ours is a knob, and the dry sound passes the input amplifier, so it keeps its colour.
 - **TB-303 filter:** input, resonance loop and output are a shell of ours.

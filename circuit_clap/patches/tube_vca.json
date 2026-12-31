@@ -1,0 +1,205 @@
+{
+ "name": "Balanced tube amplifier, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.05,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "vco",
+    "type": "vco"
+   },
+   {
+    "id": "flt",
+    "type": "synthex_vcf",
+    "knobs": {
+     "mode": 1,
+     "cutoff": 0.45,
+     "resonance": 0.3
+    }
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.5,
+     "sustain": 0.2,
+     "release": 0.3
+    }
+   },
+   {
+    "id": "amp",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.4,
+     "sustain": 0.7,
+     "release": 0.15
+    }
+   },
+   {
+    "id": "vca",
+    "type": "tube_vca",
+    "knobs": {
+     "level": 0.8
+    }
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.pitch"
+   },
+   {
+    "from": "keys.pitch",
+    "to": "flt.voct"
+   },
+   {
+    "from": "vco.saw",
+    "to": "flt.in",
+    "amount": 0.75
+   },
+   {
+    "from": "env.out",
+    "to": "flt.cv1",
+    "amount": 0.7
+   },
+   {
+    "from": "flt.out",
+    "to": "vca.in",
+    "amount": 1.0
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "keys.gate",
+    "to": "amp.gate"
+   },
+   {
+    "from": "amp.out",
+    "to": "vca.env"
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "vca",
+    "knob": "level"
+   }
+  },
+  {
+   "knob": {
+    "block": "vca",
+    "knob": "balance"
+   }
+  },
+  {
+   "knob": {
+    "block": "vca",
+    "knob": "gain"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "release"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "vco": [
+   215,
+   20
+  ],
+  "env": [
+   20,
+   260
+  ],
+  "flt": [
+   410,
+   20
+  ],
+  "amp": [
+   600,
+   290
+  ],
+  "vca": [
+   620,
+   20
+  ],
+  "out": [
+   820,
+   20
+  ]
+ },
+ "quality": "draft"
+}

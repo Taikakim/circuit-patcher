@@ -523,7 +523,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["tube_vco", "tube_vcf", "jp4_vco", "growler_euro", "tubebox", "synthex_vcf", "arp2600_vco", "arp2600_vca", "vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "tapedeck", "tapeloop", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
+    for kind in ["tube_vco", "tube_vcf", "tube_vca", "jp4_vco", "growler_euro", "tubebox", "synthex_vcf", "arp2600_vco", "arp2600_vca", "vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "tapedeck", "tapeloop", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         honest(&blocks::spec(kind).unwrap(), schematic::drawings(kind));
     }
 }
@@ -1444,6 +1444,59 @@ fn what_the_sh101_oscillators_hints_promise_is_true() {
     let offered: Vec<(String, f64)> = schematic::drawings("sh101_vco").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
     println!("{measured:?}");
     assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
+    assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
+}
+
+/// The balanced tube amplifier: loudness, distortion and thump.
+#[test]
+fn what_the_balanced_tube_amplifiers_hints_promise_is_true() {
+    use circuit_engine::{block::Block, circuit::expr};
+    const SR: f64 = 96e3;
+    let spec = blocks::spec("tube_vca").unwrap();
+    let play = |volts: f64, env: &dyn Fn(f64) -> f64, knobs: &[(&str, f64)], (name, factor): (&str, f64), node: Option<&str>| -> Vec<f64> {
+        let bom = spec.parts.iter().filter(|p| p.id == name).map(|p| (p.id.clone(), format!("{:e}", expr::value(&p.value).unwrap() * factor))).collect();
+        let mut spec = spec.clone();
+        if let Some(n) = node { spec.outputs[0].id = n.into() } // look at an inner node instead
+        let mut c = circuit_engine::circuit::Circuit::build(&spec, &bom).unwrap();
+        c.prepare(SR);
+        let k: Vec<f64> = spec.knobs.iter().map(|q| knobs.iter().find(|k| k.0 == q.id).map_or(q.default, |k| k.1)).collect();
+        let mut o = [0.0];
+        let y = (0..(0.6 * SR) as usize).map(|i| {
+            let t = i as f64 / SR;
+            c.eval(&[volts * (std::f64::consts::TAU * 200.0 * t).sin(), env(t), 0.0], &k, &mut o);
+            c.commit();
+            o[0]
+        }).collect();
+        assert_eq!(c.failures(), 0);
+        y
+    };
+    // size of the first three harmonics at the end
+    let tones = |y: &[f64]| [1.0, 2.0, 3.0].map(|h| {
+        let n = (0.1 * SR) as usize;
+        let (s, c) = y[y.len() - n..].iter().enumerate().fold((0.0, 0.0), |(s, c), (i, v)| { let w = std::f64::consts::TAU * 200.0 * h * i as f64 / SR; (s + v * w.sin(), c + v * w.cos()) });
+        2.0 * s.hypot(c) / n as f64
+    });
+    let none = ("", 1.0);
+    let at = |volts: f64, knobs: &[(&str, f64)], part| tones(&play(5.0, &|_| volts, knobs, part, None));
+    let (usual, half, shut, knob) = (at(5.0, &[], none), at(2.5, &[], none), at(0.0, &[], none), at(0.0, &[("gain", 1.0)], none));
+    println!("usual {usual:?} half {half:?} shut {shut:?} knob {knob:?}");
+    assert!((3.5..5.0).contains(&usual[0]) && (0.3..0.5).contains(&(half[0] / usual[0])) && shut[0] < 1e-3 * usual[0] && (knob[0] / usual[0] - 1.0).abs() < 0.01);
+    // rounder when loud, and more so while half open
+    let third = |volts, level| { let t = at(volts, &[("level", level)], none); t[2] / t[0] };
+    println!("third harmonic: {:.4} {:.4}, half open {:.4} {:.4}", third(5.0, 0.3), third(5.0, 1.0), third(2.0, 0.3), third(2.0, 1.0));
+    assert!(third(5.0, 1.0) > 0.01 && third(5.0, 0.3) < 0.001 && third(2.0, 0.7) > 1.5 * third(5.0, 0.7));
+    let key = |t: f64| if t > 0.2 { 5.0 * ((t - 0.2) / 0.002).min(1.0) } else { 0.0 };
+    let span = |y: &[f64]| y[(0.1 * SR) as usize..].iter().fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
+    let thump = |knobs: &[(&str, f64)], part| { let (a, b) = span(&play(0.0, &key, knobs, part, None)); b - a };
+    let (still, turned, plate) = (thump(&[], none), thump(&[("balance", 0.0)], none), span(&play(0.0, &key, &[], none, Some("pa2"))));
+    println!("thump {still:.4} V, turned away {turned:.3} V; the plate falls by {:.1} V", plate.1 - plate.0);
+    assert!(still < 0.05 && turned > 2.0 && (40.0..60.0).contains(&(plate.1 - plate.0)));
+    let gone = at(2.0, &[], ("R15", 0.01));
+    let two = at(2.0, &[], none);
+    let measured = [("R15", 0.01, (gone[1] / gone[0]) / (two[1] / two[0]), 3.0, 50.0), ("R9a", 0.8, thump(&[], ("R9a", 0.8)) / still, 30.0, 1000.0)];
+    let offered: Vec<(String, f64)> = schematic::drawings("tube_vca").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+    println!("{measured:?}");
+    assert!(offered.iter().all(|o| measured.iter().any(|m| (m.0, m.1) == (o.0.as_str(), o.1))) && offered.len() == measured.len(), "{offered:?}");
     assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
 }
 
@@ -2542,6 +2595,7 @@ fn the_growler_opens_page_by_page() {
 fn the_three_newer_filters_open_page_by_page() {
     for (name, shot, pages) in [
         ("Gas tube oscillator", "11e_tube", [("Keyboard and grid", "RK2"), ("The gas tube", "V2"), ("Clipping stage", "V1B")]),
+        ("Balanced tube amplifier", "11g_tube", [("One becomes two", "R15"), ("Two tubes", "VR2"), ("What is left", "T_core")]),
         ("One-tube band-pass filter", "11f_tube", [("The tube", "V1"), ("Twin T", "R9"), ("Light and output", "V2_mem")]),
         ("Jupiter-4 oscillator", "11c_jp4", [("What sets the pitch", "R1"), ("Volts into speed", "Q19"), ("Pulses and counter", "CORE")]),
         ("Jupiter-4 oscillator", "11d_jp4", [("How tall the sawtooth gets", "R16"), ("Waves and sub-oscillator", "IC10"), ("Volts into speed", "R7")]),
@@ -2623,7 +2677,7 @@ fn the_three_newer_filters_open_page_by_page() {
         w.player.install(Some(rig), 48e3);
         (0..3).for_each(|_| w.step(vec![]));
         w.shot(&format!("{shot}_patch"));
-        w.click("open", match shot { "73_sh" => 3, "74_sh" | "75_sh" => 1, _ => 0 }); // the block whose pages these are
+        w.click("open", match shot { "73_sh" => 3, "74_sh" | "75_sh" | "11g_tube" => 1, _ => 0 }); // the block whose pages these are
         for (n, (page, sign)) in pages.into_iter().enumerate() {
             if !["Distortion", "Vintage VCA"].contains(&page) { // the only page has no button
                 w.click(page, 0);

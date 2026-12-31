@@ -1,0 +1,593 @@
+{
+ "type": "tube_vca",
+ "what": "An amplifier with two vacuum tubes in balance, part by part: the envelope sets how much they amplify, and its own thump cancels. After E. Barbour's tube synthesizer, doubled.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  },
+  {
+   "id": "env",
+   "signal": "cv"
+  },
+  {
+   "id": "cv",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "level",
+   "about": "How loud the sound goes in. Low: clean. High: the tubes round it off, more so while they are only half open.",
+   "min": 0,
+   "max": 1,
+   "default": 0.7
+  },
+  {
+   "id": "gain",
+   "about": "Opens the amplifier by hand, on top of the envelope. 0: only the envelope decides. 1: as open as a full envelope makes it.",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  {
+   "id": "cv_amount",
+   "about": "How much the jack \"cv\" adds to the volume. Try a slow oscillator there for tremolo.",
+   "min": 0,
+   "max": 1,
+   "default": 1
+  },
+  {
+   "id": "balance",
+   "about": "Makes the two tubes equal, as they are in the middle. Turned away, each envelope adds a thump.",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  }
+ ],
+ "parts": [
+  {
+   "ref": "HT",
+   "kind": "volts",
+   "value": "150",
+   "nodes": [
+    "ht"
+   ],
+   "role": "+150 V supply",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCA (1997)",
+   "status": "IDEAL"
+  },
+  {
+   "ref": "LT",
+   "kind": "volts",
+   "value": "0-150",
+   "nodes": [
+    "lt"
+   ],
+   "role": "-150 V supply",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCA (1997)",
+   "status": "IDEAL"
+  },
+  {
+   "ref": "VR1",
+   "kind": "pot",
+   "value": "100k",
+   "nodes": [
+    "in",
+    "iw",
+    "0"
+   ],
+   "role": "input level",
+   "source": "ours",
+   "status": "OURS",
+   "knob": "level",
+   "taper": "audio"
+  },
+  {
+   "ref": "C1",
+   "kind": "cap",
+   "value": "100n",
+   "nodes": [
+    "iw",
+    "ia"
+   ],
+   "role": "input",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "R1",
+   "kind": "res",
+   "value": "1Meg",
+   "nodes": [
+    "ia",
+    "g1"
+   ],
+   "role": "a tenth of the input",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "R2",
+   "kind": "res",
+   "value": "330k",
+   "nodes": [
+    "ht",
+    "g1"
+   ],
+   "role": "rest of the splitter",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "R3",
+   "kind": "res",
+   "value": "150k",
+   "nodes": [
+    "g1",
+    "0"
+   ],
+   "role": "rest of the splitter",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "V1",
+   "kind": "triode",
+   "value": "12AT7",
+   "nodes": [
+    "pa",
+    "g1",
+    "ka"
+   ],
+   "role": "splitter: one becomes two",
+   "source": "ours; curves: Ei's sheet for the ECC81",
+   "status": "OURS"
+  },
+  {
+   "ref": "R4",
+   "kind": "res",
+   "value": "47k",
+   "nodes": [
+    "ht",
+    "pa"
+   ],
+   "role": "the upside-down half",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "R5",
+   "kind": "res",
+   "value": "47k",
+   "nodes": [
+    "ka",
+    "0"
+   ],
+   "role": "the upright half",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "R15",
+   "kind": "res",
+   "value": "91k",
+   "nodes": [
+    "ka",
+    "kb"
+   ],
+   "role": "makes both halves alike",
+   "source": "ours: the cathode half is strong, the plate half is not, and what the cathode half takes also flows through R4: twice R4 makes both alike",
+   "status": "OURS"
+  },
+  {
+   "ref": "CV",
+   "kind": "volts",
+   "value": "6*min(max(env+cv_amount*cv+5*gain,0),8)",
+   "nodes": [
+    "c"
+   ],
+   "role": "adds the controls",
+   "source": "ours",
+   "status": "IDEAL"
+  },
+  {
+   "ref": "C2a",
+   "kind": "cap",
+   "value": "100n",
+   "nodes": [
+    "pa",
+    "ga"
+   ],
+   "role": "coupling",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "R6a",
+   "kind": "res",
+   "value": "1Meg",
+   "nodes": [
+    "ga",
+    "0"
+   ],
+   "role": "grid leak",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCA (1997)",
+   "status": "OK"
+  },
+  {
+   "ref": "R7a",
+   "kind": "res",
+   "value": "47k",
+   "nodes": [
+    "c",
+    "sa"
+   ],
+   "role": "to the screen",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCA (1997)",
+   "status": "OK"
+  },
+  {
+   "ref": "R8a",
+   "kind": "res",
+   "value": "6.8Meg",
+   "nodes": [
+    "sa",
+    "lt"
+   ],
+   "role": "shuts the tube at 0 V",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCA (1997)",
+   "status": "OK"
+  },
+  {
+   "ref": "V2",
+   "kind": "pentode",
+   "value": "EF86",
+   "nodes": [
+    "pa2",
+    "ga",
+    "sa",
+    "k"
+   ],
+   "role": "amplifies as much as its screen says",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCA (1997); curves: Philips (1953)",
+   "status": "OK"
+  },
+  {
+   "ref": "R9a",
+   "kind": "res",
+   "value": "220k",
+   "nodes": [
+    "ba",
+    "pa2"
+   ],
+   "role": "plate",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCA (1997): 270k there, together with half of the balance pot",
+   "status": "OURS"
+  },
+  {
+   "ref": "C3a",
+   "kind": "cap",
+   "value": "220n",
+   "nodes": [
+    "pa2",
+    "qa"
+   ],
+   "role": "output",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCA (1997)",
+   "status": "OK"
+  },
+  {
+   "ref": "R10a",
+   "kind": "res",
+   "value": "1Meg",
+   "nodes": [
+    "qa",
+    "fa"
+   ],
+   "role": "to the followers",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "R11a",
+   "kind": "res",
+   "value": "330k",
+   "nodes": [
+    "fa",
+    "0"
+   ],
+   "role": "to the followers",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "V4A",
+   "kind": "triode",
+   "value": "12AT7",
+   "nodes": [
+    "ht",
+    "fa",
+    "ta"
+   ],
+   "role": "follower for the transformer",
+   "source": "ours; curves: Ei's sheet for the ECC81",
+   "status": "OURS"
+  },
+  {
+   "ref": "R12a",
+   "kind": "res",
+   "value": "100k",
+   "nodes": [
+    "ta",
+    "lt"
+   ],
+   "role": "follower",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "C2b",
+   "kind": "cap",
+   "value": "100n",
+   "nodes": [
+    "kb",
+    "gb"
+   ],
+   "role": "coupling",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "R6b",
+   "kind": "res",
+   "value": "1Meg",
+   "nodes": [
+    "gb",
+    "0"
+   ],
+   "role": "grid leak",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCA (1997)",
+   "status": "OK"
+  },
+  {
+   "ref": "R7b",
+   "kind": "res",
+   "value": "47k",
+   "nodes": [
+    "c",
+    "sb"
+   ],
+   "role": "to the screen",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCA (1997)",
+   "status": "OK"
+  },
+  {
+   "ref": "R8b",
+   "kind": "res",
+   "value": "6.8Meg",
+   "nodes": [
+    "sb",
+    "lt"
+   ],
+   "role": "shuts the tube at 0 V",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCA (1997)",
+   "status": "OK"
+  },
+  {
+   "ref": "V3",
+   "kind": "pentode",
+   "value": "EF86",
+   "nodes": [
+    "pb2",
+    "gb",
+    "sb",
+    "k"
+   ],
+   "role": "amplifies as much as its screen says",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCA (1997); curves: Philips (1953)",
+   "status": "OK"
+  },
+  {
+   "ref": "R9b",
+   "kind": "res",
+   "value": "220k",
+   "nodes": [
+    "bb",
+    "pb2"
+   ],
+   "role": "plate",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCA (1997): 270k there, together with half of the balance pot",
+   "status": "OURS"
+  },
+  {
+   "ref": "C3b",
+   "kind": "cap",
+   "value": "220n",
+   "nodes": [
+    "pb2",
+    "qb"
+   ],
+   "role": "output",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCA (1997)",
+   "status": "OK"
+  },
+  {
+   "ref": "R10b",
+   "kind": "res",
+   "value": "1Meg",
+   "nodes": [
+    "qb",
+    "fb"
+   ],
+   "role": "to the followers",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "R11b",
+   "kind": "res",
+   "value": "330k",
+   "nodes": [
+    "fb",
+    "0"
+   ],
+   "role": "to the followers",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "V4B",
+   "kind": "triode",
+   "value": "12AT7",
+   "nodes": [
+    "ht",
+    "fb",
+    "tb"
+   ],
+   "role": "follower for the transformer",
+   "source": "ours; curves: Ei's sheet for the ECC81",
+   "status": "OURS"
+  },
+  {
+   "ref": "R12b",
+   "kind": "res",
+   "value": "100k",
+   "nodes": [
+    "tb",
+    "lt"
+   ],
+   "role": "follower",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "VR2",
+   "kind": "pot",
+   "value": "100k",
+   "nodes": [
+    "ba",
+    "ht",
+    "bb"
+   ],
+   "role": "balance",
+   "source": "ours",
+   "status": "OURS",
+   "knob": "balance"
+  },
+  {
+   "ref": "R13",
+   "kind": "res",
+   "value": "2.2k",
+   "nodes": [
+    "k",
+    "0"
+   ],
+   "role": "cathodes",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCA (1997): 2.2k for one tube; two share it, and the sound cancels there, so no capacitor",
+   "status": "OURS"
+  },
+  {
+   "ref": "T_rp",
+   "kind": "res",
+   "value": "1.2k",
+   "nodes": [
+    "ta",
+    "tc"
+   ],
+   "role": "primary winding",
+   "source": "our simple transformer, as in the tube box",
+   "status": "ASSUMED"
+  },
+  {
+   "ref": "T_loss",
+   "kind": "res",
+   "value": "330k",
+   "nodes": [
+    "tc",
+    "tb"
+   ],
+   "role": "losses in the core",
+   "source": "our simple transformer, as in the tube box",
+   "status": "ASSUMED"
+  },
+  {
+   "ref": "T_flux",
+   "kind": "amps",
+   "value": "100u*(tc-tb)",
+   "nodes": [
+    "0",
+    "tf"
+   ],
+   "role": "volts build up flux",
+   "source": "our simple transformer, as in the tube box",
+   "status": "IDEAL"
+  },
+  {
+   "ref": "T_store",
+   "kind": "cap",
+   "value": "1u",
+   "nodes": [
+    "tf",
+    "0"
+   ],
+   "role": "flux, 1 V = 10 mVs",
+   "source": "our simple transformer, as in the tube box",
+   "status": "IDEAL"
+  },
+  {
+   "ref": "T_core",
+   "kind": "amps",
+   "value": "tf*10m/400*(1+pwr(abs(tf)*10m/0.2,6))",
+   "nodes": [
+    "tc",
+    "tb"
+   ],
+   "role": "current for the flux",
+   "source": "our simple transformer, as in the tube box",
+   "status": "ASSUMED"
+  },
+  {
+   "ref": "T_sec",
+   "kind": "amps",
+   "value": "((tc-tb)-out)/1.2k",
+   "nodes": [
+    "0",
+    "out"
+   ],
+   "role": "secondary, 1 to 1",
+   "source": "our simple transformer, as in the tube box",
+   "status": "ASSUMED"
+  },
+  {
+   "ref": "T_back",
+   "kind": "amps",
+   "value": "((tc-tb)-out)/1.2k",
+   "nodes": [
+    "tc",
+    "tb"
+   ],
+   "role": "what it takes from the primary",
+   "source": "our simple transformer, as in the tube box",
+   "status": "ASSUMED"
+  },
+  {
+   "ref": "R14",
+   "kind": "res",
+   "value": "47k",
+   "nodes": [
+    "out",
+    "0"
+   ],
+   "role": "load",
+   "source": "ours",
+   "status": "OURS"
+  }
+ ]
+}
