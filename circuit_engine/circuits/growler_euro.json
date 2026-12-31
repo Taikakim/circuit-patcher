@@ -1,0 +1,110 @@
+{
+ "type": "growler_euro",
+ "what": "The Polivoks filter as the Eurorack kit has it: less damping, a hotter input, and an output that does not clip.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  },
+  {
+   "id": "cv",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "cutoff",
+   "about": "How bright, in octaves; one step doubles the frequency. Very low settings starve the chips, and it gets dirty.",
+   "min": -6,
+   "max": 7,
+   "default": 0
+  },
+  {
+   "id": "resonance",
+   "about": "Sharpness at the cutoff. High: it rings and then whistles, and the whistle fights with loud notes.",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "level",
+   "about": "How loud the sound goes into the filter. At full a loud oscillator growls and masks the whistle; lower is cleaner.",
+   "min": 0,
+   "max": 1,
+   "default": 0.8
+  },
+  {
+   "id": "mode",
+   "about": "Which output you hear. 0: low-pass, dark and full. 1: band-pass, thin and nasal.",
+   "min": 0,
+   "max": 1,
+   "default": 0,
+   "switch": true
+  },
+  {
+   "id": "rail",
+   "about": "The voltage at which the amplifiers clip, from their supply. Lower: loud resonance breaks up earlier.",
+   "min": 9,
+   "max": 15,
+   "default": 10.5
+  },
+  {
+   "id": "wildness",
+   "about": "How early the two chips run out of speed. 0: as their data sheet says. Up: loud and ringing notes tear sooner and drop an octave. The cutoff stays.",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  }
+ ],
+ "parts": [
+  {"ref": "IS", "kind": "volts", "value": "1/(1/(0.5u*exp(0.693147*(cv+cutoff)))+1/108u)+50p", "nodes": ["is"], "role": "set current, as volts", "source": "the drawing's converter, simplified; 110k from 11.9 V at most", "status": "IDEAL"},
+  {"ref": "IM", "kind": "volts", "value": "1/(1/(2000*is)+1/12m)", "nodes": ["im"], "role": "op-amp output current limit", "source": "uA776 macro-model of our own", "status": "IDEAL"},
+  {"ref": "IQ", "kind": "volts", "value": "0.0259/(2*(1e3*15u/is))", "nodes": ["iq"], "role": "op-amp idle current", "source": "uA776 macro-model of our own", "status": "IDEAL"},
+  {"ref": "W2", "kind": "volts", "value": "6.283185307*1.16e6*pwr(is/15u,0.46)", "nodes": ["w2"], "role": "op-amp second pole", "source": "uA776 macro-model of our own", "status": "IDEAL"},
+  {"ref": "WL", "kind": "volts", "value": "exp(0-1.19*wildness)", "nodes": ["wl"], "role": "op-amp input range", "source": "uA776 macro-model of our own", "status": "IDEAL"},
+  {"ref": "C1", "kind": "cap", "value": "10u", "nodes": ["in", "j"], "role": "coupling", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"},
+  {"ref": "R11", "kind": "pot", "value": "100k", "nodes": ["j", "jw", "0"], "role": "level", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK", "knob": "level", "taper": "audio"},
+  {"ref": "R12", "kind": "res", "value": "10k", "nodes": ["jw", "p"], "role": "signal", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"},
+  {"ref": "DA1D", "kind": "opamp", "value": "TL072", "nodes": ["p", "u", "u"], "role": "input buffer", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"},
+  {"ref": "R24", "kind": "res", "value": "39k", "nodes": ["u", "a"], "role": "signal", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"},
+  {"ref": "R26", "kind": "res", "value": "47k", "nodes": ["lp_core", "a"], "role": "signal", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"},
+  {"ref": "R27", "kind": "res", "value": "1k", "nodes": ["a", "0"], "role": "signal", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"},
+  {"ref": "R25", "kind": "res", "value": "47k", "nodes": ["a", "w"], "role": "resonance", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"},
+  {"ref": "R29", "kind": "pot", "value": "100k", "nodes": ["0", "w", "bp_core"], "role": "resonance", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016): the parts list says linear, the drawing reverse logarithmic", "status": "OK", "knob": "resonance", "end": 100},
+  {"ref": "DA3_in", "kind": "amps", "value": "0-is*wl*tanh((0-a)/(0.17*wl))", "nodes": ["n3", "0"], "role": "op-amp input stage", "source": "uA776 macro-model of our own", "status": "IDEAL"},
+  {"ref": "DA3_c", "kind": "cap", "value": "16.5p", "nodes": ["n3", "0"], "role": "op-amp internal capacitor", "source": "uA776 macro-model of our own", "status": "OK"},
+  {"ref": "DA3_r", "kind": "amps", "value": "n3*is/(4e5*0.17)", "nodes": ["n3", "0"], "role": "op-amp gain limit", "source": "uA776 macro-model of our own", "status": "IDEAL"},
+  {"ref": "DA3_clip", "kind": "amps", "value": "1e-2*(max(n3-rail,0)+min(n3+rail,0))", "nodes": ["n3", "0"], "role": "op-amp clipping", "source": "uA776 macro-model of our own", "status": "IDEAL"},
+  {"ref": "DA3_p", "kind": "amps", "value": "1p*w2*(m3-n3)", "nodes": ["m3", "0"], "role": "op-amp second pole", "source": "uA776 macro-model of our own", "status": "IDEAL"},
+  {"ref": "DA3_cp", "kind": "cap", "value": "1p", "nodes": ["m3", "0"], "role": "op-amp second pole", "source": "uA776 macro-model of our own", "status": "OK"},
+  {"ref": "DA3_out", "kind": "amps", "value": "0-im*tanh(2*iq*sinh(min(max((m3-bp_core)/0.0259,-50),50))/im)", "nodes": ["bp_core", "0"], "role": "op-amp output pair", "source": "uA776 macro-model of our own", "status": "IDEAL"},
+  {"ref": "DA3_co", "kind": "cap", "value": "1p", "nodes": ["bp_core", "0"], "role": "solver aid", "source": "uA776 macro-model of our own", "status": "OK"},
+  {"ref": "R30", "kind": "res", "value": "47k", "nodes": ["bp_core", "b"], "role": "signal", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"},
+  {"ref": "R31", "kind": "res", "value": "1k", "nodes": ["b", "0"], "role": "signal", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"},
+  {"ref": "DA4_in", "kind": "amps", "value": "0-is*wl*tanh(b/(0.17*wl))", "nodes": ["n4", "0"], "role": "op-amp input stage", "source": "uA776 macro-model of our own", "status": "IDEAL"},
+  {"ref": "DA4_c", "kind": "cap", "value": "16.5p", "nodes": ["n4", "0"], "role": "op-amp internal capacitor", "source": "uA776 macro-model of our own", "status": "OK"},
+  {"ref": "DA4_r", "kind": "amps", "value": "n4*is/(4e5*0.17)", "nodes": ["n4", "0"], "role": "op-amp gain limit", "source": "uA776 macro-model of our own", "status": "IDEAL"},
+  {"ref": "DA4_clip", "kind": "amps", "value": "1e-2*(max(n4-rail,0)+min(n4+rail,0))", "nodes": ["n4", "0"], "role": "op-amp clipping", "source": "uA776 macro-model of our own", "status": "IDEAL"},
+  {"ref": "DA4_p", "kind": "amps", "value": "1p*w2*(m4-n4)", "nodes": ["m4", "0"], "role": "op-amp second pole", "source": "uA776 macro-model of our own", "status": "IDEAL"},
+  {"ref": "DA4_cp", "kind": "cap", "value": "1p", "nodes": ["m4", "0"], "role": "op-amp second pole", "source": "uA776 macro-model of our own", "status": "OK"},
+  {"ref": "DA4_out", "kind": "amps", "value": "0-im*tanh(2*iq*sinh(min(max((m4-lp_core)/0.0259,-50),50))/im)", "nodes": ["lp_core", "0"], "role": "op-amp output pair", "source": "uA776 macro-model of our own", "status": "IDEAL"},
+  {"ref": "DA4_co", "kind": "cap", "value": "1p", "nodes": ["lp_core", "0"], "role": "solver aid", "source": "uA776 macro-model of our own", "status": "OK"},
+  {"ref": "C12", "kind": "cap", "value": "10u", "nodes": ["lp_core", "o1"], "role": "coupling", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"},
+  {"ref": "R34", "kind": "res", "value": "100k", "nodes": ["o1", "0"], "role": "coupling", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"},
+  {"ref": "C11", "kind": "cap", "value": "10u", "nodes": ["bp_core", "o2"], "role": "coupling", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"},
+  {"ref": "R33", "kind": "res", "value": "100k", "nodes": ["o2", "0"], "role": "coupling", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"},
+  {"ref": "SW1a", "kind": "switch", "value": "1-mode", "nodes": ["o1", "sel"], "role": "low-pass", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"},
+  {"ref": "SW1b", "kind": "switch", "value": "mode", "nodes": ["o2", "sel"], "role": "band-pass", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"},
+  {"ref": "R35", "kind": "res", "value": "56k", "nodes": ["sel", "m"], "role": "output", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"},
+  {"ref": "R37", "kind": "res", "value": "56k", "nodes": ["m", "q"], "role": "output", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"},
+  {"ref": "DA1B", "kind": "opamp", "value": "TL072", "nodes": ["0", "m", "q"], "role": "output", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"},
+  {"ref": "C13", "kind": "cap", "value": "10u", "nodes": ["q", "out"], "role": "coupling", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"},
+  {"ref": "R38", "kind": "res", "value": "56k", "nodes": ["out", "0"], "role": "output", "source": "Erica Synths DIY Polivoks VCF V1.0 (2016)", "status": "OK"}
+ ]
+}

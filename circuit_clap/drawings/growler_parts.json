@@ -99,6 +99,7 @@
   },
   "wires": [
    {"node": "a", "path": [[70, 110], [70, 90]]},
+   {"node": "wl", "path": [[100, 110], [100, 90]]},
    {"node": "is", "path": [[130, 110], [130, 90]]},
    {"node": "n3", "path": [[170, 130], [430, 130]]},
    {"node": "n3", "path": [[215, 130], [215, 150]]},
@@ -113,6 +114,7 @@
    {"node": "bp_core", "path": [[810, 130], [890, 130]]},
    {"node": "bp_core", "path": [[850, 130], [850, 150]]},
    {"node": "b", "path": [[70, 340], [70, 320]]},
+   {"node": "wl", "path": [[100, 340], [100, 320]]},
    {"node": "is", "path": [[130, 340], [130, 320]]},
    {"node": "n4", "path": [[170, 360], [430, 360]]},
    {"node": "n4", "path": [[215, 360], [215, 380]]},
@@ -129,6 +131,7 @@
   ],
   "flags": [
    {"node": "a", "at": [70, 90], "side": "up"},
+   {"node": "wl", "at": [100, 90], "side": "up"},
    {"node": "is", "at": [130, 90], "side": "up"},
    {"node": "0", "at": [215, 190], "side": "down"},
    {"node": "is", "at": [440, 190], "side": "right"},
@@ -139,6 +142,7 @@
    {"node": "bp_core", "at": [890, 130], "side": "right"},
    {"node": "0", "at": [850, 190], "side": "down"},
    {"node": "b", "at": [70, 320], "side": "up"},
+   {"node": "wl", "at": [100, 320], "side": "up"},
    {"node": "is", "at": [130, 320], "side": "up"},
    {"node": "0", "at": [215, 420], "side": "down"},
    {"node": "is", "at": [440, 420], "side": "right"},
@@ -166,12 +170,13 @@
   "name": "Cutoff control",
   "size": [960, 585],
   "inspector": [480, 455, 460, 122],
-  "knobs": {"cutoff": [180, 215]},
+  "knobs": {"cutoff": [180, 215], "wildness": [180, 425]},
   "parts": {
    "IS": {"at": [180, 150], "boxed": true},
    "IM": {"at": [500, 150], "boxed": true},
    "IQ": {"at": [500, 220], "boxed": true},
-   "W2": {"at": [500, 290], "boxed": true}
+   "W2": {"at": [500, 290], "boxed": true},
+   "WL": {"at": [180, 360], "boxed": true}
   },
   "wires": [
    {"node": "cv", "path": [[90, 150], [110, 150]]},
@@ -180,21 +185,24 @@
    {"node": "is", "path": [[340, 220], [430, 220]]},
    {"node": "im", "path": [[570, 150], [610, 150]]},
    {"node": "iq", "path": [[570, 220], [610, 220]]},
-   {"node": "w2", "path": [[570, 290], [610, 290]]}
+   {"node": "w2", "path": [[570, 290], [610, 290]]},
+   {"node": "wl", "path": [[250, 360], [300, 360]]}
   ],
   "flags": [
    {"node": "cv", "at": [90, 150], "side": "left"},
    {"node": "is", "at": [340, 150], "side": "up"},
    {"node": "im", "at": [610, 150], "side": "right"},
    {"node": "iq", "at": [610, 220], "side": "right"},
-   {"node": "w2", "at": [610, 290], "side": "right"}
+   {"node": "w2", "at": [610, 290], "side": "right"},
+   {"node": "wl", "at": [300, 360], "side": "right"}
   ],
   "readings": [
    {"node": "is", "at": [262, 142], "side": "right"}
   ],
   "zones": [
    {"name": "One current sets everything", "color": [175, 145, 235], "title": [95, 78], "areas": [[60, 100, 205, 155]], "hint": "Knob and control voltage are turned into a tiny current, doubling per volt, for both op-amps at once. It ends at 220 uA, so the filter never opens all the way.", "times": [], "tries": []},
-   {"name": "What follows from it", "color": [125, 200, 130], "title": [425, 78], "areas": [[420, 100, 240, 215]], "hint": "The same current also decides how hard each op-amp can push, how smoothly it crosses zero, and how fast its second half is.", "times": [], "tries": []}
+   {"name": "What follows from it", "color": [125, 200, 130], "title": [425, 78], "areas": [[420, 100, 240, 215]], "hint": "The same current also decides how hard each op-amp can push, how smoothly it crosses zero, and how fast its second half is.", "times": [], "tries": []},
+   {"name": "How soon they give up", "color": [230, 130, 165], "title": [95, 300], "areas": [[60, 315, 250, 160]], "hint": "How large a wave the input pairs can follow. Turned up, they give up sooner and are slower too, so the cutoff stays and the breaking up begins earlier.", "times": [], "tries": []}
   ]
  }
 ]

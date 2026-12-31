@@ -41,7 +41,7 @@ p = Page("Inside the two op-amps", [480, 455, 460, 122], rail=[222, 50])
 for u, k, into, out, y in (("U3", 3, "a", "bp_core", 130), ("U4", 4, "b", "lp_core", 360)):
     n, m = f"n{k}", f"m{k}"
     p.put(f"{u}_in", 100, y, "b")
-    for node, x in ((into, 70), ("is", 130)):
+    for node, x in ((into, 70), ("wl", 100), ("is", 130)):
         p.wire(node, (x, y - 20), (x, y - 40)); p.name(node, (x, y - 40))
     p.wire(n, (170, y), (430, y)); p.put(f"{u}_c", 215, y + 40); p.wire(n, (215, y), f"{u}_c.0"); p.ground(f"{u}_c.1")
     p.put(f"{u}_clip", 340, y - 70, "b"); p.wire(n, (300, y - 50), (300, y)); p.put(f"{u}_r", 350, y + 60, "b"); p.wire(n, (320, y + 40), (320, y))
@@ -59,7 +59,7 @@ p.zone("The slow part", "blue", [20, 224], [[15, 60, 445, 155], [15, 290, 445, 1
 p.zone("Output pair", "amber", [560, 224], [[655, 60, 285, 145], [655, 290, 285, 145]],
        "It gets weaker along with the set current, and with a low cutoff it can hardly push 47 k: part of the sound, not a fault.")
 
-p = Page("Cutoff control", [480, 455, 460, 122], cutoff=[180, 215])
+p = Page("Cutoff control", [480, 455, 460, 122], cutoff=[180, 215], wildness=[180, 425])
 p.put("IS", 180, 150, "b"); p.wire("cv", (90, 150), (110, 150)); p.name("cv", (90, 150), "left")
 p.wire("is", (250, 150), (430, 150)); p.wire("is", (340, 150), (340, 290), (430, 290)); p.wire("is", (340, 220), (430, 220)); p.name("is", (340, 150))
 for ref, node, y in (("IM", "im", 150), ("IQ", "iq", 220), ("W2", "w2", 290)):
@@ -69,5 +69,8 @@ p.zone("One current sets everything", "violet", [95, 78], [[60, 100, 205, 155]],
 p.zone("What follows from it", "green", [425, 78], [[420, 100, 240, 215]],
        "The same current also decides how hard each op-amp can push, how smoothly it crosses zero, and how fast its second half is.")
 p.read("is", 262, 142)
+p.put("WL", 180, 360, "b"); p.wire("wl", (250, 360), (300, 360)); p.name("wl", (300, 360), "right")
+p.zone("How soon they give up", "pink", [95, 300], [[60, 315, 250, 160]],
+       "How large a wave the input pairs can follow. Turned up, they give up sooner and are slower too, so the cutoff stays and the breaking up begins earlier.")
 
 save("growler_parts")

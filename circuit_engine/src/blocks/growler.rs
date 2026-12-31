@@ -17,6 +17,8 @@ const C: f64 = 16.5e-12;
 const A0: f64 = 4e5;
 const R_LIM: f64 = 470.568;
 const D_IS: f64 = 2.52e-9;
+/// `wildness` 1: 0.0517 V, a bare transistor pair, as in the first model of 2026-12-02. See growler_parts.json, WL.
+const WILD: f64 = -1.19;
 const LIMIT: f64 = 5.0; // V per Newton pass
 const D_NVT: f64 = 1.752 * VTO;
 
@@ -101,6 +103,8 @@ impl Block for Growler {
 
     fn eval(&mut self, inp: &[f64], k: &[f64], out: &mut [f64]) {
         let (res, drive, rail, limiter) = (k[1], k[2], k[3], k[4] > 0.5);
+        // input range and slew rate go down together, so the cutoff stays
+        let wl = if k[5] == 0.0 { 1.0 } else { (WILD * k[5]).exp() };
         let cv = inp[1] + k[0];
         if cv != self.b.cv {
             let is = 1.0 / (1.0 / (0.5e-6 * cv.clamp(-40.0, 40.0).exp2()) + 1.0 / 220e-6) + 50e-12;
@@ -138,9 +142,9 @@ impl Block for Growler {
                 dw3 += cw_d * gd * (1.0 - cw_3);
                 dw4 -= cw_d * gd * cw_4;
             }
-            let (t3, t4) = ((-a / VL).tanh(), (v3 / 48.0 / VL).tanh());
-            f3 = is * t3 - leak * n3 - over(n3, rail);
-            f4 = is * t4 - leak * n4 - over(n4, rail);
+            let (t3, t4) = ((-a / (VL * wl)).tanh(), (v3 / 48.0 / (VL * wl)).tanh());
+            f3 = is * wl * t3 - leak * n3 - over(n3, rail);
+            f4 = is * wl * t4 - leak * n4 - over(n4, rail);
             let (s3, s4) = (is * (1.0 - t3 * t3) / VL, is * (1.0 - t4 * t4) / VL);
             let (o3, q3) = output_stage(m3 - v3, iq, imax);
             let (o4, q4) = output_stage(m4 - v4, iq, imax);

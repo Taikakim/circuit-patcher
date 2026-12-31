@@ -6,6 +6,7 @@
    "jp8_vcf": {"audio": ["in1", "in2"], "cv": ["voct:follow", "env:env_mod"], "amp": "amp", "out": {"lp": "out"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "set": {"level": 0.6}, "volts": 5.0},
    "growler": {"audio": ["in"], "cv": ["cv"], "out": {"lp": "lp", "bp": "bp"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "volts": 5.0},
    "growler_parts": {"audio": ["in"], "cv": ["cv"], "out": {"lp": "lp"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "volts": 5.0},
+   "growler_euro": {"audio": ["in:level"], "cv": ["cv"], "out": {"lp": "out=0", "bp": "out=1"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "set": {"level": 0.9}, "volts": 5.0},
    "shared_vcf": {"audio": ["in"], "cv": ["cv"], "out": {"lp": "lp", "bp": "bp", "hp": "hp"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "volts": 5.0},
    "acid_filter": {"audio": ["in"], "cv": ["cv"], "out": {"lp": "out"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "volts": 5.0},
    "paired_ladder": {"audio": ["in:level", "in2:level2"], "cv": ["voct", "cv1:cv1_amount", "cv2:cv2_amount"], "out": {"lp": "out"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "set": {"level": 0.7, "level2": 0.7}, "volts": 5.0},

@@ -36,7 +36,7 @@ fn growler_equals_the_python_model() {
         let mut b = circuit_engine::blocks::create("growler", &Default::default()).unwrap();
         b.prepare(g("sr"));
         b.reset();
-        let (knobs, want) = ([g("cv"), g("res"), 1.0, g("rail"), g("limiter")], c["lp"].as_array().unwrap());
+        let (knobs, want) = ([g("cv"), g("res"), 1.0, g("rail"), g("limiter"), g("wildness")], c["lp"].as_array().unwrap());
         let (mut out, mut worst, mut peak) = ([0.0; 3], 0.0f64, 0.0f64);
         for i in 0..want.len() * 20 {
             let t = i as f64 / g("sr");
@@ -108,10 +108,11 @@ fn growler_solver_survives_abuse() {
             let mut b = circuit_engine::blocks::create("growler", &Default::default()).unwrap();
             b.prepare(sr);
             b.reset();
-            let (mut o, mut k) = ([0.0; 3], [0.0, 0.5, 1.0, 10.5, lim]);
+            let (mut o, mut k) = ([0.0; 3], [0.0, 0.5, 1.0, 10.5, lim, 0.0]);
             for n in 0..20_000 {
                 if n % 100 == 0 {
                     k[..3].copy_from_slice(&[rnd(-6.0, 7.0), rnd(0.0, 1.0), rnd(0.0, 4.0)]);
+                    k[5] = rnd(0.0, 1.0);
                 }
                 b.eval(&[rnd(-10.0, 10.0), rnd(-5.0, 5.0)], &k, &mut o);
                 b.commit();

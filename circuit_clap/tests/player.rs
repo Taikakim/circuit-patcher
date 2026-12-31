@@ -178,7 +178,7 @@ fn editing_while_playing_is_smooth_and_allocates_nothing() {
     let mut gone = e.clone();
     gone.patch.blocks.retain(|b| b.id != "flt");
     gone.prune();
-    assert_eq!(gone.macros.iter().flatten().count(), d.macros.iter().flatten().count() - 4);
+    assert_eq!(gone.macros.iter().flatten().count(), d.macros.iter().flatten().count() - 5);
     let mut hq = d.clone();
     hq.quality = Quality::High;
     let mut v = vec![0.0f32; 4096];

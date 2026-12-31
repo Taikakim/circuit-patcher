@@ -179,6 +179,12 @@
     "block": "keys",
     "knob": "shape"
    }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "wildness"
+   }
   }
  ]
 }

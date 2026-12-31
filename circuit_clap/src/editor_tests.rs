@@ -523,7 +523,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["tubebox", "synthex_vcf", "arp2600_vco", "arp2600_vca", "vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "tapedeck", "tapeloop", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
+    for kind in ["growler_euro", "tubebox", "synthex_vcf", "arp2600_vco", "arp2600_vca", "vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "tapedeck", "tapeloop", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         honest(&blocks::spec(kind).unwrap(), schematic::drawings(kind));
     }
 }
@@ -2281,8 +2281,9 @@ fn what_the_newer_filters_hints_promise_is_true() {
 
 #[test]
 fn what_the_growler_hints_promise_is_true() {
+    for (kind, caps, divider, out, less) in [("growler_parts", "U3_c U4_c", "R13", "C6", 0.02), ("growler_euro", "DA3_c DA4_c", "R30", "C12", 0.005)] {
     use circuit_engine::{block::Block, circuit::expr};
-    let spec = blocks::spec("growler_parts").unwrap();
+    let spec = blocks::spec(kind).unwrap();
     const SR: f64 = 192e3;
     // level that comes through at one frequency
     let level = |parts: &str, k: f64, knobs: &[(&str, f64)], hz: f64, volts: f64| {
@@ -2308,14 +2309,15 @@ fn what_the_growler_hints_promise_is_true() {
     };
     let plain = corner("", 1.0);
     let measured = [
-        ("U3_c U4_c", 2.0, plain - corner("U3_c U4_c", 2.0), 0.8, 1.2),
-        ("R13", 2.0, plain - corner("R13", 2.0), 0.3, 1.0),
-        ("C6", 0.02, level("C6", 0.02, &[], 40.0, 0.1) / level("", 1.0, &[], 40.0, 0.1), 0.3, 0.6),
+        (caps, 2.0, plain - corner(caps, 2.0), 0.8, 1.2),
+        (divider, 2.0, plain - corner(divider, 2.0), 0.3, 1.0),
+        (out, less, level(out, less, &[], 40.0, 0.1) / level("", 1.0, &[], 40.0, 0.1), 0.3, 0.6),
     ];
-    let offered: Vec<(String, f64)> = schematic::drawings("growler_parts").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+    let offered: Vec<(String, f64)> = schematic::drawings(kind).iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
     println!("corner {plain:.2} octaves above 50 Hz; {measured:?}");
     assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
     assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
+    if kind != "growler_parts" { continue }
     // the diodes: a whistle left to itself is much quieter with them
     let whistle = |limiter: f64| {
         let mut c = circuit_engine::circuit::Circuit::build(&spec, &Default::default()).unwrap();
@@ -2326,6 +2328,7 @@ fn what_the_growler_hints_promise_is_true() {
     };
     println!("whistle at full resonance, limiter off and on: {} V {} V", whistle(0.0), whistle(1.0));
     assert!(whistle(1.0) < 0.7 * whistle(0.0));
+    }
 }
 
 #[test]
@@ -2420,6 +2423,7 @@ fn the_growler_opens_page_by_page() {
 #[test]
 fn the_three_newer_filters_open_page_by_page() {
     for (name, shot, pages) in [
+        ("Erica Synths Polivoks filter", "11b_euro", [("Filter", "R25"), ("Output", "SW1b"), ("Cutoff control", "IS")]),
         ("Minimoog filter,", "13_ladder", [("Ladder", "Q4"), ("Input and output", "R29"), ("Cutoff control", "U1c")]),
         ("Yamaha CS", "14_brass", [("Filter", "R3"), ("Cutoff and resonance", "R12"), ("Input and output", "R24")]),
         ("Vactrol", "15_vactrol", [("Filter", "RV_res"), ("Control", "RV2"), ("Inside the vactrols", "U4_mem")]),

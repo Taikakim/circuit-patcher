@@ -403,11 +403,14 @@ fn draw(ui: &mut Ui, d: &mut Doc, view: &mut View, p: &PatcherParams, shared: &S
             let mut offer = |ui: &mut Ui, title: &str, list: Vec<Doc>| {
                 value::menu(ui, title, |ui| {
                     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                    egui::ScrollArea::vertical().max_height(480.0).show(ui, |ui| for new in list {
-                        if ui.selectable_label(new.name == d.name, &new.name).clicked() {
-                            chosen = Some(new);
-                        }
-                    });
+                    // side by side when there are many: a list that has to be scrolled hides its end
+                    egui::ScrollArea::vertical().max_height(480.0).show(ui, |ui| ui.horizontal_top(|ui| for part in list.chunks(if list.len() > 16 { list.len().div_ceil(2) } else { 16 }) {
+                        ui.vertical(|ui| for new in part {
+                            if ui.selectable_label(new.name == d.name, &new.name).clicked() {
+                                chosen = Some(new.clone());
+                            }
+                        });
+                    }));
                 });
             };
             for folder in doc::FOLDERS {

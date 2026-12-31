@@ -77,6 +77,7 @@ const TABLE: &[(&str, &str, Make)] = &[
     ("precision_adsr", include_str!("../../circuits/precision_adsr.json"), Parts),
     ("filtdist", include_str!("../../circuits/filtdist.json"), Parts),
     ("growler_parts", include_str!("../../circuits/growler_parts.json"), Parts),
+    ("growler_euro", include_str!("../../circuits/growler_euro.json"), Parts),
 ];
 
 pub fn kinds() -> impl Iterator<Item = &'static str> {

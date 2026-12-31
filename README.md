@@ -11,7 +11,7 @@ Free, for Linux and Windows, as CLAP and VST3. There are two plugins: an instrum
 ## What it does
 
 - **Patch freely.** Drag cables between jacks; every cable has its own amount knob.
-- **Look inside.** 46 circuits open as schematics with live voltages and waveforms.
+- **Look inside.** 47 circuits open as schematics with live voltages and waveforms.
 - **Change the parts.** Another value, another transistor, and you hear it at once. Hints suggest changes worth trying.
 - **Play it.** Mono with slides, or up to eight voices whose parts differ a little, like those of real units.
 - **Widen it.** Two or four stereo copies of the whole circuit, each with its own settings: two tape echoes at different speeds, one left, one right. A spread knob takes them from mono to fully apart, and can be automated. Voices of a chord or an arpeggio can stand apart too.
@@ -56,6 +56,7 @@ Names of instruments and makers belong to their owners and only say which circui
 | MS-20 filter | [René Schmitz](https://www.schmitzbits.de/ms20.html) | [part 12](https://www.eddybergman.com/2019/12/synthesizer-build-part-12-korg-ms20.html) |
 | Early MS-20 filters | Korg, 1978 | its service manual; [T. Stinchcombe's study](https://www.timstinchcombe.co.uk/index.php?pge=korg) |
 | Polivoks filter | Formanta, 1982; no filter capacitors | |
+| Erica Synths Polivoks filter | the DIY kit, 2016: less damping, low-pass or band-pass | Erica Synths' schematic and parts list |
 | TB-303 filter | Roland, 1982 | its service notes |
 | Yamaha CS filter | Eddy Bergman, round Yamaha's IG00156 chip | [build page](https://www.eddybergman.com/2025/02/Yamaha%20CS%20VCF.html) |
 | Pro-One filter | Sequential, 1981; 3320 chip | [part 6](https://www.eddybergman.com/2019/12/synthesizer-build-part-6-prophet-5.html), [Electric Druid](https://electricdruid.net/cem3320-filter-designs/) |
@@ -122,6 +123,8 @@ Names of instruments and makers belong to their owners and only say which circui
 
 - **Steiner-Parker, MS-20 filter, PS-3100 resonators:** one resistor is ours in the resonance control, in the cutoff control, and at each control jack.
 - **Early MS-20 filters:** R101 cannot be read in either scan we have, so its value is assumed.
+- **Both Polivoks filters:** the two op-amps are a model of ours, from the data sheet of a similar chip. How early they run out of speed is not settled, so there is a knob for it, `wildness`; at 0 it follows the data sheet. The cutoff control is simplified to one octave per volt.
+- **Erica Synths Polivoks filter:** its parts list and its drawing disagree on the resonance knob; we took the parts list, a linear one. The gain option and the protection diodes at the input are left out.
 - **Yamaha CS filter:** the inside of its chip is partly guessed.
 - **Synthex filter:** its cutoff control and output amplifier are ours. One resistor reads 820k in the drawing; with that its stage could not work, so we took 82k.
 - **Tube box:** the tubes follow data sheets, except the current into a grid driven positive, which is a rough figure from the literature. The transformer is a simple model with a core that fills up, without the core's memory; its size and losses are our choice.
