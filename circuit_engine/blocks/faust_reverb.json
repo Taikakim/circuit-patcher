@@ -1,0 +1,15 @@
+{
+ "type": "faust_reverb",
+ "what": "Room reverb, the well-known Freeverb. Every voice has a room of its own. Written in Faust.",
+ "inputs": [
+  {"id": "in", "signal": "audio"}
+ ],
+ "outputs": [
+  {"id": "out", "signal": "audio"}
+ ],
+ "knobs": [
+  {"id": "size", "about": "How long the room rings after the sound.", "min": 0, "max": 1, "default": 0.6},
+  {"id": "damp", "about": "How much sooner the treble dies away than the rest.", "min": 0, "max": 1, "default": 0.4},
+  {"id": "mix", "about": "0 is the dry sound only, 1 the reverb only.", "min": 0, "max": 1, "default": 0.3}
+ ]
+}

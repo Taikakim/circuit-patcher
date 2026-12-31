@@ -107,6 +107,7 @@ Names of instruments and makers belong to their owners and only say which circui
 | E1010 analog delay | Yamaha, around 1980, values from its service manual |
 | RE-501 tape echo | Roland, 1980, with its chorus, 290 parts, values from its service notes; the tape is a model of our own |
 | Tape echo, free heads | ours: three playback heads you can move along the tape, each with its own output, and six kinds of tape |
+| Reverb | no circuit but a program: Freeverb by Jezar at Dreampoint, in the version of the [Faust libraries](https://faustlibraries.grame.fr) (Romain Michon, Julius O. Smith III). Every voice has a room of its own |
 
 ### Whole voices and envelopes
 
@@ -153,6 +154,7 @@ Names of instruments and makers belong to their owners and only say which circui
 ## For builders
 
 - `circuit_engine/`: the sound, no plugin code. Patches, circuit solver, blocks, parts lists (`circuits/*.json`), control board.
+- `circuit_engine/faust/`: the reverb's program, see below.
 - `circuit_clap/`: the plugin and its window. Build, install, tests and known limits: `circuit_clap/README.md`.
 - `release/`: the script that makes a release.
 - `circuit_engine/src/netlist.rs`: reads the netlists of your own circuits, see below.
@@ -190,6 +192,14 @@ or cannot be solved, before any work goes into its drawing. `bench_whistle -- <c
 knobs and tolerances stay adjustable. Run it again after changing a parts list's wiring, a formula or the solver: a test says when. Without
 it, or on a processor without AVX2, the general solver plays the circuit, with the same result but slower.
 The code is compiled for AVX2 and for AVX-512, and the plugin picks by processor.
+
+### The reverb
+
+It is written in [Faust](https://faust.grame.fr), a language for sound: `circuit_engine/faust/faust_reverb.dsp`. The Rust made from it,
+`src/blocks/faust/reverb.rs`, is kept here, so building the plugin takes no Faust. After a change to the program run
+`circuit_engine/faust/make.sh <folder with the Faust libraries>`; it needs [faust-rs](https://github.com/grame-cncm/faust-rs).
+Two things differ from the library's version, so that Draft, Normal and HQ sound the same: longer all-pass filters, and a treble loss that
+goes by time and not by sample.
 
 ### Checking
 
