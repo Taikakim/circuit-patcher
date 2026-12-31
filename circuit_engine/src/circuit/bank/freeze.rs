@@ -26,6 +26,8 @@ pub(super) enum Side {
 struct Text {
     out: String,
     n: usize,
+    /// what was worked out already in this pass, by its text: a tube's current stands in several of its formulas
+    known: std::collections::HashMap<String, String>,
 }
 impl Text {
     fn show(&self, x: &X) -> String {
@@ -39,9 +41,16 @@ impl Text {
         self.out.push('\n');
     }
     fn def(&mut self, s: String) -> X {
+        let from_memory = ["g(", "inputs[", "open[", "amp."].iter().any(|m| s.contains(m)); // may have changed since
+        if let (false, Some(name)) = (from_memory, self.known.get(&s)) {
+            return N(name.clone());
+        }
         self.n += 1;
         let name = format!("x{}", self.n);
         self.line(format_args!("let {name} = {s};"));
+        if !from_memory {
+            self.known.insert(s, name.clone());
+        }
         N(name)
     }
     fn get(&mut self, list: &str, i: usize) -> X {
@@ -207,6 +216,12 @@ impl Text {
                                 (y, s, not)
                             }
                         }
+                        // the slope needs the power below: one of the two is enough, and both are the dearest thing in a tube
+                        _ if matches!(b, C(p) if p > 1.0) && bent(&sa) => {
+                            let e = self.sub(&b, &C(1.0));
+                            let below = if matches!(e, C(1.0)) { self.mul(&a, &C(1.0)) } else { self.def(format!("{}.pow({})", self.show(&a), self.show(&e))) };
+                            (self.mul(&below, &a), self.mul(&b, &below), C(0.0))
+                        }
                         _ => {
                             let y = self.def(format!("{}.pow({})", self.show(&a), self.show(&b)));
                             let ka = if bent(&sa) { let e = self.sub(&b, &C(1.0)); let p = self.def(format!("{}.pow({})", self.show(&a), self.show(&e))); self.mul(&b, &p) } else { C(0.0) };
@@ -230,7 +245,7 @@ impl<const W: usize> Bank<W> {
         let (lu, none) = (&self.lu, c.unknown.len());
         let held: Vec<usize> = c.devs.iter().filter_map(|d| if let Dev::Volts { node, .. } = d { Some(*node) } else { None }).collect();
         let to = |n: usize| if held.contains(&n) { none } else { c.row[n].min(none) };
-        let mut t = Text { out: String::new(), n: 0 };
+        let mut t = Text { out: String::new(), n: 0, known: Default::default() };
         let mut sides: Vec<Vec<Side>> = vec![];
         (0..c.defaults.len()).for_each(|k| t.line(format_args!("let k{k} = g(knobs, {k});")));
 
@@ -556,6 +571,7 @@ impl<const W: usize> Bank<W> {
             t.put("x", *i, &y);
         }
         t.line(format_args!("if !b.careful_step(turn == 0, &mut open, &mut good, &held) {{ break; }}\n}}"));
+        t.known.clear(); // names from inside the loop end with it
 
         // the other nodes follow from these
         let mut end = fix;

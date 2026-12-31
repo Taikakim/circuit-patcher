@@ -429,9 +429,21 @@ mod lanes {
         fn omega(self) -> Self {
             self.one_by_one(self, |x, _| super::super::super::expr::omega(x))
         }
+        /// m and e of m 2^e, m from 0.707 to 1.414. For numbers above 1e-300.
+        fn halves(self) -> (Self, Self);
+        /// As exact as `exp`: 2 atanh((m - 1) / (m + 1)) as a series, cut where it no longer counts.
         #[inline(always)]
         fn ln(self) -> Self {
-            self.one_by_one(self, |x, _| x.max(1e-300).ln())
+            let c = Self::all;
+            let (m, e) = self.most(c(1e-300)).halves();
+            let f = (m - c(1.0)) / (m + c(1.0));
+            let s = f * f;
+            let mut p = c(2.0 / 21.0);
+            for n in [19.0, 17.0, 15.0, 13.0, 11.0, 9.0, 7.0, 5.0, 3.0] {
+                p = c(2.0 / n).more(p, s);
+            }
+            let small = (e * c(1.90821492927058770002e-10)).more(p * s, f).more(f, c(2.0));
+            small.more(e, c(6.93147180369123816490e-01))
         }
         /// Four in a row; only the first `n` need to arrive.
         #[inline(always)]
@@ -500,13 +512,20 @@ mod lanes {
         }
         #[inline(always)]
         fn pow(self, o: Self) -> Self {
-            self.one_by_one(o, f64::powf)
+            if self.not_above(Self::all(0.0)).any() {
+                return self.one_by_one(o, f64::powf); // 0, or whole powers of negative numbers
+            }
+            (self.ln() * o).exp()
         }
         #[inline(always)]
         fn ln_or_0(self) -> Self {
             self.one_by_one(self, |a, _| if a > 0.0 { a.ln() } else { 0.0 })
         }
     }
+
+    /// 1.0 as bits, and what carries into the exponent from sqrt(2) on
+    const ONE: u64 = 1023 << 52;
+    const TO_HALVES: u64 = ONE - 0x3FE6_A09E_667F_3BCD;
 
     impl Lanes for f64 {
         const W: usize = 1;
@@ -536,13 +555,23 @@ mod lanes {
         fn sqrt(self) -> f64 { f64::sqrt(self) }
         #[inline(always)]
         fn exp(self) -> f64 { exp_one(self) }
+        // for a single number the standard library's tables are faster than the series
+        #[inline(always)]
+        fn ln(self) -> f64 { self.max(1e-300).ln() }
+        #[inline(always)]
+        fn pow(self, o: f64) -> f64 { self.powf(o) }
+        #[inline(always)]
+        fn halves(self) -> (f64, f64) {
+            let up = self.to_bits().wrapping_add(TO_HALVES) >> 52;
+            (f64::from_bits(self.to_bits().wrapping_add(ONE).wrapping_sub(up << 52)), up as f64 - 1023.0)
+        }
         #[inline(always)]
         unsafe fn pack(p: *mut f64, [a, b, c, d]: [f64; 4], _: usize) { _mm256_storeu_pd(p, _mm256_setr_pd(a, b, c, d)) }
     }
 
     macro_rules! wide {
         ($name:ident $reg:ident $w:literal $set:ident $load:ident $store:ident $add:ident $sub:ident $mul:ident $div:ident $xor:ident $andnot:ident $max:ident $min:ident $sqrt:ident
-         $fmadd:ident $fnmadd:ident $fmsub:ident $le:expr, $gt:expr, $blend:ident $and:ident $to_int:ident $from_int:ident $int_add:ident $int_set:ident $shift:ident $any:ident) => {
+         $fmadd:ident $fnmadd:ident $fmsub:ident $le:expr, $gt:expr, $blend:ident $and:ident $to_int:ident $from_int:ident $int_add:ident $int_set:ident $shift:ident $back:ident $int_sub:ident $any:ident) => {
             #[derive(Clone, Copy)]
             pub struct $name($reg);
             // SAFETY of all of these: `Lanes` is only used where AVX2 and FMA are there, and `F64x8` where AVX-512 is
@@ -579,6 +608,16 @@ mod lanes {
                 fn sqrt(self) -> Self { unsafe { $name($sqrt(self.0)) } }
                 #[inline(always)]
                 fn any(self) -> bool { unsafe { $any(self.0) } }
+                #[inline(always)]
+                fn halves(self) -> (Self, Self) {
+                    const BIG: f64 = 4503599627370496.0; // 2^52: a whole number in its last bits is read as that number
+                    unsafe {
+                        let x = $to_int(self.0);
+                        let up = $back::<52>($int_add(x, $int_set(TO_HALVES as i64)));
+                        let m = $int_sub($int_add(x, $int_set(ONE as i64)), $shift::<52>(up));
+                        ($name($from_int(m)), $name($from_int($int_add(up, $int_set(BIG.to_bits() as i64)))) - Self::all(BIG + 1023.0))
+                    }
+                }
                 /// As `exp_one`.
                 #[inline(always)]
                 fn exp(self) -> Self {
@@ -609,9 +648,53 @@ mod lanes {
     #[inline(always)]
     unsafe fn and8(m: __mmask8, x: __m512d) -> __m512d { _mm512_maskz_mov_pd(m, x) }
     wide!(F64x4 __m256d 4 _mm256_set1_pd _mm256_loadu_pd _mm256_storeu_pd _mm256_add_pd _mm256_sub_pd _mm256_mul_pd _mm256_div_pd _mm256_xor_pd _mm256_andnot_pd _mm256_max_pd _mm256_min_pd _mm256_sqrt_pd
-          _mm256_fmadd_pd _mm256_fnmadd_pd _mm256_fmsub_pd _mm256_cmp_pd::<_CMP_LE_OQ>, _mm256_cmp_pd::<_CMP_GT_OQ>, _mm256_blendv_pd _mm256_and_pd _mm256_castpd_si256 _mm256_castsi256_pd _mm256_add_epi64 _mm256_set1_epi64x _mm256_slli_epi64 above_0);
+          _mm256_fmadd_pd _mm256_fnmadd_pd _mm256_fmsub_pd _mm256_cmp_pd::<_CMP_LE_OQ>, _mm256_cmp_pd::<_CMP_GT_OQ>, _mm256_blendv_pd _mm256_and_pd _mm256_castpd_si256 _mm256_castsi256_pd _mm256_add_epi64 _mm256_set1_epi64x _mm256_slli_epi64 _mm256_srli_epi64 _mm256_sub_epi64 above_0);
     wide!(F64x2 __m128d 2 _mm_set1_pd _mm_loadu_pd _mm_storeu_pd _mm_add_pd _mm_sub_pd _mm_mul_pd _mm_div_pd _mm_xor_pd _mm_andnot_pd _mm_max_pd _mm_min_pd _mm_sqrt_pd
-          _mm_fmadd_pd _mm_fnmadd_pd _mm_fmsub_pd _mm_cmple_pd, _mm_cmpgt_pd, _mm_blendv_pd _mm_and_pd _mm_castpd_si128 _mm_castsi128_pd _mm_add_epi64 _mm_set1_epi64x _mm_slli_epi64 above_0x2);
+          _mm_fmadd_pd _mm_fnmadd_pd _mm_fmsub_pd _mm_cmple_pd, _mm_cmpgt_pd, _mm_blendv_pd _mm_and_pd _mm_castpd_si128 _mm_castsi128_pd _mm_add_epi64 _mm_set1_epi64x _mm_slli_epi64 _mm_srli_epi64 _mm_sub_epi64 above_0x2);
     wide!(F64x8 __m512d 8 _mm512_set1_pd _mm512_loadu_pd _mm512_storeu_pd _mm512_add_pd _mm512_sub_pd _mm512_mul_pd _mm512_div_pd _mm512_xor_pd _mm512_andnot_pd _mm512_max_pd _mm512_min_pd _mm512_sqrt_pd
-          _mm512_fmadd_pd _mm512_fnmadd_pd _mm512_fmsub_pd _mm512_cmp_pd_mask::<_CMP_LE_OQ>, _mm512_cmp_pd_mask::<_CMP_GT_OQ>, blend8 and8 _mm512_castpd_si512 _mm512_castsi512_pd _mm512_add_epi64 _mm512_set1_epi64 _mm512_slli_epi64 above_0x8);
+          _mm512_fmadd_pd _mm512_fnmadd_pd _mm512_fmsub_pd _mm512_cmp_pd_mask::<_CMP_LE_OQ>, _mm512_cmp_pd_mask::<_CMP_GT_OQ>, blend8 and8 _mm512_castpd_si512 _mm512_castsi512_pd _mm512_add_epi64 _mm512_set1_epi64 _mm512_slli_epi64 _mm512_srli_epi64 _mm512_sub_epi64 above_0x8);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::lanes::{F64x2, F64x4, F64x8, Lanes};
+
+    /// Farthest from the standard logarithm (absolute, or relative above 1) and power (relative).
+    #[inline(always)]
+    fn off<L: Lanes>() -> [f64; 2] {
+        let mut worst = [0.0f64; 2];
+        for i in 0..200_000 {
+            let x = |l: usize| {
+                let u = ((i * 8 + l) as f64 * 0.6180339887498949).fract();
+                match i % 4 { 0 => 1.0 + (u - 0.5) * 1e-3, 1 => 0.5 + 2.0 * u, 2 => 10f64.powf(600.0 * u - 299.0), _ => 1.0 + (-40.0 * u).exp() }
+            };
+            let p = |l: usize| [1.5, 0.5, 1.630687, 0.3451953, 6.0][(i + l) % 5];
+            let (ln, pow) = (L::each(x).ln(), L::each(|l| x(l).clamp(1e-40, 1e40)).pow(L::each(p)));
+            for l in 0..L::W {
+                let (a, b) = (x(l).ln(), x(l).clamp(1e-40, 1e40).powf(p(l)));
+                worst[0] = worst[0].max((ln.lane(l) - a).abs() / a.abs().max(1.0));
+                worst[1] = worst[1].max((pow.lane(l) / b - 1.0).abs());
+            }
+        }
+        assert_eq!(L::all(0.0).pow(L::all(0.5)).lane(0), 0.0);
+        assert_eq!(L::all(-3.0).pow(L::all(2.0)).lane(0), 9.0);
+        worst
+    }
+    #[target_feature(enable = "avx2,fma")]
+    fn narrow() -> [[f64; 2]; 3] { [off::<f64>(), off::<F64x2>(), off::<F64x4>()] }
+    #[target_feature(enable = "avx2,fma,avx512f,avx512dq,avx512vl")]
+    fn wide() -> [f64; 2] { off::<F64x8>() }
+
+    #[test]
+    fn logarithm_and_power_agree_with_the_standard_ones() {
+        use super::Level;
+        let mut all = vec![];
+        // SAFETY: only what this processor has
+        unsafe {
+            if Level::best() >= Level::Avx2 { all.extend(narrow()) }
+            if Level::best() >= Level::Avx512 { all.push(wide()) }
+        }
+        println!("{all:?}");
+        assert!(all.iter().all(|w| w[0] < 1e-15 && w[1] < 1e-12), "{all:?}");
+    }
 }
