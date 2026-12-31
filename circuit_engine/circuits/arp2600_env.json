@@ -1,0 +1,144 @@
+{
+ "type": "arp2600_env",
+ "what": "Both envelopes of the ARP 2600, part by part: ADSR (module 4020) and the simpler AR, from the same key.",
+ "inputs": [
+  {
+   "id": "gate",
+   "signal": "gate"
+  },
+  {
+   "id": "trig",
+   "signal": "gate"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "adsr",
+   "signal": "cv"
+  },
+  {
+   "id": "ar",
+   "signal": "cv"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "attack",
+   "about": "ADSR: time to rise to the top. 0: 2 ms, 0.1: 12 ms, 0.35: 70 ms, 0.5: 0.15 seconds, 1: 1.5 seconds.",
+   "min": 0,
+   "max": 1,
+   "default": 0.1
+  },
+  {
+   "id": "decay",
+   "about": "ADSR: time to fall from the top almost to the sustain level. 0: 0.04 seconds, 0.3: 0.2 seconds, 0.5: half a second, 1: 4 to 5 seconds.",
+   "min": 0,
+   "max": 1,
+   "default": 0.45
+  },
+  {
+   "id": "sustain",
+   "about": "ADSR: the level held while the key stays down. 0: every note dies away, 0.5: 4.6 V, 1: 9.8 V, almost the top.",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "release",
+   "about": "ADSR: time to fall almost to zero after the key goes up. 0: at once, 0.1: 30 ms, 0.35: 0.2 seconds, 0.5: half a second, 1: 5 seconds.",
+   "min": 0,
+   "max": 1,
+   "default": 0.35
+  },
+  {
+   "id": "ar_attack",
+   "about": "AR: time to rise to 9 of its 10.9 V. 0: 8 ms, 0.1: 27 ms, 0.5: a quarter of a second, 1: 2.2 seconds.",
+   "min": 0,
+   "max": 1,
+   "default": 0.1
+  },
+  {
+   "id": "ar_release",
+   "about": "AR: time to fall almost to zero after the key goes up. 0: at once, 0.1: 17 ms, 0.35: 0.1 seconds, 0.5: 0.23 seconds, 1: 2.3 seconds.",
+   "min": 0,
+   "max": 1,
+   "default": 0.35
+  }
+ ],
+ "parts": [
+  {"ref": "VP", "kind": "volts", "value": "15", "nodes": ["vp15"], "role": "supply", "source": "ARP 2600 service manual, board 4", "status": "IDEAL"},
+  {"ref": "VN", "kind": "volts", "value": "0-15", "nodes": ["vn15"], "role": "supply", "source": "ARP 2600 service manual, board 4", "status": "IDEAL"},
+  {"ref": "GATE", "kind": "volts", "value": "2*min(max(gate,0),5)", "nodes": ["gi"], "role": "key: 10 V while held", "source": "ours: our modules give 5 V, ARP's keyboard about 10 V", "status": "OURS"},
+  {"ref": "CR22", "kind": "diode", "value": "1N4148", "nodes": ["gi", "g"], "role": "key: only upwards", "source": "ARP 2600 service manual, board 4", "status": "OK"},
+  {"ref": "TRIG", "kind": "volts", "value": "2*(min(max(gate,0),5)+min(max(trig,0),5))", "nodes": ["ti"], "role": "start pulse", "source": "ours, from a new key or from the jack trig: in the ARP it comes from the keyboard, 15 ms after the key; here together with it, as from its clock", "status": "OURS"},
+  {"ref": "CR21", "kind": "diode", "value": "1N4148", "nodes": ["ti", "t"], "role": "start pulse: only upwards", "source": "ARP 2600 service manual, board 4", "status": "OK"},
+  {"ref": "Q1", "kind": "pnp", "value": "2N3906", "nodes": ["q1c", "q1b", "g"], "role": "key switch", "source": "stand-in for the TZ-581", "status": "GENERIC"},
+  {"ref": "R3", "kind": "res", "value": "1.2Meg", "nodes": ["vp15", "q1b"], "role": "key switch: from 2.5 V on it counts as pressed", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "R4", "kind": "res", "value": "180k", "nodes": ["q1b", "0"], "role": "key switch: from 2.5 V on it counts as pressed", "source": "corrected 4020 sheet by patroche, 2014; ARP's sheet shows -15 V, which would hold the key down for ever", "status": "OK"},
+  {"ref": "R1", "kind": "res", "value": "270k", "nodes": ["q1c", "q2b"], "role": "key switch", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "R2", "kind": "res", "value": "22k", "nodes": ["q2b", "vn15"], "role": "key switch", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "Q2", "kind": "npn", "value": "2N3904", "nodes": ["kc", "q2b", "vn15"], "role": "key switch: pulls down while a key is held", "source": "stand-in for the 2N5172", "status": "GENERIC"},
+  {"ref": "R5", "kind": "res", "value": "15k", "nodes": ["vp15", "kc"], "role": "key switch", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "R25", "kind": "res", "value": "100k", "nodes": ["t", "0"], "role": "start pulse: empties C4 again", "source": "corrected 4020 sheet by patroche, 2014; missing on ARP's sheet", "status": "OK"},
+  {"ref": "C4", "kind": "cap", "value": "10n", "nodes": ["t", "t2"], "role": "start pulse: only its edge", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "R20", "kind": "res", "value": "120k", "nodes": ["t2", "lb"], "role": "start pulse", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "CR2", "kind": "diode", "value": "1N4148", "nodes": ["kc", "en"], "role": "no start without a key", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "R18", "kind": "res", "value": "470k", "nodes": ["en", "q7b"], "role": "switches the attack off", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "R19", "kind": "res", "value": "68k", "nodes": ["q7b", "0"], "role": "switches the attack off", "source": "corrected 4020 sheet by patroche, 2014; ARP's sheet prints 180k and the number R22 a second time", "status": "OK"},
+  {"ref": "Q7", "kind": "npn", "value": "2N3904", "nodes": ["lb", "q7b", "0"], "role": "switches the attack off", "source": "stand-in for the 2N5172", "status": "GENERIC"},
+  {"ref": "Q8", "kind": "npn", "value": "2N3904", "nodes": ["q8c", "lb", "le"], "role": "attack latch", "source": "stand-in for the 2N5172", "status": "GENERIC"},
+  {"ref": "R23", "kind": "res", "value": "12k", "nodes": ["vp15", "le"], "role": "attack latch: threshold", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "R24", "kind": "res", "value": "1.5k", "nodes": ["le", "0"], "role": "attack latch: threshold", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "R16", "kind": "res", "value": "39k", "nodes": ["q6b", "q8c"], "role": "attack latch", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "R15", "kind": "res", "value": "4.7k", "nodes": ["vp15", "q6b"], "role": "attack latch", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "C5", "kind": "cap", "value": "1n", "nodes": ["vp15", "q6b"], "role": "attack latch", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "Q6", "kind": "pnp", "value": "2N3906", "nodes": ["on", "q6b", "vp15"], "role": "attack latch: 15 V while the attack lasts", "source": "stand-in for the 2N5367", "status": "GENERIC"},
+  {"ref": "CR8", "kind": "diode", "value": "1N4148", "nodes": ["on", "lh"], "role": "attack latch: holds itself", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "R17", "kind": "res", "value": "68k", "nodes": ["lh", "lb"], "role": "attack latch: holds itself", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "R22", "kind": "res", "value": "180k", "nodes": ["lb", "0"], "role": "attack latch", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "R14", "kind": "res", "value": "100k", "nodes": ["on", "0"], "role": "attack latch", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "CR6", "kind": "diode", "value": "1N4148", "nodes": ["on", "ak"], "role": "attack", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "R12", "kind": "res", "value": "1k", "nodes": ["ak", "as"], "role": "attack: the shortest", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "R179", "kind": "pot", "value": "1Meg", "nodes": ["c", "c", "as"], "role": "attack slider", "source": "ARP 2600 service manual, board 4", "status": "OK", "knob": "attack", "taper": "audio"},
+  {"ref": "C1", "kind": "cap", "value": "1u", "nodes": ["c", "0"], "role": "holds the voltage", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "C2", "kind": "cap", "value": "1u", "nodes": ["c", "0"], "role": "holds the voltage", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "CR1", "kind": "diode", "value": "1N4148", "nodes": ["g3", "kc"], "role": "release switch", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "R6", "kind": "res", "value": "1Meg", "nodes": ["g3", "rs"], "role": "release switch", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "Q3", "kind": "amps", "value": "4.1m*(pwr(max(g3-rs+3.5,0),2)-pwr(max(g3-c+3.5,0),2))", "nodes": ["c", "rs"], "role": "release switch (JFET)", "source": "formula of a JFET, middle of the 2N4392 data sheet: closes at -3.5 V, 50 mA at most; the sheet of the LS4392 was not found", "status": "GENERIC"},
+  {"ref": "R182", "kind": "pot", "value": "1Meg", "nodes": ["rs", "rs", "0"], "role": "release slider", "source": "ARP 2600 service manual, board 4", "status": "OK", "knob": "release", "taper": "audio"},
+  {"ref": "CR3", "kind": "diode", "value": "1N4148", "nodes": ["kc", "g4"], "role": "decay switch: off without a key", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "CR7", "kind": "diode", "value": "1N4148", "nodes": ["on", "g4"], "role": "decay switch: off during the attack", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "R9", "kind": "res", "value": "1Meg", "nodes": ["g4", "ds"], "role": "decay switch", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "Q4", "kind": "amps", "value": "0.32m*(pwr(max(c-g4+2.8,0),2)-pwr(max(ds-g4+2.8,0),2))", "nodes": ["c", "ds"], "role": "decay switch (JFET)", "source": "formula of a JFET, middle of the 2N5460 data sheet: closes at 2.8 V, 2.5 mA at most", "status": "GENERIC"},
+  {"ref": "Q4_gate", "kind": "diode", "value": "1N4148", "nodes": ["c", "g4"], "role": "decay switch: its gate cannot stay below the channel", "source": "the junction inside the 2N5460, with a 1N4148's curve", "status": "GENERIC"},
+  {"ref": "R180", "kind": "pot", "value": "1Meg", "nodes": ["ds", "ds", "sl"], "role": "decay slider", "source": "ARP 2600 service manual, board 4", "status": "OK", "knob": "decay", "taper": "audio"},
+  {"ref": "R181", "kind": "pot", "value": "100k", "nodes": ["vp15", "sw", "0"], "role": "sustain slider", "source": "ARP 2600 service manual, board 4", "status": "OK", "knob": "sustain"},
+  {"ref": "Q6b", "kind": "npn", "value": "2N3904", "nodes": ["vp15", "sw", "se"], "role": "sustain level", "source": "stand-in for the 2N5172 (Q6 on ARP's board)", "status": "GENERIC"},
+  {"ref": "R183", "kind": "res", "value": "9.1k", "nodes": ["se", "sl"], "role": "sustain level", "source": "ARP 2600 service manual, board 4", "status": "OK"},
+  {"ref": "R184", "kind": "res", "value": "10k", "nodes": ["sl", "0"], "role": "sustain level", "source": "ARP 2600 service manual, board 4", "status": "OK"},
+  {"ref": "C68", "kind": "cap", "value": "10u", "nodes": ["sl", "0"], "role": "sustain level: holds still while the timing capacitors empty into it", "source": "ARP 2600 service manual, board 4", "status": "OK"},
+  {"ref": "A1", "kind": "opamp", "value": "LM301 30 pF", "nodes": ["c", "fb", "o"], "role": "output, 1.3 times as much", "source": "ARP 4020 module sheet (ARPtech archive); ARP slows it with 330 pF, here 30", "status": "GENERIC"},
+  {"ref": "R7", "kind": "res", "value": "33k", "nodes": ["fb", "0"], "role": "output, 1.3 times as much", "source": "corrected 4020 sheet by patroche, 2014; ARP's corrections say 10k, but only 33k gives the attack time and sustain level measured on a real 2600", "status": "OK"},
+  {"ref": "R8", "kind": "res", "value": "10k", "nodes": ["fb", "o"], "role": "output, 1.3 times as much", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "R10", "kind": "res", "value": "120", "nodes": ["o", "adsr"], "role": "output", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "Q5", "kind": "pnp", "value": "2N3906", "nodes": ["q5c", "tb", "o"], "role": "top: ends the attack at 10 V", "source": "stand-in for the TZ-581", "status": "GENERIC"},
+  {"ref": "R11", "kind": "res", "value": "40.2k", "nodes": ["vp15", "tb"], "role": "top: ends the attack at 10 V", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "R13", "kind": "res", "value": "68.1k", "nodes": ["tb", "0"], "role": "top: ends the attack at 10 V", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "CR5", "kind": "diode", "value": "1N4148", "nodes": ["tb", "o"], "role": "top: protects Q5", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "CR4", "kind": "diode", "value": "1N4148", "nodes": ["q5c", "en"], "role": "top: ends the attack", "source": "ARP 4020 module sheet (ARPtech archive)", "status": "OK"},
+  {"ref": "R172", "kind": "res", "value": "6.8k", "nodes": ["g", "av"], "role": "level", "source": "ARP 2600 service manual, board 4", "status": "OK"},
+  {"ref": "R173", "kind": "res", "value": "3.9k", "nodes": ["av", "0"], "role": "level", "source": "ARP 2600 service manual, board 4", "status": "OK"},
+  {"ref": "CR25", "kind": "diode", "value": "1N4148", "nodes": ["av", "ax"], "role": "attack: only upwards", "source": "ARP 2600 service manual, board 4", "status": "OK"},
+  {"ref": "R174", "kind": "pot", "value": "1Meg", "nodes": ["c2", "c2", "ax"], "role": "attack slider", "source": "ARP 2600 service manual, board 4", "status": "OK", "knob": "ar_attack", "taper": "audio"},
+  {"ref": "C69", "kind": "cap", "value": "1u", "nodes": ["c2", "0"], "role": "holds the voltage", "source": "ARP 2600 service manual, board 4", "status": "OK"},
+  {"ref": "R175", "kind": "pot", "value": "1Meg", "nodes": ["c2", "c2", "d5"], "role": "release slider", "source": "ARP 2600 service manual, board 4", "status": "OK", "knob": "ar_release", "taper": "audio"},
+  {"ref": "R214", "kind": "res", "value": "10k", "nodes": ["g", "g5"], "role": "release switch", "source": "ARP 2600 service manual, board 4", "status": "OK"},
+  {"ref": "Q5b", "kind": "amps", "value": "0.32m*(pwr(max(d5-g5+2.8,0),2)-pwr(max(0-g5+2.8,0),2))", "nodes": ["d5", "0"], "role": "release switch (JFET)", "source": "formula of a JFET, middle of the 2N5460 data sheet: closes at 2.8 V, 2.5 mA at most", "status": "GENERIC"},
+  {"ref": "Q5b_gate", "kind": "diode", "value": "1N4148", "nodes": ["d5", "g5"], "role": "release switch: its gate cannot stay below the channel", "source": "the junction inside the 2N5460, with a 1N4148's curve", "status": "GENERIC"},
+  {"ref": "A20", "kind": "opamp", "value": "LM301 30 pF", "nodes": ["c2", "af", "ao"], "role": "output, 3.2 times as much", "source": "ARP 2600 service manual, board 4", "status": "OK"},
+  {"ref": "R176", "kind": "res", "value": "10k", "nodes": ["af", "0"], "role": "output, 3.2 times as much", "source": "ARP 2600 service manual, board 4", "status": "OK"},
+  {"ref": "R177", "kind": "res", "value": "22k", "nodes": ["af", "ao"], "role": "output, 3.2 times as much", "source": "ARP 2600 service manual, board 4", "status": "OK"},
+  {"ref": "C67", "kind": "cap", "value": "50p", "nodes": ["af", "ao"], "role": "output", "source": "ARP 2600 service manual, board 4", "status": "OK"},
+  {"ref": "R178", "kind": "res", "value": "1k", "nodes": ["ao", "ar"], "role": "output", "source": "ARP 2600 service manual, board 4", "status": "OK"}
+ ]
+}

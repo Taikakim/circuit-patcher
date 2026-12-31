@@ -51,6 +51,7 @@ const TABLE: &[(&str, &str, Make)] = &[
     ("tapedeck", include_str!("../../circuits/tapedeck.json"), Parts),
     ("tapeloop", include_str!("../../circuits/tapeloop.json"), Parts),
     ("arp2600_vca", include_str!("../../circuits/arp2600_vca.json"), Parts),
+    ("arp2600_env", include_str!("../../circuits/arp2600_env.json"), Parts),
     ("vintage_vca", include_str!("../../circuits/vintage_vca.json"), Parts),
     ("sh101_env", include_str!("../../circuits/sh101_env.json"), Parts),
     ("sh101_lfo", include_str!("../../circuits/sh101_lfo.json"), Parts),

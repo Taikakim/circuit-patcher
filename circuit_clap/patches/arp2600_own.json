@@ -1,0 +1,240 @@
+{
+ "name": "ARP 2600 voice with its own envelopes, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.05,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "lfo",
+    "type": "lfo",
+    "knobs": {
+     "rate": 0.707
+    }
+   },
+   {
+    "id": "vco",
+    "type": "arp2600_vco",
+    "knobs": {
+     "width": 0.35
+    }
+   },
+   {
+    "id": "flt",
+    "type": "paired_ladder",
+    "knobs": {
+     "cutoff": 0.3,
+     "resonance": 0.6,
+     "level": 0.7
+    }
+   },
+   {
+    "id": "env",
+    "type": "arp2600_env",
+    "knobs": {
+     "attack": 0.05,
+     "decay": 0.45,
+     "sustain": 0.25,
+     "release": 0.4,
+     "ar_attack": 0.03,
+     "ar_release": 0.3
+    }
+   },
+   {
+    "id": "vca",
+    "type": "arp2600_vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.voct"
+   },
+   {
+    "from": "keys.pitch",
+    "to": "flt.voct"
+   },
+   {
+    "from": "vco.saw",
+    "to": "flt.in",
+    "amount": 0.5
+   },
+   {
+    "from": "vco.pulse",
+    "to": "flt.in2",
+    "amount": 0.5
+   },
+   {
+    "from": "lfo.tri",
+    "to": "vco.fm",
+    "amount": 0.0
+   },
+   {
+    "from": "lfo.tri",
+    "to": "vco.pwm",
+    "amount": 0.3
+   },
+   {
+    "from": "env.adsr",
+    "to": "flt.cv1",
+    "amount": 0.25
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "flt.out",
+    "to": "vca.in"
+   },
+   {
+    "from": "env.ar",
+    "to": "vca.lin",
+    "amount": 0.92
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in",
+    "amount": 0.6
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "flt",
+    "knob": "level"
+   }
+  },
+  {
+   "cable": {
+    "from": "env.adsr",
+    "to": "flt.cv1"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "ar_attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "ar_release"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "fine"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "width"
+   }
+  },
+  {
+   "cable": {
+    "from": "lfo.tri",
+    "to": "vco.pwm"
+   }
+  },
+  {
+   "cable": {
+    "from": "lfo.tri",
+    "to": "vco.fm"
+   }
+  },
+  {
+   "knob": {
+    "block": "vca",
+    "knob": "level"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "lfo": [
+   20,
+   235
+  ],
+  "vco": [
+   215,
+   20
+  ],
+  "flt": [
+   460,
+   20
+  ],
+  "env": [
+   330,
+   330
+  ],
+  "vca": [
+   700,
+   20
+  ],
+  "out": [
+   870,
+   20
+  ]
+ },
+ "quality": "draft"
+}

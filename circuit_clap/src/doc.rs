@@ -155,7 +155,7 @@ pub const BLOCK_FOLDERS: [(&str, &[&str]); 9] = [
     ("Wavefolders and ring modulators", &["wavefolder", "west_folder", "ringmod", "metalizer"]),
     ("Distortion", &["tubebox", "tapedeck", "fuzz4", "opdist", "filtdist", "monotropa"]),
     ("Echo", &["tapeecho", "tapeloop", "rackdelay", "echo3005", "echo3205", "pingpong"]),
-    ("Envelopes and level", &["env", "sh101_env", "precision_adsr", "vca", "arp2600_vca", "vintage_vca", "tube_vca"]),
+    ("Envelopes and level", &["env", "sh101_env", "arp2600_env", "precision_adsr", "vca", "arp2600_vca", "vintage_vca", "tube_vca"]),
 ];
 /// What the menus call a block. Files keep the type, so that old patches load; types not listed here are shown as they are.
 pub fn title(kind: &str) -> &str {
@@ -164,13 +164,13 @@ pub fn title(kind: &str) -> &str {
     }
     TITLES.iter().find(|t| t.0 == kind).map_or(kind, |t| t.1)
 }
-const TITLES: [(&str, &str); 52] = [
+const TITLES: [(&str, &str); 53] = [
     ("lfo", "LFO"),
     ("pingpong", "ping-pong"),
     ("tube_vco", "Gas tube oscillator"), ("tube_vcf", "One-tube band-pass filter"), ("tube_vca", "Balanced tube amplifier"),
     ("synthex_vcf", "Synthex filter"), ("tubebox", "Tube box"),
     ("tapedeck", "tape machine"), ("tapeloop", "tape echo, free heads"),
-    ("acid_bassline", "TB-303 sound board"), ("acid_filter", "TB-303 filter"), ("arp2600_vca", "ARP 2600 amplifier"), ("arp2600_vco", "ARP 2600 oscillator"), ("basspp", "Bass++ drum"), ("brass_filter", "Yamaha CS filter"), ("buzzy_filter", "Wasp filter"),
+    ("acid_bassline", "TB-303 sound board"), ("acid_filter", "TB-303 filter"), ("arp2600_env", "ARP 2600 envelopes"), ("arp2600_vca", "ARP 2600 amplifier"), ("arp2600_vco", "ARP 2600 oscillator"), ("basspp", "Bass++ drum"), ("brass_filter", "Yamaha CS filter"), ("buzzy_filter", "Wasp filter"),
     ("chip_vcf", "Digisound 80 filter"), ("chip_vco", "Digisound 80 oscillator"), ("diode_chain", "Steiner-Parker filter"), ("echo3005", "Deluxe Memory Man"), ("echo3205", "echo with one delay chip"),
     ("filtdist", "RAT"), ("fuzz4", "Big Muff"), ("gritty_multi", "MS-20 filter"), ("gritty_twin", "early MS-20 filters"), ("growler", "Polivoks filter, fast"), ("growler_parts", "Polivoks filter"), ("growler_euro", "Erica Synths Polivoks filter"),
     ("jp8_vcf", "Jupiter-8 filter"), ("jp4_vco", "Jupiter-4 oscillator"), ("jp8_vco", "Jupiter-8 oscillators"), ("ladder", "Minimoog filter"), ("lowpass_gate", "Buchla 292 low-pass gate"), ("opdist", "Distortion+"), ("paired_ladder", "ARP 2600 filter"),
@@ -187,7 +187,7 @@ pub fn shown(id: &str) -> String {
 pub fn shown_end(end: &str) -> String {
     end.split_once('.').map_or(end.into(), |(id, jack)| format!("{}.{jack}", shown(id)))
 }
-const FACTORY: [(&str, &str); 75] = [
+const FACTORY: [(&str, &str); 76] = [
     ("Patches", include_str!("../patches/start.json")), // what a new plugin opens with: no feedback cables, two envelopes
     ("Patches", include_str!("../patches/growler_feedback.json")),
     ("Patches", include_str!("../patches/growler_acid.json")),
@@ -197,6 +197,7 @@ const FACTORY: [(&str, &str); 75] = [
     ("Patches", include_str!("../patches/jp8_sync.json")),
     ("Patches", include_str!("../patches/cross_modulation.json")),
     ("Patches", include_str!("../patches/arp2600_voice.json")),
+    ("Patches", include_str!("../patches/arp2600_own.json")),
     ("Patches", include_str!("../patches/tube_voice.json")),
     ("Filters", include_str!("../patches/shared_duck.json")),
     ("Filters", include_str!("../patches/shared_growl.json")),

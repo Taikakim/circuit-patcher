@@ -37,6 +37,7 @@
   {"name": "Envelopes", "kinds": {
    "env": {"gate": "gate", "out": {"env": "out"}, "knobs": {"attack": "attack", "decay": "decay", "sustain": "sustain", "release": "release"}, "volts": 5.0},
    "sh101_env": {"gate": "gate", "out": {"env": "out"}, "knobs": {"attack": "attack", "decay": "decay", "sustain": "sustain", "release": "release"}, "volts": 5.0},
+   "arp2600_env": {"gate": "gate", "out": {"env": "adsr"}, "knobs": {"attack": "attack", "decay": "decay", "sustain": "sustain", "release": "release"}, "volts": 5.0},
    "precision_adsr": {"gate": "gate", "out": {"env": "out"}, "knobs": {"attack": "attack", "decay": "decay", "sustain": "sustain", "release": "release"}, "volts": 5.0}
   }},
   {"name": "Amplifiers", "kinds": {

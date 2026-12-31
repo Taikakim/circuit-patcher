@@ -39,6 +39,7 @@ mod jp8_vcf;
 mod sh101_vco;
 mod sh101_vcf;
 mod sh101_env;
+mod arp2600_env;
 mod arp2600_vca;
 mod arp2600_vca_draft;
 mod vintage_vca;
@@ -109,7 +110,7 @@ macro_rules! table {
         }
     };
 }
-table!(jp4_vco tube_vca tube_vcf tube_vco tubebox synthex_vcf tapedeck tapeloop arp2600_vca_draft paired_ladder_draft sh101_lfo_draft arp2600_vca arp2600_vco jp8_vcf_draft sh101_vcf_draft vintage_vca_draft jp8_vcf_hq sh101_vcf_hq vintage_vca_hq vintage_vca sh101_env sh101_lfo sh101_vco sh101_vcf jp8_vcf jp8_vco tapeecho rackdelay echo3005 echo3205 vco555 buzzy_filter resonators lowpass_gate gritty_twin ringmod west_folder prism trisine chip_vcf metalizer precision_adsr punchy_filter paired_ladder basspp chip_vco filtdist acid_filter fuzz4 monotropa ladder gritty_multi opdist growler_parts growler_euro diode_chain acid_bassline vactrol_vcf wavefolder brass_filter);
+table!(arp2600_env jp4_vco tube_vca tube_vcf tube_vco tubebox synthex_vcf tapedeck tapeloop arp2600_vca_draft paired_ladder_draft sh101_lfo_draft arp2600_vca arp2600_vco jp8_vcf_draft sh101_vcf_draft vintage_vca_draft jp8_vcf_hq sh101_vcf_hq vintage_vca_hq vintage_vca sh101_env sh101_lfo sh101_vco sh101_vcf jp8_vcf jp8_vco tapeecho rackdelay echo3005 echo3205 vco555 buzzy_filter resonators lowpass_gate gritty_twin ringmod west_folder prism trisine chip_vcf metalizer precision_adsr punchy_filter paired_ladder basspp chip_vco filtdist acid_filter fuzz4 monotropa ladder gritty_multi opdist growler_parts growler_euro diode_chain acid_bassline vactrol_vcf wavefolder brass_filter);
 
 /// A list of `L`s inside a bank.
 #[derive(Clone, Copy)]

@@ -11,7 +11,7 @@ Free, for Linux and Windows, as CLAP and VST3. There are two plugins: an instrum
 ## What it does
 
 - **Patch freely.** Drag cables between jacks; every cable has its own amount knob.
-- **Look inside.** 51 circuits open as schematics with live voltages and waveforms.
+- **Look inside.** 52 circuits open as schematics with live voltages and waveforms.
 - **Change the parts.** Another value, another transistor, and you hear it at once. Hints suggest changes worth trying.
 - **Play it.** Mono with slides, or up to eight voices whose parts differ a little, like those of real units.
 - **Widen it.** Two or four stereo copies of the whole circuit, each with its own settings: two tape echoes at different speeds, one left, one right. A spread knob takes them from mono to fully apart, and can be automated. Voices of a chord or an arpeggio can stand apart too.
@@ -65,6 +65,7 @@ Names of instruments and makers belong to their owners and only say which circui
 | Jupiter-8 oscillators | Roland, 1981: two oscillators, cross-modulation, sync, pulse width | its service notes |
 | SH-101 oscillator | Roland, 1982: oscillator with its 3340 chip, pulse width, sub-oscillator | its service notes |
 | SH-101 envelope | Roland, 1982: its one envelope, 1 ms to 10 s | its service notes |
+| ARP 2600 envelopes (4020 and AR) | ARP (Tonus Inc.), 1970s: the ADSR and the simpler AR side by side, both from the same key | sheet 4020 from the [ARPtech archive](https://till.com/arptech/modmain.htm), the 2600 service manual, and a [corrected drawing](https://electro-music.org/forum/topic-57716.html) by patroche |
 | SH-101 LFO | Roland, 1982: triangle, square, random steps and the noise; with the two extra speed ranges of the Nova mod | its service notes; the Nova mod's sheet |
 | SH-101 filter | Roland, 1982: mixer, filter, volume; with the filter FM of the Nova mod | its service notes; the Nova mod's sheet |
 | Jupiter-8 filter | Roland, 1981: mixer, high-pass, filter, volume | its service notes |
@@ -132,6 +133,7 @@ Names of instruments and makers belong to their owners and only say which circui
 - **Jupiter-4 oscillator:** its digital chips are followed as one block: pulses, counter, the sawtooth's integrator and the pulse width comparator, whose edges are faster than the real ones. The heated transistor pair and the other transistors are stand-ins, the three trimmers stand where the instrument is in tune, and the pulse width control is ours. The output op-amp is a faster one.
 - **Yamaha CS filter:** the inside of its chip is partly guessed.
 - **Synthex filter:** its cutoff control and output amplifier are ours. One resistor reads 820k in the drawing; with that its stage could not work, so we took 82k.
+- **ARP 2600 envelopes:** ARP's published drawing of the ADSR has mistakes, so four resistors follow a corrected one; ARP's own correction gives R7 as 10k, but only with 33k do the longest attack (1.5 seconds) and the highest sustain level (9.8 volts) agree with what Broadwave measured on a real 2600 and reported in the same forum thread. The field-effect transistors are formulas from the middle of their data sheets, the other transistors are stand-ins. The start pulse comes together with the key; in the machine its keyboard gives it 15 ms later.
 - **Gas tube oscillator:** the gas tube is followed as one block: a switch that closes at a firing voltage and opens when the capacitor is empty. That it lights at 70 V with the grid at 0 V is Barbour's figure; how the voltage falls when the grids go positive, and what current they take, is our guess, set so that the grid moves the pitch by a little over two octaves, as he measured. Real gas tubes differ from one to the next and drift; this one does not. The keyboard's resistors are computed from 1 V per octave, and the output is a tenth of the real one.
 - **One-tube band-pass filter:** the tube follows Philips's curves. Below 60 V on its screen, where this filter works, there are none: there it follows what Barbour reports. When its grid begins to take current is a guess, set so that the filter begins to whistle about where he says (ours: 16 to 18 V, his: 17 to 20 V). The light-dependent resistor is our model of a VTL5C3, and the lamp's curve is ours. R5 and R9 differ from his drawing, so that both knobs reach the useful range.
 - **Balanced tube amplifier:** the control voltages are added and amplified in one ideal block. The transformer is the simple one of the tube box. The same guesses about the EF86 as in the band-pass filter, and it matters more here: at low volume the tubes work where no data sheet has curves. The tubes themselves are always a perfect pair; only the resistors and capacitors around them differ when tolerances are on.

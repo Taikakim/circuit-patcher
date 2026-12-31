@@ -523,7 +523,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["tube_vco", "tube_vcf", "tube_vca", "jp4_vco", "growler_euro", "tubebox", "synthex_vcf", "arp2600_vco", "arp2600_vca", "vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "tapedeck", "tapeloop", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
+    for kind in ["arp2600_env", "tube_vco", "tube_vcf", "tube_vca", "jp4_vco", "growler_euro", "tubebox", "synthex_vcf", "arp2600_vco", "arp2600_vca", "vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "tapedeck", "tapeloop", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         honest(&blocks::spec(kind).unwrap(), schematic::drawings(kind));
     }
 }
@@ -1495,6 +1495,75 @@ fn what_the_balanced_tube_amplifiers_hints_promise_is_true() {
     let two = at(2.0, &[], none);
     let measured = [("R15", 0.01, (gone[1] / gone[0]) / (two[1] / two[0]), 3.0, 50.0), ("R9a", 0.8, thump(&[], ("R9a", 0.8)) / still, 30.0, 1000.0)];
     let offered: Vec<(String, f64)> = schematic::drawings("tube_vca").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+    println!("{measured:?}");
+    assert!(offered.iter().all(|o| measured.iter().any(|m| (m.0, m.1) == (o.0.as_str(), o.1))) && offered.len() == measured.len(), "{offered:?}");
+    assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
+}
+
+/// The ARP 2600's two envelopes: the times their knobs promise, and what their pages say about their parts.
+#[test]
+fn what_the_arp2600_envelopes_hints_promise_is_true() {
+    use circuit_engine::{block::Block, circuit::expr};
+    const SR: f64 = 96e3;
+    let spec = blocks::spec("arp2600_env").unwrap();
+    // a key held from 10 ms to 6.01 s, with a pulse at the jack "trig" at 4 s if asked for
+    let run = |knobs: &[(&str, f64)], (names, factor): (&str, f64), again: bool| -> Vec<Vec<f64>> {
+        let bom = names.split_whitespace().map(|r| (r.to_string(), format!("{:e}", expr::value(&spec.parts.iter().find(|p| p.id == r).unwrap().value).unwrap() * factor))).collect();
+        let mut c = circuit_engine::circuit::Circuit::build(&spec, &bom).unwrap();
+        c.prepare(SR);
+        let k: Vec<f64> = spec.knobs.iter().map(|q| knobs.iter().find(|k| k.0 == q.id).map_or(q.default, |k| k.1)).collect();
+        let mut o = vec![0.0; 2];
+        let y = (0..(11.5 * SR) as usize).map(|i| {
+            let t = i as f64 / SR;
+            c.eval(&[if (0.01..6.01).contains(&t) { 5.0 } else { 0.0 }, if again && (4.0..4.005).contains(&t) { 5.0 } else { 0.0 }], &k, &mut o);
+            c.commit();
+            o.clone()
+        }).collect();
+        assert_eq!(c.failures(), 0);
+        y
+    };
+    // ADSR: height of the top, when it is reached, time to a tenth above the sustain level, level held, time to a tenth after the key goes up;
+    // AR: time to 9 V (or never), its highest, time to a tenth after the key goes up
+    let at = |t: f64| (t * SR) as usize;
+    let look = |y: &[Vec<f64>]| {
+        let one: Vec<f64> = y.iter().map(|o| o[0]).collect();
+        let held = &one[at(0.01)..at(3.99)];
+        let (when, top) = held.iter().enumerate().fold((0, 0.0), |m, (i, v)| if *v > m.1 { (i, *v) } else { m });
+        let level = one[at(6.0)];
+        let fall = one[at(0.01) + when..].iter().position(|v| *v <= level + 0.1 * (top - level)).unwrap();
+        let end = |n: usize| y[at(6.01)..].iter().position(|o| o[n] < 0.1 * y[at(6.0)][n]).unwrap_or(0) as f64 / SR;
+        let up = y[at(0.01)..].iter().position(|o| o[1] > 9.0).unwrap_or(0) as f64 / SR;
+        [top, when as f64 / SR, fall as f64 / SR, level, end(0), up, y.iter().map(|o| o[1]).fold(0.0, f64::max), end(1)]
+    };
+    let none = ("", 1.0);
+    let all = |v: f64, s: f64| [("attack", v), ("decay", v), ("sustain", s), ("release", v), ("ar_attack", v), ("ar_release", v)];
+    let [first, tenth, third, half, last] = [(0.0, 1.0), (0.1, 0.5), (0.35, 0.5), (0.5, 0.5), (1.0, 1.0)].map(|(v, s)| look(&run(&all(v, s), none, false)));
+    println!("{first:?}\n{tenth:?}\n{third:?}\n{half:?}\n{last:?}");
+    let near = |x: f64, want: f64| assert!((x / want - 1.0).abs() < 0.2, "{x} instead of {want}");
+    for (x, want) in [(first[1], 2e-3), (tenth[1], 0.012), (third[1], 0.07), (half[1], 0.15), (last[1], 1.5), (half[2], 0.5), (half[3], 4.6), (tenth[4], 0.03), (third[4], 0.2), (half[4], 0.5), (last[4], 5.0),
+        (first[5], 8e-3), (tenth[5], 0.027), (half[5], 0.25), (last[5], 2.2), (tenth[7], 0.017), (third[7], 0.1), (half[7], 0.23), (last[7], 2.3)] {
+        near(x, want);
+    }
+    assert!([first, tenth, third, half, last].iter().all(|n| (9.8..10.3).contains(&n[0]) && (10.4..11.0).contains(&n[6])) && (9.6..9.9).contains(&last[3]));
+    near(look(&run(&[("attack", 0.0), ("decay", 0.0)], none, false))[2], 0.04);
+    near(look(&run(&[("attack", 0.0), ("decay", 0.3)], none, false))[2], 0.2);
+    let dies = run(&[("attack", 0.0), ("decay", 1.0), ("sustain", 0.0)], none, false);
+    let tenth_left = dies[at(0.05)..at(6.0)].iter().position(|o| o[0] < 1.0).map(|i| i as f64 / SR);
+    assert!((4.0..5.0).contains(&tenth_left.unwrap()), "{tenth_left:?}");
+    // a pulse during the note starts it again
+    let twice = run(&[], none, true);
+    let peak = |y: &[Vec<f64>]| y[at(4.0)..at(4.3)].iter().map(|o| o[0]).fold(0.0, f64::max);
+    assert!(peak(&twice) > 9.8 && peak(&run(&[], none, false)) < 5.0);
+    let slow = look(&run(&all(0.35, 0.5), ("C1 C2", 2.0), false));
+    let long = look(&run(&all(0.35, 0.5), ("C69", 3.0), false));
+    let (low, small) = (look(&run(&all(0.35, 0.3), ("R13", 0.5), false)), look(&run(&all(0.35, 0.5), ("R177", 0.5), false)));
+    println!("slow {slow:?}\nlong {long:?}\nlow {low:?}\nsmall {small:?}");
+    near(slow[1], 2.0 * third[1]);
+    near(slow[2], 2.0 * third[2]);
+    near(long[5], 3.0 * third[5]);
+    assert!(low[1] < 0.8 * third[1]);
+    let measured = [("C1 C2", 2.0, slow[4] / third[4], 1.8, 2.2), ("R13", 0.5, low[0] / third[0], 0.7, 0.8), ("C69", 3.0, long[7] / third[7], 2.7, 3.3), ("R177", 0.5, small[6] / third[6], 0.62, 0.7)];
+    let offered: Vec<(String, f64)> = schematic::drawings("arp2600_env").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
     println!("{measured:?}");
     assert!(offered.iter().all(|o| measured.iter().any(|m| (m.0, m.1) == (o.0.as_str(), o.1))) && offered.len() == measured.len(), "{offered:?}");
     assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
@@ -2595,6 +2664,8 @@ fn the_growler_opens_page_by_page() {
 fn the_three_newer_filters_open_page_by_page() {
     for (name, shot, pages) in [
         ("Gas tube oscillator", "11e_tube", [("Keyboard and grid", "RK2"), ("The gas tube", "V2"), ("Clipping stage", "V1B")]),
+        ("ARP 2600 voice with its own envelopes, part by part", "11h_arp", [("Key", "Q1"), ("Attack on and off", "R13"), ("One voltage", "C1")]),
+        ("ARP 2600 voice with its own envelopes, part by part", "11i_arp", [("Key", "CR22"), ("One voltage", "R180"), ("The simple envelope", "C69")]),
         ("Balanced tube amplifier", "11g_tube", [("One becomes two", "R15"), ("Two tubes", "VR2"), ("What is left", "T_core")]),
         ("One-tube band-pass filter", "11f_tube", [("The tube", "V1"), ("Twin T", "R9"), ("Light and output", "V2_mem")]),
         ("Jupiter-4 oscillator", "11c_jp4", [("What sets the pitch", "R1"), ("Volts into speed", "Q19"), ("Pulses and counter", "CORE")]),
@@ -2677,7 +2748,7 @@ fn the_three_newer_filters_open_page_by_page() {
         w.player.install(Some(rig), 48e3);
         (0..3).for_each(|_| w.step(vec![]));
         w.shot(&format!("{shot}_patch"));
-        w.click("open", match shot { "73_sh" => 3, "74_sh" | "75_sh" | "11g_tube" => 1, _ => 0 }); // the block whose pages these are
+        w.click("open", match shot { "73_sh" => 3, "11h_arp" | "11i_arp" => 2, "74_sh" | "75_sh" | "11g_tube" => 1, _ => 0 }); // the block whose pages these are
         for (n, (page, sign)) in pages.into_iter().enumerate() {
             if !["Distortion", "Vintage VCA"].contains(&page) { // the only page has no button
                 w.click(page, 0);
