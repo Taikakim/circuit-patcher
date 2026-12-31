@@ -153,7 +153,7 @@ pub const BLOCK_FOLDERS: [(&str, &[&str]); 9] = [
     ("Filters", &["sh101_vcf", "jp8_vcf", "growler", "growler_parts", "shared_vcf", "acid_filter", "paired_ladder", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "punchy_filter", "chip_vcf", "synthex_vcf"]),
     ("Wavefolders and ring modulators", &["wavefolder", "west_folder", "ringmod", "metalizer"]),
     ("Distortion", &["tubebox", "tapedeck", "fuzz4", "opdist", "filtdist", "monotropa"]),
-    ("Echo", &["tapeecho", "tapeloop", "rackdelay", "echo3005", "echo3205", "pingpong"]),
+    ("Echo", &["tapeecho", "tapeloop", "rackdelay", "echo3005", "echo3205", "pingpong", "faust_reverb"]),
     ("Envelopes and level", &["env", "sh101_env", "precision_adsr", "vca", "arp2600_vca", "vintage_vca"]),
 ];
 /// What the menus call a block. Files keep the type, so that old patches load; types not listed here are shown as they are.
@@ -163,9 +163,10 @@ pub fn title(kind: &str) -> &str {
     }
     TITLES.iter().find(|t| t.0 == kind).map_or(kind, |t| t.1)
 }
-const TITLES: [(&str, &str); 47] = [
+const TITLES: [(&str, &str); 48] = [
     ("lfo", "LFO"),
     ("pingpong", "ping-pong"),
+    ("faust_reverb", "reverb, Faust"),
     ("synthex_vcf", "Synthex filter"), ("tubebox", "Tube box"),
     ("tapedeck", "tape machine"), ("tapeloop", "tape echo, free heads"),
     ("acid_bassline", "TB-303 sound board"), ("acid_filter", "TB-303 filter"), ("arp2600_vca", "ARP 2600 amplifier"), ("arp2600_vco", "ARP 2600 oscillator"), ("basspp", "Bass++ drum"), ("brass_filter", "Yamaha CS filter"), ("buzzy_filter", "Wasp filter"),

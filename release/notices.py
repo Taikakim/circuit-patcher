@@ -1,4 +1,4 @@
-"""Licence texts of everything that ends up in the plugin: the Rust crates it uses. Stops if a crate is only to be had
+"""Licence texts of everything that ends up in the plugin: the Rust crates it uses, and what the reverb takes from the Faust libraries. Stops if a crate is only to be had
 under a licence that asks for more than its notice. Run by release.sh."""
 import json, pathlib, subprocess, sys
 crate = sys.argv[1]
@@ -15,7 +15,8 @@ for target in ("x86_64-unknown-linux-gnu", "x86_64-pc-windows-gnu"):
     meta.update({p["id"]: p for p in m["packages"] if p["id"] in seen})
 def texts(folder):
     return [f.read_text(errors="replace").strip() for f in sorted(folder.iterdir()) if f.is_file() and f.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE", "UNLICENSE", "OFL"))]
-parts = [("Steinberg VST3 interfaces 3.8", "MIT", [(pathlib.Path(__file__).parent / "steinberg-vst3.txt").read_text().strip()])]
+parts = [("Steinberg VST3 interfaces 3.8", "MIT", [(pathlib.Path(__file__).parent / "steinberg-vst3.txt").read_text().strip()]),
+         ("Faust libraries, in the reverb", "STK-4.3 and LGPL-2.1-or-later with the Faust exception", [(pathlib.Path(__file__).parent / "faust-libraries.txt").read_text().strip()])]
 for p in sorted(meta.values(), key=lambda p: p["name"]):
     if p["name"] in ("circuit_clap", "circuit_engine"): continue
     folder = pathlib.Path(p["manifest_path"]).parent

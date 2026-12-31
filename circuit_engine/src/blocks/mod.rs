@@ -1,6 +1,7 @@
 //! Block registry. Adding a block = one JSON description in `blocks/`, one Rust file here, one line in the table.
 mod basic;
 pub mod control;
+mod faust;
 mod growler;
 pub mod own;
 mod shared;
@@ -29,6 +30,7 @@ const TABLE: &[(&str, &str, Make)] = &[
     ("env", include_str!("../../blocks/env.json"), Fast(|| Box::<basic::Env>::default())),
     ("vca", include_str!("../../blocks/vca.json"), Fast(|| Box::new(basic::Vca))),
     ("pingpong", include_str!("../../blocks/pingpong.json"), Fast(|| Box::<basic::PingPong>::default())),
+    ("faust_reverb", include_str!("../../blocks/faust_reverb.json"), Fast(|| Box::<faust::Reverb>::default())),
     ("growler", include_str!("../../blocks/growler.json"), Fast(|| Box::<growler::Growler>::default())),
     ("shared_vcf", include_str!("../../blocks/shared_vcf.json"), Fast(|| Box::<shared::Shared>::default())),
     ("acid_filter", include_str!("../../circuits/acid_filter.json"), Parts),
