@@ -367,8 +367,8 @@ impl Doc {
         let mut chosen: Vec<(&str, &str)> = Vec::new(); // what comes out, at which jack
         let from: Vec<Option<(String, f64)>> = cables.iter().map(|c| {
             let jack = c.from.strip_prefix(&format!("{id}."))?;
-            let what = old.gives(&was, jack).unwrap_or_else(|| ["lp", "out", "env", "saw", "tri"].into_iter().find(|w| old.role.out.contains_key(*w)).unwrap());
-            let like: &[&str] = match what { "sub" => &["pulse", "saw"], "sine" => &["tri", "saw"], "tri" => &["sine", "saw"], "saw" => &["tri", "pulse"], "pulse" => &["saw", "tri"], _ => &["lp", "out", "env"] };
+            let what = old.gives(&was, jack).unwrap_or_else(|| ["lp", "out", "env", "saw", "tri", "bp"].into_iter().find(|w| old.role.out.contains_key(*w)).unwrap());
+            let like: &[&str] = match what { "sub" => &["pulse", "saw"], "sine" => &["tri", "saw"], "tri" => &["sine", "saw"], "saw" => &["tri", "pulse"], "pulse" => &["saw", "tri"], _ => &["lp", "out", "env", "bp"] };
             let got = [what].iter().chain(like).find_map(|w| new.role.out.get_key_value(*w)).unwrap();
             if got.0 != what {
                 let say = format!("The new one has no output \"{jack}\", so \"{}\" takes its place.", got.1.split('=').next().unwrap());

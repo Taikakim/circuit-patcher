@@ -1,0 +1,616 @@
+{
+ "type": "tube_vcf",
+ "what": "A band-pass filter with a single vacuum tube, part by part: a pentode with a twin T from its output back to its grid. After E. Barbour's tube synthesizer.",
+ "inputs": [
+  {
+   "id": "in",
+   "signal": "audio"
+  },
+  {
+   "id": "cv",
+   "signal": "cv"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "cutoff",
+   "about": "Which tone comes through. It is a band: what lies below goes too. It moves one octave; \"range\" does the rest.",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "resonance",
+   "about": "How narrow the band is, by the gain of the tube. Near the end the filter whistles by itself.",
+   "min": 0,
+   "max": 1,
+   "default": 0.6
+  },
+  {
+   "id": "range",
+   "about": "Swaps the capacitors. 0: 110 to 210 Hz, 1: 290 to 530, 2: 740 to 1370, 3: 1990 to 3640.",
+   "min": 0,
+   "max": 3,
+   "default": 1
+  },
+  {
+   "id": "cv_amount",
+   "about": "How far the jack \"cv\" moves the band. It works through a lamp and a light-dependent resistor, so falling is slower than rising.",
+   "min": 0,
+   "max": 1,
+   "default": 0.5
+  },
+  {
+   "id": "level",
+   "about": "How loud the sound goes in. The tube is made for quiet signals: turned up, it growls and the whistle disappears.",
+   "min": 0,
+   "max": 1,
+   "default": 0.7
+  }
+ ],
+ "parts": [
+  {
+   "ref": "HT",
+   "kind": "volts",
+   "value": "150",
+   "nodes": [
+    "ht"
+   ],
+   "role": "+150 V supply",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCF (1998)",
+   "status": "IDEAL"
+  },
+  {
+   "ref": "VR1",
+   "kind": "pot",
+   "value": "100k",
+   "nodes": [
+    "in",
+    "iw",
+    "0"
+   ],
+   "role": "input level",
+   "source": "ours",
+   "status": "OURS",
+   "knob": "level",
+   "taper": "audio"
+  },
+  {
+   "ref": "R1",
+   "kind": "res",
+   "value": "220k",
+   "nodes": [
+    "iw",
+    "g"
+   ],
+   "role": "input",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCF (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "R2",
+   "kind": "res",
+   "value": "1.5Meg",
+   "nodes": [
+    "g",
+    "0"
+   ],
+   "role": "grid leak",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCF (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "V1",
+   "kind": "pentode",
+   "value": "EF86",
+   "nodes": [
+    "pl",
+    "g",
+    "s",
+    "k"
+   ],
+   "role": "the amplifier inside the filter",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCF (1998); curves: Philips (1953)",
+   "status": "OK"
+  },
+  {
+   "ref": "R3",
+   "kind": "res",
+   "value": "220k",
+   "nodes": [
+    "ht",
+    "pl"
+   ],
+   "role": "plate",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCF (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "R4",
+   "kind": "res",
+   "value": "1.5k",
+   "nodes": [
+    "k",
+    "0"
+   ],
+   "role": "cathode",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCF (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "C1",
+   "kind": "cap",
+   "value": "100u",
+   "nodes": [
+    "k",
+    "0"
+   ],
+   "role": "cathode",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCF (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "R5",
+   "kind": "res",
+   "value": "820k",
+   "nodes": [
+    "ht",
+    "qt"
+   ],
+   "role": "screen supply",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCF (1998): 1M there; a little less, so that it whistles in every setting",
+   "status": "OURS"
+  },
+  {
+   "ref": "VR2",
+   "kind": "pot",
+   "value": "100k",
+   "nodes": [
+    "qt",
+    "s",
+    "qb"
+   ],
+   "role": "Q adjust",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCF (1998)",
+   "status": "OK",
+   "knob": "resonance"
+  },
+  {
+   "ref": "R6",
+   "kind": "res",
+   "value": "47k",
+   "nodes": [
+    "qb",
+    "0"
+   ],
+   "role": "screen supply",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCF (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "C2",
+   "kind": "cap",
+   "value": "1u",
+   "nodes": [
+    "s",
+    "0"
+   ],
+   "role": "screen supply",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCF (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "C3",
+   "kind": "cap",
+   "value": "220n",
+   "nodes": [
+    "pl",
+    "o"
+   ],
+   "role": "output",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCF (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "R7",
+   "kind": "res",
+   "value": "270k",
+   "nodes": [
+    "o",
+    "r"
+   ],
+   "role": "twin T: lows",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCF (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "R8",
+   "kind": "res",
+   "value": "270k",
+   "nodes": [
+    "r",
+    "g"
+   ],
+   "role": "twin T: lows",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCF (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "C4a",
+   "kind": "cap",
+   "value": "560p",
+   "nodes": [
+    "g",
+    "x"
+   ],
+   "role": "twin T: highs",
+   "source": "ours: the 10n of the drawing in four steps",
+   "status": "OURS"
+  },
+  {
+   "ref": "C4b",
+   "kind": "cap",
+   "value": "940p",
+   "nodes": [
+    "g",
+    "c41"
+   ],
+   "role": "twin T: highs",
+   "source": "ours: the 10n of the drawing in four steps",
+   "status": "OURS"
+  },
+  {
+   "ref": "S41",
+   "kind": "switch",
+   "value": "min(max(2.5-range,0),1)",
+   "nodes": [
+    "c41",
+    "x"
+   ],
+   "role": "range switch",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "C4c",
+   "kind": "cap",
+   "value": "2.4n",
+   "nodes": [
+    "g",
+    "c42"
+   ],
+   "role": "twin T: highs",
+   "source": "ours: the 10n of the drawing in four steps",
+   "status": "OURS"
+  },
+  {
+   "ref": "S42",
+   "kind": "switch",
+   "value": "min(max(1.5-range,0),1)",
+   "nodes": [
+    "c42",
+    "x"
+   ],
+   "role": "range switch",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "C4d",
+   "kind": "cap",
+   "value": "6.1n",
+   "nodes": [
+    "g",
+    "c43"
+   ],
+   "role": "twin T: highs",
+   "source": "ours: the 10n of the drawing in four steps",
+   "status": "OURS"
+  },
+  {
+   "ref": "S43",
+   "kind": "switch",
+   "value": "min(max(0.5-range,0),1)",
+   "nodes": [
+    "c43",
+    "x"
+   ],
+   "role": "range switch",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "C5a",
+   "kind": "cap",
+   "value": "560p",
+   "nodes": [
+    "x",
+    "o"
+   ],
+   "role": "twin T: highs",
+   "source": "ours: the 10n of the drawing in four steps",
+   "status": "OURS"
+  },
+  {
+   "ref": "C5b",
+   "kind": "cap",
+   "value": "940p",
+   "nodes": [
+    "x",
+    "c51"
+   ],
+   "role": "twin T: highs",
+   "source": "ours: the 10n of the drawing in four steps",
+   "status": "OURS"
+  },
+  {
+   "ref": "S51",
+   "kind": "switch",
+   "value": "min(max(2.5-range,0),1)",
+   "nodes": [
+    "c51",
+    "o"
+   ],
+   "role": "range switch",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "C5c",
+   "kind": "cap",
+   "value": "2.4n",
+   "nodes": [
+    "x",
+    "c52"
+   ],
+   "role": "twin T: highs",
+   "source": "ours: the 10n of the drawing in four steps",
+   "status": "OURS"
+  },
+  {
+   "ref": "S52",
+   "kind": "switch",
+   "value": "min(max(1.5-range,0),1)",
+   "nodes": [
+    "c52",
+    "o"
+   ],
+   "role": "range switch",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "C5d",
+   "kind": "cap",
+   "value": "6.1n",
+   "nodes": [
+    "x",
+    "c53"
+   ],
+   "role": "twin T: highs",
+   "source": "ours: the 10n of the drawing in four steps",
+   "status": "OURS"
+  },
+  {
+   "ref": "S53",
+   "kind": "switch",
+   "value": "min(max(0.5-range,0),1)",
+   "nodes": [
+    "c53",
+    "o"
+   ],
+   "role": "range switch",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "C6a",
+   "kind": "cap",
+   "value": "560p",
+   "nodes": [
+    "r",
+    "0"
+   ],
+   "role": "twin T: lows",
+   "source": "ours: the 10n of the drawing in four steps",
+   "status": "OURS"
+  },
+  {
+   "ref": "C6b",
+   "kind": "cap",
+   "value": "940p",
+   "nodes": [
+    "r",
+    "c61"
+   ],
+   "role": "twin T: lows",
+   "source": "ours: the 10n of the drawing in four steps",
+   "status": "OURS"
+  },
+  {
+   "ref": "S61",
+   "kind": "switch",
+   "value": "min(max(2.5-range,0),1)",
+   "nodes": [
+    "c61",
+    "0"
+   ],
+   "role": "range switch",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "C6c",
+   "kind": "cap",
+   "value": "2.4n",
+   "nodes": [
+    "r",
+    "c62"
+   ],
+   "role": "twin T: lows",
+   "source": "ours: the 10n of the drawing in four steps",
+   "status": "OURS"
+  },
+  {
+   "ref": "S62",
+   "kind": "switch",
+   "value": "min(max(1.5-range,0),1)",
+   "nodes": [
+    "c62",
+    "0"
+   ],
+   "role": "range switch",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "C6d",
+   "kind": "cap",
+   "value": "6.1n",
+   "nodes": [
+    "r",
+    "c63"
+   ],
+   "role": "twin T: lows",
+   "source": "ours: the 10n of the drawing in four steps",
+   "status": "OURS"
+  },
+  {
+   "ref": "S63",
+   "kind": "switch",
+   "value": "min(max(0.5-range,0),1)",
+   "nodes": [
+    "c63",
+    "0"
+   ],
+   "role": "range switch",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "R9",
+   "kind": "res",
+   "value": "30k",
+   "nodes": [
+    "x",
+    "0"
+   ],
+   "role": "the lowest note of a range",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCF (1998): a pot of 100k there; above some 60k the filter would not whistle",
+   "status": "OURS"
+  },
+  {
+   "ref": "LAMP",
+   "kind": "volts",
+   "value": "40*exp(4.6*(min(max(cutoff+cv_amount*cv/5,0),1)-1))",
+   "nodes": [
+    "lamp"
+   ],
+   "role": "light, 1 V for 1 mA",
+   "source": "ours: in place of his op-amp",
+   "status": "IDEAL"
+  },
+  {
+   "ref": "V2_on",
+   "kind": "amps",
+   "value": "1m*(0.01327*pwr(lamp,3.101)/(pwr(lamp,2.231)+1.153)-0.9785*max(q1-h1,0)*q1)",
+   "nodes": [
+    "0",
+    "q1"
+   ],
+   "role": "light frees electrons",
+   "source": "VTL5C3 data sheet (PerkinElmer), as in our low-pass gate; Barbour has a VTL5C4, which is slower",
+   "status": "FITTED"
+  },
+  {
+   "ref": "V2_mem",
+   "kind": "cap",
+   "value": "1u",
+   "nodes": [
+    "q1",
+    "0"
+   ],
+   "role": "free electrons",
+   "source": "VTL5C3 data sheet (PerkinElmer), as in our low-pass gate; Barbour has a VTL5C4, which is slower",
+   "status": "FITTED"
+  },
+  {
+   "ref": "V2_trap",
+   "kind": "amps",
+   "value": "1m*0.01327*pwr(lamp,3.101)/(pwr(lamp,2.231)+1.153)",
+   "nodes": [
+    "0",
+    "h1"
+   ],
+   "role": "light leaves holes",
+   "source": "VTL5C3 data sheet (PerkinElmer), as in our low-pass gate; Barbour has a VTL5C4, which is slower",
+   "status": "FITTED"
+  },
+  {
+   "ref": "V2_slow",
+   "kind": "res",
+   "value": "3.45k",
+   "nodes": [
+    "h1",
+    "0"
+   ],
+   "role": "the holes fill up",
+   "source": "VTL5C3 data sheet (PerkinElmer), as in our low-pass gate; Barbour has a VTL5C4, which is slower",
+   "status": "FITTED"
+  },
+  {
+   "ref": "V2_hold",
+   "kind": "cap",
+   "value": "1u",
+   "nodes": [
+    "h1",
+    "0"
+   ],
+   "role": "holes",
+   "source": "VTL5C3 data sheet (PerkinElmer), as in our low-pass gate; Barbour has a VTL5C4, which is slower",
+   "status": "FITTED"
+  },
+  {
+   "ref": "V2_ldr",
+   "kind": "amps",
+   "value": "x*(100n+0.1m*(q1+4.929*h1)/(1+3m*(q1+4.929*h1)))",
+   "nodes": [
+    "x",
+    "0"
+   ],
+   "role": "light-dependent resistor",
+   "source": "VTL5C3 data sheet (PerkinElmer), as in our low-pass gate; Barbour has a VTL5C4, which is slower",
+   "status": "FITTED"
+  },
+  {
+   "ref": "R10",
+   "kind": "res",
+   "value": "1Meg",
+   "nodes": [
+    "o",
+    "out"
+   ],
+   "role": "four times less, for the other modules",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "R11",
+   "kind": "res",
+   "value": "330k",
+   "nodes": [
+    "out",
+    "0"
+   ],
+   "role": "four times less",
+   "source": "ours",
+   "status": "OURS"
+  }
+ ]
+}

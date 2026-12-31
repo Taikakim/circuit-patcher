@@ -372,7 +372,7 @@ fn a_transformer_chokes_on_loud_bass() {
 #[test]
 fn circuits_survive_full_scale_jumps_on_every_control() {
     let mut bad = 0;
-    for kind in ["tubebox", "synthex_vcf", "acid_filter", "growler_parts", "growler_euro", "acid_bassline", "paired_ladder", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "rackdelay", "echo3205", "echo3005", "tapedeck", "tapeloop", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
+    for kind in ["tube_vco", "tube_vcf", "tubebox", "synthex_vcf", "acid_filter", "growler_parts", "growler_euro", "acid_bassline", "paired_ladder", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "rackdelay", "echo3205", "echo3005", "tapedeck", "tapeloop", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         let s = blocks::spec(kind).unwrap();
         for sr in [176.4e3, 384e3] {
             let mut c = Circuit::build(&s, &Default::default()).unwrap();
@@ -448,7 +448,7 @@ fn bad_circuits_are_refused_with_a_reason() {
 
 #[test]
 fn every_knob_corner_and_swapped_part_has_a_resting_point() {
-    for kind in ["tubebox", "synthex_vcf", "acid_filter", "growler_parts", "growler_euro", "acid_bassline", "paired_ladder", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "rackdelay", "echo3205", "echo3005", "tapedeck", "tapeloop", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
+    for kind in ["tube_vco", "tube_vcf", "tubebox", "synthex_vcf", "acid_filter", "growler_parts", "growler_euro", "acid_bassline", "paired_ladder", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "rackdelay", "echo3205", "echo3005", "tapedeck", "tapeloop", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         let s = blocks::spec(kind).unwrap();
         // an oscillator takes a tenth of a second to start, hence side by side
         std::thread::scope(|threads| for t in 0..8 {

@@ -1,0 +1,171 @@
+{
+ "name": "Gas tube oscillator, part by part",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.05,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "vco",
+    "type": "tube_vco",
+    "knobs": {
+     "drive": 0.7
+    }
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.5,
+     "sustain": 0.2,
+     "release": 0.3
+    }
+   },
+   {
+    "id": "amp",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.4,
+     "sustain": 0.7,
+     "release": 0.15
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.voct"
+   },
+   {
+    "from": "vco.out",
+    "to": "vca.in",
+    "amount": 0.8
+   },
+   {
+    "from": "env.out",
+    "to": "vco.fm",
+    "amount": 0.0
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "keys.gate",
+    "to": "amp.gate"
+   },
+   {
+    "from": "amp.out",
+    "to": "vca.cv"
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "grid"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "drive"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "deep_on"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "fm_amount"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "tune"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "attack"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "release"
+   }
+  },
+  {
+   "knob": {
+    "block": "keys",
+    "knob": "glide"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "vco": [
+   215,
+   20
+  ],
+  "env": [
+   20,
+   235
+  ],
+  "amp": [
+   460,
+   250
+  ],
+  "vca": [
+   520,
+   20
+  ],
+  "out": [
+   700,
+   20
+  ]
+ },
+ "quality": "draft"
+}

@@ -149,9 +149,9 @@ pub const FOLDERS: [&str; 8] = ["Patches", "TB-303", "Oscillators", "Filters", "
 pub const BLOCK_FOLDERS: [(&str, &[&str]); 9] = [
     ("Keys and input", &["host", "control", "input"]),
     ("Whole voices", &["acid_bassline", "basspp"]),
-    ("Oscillators", &["vco", "arp2600_vco", "sh101_vco", "jp8_vco", "jp4_vco", "chip_vco", "vco555", "prism", "trisine"]),
+    ("Oscillators", &["vco", "arp2600_vco", "sh101_vco", "jp8_vco", "jp4_vco", "tube_vco", "chip_vco", "vco555", "prism", "trisine"]),
     ("LFOs", &["lfo", "sh101_lfo"]),
-    ("Filters", &["sh101_vcf", "jp8_vcf", "growler", "growler_parts", "growler_euro", "shared_vcf", "acid_filter", "paired_ladder", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "punchy_filter", "chip_vcf", "synthex_vcf"]),
+    ("Filters", &["sh101_vcf", "jp8_vcf", "growler", "growler_parts", "growler_euro", "shared_vcf", "acid_filter", "paired_ladder", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "punchy_filter", "chip_vcf", "synthex_vcf", "tube_vcf"]),
     ("Wavefolders and ring modulators", &["wavefolder", "west_folder", "ringmod", "metalizer"]),
     ("Distortion", &["tubebox", "tapedeck", "fuzz4", "opdist", "filtdist", "monotropa"]),
     ("Echo", &["tapeecho", "tapeloop", "rackdelay", "echo3005", "echo3205", "pingpong"]),
@@ -164,9 +164,10 @@ pub fn title(kind: &str) -> &str {
     }
     TITLES.iter().find(|t| t.0 == kind).map_or(kind, |t| t.1)
 }
-const TITLES: [(&str, &str); 49] = [
+const TITLES: [(&str, &str); 51] = [
     ("lfo", "LFO"),
     ("pingpong", "ping-pong"),
+    ("tube_vco", "Gas tube oscillator"), ("tube_vcf", "One-tube band-pass filter"),
     ("synthex_vcf", "Synthex filter"), ("tubebox", "Tube box"),
     ("tapedeck", "tape machine"), ("tapeloop", "tape echo, free heads"),
     ("acid_bassline", "TB-303 sound board"), ("acid_filter", "TB-303 filter"), ("arp2600_vca", "ARP 2600 amplifier"), ("arp2600_vco", "ARP 2600 oscillator"), ("basspp", "Bass++ drum"), ("brass_filter", "Yamaha CS filter"), ("buzzy_filter", "Wasp filter"),
@@ -186,7 +187,7 @@ pub fn shown(id: &str) -> String {
 pub fn shown_end(end: &str) -> String {
     end.split_once('.').map_or(end.into(), |(id, jack)| format!("{}.{jack}", shown(id)))
 }
-const FACTORY: [(&str, &str); 71] = [
+const FACTORY: [(&str, &str); 74] = [
     ("Patches", include_str!("../patches/start.json")), // what a new plugin opens with: no feedback cables, two envelopes
     ("Patches", include_str!("../patches/growler_feedback.json")),
     ("Patches", include_str!("../patches/growler_acid.json")),
@@ -196,6 +197,7 @@ const FACTORY: [(&str, &str); 71] = [
     ("Patches", include_str!("../patches/jp8_sync.json")),
     ("Patches", include_str!("../patches/cross_modulation.json")),
     ("Patches", include_str!("../patches/arp2600_voice.json")),
+    ("Patches", include_str!("../patches/tube_voice.json")),
     ("Filters", include_str!("../patches/shared_duck.json")),
     ("Filters", include_str!("../patches/shared_growl.json")),
     ("Filters", include_str!("../patches/shared_broken.json")),
@@ -203,6 +205,7 @@ const FACTORY: [(&str, &str); 71] = [
     ("Filters", include_str!("../patches/growler_euro.json")),
     ("Oscillators", include_str!("../patches/arp2600_vco.json")),
     ("Oscillators", include_str!("../patches/jp4_vco.json")),
+    ("Oscillators", include_str!("../patches/tube_vco.json")),
     ("Oscillators", include_str!("../patches/chip_vco.json")),
     ("Oscillators", include_str!("../patches/vco555.json")),
     ("Oscillators", include_str!("../patches/prism.json")),
@@ -225,6 +228,7 @@ const FACTORY: [(&str, &str); 71] = [
     ("Filters", include_str!("../patches/punchy_filter.json")),
     ("Filters", include_str!("../patches/chip_vcf.json")),
     ("Filters", include_str!("../patches/synthex_vcf.json")),
+    ("Filters", include_str!("../patches/tube_vcf.json")),
     ("Filters", include_str!("../patches/jp8_vcf.json")),
     ("Wavefolders and ring modulators", include_str!("../patches/metalizer.json")),
     ("Drums and envelopes", include_str!("../patches/precision_adsr.json")),

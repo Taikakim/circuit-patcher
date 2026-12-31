@@ -128,6 +128,7 @@ pub(crate) mod latch;
 mod split;
 mod arp4027;
 mod jp4;
+mod thyratron;
 pub(crate) mod sawcore;
 mod vco3340;
 use chip::{Chip, What};
@@ -180,8 +181,8 @@ pub mod models {
             "norton" => &["LM3900"],
             "ota" => &["LM13700", "CA3080"],
             "inverter" => &["CD4069 5 V"],
-            "triode" => &["12AX7"],
-            "pentode" => &["6AU6"],
+            "triode" => &["12AX7", "12AT7"],
+            "pentode" => &["6AU6", "EF86"],
             "vco" => &["AS3340"],
             "sawcore" => super::sawcore::NAMES,
             "flipflops" => super::flipflops::NAMES,
@@ -227,7 +228,12 @@ pub mod models {
     }
     /// Farads between grid and plate, grid and cathode, plate and cathode (Tung-Sol's data sheets, without a shield). A pentode's screen counts as the cathode.
     pub(super) fn tube_farads(name: &str) -> [f64; 3] {
-        if name == "12AX7" { [1.7e-12, 1.6e-12, 0.46e-12] } else { [0.003e-12, 5.5e-12, 5e-12] }
+        match name {
+            "12AX7" => [1.7e-12, 1.6e-12, 0.46e-12],
+            "12AT7" => [1.5e-12, 2.2e-12, 0.5e-12],
+            "EF86" => [0.05e-12, 3.8e-12, 5.3e-12], // Philips
+            _ => [0.003e-12, 5.5e-12, 5e-12],
+        }
     }
     /// What the grid takes from the cathode. Ten times as much every 0.26 V and 10 nA at -1.35 V: measured on a 6SL7 (Valley and Wallman, Vacuum Tube
     /// Amplifiers, figure 11-4). ASSUMED: about 2 kohm once the grid is positive (N. Koren's value for the 12AX7, a rough estimate as he says), and the same for
@@ -239,8 +245,12 @@ pub mod models {
     /// a contact potential of the grid, and no current without plate voltage. 12AX7: fitted to 72 points of Tung-Sol's plate curves (1954; 0.046 mA rms off, 0.12
     /// at worst) together with the 18 finished stages in its table: their gain comes out 4 % low on average, 12 % at worst, and where the table says 5 % distortion it makes 3.9 %
     /// on average. The exponent found, 1.497, is the 1.5 of theory. Left out: noise, the slow drift of the cathode, microphony.
-    pub(super) fn triode(_name: &str, [plate, g, k]: [&String; 3]) -> [String; 2] {
+    pub(super) fn triode(name: &str, [plate, g, k]: [&String; 3]) -> [String; 2] {
         let across = format!("({plate}-{k})");
+        if name == "12AT7" {
+            // Fitted to 20 points of Ei's sheet for the ECC81: half of them within 5.4 %. The 5 V below which the current stops are ASSUMED, the sheet does not show it.
+            return [format!("2.3642m*pwr(ln(1+exp(min(1.0297*({across}/54.4712+{g}-{k}),200)))/1.0297,1.5638)*(1-exp(-max({across},0)/5))"), grid(g, k)];
+        }
         [
             format!("1.1423m*pwr(ln(1+exp(min(2.3463*({across}/96.155+{g}-{k}+0.4085),200)))/2.3463,1.497)*(1-exp(-max({across},0)/0.8353))"),
             grid(g, k),
@@ -249,7 +259,18 @@ pub mod models {
     /// A pentode's, for plate, grid, screen and cathode: from plate, screen and grid to the cathode. The third grid is at the cathode. The screen and the grid decide how much the
     /// cathode gives, the plate voltage how it is shared; the more it is, the further right the knee. 6AU6: fitted to 57 points of Tung-Sol's curves at 100 and
     /// 150 V (1960), 0.27 mA rms off, and the screen's share to one more; currents and steepness of the typical values in its table come out within 8 %.
-    pub(super) fn pentode(_name: &str, [plate, g, screen, k]: [&String; 4]) -> [String; 3] {
+    pub(super) fn pentode(name: &str, [plate, g, screen, k]: [&String; 4]) -> [String; 3] {
+        if name == "EF86" {
+            // Fitted to 101 points traced from Philips's curves (1953) and its table of finished stages, whose gains from 200 V up come out within 6 %; and to what E. Barbour found at
+            // very low screen voltages, which the sheet does not show: next to nothing flows below 2 V.
+            // The grid's current is the shape of `grid`, 0.46 V later: ASSUMED, so that his filter starts to whistle at 17 to 20 V on the screen, as he says it does; 0.3 uA flow at -0.5 V then
+            // (that curve belongs to another tube, and with it the filter would never whistle). (boomstar_diff/spice/tubes/thyratron_voice.py)
+            let across = format!("max({plate}-{k},0)");
+            let low = format!("(max({screen}-{k},0)/22.953679)");
+            let all = format!("(0.70602886*pwr(ln(1+exp(min(3.2697325*(({screen}-{k})/36.704544+{g}-{k}+0.83506346),200)))/3.2697325,1.6306870)*(1+{across}/4374.2828)*(1-exp(-{low}*{low})))"); // mA
+            let share = format!("(0.85709887*{across}/({across}+0.26869768*pwr(0.1+{all},1.3451953)))");
+            return [format!("1m*{all}*{share}"), format!("1m*{all}*(1-{share})"), format!("0.34m*pwr(ln(1+exp(min(5.8*({g}-{k}),200)))/5.8,1.5)")];
+        }
         let all = format!("(pwr(ln(1+exp(min(1.700656*(({screen}-{k})/40.842656+{g}-{k}),200)))/1.700656,1.331067)*4.119266)"); // mA
         let across = format!("max({plate}-{k},0)");
         let share = format!("(0.735857*{across}/({across}+1.636426*pwr(0.1+{all},0.386413)))");
@@ -1003,10 +1024,10 @@ impl Circuit {
                     Dev::Res { a: n[a], b: n[b], g: 1.0 / ohms, j: [0; 4] }
                 }
                 "sawcore" => {
-                    want(if text == jp4::NAME { jp4::PINS } else { sawcore::PINS })?;
-                    let core = if text == arp4027::NAME { What::Arp(arp4027::Core { c: 0.0, slow: 0.0 }) } else if text == jp4::NAME { What::Jp4(jp4::Core { c: 0.0, ramp: 0.0 }) } else { What::Saw(sawcore::Core::new(&text).ok_or_else(unknown)?) };
+                    want(if text == jp4::NAME { jp4::PINS } else if text == thyratron::NAME { thyratron::PINS } else { sawcore::PINS })?;
+                    let core = if text == arp4027::NAME { What::Arp(arp4027::Core { c: 0.0, slow: 0.0 }) } else if text == jp4::NAME { What::Jp4(jp4::Core { c: 0.0, ramp: 0.0 }) } else if text == thyratron::NAME { What::Gas(thyratron::Core { c: 0.0, more: 0.0 }) } else { What::Saw(sawcore::Core::new(&text).ok_or_else(unknown)?) };
                     chips.push(Chip::new(&n, devs.len(), core));
-                    let inside: &[_] = if text == jp4::NAME { &jp4::INSIDE } else { &sawcore::INSIDE };
+                    let inside: &[_] = if text == jp4::NAME { &jp4::INSIDE } else if text == thyratron::NAME { &thyratron::INSIDE } else { &sawcore::INSIDE };
                     let mut inside: Vec<Dev> = inside.iter().map(|&(a, b, ohms)| Dev::Res { a: n[a], b: n[b], g: 1.0 / ohms, j: [0; 4] }).collect();
                     let last = inside.pop().unwrap();
                     for d in inside {
@@ -1084,12 +1105,12 @@ impl Circuit {
             if let Some((n, farads)) = o.more_farads() {
                 *farads = on(n);
             }
-            let n = o.n[10];
+            let n = o.n[o.capacitor()];
             let Some(farads) = o.farads() else { continue };
             // the chip works out this capacitor's voltage by itself, so it has to know what is there
             *farads = on(n);
             if *farads <= 0.0 {
-                return Err(format!("{}: no capacitor at pin 11", refs[o.dev]));
+                return Err(format!("{}: no capacitor at pin {}", refs[o.dev], o.capacitor() + 1));
             }
         }
         let unknown: Vec<usize> = (0..names.len()).filter(|n| !known[*n]).collect();

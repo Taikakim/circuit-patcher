@@ -267,7 +267,7 @@ mod tests {
     }
     #[test]
     fn what_plays_by_itself_is_not_compared() {
-        for kind in ["prism", "arp2600_vco", "sh101_vco", "jp8_vco", "jp4_vco", "chip_vco"] {
+        for kind in ["prism", "arp2600_vco", "sh101_vco", "jp8_vco", "jp4_vco", "tube_vco", "chip_vco"] {
             assert_eq!(ask(kind, &[]).unwrap_err(), ALONE, "{kind}");
         }
     }

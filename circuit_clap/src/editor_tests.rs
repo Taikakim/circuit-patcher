@@ -523,7 +523,7 @@ fn blocks_are_added_where_you_click() {
 /// joins everything carrying it, on every page.
 #[test]
 fn a_drawing_connects_exactly_what_the_parts_list_connects() {
-    for kind in ["jp4_vco", "growler_euro", "tubebox", "synthex_vcf", "arp2600_vco", "arp2600_vca", "vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "tapedeck", "tapeloop", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
+    for kind in ["tube_vco", "tube_vcf", "jp4_vco", "growler_euro", "tubebox", "synthex_vcf", "arp2600_vco", "arp2600_vca", "vintage_vca", "sh101_env", "sh101_lfo", "sh101_vco", "sh101_vcf", "jp8_vco", "jp8_vcf", "acid_filter", "acid_bassline", "paired_ladder", "growler_parts", "chip_vco", "ladder", "brass_filter", "vactrol_vcf", "diode_chain", "wavefolder", "monotropa", "gritty_multi", "gritty_twin", "lowpass_gate", "resonators", "buzzy_filter", "tapeecho", "tapedeck", "tapeloop", "rackdelay", "echo3205", "echo3005", "basspp", "fuzz4", "opdist", "filtdist", "trisine", "ringmod", "west_folder", "vco555", "prism", "metalizer", "punchy_filter", "chip_vcf", "precision_adsr"] {
         honest(&blocks::spec(kind).unwrap(), schematic::drawings(kind));
     }
 }
@@ -1442,6 +1442,61 @@ fn what_the_sh101_oscillators_hints_promise_is_true() {
         ("R92", 2.0, size(("R92", 2.0)) / size(none), 0.8, 0.88),
     ];
     let offered: Vec<(String, f64)> = schematic::drawings("sh101_vco").iter().flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
+    println!("{measured:?}");
+    assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
+    assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
+}
+
+/// The gas tube oscillator and the one-tube filter: what their pages say about their parts, and the numbers their knobs promise.
+#[test]
+fn the_hints_of_the_two_tube_circuits_are_true() {
+    use circuit_engine::{block::Block, circuit::expr};
+    const SR: f64 = 192e3;
+    let run = |kind: &str, jacks: &[f64], knobs: &[(&str, f64)], (names, factor): (&str, f64), seconds: f64| {
+        let spec = blocks::spec(kind).unwrap();
+        let bom = spec.parts.iter().filter(|p| names.split(' ').any(|n| n == p.id)).map(|p| (p.id.clone(), format!("{:e}", expr::value(&p.value).unwrap() * factor))).collect();
+        let mut c = circuit_engine::circuit::Circuit::build(&spec, &bom).unwrap();
+        c.prepare(SR);
+        let k: Vec<f64> = spec.knobs.iter().map(|q| knobs.iter().find(|k| k.0 == q.id).map_or(q.default, |k| k.1)).collect();
+        let mut o = [0.0];
+        let mut x = jacks.to_vec();
+        let y: Vec<f64> = (0..(seconds * SR) as usize).map(|n| {
+            if kind == "tube_vcf" { x[0] = if n == 100 { 5.0 } else { 0.0 } } // a click, to start the whistle
+            c.eval(&x, &k, &mut o);
+            c.commit();
+            o[0]
+        }).skip((0.6 * seconds * SR) as usize).collect();
+        assert_eq!(c.failures(), 0);
+        let (low, high) = (y.iter().copied().fold(f64::MAX, f64::min), y.iter().copied().fold(f64::MIN, f64::max));
+        let middle = 0.5 * (low + high);
+        let ups: Vec<f64> = (1..y.len()).filter(|i| y[i - 1] < middle && y[*i] >= middle).map(|i| i as f64 - (y[i] - middle) / (y[i] - y[i - 1])).collect();
+        (if ups.len() > 2 { SR * (ups.len() - 1) as f64 / (ups[ups.len() - 1] - ups[0]) } else { 0.0 }, high - low)
+    };
+    let none = ("", 1.0);
+    let note = |volts: f64, knobs: &[(&str, f64)], part| run("tube_vco", &[volts, 0.0, 0.0], knobs, part, 0.5).0;
+    let plain = note(2.0, &[], none);
+    let cents = |a: f64, b: f64| 1200.0 * (a / b).log2();
+    for volts in 0..=6 {
+        let off = cents(note(volts as f64, &[], none), 55.0 * 2f64.powi(volts));
+        println!("{volts} V: {off:.1} cents");
+        assert!(off.abs() < 8.0, "{volts} V: {off}");
+    }
+    // Barbour: a little over two octaves for 8 to 10 V at the grid
+    let climb = (note(2.0, &[("grid", 9.0)], none) / note(2.0, &[("grid", 0.0)], none)).log2();
+    let deeper = (plain / note(2.0, &[("deep_on", 1.0)], none)).log2();
+    println!("grid: {climb:.2} octaves; switch: {deeper:.2} octaves");
+    assert!((2.0..2.4).contains(&climb) && (1.05..1.25).contains(&deeper));
+    let whistle = |knobs: &[(&str, f64)], part| run("tube_vcf", &[0.0, 0.0], &[&[("resonance", 1.0)], knobs].concat(), part, 2.0);
+    let sung = whistle(&[], none);
+    // what the range knob says, with the lamp off and full on
+    for (range, low, high) in [(0.0, 110.0, 210.0), (1.0, 290.0, 530.0), (2.0, 740.0, 1370.0), (3.0, 1990.0, 3640.0)] {
+        let (a, b) = (whistle(&[("range", range), ("cutoff", 0.0)], none), whistle(&[("range", range), ("cutoff", 1.0)], none));
+        println!("range {range}: {:.0} Hz ({:.2} V) to {:.0} Hz ({:.2} V)", a.0, a.1, b.0, b.1);
+        assert!((a.0 / low - 1.0).abs() < 0.03 && (b.0 / high - 1.0).abs() < 0.03);
+    }
+    let all = "C4a C4b C4c C4d C5a C5b C5c C5d C6a C6b C6c C6d";
+    let measured = [("C3", 0.5, note(2.0, &[], ("C3", 0.5)) / plain, 1.99, 2.01), (all, 2.0, whistle(&[], (all, 2.0)).0 / sung.0, 0.48, 0.52)];
+    let offered: Vec<(String, f64)> = ["tube_vco", "tube_vcf"].iter().flat_map(|k| schematic::drawings(k)).flat_map(|p| &p.zones).flat_map(|z| &z.tries).map(|t| (t.parts.join(" "), t.times)).collect();
     println!("{measured:?}");
     assert!(offered.iter().all(|o| measured.iter().any(|m| m.0 == o.0 && m.1 == o.1)) && offered.len() == measured.len(), "{offered:?}");
     assert!(measured.iter().all(|m| (m.3..=m.4).contains(&m.2)), "{measured:?}");
@@ -2486,6 +2541,8 @@ fn the_growler_opens_page_by_page() {
 #[test]
 fn the_three_newer_filters_open_page_by_page() {
     for (name, shot, pages) in [
+        ("Gas tube oscillator", "11e_tube", [("Keyboard and grid", "RK2"), ("The gas tube", "V2"), ("Clipping stage", "V1B")]),
+        ("One-tube band-pass filter", "11f_tube", [("The tube", "V1"), ("Twin T", "R9"), ("Light and output", "V2_mem")]),
         ("Jupiter-4 oscillator", "11c_jp4", [("What sets the pitch", "R1"), ("Volts into speed", "Q19"), ("Pulses and counter", "CORE")]),
         ("Jupiter-4 oscillator", "11d_jp4", [("How tall the sawtooth gets", "R16"), ("Waves and sub-oscillator", "IC10"), ("Volts into speed", "R7")]),
         ("Erica Synths Polivoks filter", "11b_euro", [("Filter", "R25"), ("Output", "SW1b"), ("Cutoff control", "IS")]),

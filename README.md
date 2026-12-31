@@ -11,7 +11,7 @@ Free, for Linux and Windows, as CLAP and VST3. There are two plugins: an instrum
 ## What it does
 
 - **Patch freely.** Drag cables between jacks; every cable has its own amount knob.
-- **Look inside.** 48 circuits open as schematics with live voltages and waveforms.
+- **Look inside.** 50 circuits open as schematics with live voltages and waveforms.
 - **Change the parts.** Another value, another transistor, and you hear it at once. Hints suggest changes worth trying.
 - **Play it.** Mono with slides, or up to eight voices whose parts differ a little, like those of real units.
 - **Widen it.** Two or four stereo copies of the whole circuit, each with its own settings: two tape echoes at different speeds, one left, one right. A spread knob takes them from mono to fully apart, and can be automated. Voices of a chord or an arpeggio can stand apart too.
@@ -61,6 +61,7 @@ Names of instruments and makers belong to their owners and only say which circui
 | Yamaha CS filter | Eddy Bergman, round Yamaha's IG00156 chip | [build page](https://www.eddybergman.com/2025/02/Yamaha%20CS%20VCF.html) |
 | Pro-One filter | Sequential, 1981; 3320 chip | [part 6](https://www.eddybergman.com/2019/12/synthesizer-build-part-6-prophet-5.html), [Electric Druid](https://electricdruid.net/cem3320-filter-designs/) |
 | Jupiter-4 oscillator | Roland, 1978: pulse core, divided down to four octaves, with a sawtooth rebuilt from the pulses; pulse width, sub-oscillator | its circuit diagram, as explained by T. Wiltshire, [Electric Druid](https://electricdruid.net/jupiter4osc/) |
+| Gas tube oscillator | a gas-filled tube that lights and goes out makes the sawtooth, and a vacuum tube clips it to a pulse; played on its keyboard or on its grid; after the Trautonium of 1930 | E. Barbour, "Audio Synthesis via Vacuum Tubes", 1998 |
 | Jupiter-8 oscillators | Roland, 1981: two oscillators, cross-modulation, sync, pulse width | its service notes |
 | SH-101 oscillator | Roland, 1982: oscillator with its 3340 chip, pulse width, sub-oscillator | its service notes |
 | SH-101 envelope | Roland, 1982: its one envelope, 1 ms to 10 s | its service notes |
@@ -69,6 +70,7 @@ Names of instruments and makers belong to their owners and only say which circui
 | Jupiter-8 filter | Roland, 1981: mixer, high-pass, filter, volume | its service notes |
 | Digisound 80 filter | module of the 1980s, 3320 chip | [part 23](https://www.eddybergman.com/2020/03/synthesizer-build-part-23-digisound-80.html) |
 | Synthex filter | Elka, 1981: low-pass at two slopes, band-pass, high-pass; 3320 chip | [Electric Druid](https://electricdruid.net/cem3320-filter-designs/) |
+| One-tube band-pass filter | a single pentode with a twin T from its output back to its grid; tuned by a lamp and a light-dependent resistor, four ranges; whistles by itself near the end of the resonance knob | E. Barbour, "Audio Synthesis via Vacuum Tubes", 1998 |
 | Wasp filter | Juergen Haible, after Chris Huggett (EDP) | drawn by [Matthias Herrmann](http://www.modular.fonik.de), 2006 |
 | Vactrol filter | Skull & Circuits | [part 43](https://www.eddybergman.com/2021/07/synthesizer-build-part-43-vactrol-vcf-1.html) |
 | Buchla 292 low-pass gate | [Thomas White](https://naturalrhythmmusic.com/lopass), after Don Buchla and with his approval; changes by [David J. Brown](https://modularsynthesis.com/nrm/lopass/lopass.htm) | [part 35](https://www.eddybergman.com/2020/10/synthesizer-build-part-35-resonant.html) |
@@ -129,6 +131,8 @@ Names of instruments and makers belong to their owners and only say which circui
 - **Jupiter-4 oscillator:** its digital chips are followed as one block: pulses, counter, the sawtooth's integrator and the pulse width comparator, whose edges are faster than the real ones. The heated transistor pair and the other transistors are stand-ins, the three trimmers stand where the instrument is in tune, and the pulse width control is ours. The output op-amp is a faster one.
 - **Yamaha CS filter:** the inside of its chip is partly guessed.
 - **Synthex filter:** its cutoff control and output amplifier are ours. One resistor reads 820k in the drawing; with that its stage could not work, so we took 82k.
+- **Gas tube oscillator:** the gas tube is followed as one block: a switch that closes at a firing voltage and opens when the capacitor is empty. That it lights at 70 V with the grid at 0 V is Barbour's figure; how the voltage falls when the grids go positive, and what current they take, is our guess, set so that the grid moves the pitch by a little over two octaves, as he measured. Real gas tubes differ from one to the next and drift; this one does not. The keyboard's resistors are computed from 1 V per octave, and the output is a tenth of the real one.
+- **One-tube band-pass filter:** the tube follows Philips's curves. Below 60 V on its screen, where this filter works, there are none: there it follows what Barbour reports. When its grid begins to take current is a guess, set so that the filter begins to whistle about where he says (ours: 16 to 18 V, his: 17 to 20 V). The light-dependent resistor is our model of a VTL5C3, and the lamp's curve is ours. R5 and R9 differ from his drawing, so that both knobs reach the useful range.
 - **Tube box:** the tubes follow data sheets, except the current into a grid driven positive, which is a rough figure from the literature. The transformer is a simple model with a core that fills up, without the core's memory; its size and losses are our choice.
 - **RE-501, dry sound:** the original has a switch for it; ours is a knob, and the dry sound passes the input amplifier, so it keeps its colour.
 - **TB-303 filter:** input, resonance loop and output are a shell of ours.
@@ -148,7 +152,7 @@ Names of instruments and makers belong to their owners and only say which circui
 - **Vactrols:** VTL5C3 and VTL5C3/2 data sheets (PerkinElmer); [Najnudel, Müller, Hélie and Roze, DAFx 2023](https://hal.science/hal-04452215) (CC BY).
 - **Delay chips:** MN3004, MN3005, MN3007 and the clock chip MN3101 (Panasonic), V3205 (CoolAudio); C. Raffel and J. Smith, "Practical Modeling of Bucket-Brigade Device Circuits", DAFx 2010; L. Gabrielli and others, DAFx 2025 (CC BY 4.0).
 - **Tape:** SM911, LPR35 and C90 data sheets (RTM); J. Chowdhury, "Real-time Physical Modelling for Analog Tape Machines", DAFx 2019; H. N. Bertram, "Long Wavelength AC Bias Recording Theory", IEEE Trans. Magn. 1974; motor times from J. Downing and C. Terjesen, University of Rochester, 2016.
-- **Tubes:** 12AX7 and 6AU6 (Tung-Sol, 1954 and 1960); shape of the formulas after K. Dempwolf and U. Zölzer, DAFx 2011; grid current from G. Valley and H. Wallman, "Vacuum Tube Amplifiers", 1948, and [N. Koren](https://www.normankoren.com/Audio/Tubemodspice_article.html).
+- **Tubes:** 12AX7 and 6AU6 (Tung-Sol, 1954 and 1960), EF86 (Philips, 1953), 12AT7 (Ei, as ECC81), 2D21 (Tung-Sol, 1958; J. Gewartowski and H. Watson, "Principles of Electron Tubes", 1965); shape of the formulas after K. Dempwolf and U. Zölzer, DAFx 2011; grid current from G. Valley and H. Wallman, "Vacuum Tube Amplifiers", 1948, and [N. Koren](https://www.normankoren.com/Audio/Tubemodspice_article.html).
 - **Compander:** NE570 (Philips). **Ring modulator:** [MC1496](https://www.onsemi.com/pdf/datasheet/mc1496-d.pdf) (onsemi).
 - **Wasp filter:** CD4069UB (Texas Instruments), CA3080 (Intersil).
 - **Three resonators:** checked against G. Richter's simulation (synth-diy list, 2002).

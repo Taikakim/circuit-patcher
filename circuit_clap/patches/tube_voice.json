@@ -1,0 +1,239 @@
+{
+ "name": "Tube voice: gas tube and two filters",
+ "patch": {
+  "blocks": [
+   {
+    "id": "keys",
+    "type": "host",
+    "knobs": {
+     "glide": 0.05,
+     "shape": 1.0
+    }
+   },
+   {
+    "id": "vco",
+    "type": "tube_vco",
+    "knobs": {
+     "drive": 0.75,
+     "fm_amount": 0.15
+    }
+   },
+   {
+    "id": "low",
+    "type": "tube_vcf",
+    "knobs": {
+     "range": 1,
+     "cutoff": 0.15,
+     "resonance": 0.62,
+     "cv_amount": 0.6,
+     "level": 0.85
+    }
+   },
+   {
+    "id": "high",
+    "type": "tube_vcf",
+    "knobs": {
+     "range": 2,
+     "cutoff": 0.1,
+     "resonance": 0.72,
+     "cv_amount": 0.85,
+     "level": 0.85
+    }
+   },
+   {
+    "id": "env",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.5,
+     "sustain": 0.2,
+     "release": 0.3
+    }
+   },
+   {
+    "id": "amp",
+    "type": "env",
+    "knobs": {
+     "attack": 0.002,
+     "decay": 0.4,
+     "sustain": 0.7,
+     "release": 0.15
+    }
+   },
+   {
+    "id": "vca",
+    "type": "vca"
+   },
+   {
+    "id": "out",
+    "type": "out"
+   }
+  ],
+  "cables": [
+   {
+    "from": "keys.pitch",
+    "to": "vco.voct"
+   },
+   {
+    "from": "env.out",
+    "to": "vco.fm",
+    "amount": 0.5
+   },
+   {
+    "from": "vco.out",
+    "to": "low.in",
+    "amount": 1.0
+   },
+   {
+    "from": "vco.out",
+    "to": "high.in",
+    "amount": 1.0
+   },
+   {
+    "from": "env.out",
+    "to": "low.cv",
+    "amount": 1.0
+   },
+   {
+    "from": "env.out",
+    "to": "high.cv",
+    "amount": 1.0
+   },
+   {
+    "from": "low.out",
+    "to": "vca.in",
+    "amount": 1.0
+   },
+   {
+    "from": "high.out",
+    "to": "vca.in",
+    "amount": 1.0
+   },
+   {
+    "from": "keys.gate",
+    "to": "env.gate"
+   },
+   {
+    "from": "keys.gate",
+    "to": "amp.gate"
+   },
+   {
+    "from": "amp.out",
+    "to": "vca.cv"
+   },
+   {
+    "from": "vca.out",
+    "to": "out.in"
+   }
+  ]
+ },
+ "macros": [
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "grid"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "drive"
+   }
+  },
+  {
+   "knob": {
+    "block": "vco",
+    "knob": "deep_on"
+   }
+  },
+  {
+   "knob": {
+    "block": "low",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "low",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "high",
+    "knob": "cutoff"
+   }
+  },
+  {
+   "knob": {
+    "block": "high",
+    "knob": "resonance"
+   }
+  },
+  {
+   "knob": {
+    "block": "high",
+    "knob": "range"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "env",
+    "knob": "sustain"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "decay"
+   }
+  },
+  {
+   "knob": {
+    "block": "amp",
+    "knob": "release"
+   }
+  }
+ ],
+ "layout": {
+  "keys": [
+   20,
+   20
+  ],
+  "vco": [
+   215,
+   20
+  ],
+  "env": [
+   20,
+   260
+  ],
+  "low": [
+   420,
+   20
+  ],
+  "high": [
+   420,
+   260
+  ],
+  "amp": [
+   640,
+   260
+  ],
+  "vca": [
+   640,
+   20
+  ],
+  "out": [
+   820,
+   20
+  ]
+ },
+ "quality": "draft"
+}

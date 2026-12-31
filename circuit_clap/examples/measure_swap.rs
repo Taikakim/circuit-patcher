@@ -100,7 +100,9 @@ fn filter(kind: &str, role: &Value) -> Value {
     let (cut, res) = (k("cutoff"), k("resonance"));
     let audio = r.jack(split(role["audio"][0].as_str().unwrap()).0);
     let amp = role["amp"].as_str().map(|a| r.jack(a));
-    let lp = r.out(role["out"]["lp"].as_str().unwrap().split('=').next().unwrap());
+    // the low-pass, or what a filter without one has
+    let name = if role["out"]["lp"].is_string() { "lp" } else { "bp" };
+    let lp = r.out(role["out"][name].as_str().unwrap().split('=').next().unwrap());
     let tops = |rigs: Vec<(Rig, Vec<(usize, f64)>)>| curves(&rigs, audio, lp, amp).iter().map(|c| top(c)).collect::<Vec<_>>();
     let quiet = |r: Rig| (r, vec![]);
     let nearest = |hz: f64, all: &[f64]| (0..all.len()).filter(|i| all[*i] > 0.0).min_by_key(|i| ((all[*i] / hz).ln().abs() * 1e6) as i64).unwrap() as f64 / (all.len() - 1) as f64;
@@ -158,7 +160,7 @@ fn filter(kind: &str, role: &Value) -> Value {
         let mix = if j == "in1" { 0.0 } else { 1.0 };
         if kind == "jp8_vcf" { wide.to("mix", mix).run(SR, N, lp, f) } else { wide.run(SR, N, lp, f) }
     });
-    level.insert("lp".into(), json!(round(lp_dark)));
+    level.insert(name.into(), json!(round(lp_dark)));
     let taper = tapers(&wide, role, amp.map(|a| r.spec.inputs[a].id.as_str()), lp);
     json!({"gains": gains, "taper": taper, "loud": loud, "cutoff": cutoff.iter().map(|v| round(*v)).collect::<Vec<_>>(), "peak": peaks.iter().map(|v| round(*v)).collect::<Vec<_>>(), "cv": cv, "level": level})
 }

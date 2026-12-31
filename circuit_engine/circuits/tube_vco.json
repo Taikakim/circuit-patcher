@@ -1,0 +1,456 @@
+{
+ "type": "tube_vco",
+ "what": "A gas-filled tube makes the sawtooth, and a vacuum tube rounds or clips it, part by part. After E. Barbour's tube synthesizer and the Trautonium of 1930.",
+ "inputs": [
+  {
+   "id": "voct",
+   "signal": "cv"
+  },
+  {
+   "id": "fm",
+   "signal": "cv"
+  },
+  {
+   "id": "sync",
+   "signal": "audio"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "out",
+   "signal": "audio"
+  }
+ ],
+ "knobs": [
+  {
+   "id": "tune",
+   "about": "Tuning in semitones.",
+   "min": -12,
+   "max": 12,
+   "default": 0
+  },
+  {
+   "id": "deep_on",
+   "about": "Adds a second capacitor, as big as in the drawing: a little over an octave lower.",
+   "min": 0,
+   "max": 1,
+   "default": 0,
+   "switch": true
+  },
+  {
+   "id": "grid",
+   "about": "Voltage at the grid of the gas tube. More of it and the gas lights earlier: the note climbs, the wave gets smaller. This is how the first of these instruments was played.",
+   "min": 0,
+   "max": 10,
+   "default": 1
+  },
+  {
+   "id": "fm_amount",
+   "about": "How far the jack \"fm\" moves the grid. An envelope there bends the note, another oscillator makes it growl.",
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  {
+   "id": "drive",
+   "about": "How hard the last tube is driven. Low: a soft sawtooth. High: it clips to a pulse, which gets thinner as the grid goes up.",
+   "min": 0,
+   "max": 1,
+   "default": 0.6
+  }
+ ],
+ "parts": [
+  {
+   "ref": "HT",
+   "kind": "volts",
+   "value": "150",
+   "nodes": [
+    "ht"
+   ],
+   "role": "+150 V supply",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCO (1998)",
+   "status": "IDEAL"
+  },
+  {
+   "ref": "LT",
+   "kind": "volts",
+   "value": "0-150",
+   "nodes": [
+    "lt"
+   ],
+   "role": "-150 V supply",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCO (1998)",
+   "status": "IDEAL"
+  },
+  {
+   "ref": "V3",
+   "kind": "volts",
+   "value": "108",
+   "nodes": [
+    "reg"
+   ],
+   "role": "0B2, keeps its voltage",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCO (1998); the gas regulator tube 0B2, taken as perfect",
+   "status": "IDEAL"
+  },
+  {
+   "ref": "BIAS",
+   "kind": "volts",
+   "value": "10",
+   "nodes": [
+    "b10"
+   ],
+   "role": "reference for the keyboard",
+   "source": "ours",
+   "status": "IDEAL"
+  },
+  {
+   "ref": "RK1",
+   "kind": "res",
+   "value": "100k",
+   "nodes": [
+    "voct",
+    "kx"
+   ],
+   "role": "1 V per octave",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "RK2",
+   "kind": "res",
+   "value": "100k",
+   "nodes": [
+    "kx",
+    "0"
+   ],
+   "role": "octave width",
+   "source": "ours",
+   "status": "OURS",
+   "trim": "scale"
+  },
+  {
+   "ref": "RK3",
+   "kind": "res",
+   "value": "1Meg",
+   "nodes": [
+    "b10",
+    "kx"
+   ],
+   "role": "tuning",
+   "source": "ours",
+   "status": "OURS",
+   "trim": "pitch"
+  },
+  {
+   "ref": "KEYS",
+   "kind": "volts",
+   "value": "1/max(0.6163*exp(0-0.693147*(2.1*kx-1+tune/12))-0.00019,0.002)",
+   "nodes": [
+    "key"
+   ],
+   "role": "one resistor per key",
+   "source": "ours. Barbour: a pot of 100k and 15k; and one trimmer per key for the grid. Here the keyboard picks the resistor, 1 V for 1 uS",
+   "status": "IDEAL"
+  },
+  {
+   "ref": "VR1",
+   "kind": "pot",
+   "value": "100k",
+   "nodes": [
+    "fm",
+    "fw",
+    "0"
+   ],
+   "role": "how far the jack moves the grid",
+   "source": "ours",
+   "status": "OURS",
+   "knob": "fm_amount"
+  },
+  {
+   "ref": "RG1",
+   "kind": "res",
+   "value": "100k",
+   "nodes": [
+    "fw",
+    "ci"
+   ],
+   "role": "mixes jack and knob",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "GRID",
+   "kind": "volts",
+   "value": "grid*2.2",
+   "nodes": [
+    "gb"
+   ],
+   "role": "grid knob",
+   "source": "ours",
+   "status": "IDEAL"
+  },
+  {
+   "ref": "RG2",
+   "kind": "res",
+   "value": "100k",
+   "nodes": [
+    "gb",
+    "ci"
+   ],
+   "role": "mixes jack and knob",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "R1",
+   "kind": "res",
+   "value": "1Meg",
+   "nodes": [
+    "ci",
+    "0"
+   ],
+   "role": "grid leak",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCO (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "V1A",
+   "kind": "triode",
+   "value": "12AT7",
+   "nodes": [
+    "reg",
+    "ci",
+    "k1"
+   ],
+   "role": "follower: gives the grid current",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCO (1998); curves: Ei's sheet for the ECC81",
+   "status": "OK"
+  },
+  {
+   "ref": "R2",
+   "kind": "res",
+   "value": "120k",
+   "nodes": [
+    "k1",
+    "lt"
+   ],
+   "role": "follower",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCO (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "R3",
+   "kind": "res",
+   "value": "10k",
+   "nodes": [
+    "k1",
+    "g"
+   ],
+   "role": "into the gas tube",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCO (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "C1",
+   "kind": "cap",
+   "value": "1n",
+   "nodes": [
+    "sync",
+    "sy"
+   ],
+   "role": "sync",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCO (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "R4",
+   "kind": "res",
+   "value": "220k",
+   "nodes": [
+    "sy",
+    "g"
+   ],
+   "role": "sync",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCO (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "V2_g",
+   "kind": "amps",
+   "value": "1m*pwr(max(g,0),1.5)",
+   "nodes": [
+    "g",
+    "0"
+   ],
+   "role": "both grids take current",
+   "source": "a grid close to its cathode, 1 mA at 1 V",
+   "status": "ASSUMED"
+  },
+  {
+   "ref": "V2",
+   "kind": "sawcore",
+   "value": "2D21",
+   "nodes": [
+    "g",
+    "pl",
+    "reg",
+    "0",
+    "key",
+    "deep",
+    "c2",
+    "c3"
+   ],
+   "role": "gas tube, its plate resistor and capacitor",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCO (1998); Tung-Sol 2D21W (1958)",
+   "status": "ASSUMED"
+  },
+  {
+   "ref": "BIG",
+   "kind": "volts",
+   "value": "deep_on",
+   "nodes": [
+    "deep"
+   ],
+   "role": "switch",
+   "source": "ours",
+   "status": "IDEAL"
+  },
+  {
+   "ref": "C3",
+   "kind": "cap",
+   "value": "100n",
+   "nodes": [
+    "c3",
+    "0"
+   ],
+   "role": "sets the pitch",
+   "source": "ours: smaller than the 220n of the drawing, for the range of a keyboard",
+   "status": "OURS"
+  },
+  {
+   "ref": "C2",
+   "kind": "cap",
+   "value": "120n",
+   "nodes": [
+    "c2",
+    "0"
+   ],
+   "role": "with the other one: the 220n of the drawing",
+   "source": "ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "C4",
+   "kind": "cap",
+   "value": "220n",
+   "nodes": [
+    "pl",
+    "m"
+   ],
+   "role": "coupling",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCO (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "R5",
+   "kind": "res",
+   "value": "470k",
+   "nodes": [
+    "m",
+    "top"
+   ],
+   "role": "clipping stage",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCO (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "VR2",
+   "kind": "pot",
+   "value": "1Meg",
+   "nodes": [
+    "top",
+    "g2",
+    "0"
+   ],
+   "role": "clipping level",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCO (1998)",
+   "status": "OK",
+   "knob": "drive",
+   "taper": "audio"
+  },
+  {
+   "ref": "V1B",
+   "kind": "triode",
+   "value": "12AT7",
+   "nodes": [
+    "p2",
+    "g2",
+    "k2"
+   ],
+   "role": "clipping stage",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCO (1998); curves: Ei's sheet for the ECC81",
+   "status": "OK"
+  },
+  {
+   "ref": "R6",
+   "kind": "res",
+   "value": "180k",
+   "nodes": [
+    "ht",
+    "p2"
+   ],
+   "role": "clipping stage",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCO (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "R7",
+   "kind": "res",
+   "value": "1.2k",
+   "nodes": [
+    "k2",
+    "0"
+   ],
+   "role": "clipping stage",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCO (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "C5",
+   "kind": "cap",
+   "value": "470n",
+   "nodes": [
+    "p2",
+    "o1"
+   ],
+   "role": "output",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCO (1998)",
+   "status": "OK"
+  },
+  {
+   "ref": "R8",
+   "kind": "res",
+   "value": "1Meg",
+   "nodes": [
+    "o1",
+    "out"
+   ],
+   "role": "ten times less, for the other modules",
+   "source": "E. Barbour, Audio Synthesis via Vacuum Tubes: the VCO (1998): he says to do so before solid-state circuits; values ours",
+   "status": "OURS"
+  },
+  {
+   "ref": "R9",
+   "kind": "res",
+   "value": "110k",
+   "nodes": [
+    "out",
+    "0"
+   ],
+   "role": "ten times less",
+   "source": "ours",
+   "status": "OURS"
+  }
+ ]
+}

@@ -4,7 +4,7 @@ use circuit_engine::{block::Block, blocks, circuit::{Circuit, Spread}};
 use std::collections::BTreeMap;
 /// Kind, knobs that make one oscillator audible alone, output.
 const ALL: &[(&str, &[(&str, f64)], &str)] = &[
-    ("jp8_vco", &[("wave1", 1.0), ("detune", 0.0)], "out1"), ("jp8_vco", &[("wave2", 1.0), ("detune", 0.0)], "out2"), ("jp4_vco", &[], ""), ("sh101_vco", &[], ""), ("arp2600_vco", &[], ""),
+    ("jp8_vco", &[("wave1", 1.0), ("detune", 0.0)], "out1"), ("jp8_vco", &[("wave2", 1.0), ("detune", 0.0)], "out2"), ("jp4_vco", &[], ""), ("tube_vco", &[], ""), ("sh101_vco", &[], ""), ("arp2600_vco", &[], ""),
     ("chip_vco", &[], ""), ("vco555", &[], ""), ("prism", &[], ""), ("trisine", &[], ""), ("acid_bassline", &[], ""),
 ];
 fn hz(c: &mut Circuit, x: &[f64], k: &[f64], out: usize, outs: usize, guess: f64) -> Option<f64> {

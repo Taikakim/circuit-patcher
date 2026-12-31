@@ -20,12 +20,14 @@
    "buzzy_filter": {"audio": ["in:gain"], "cv": ["cv:cv_amount"], "out": {"lp": "out=0", "bp": "out=1", "hp": "out=2"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "set": {"gain": 0.5}, "volts": 5.0},
    "punchy_filter": {"audio": ["in", "in2"], "cv": ["voct", "cv1:cv1_amount", "cv2:cv2_amount"], "out": {"lp": "out"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "volts": 3.0},
    "chip_vcf": {"audio": ["in:level", "in2:level2"], "cv": ["voct", "cv1:cv1_amount"], "out": {"lp": "out"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "volts": 5.0},
+   "tube_vcf": {"audio": ["in:level"], "cv": ["cv:cv_amount"], "out": {"bp": "out"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "set": {"level": 0.8}, "volts": 5.0},
    "synthex_vcf": {"audio": ["in"], "cv": ["voct", "cv1:cv1_amount", "cv2:cv2_amount"], "out": {"lp": "out=1", "bp": "out=3", "hp": "out=4"}, "knobs": {"cutoff": "cutoff", "resonance": "resonance"}, "volts": 5.0}
   }},
   {"name": "Oscillators", "kinds": {
    "vco": {"pitch": "pitch", "mod": {"lin": "lin_fm", "fm": "pitch"}, "out": {"saw": "saw", "tri": "tri", "pulse": "square"}, "knobs": {"tune": "semi"}, "volts": 5.0},
    "arp2600_vco": {"pitch": "voct", "mod": {"fm": "fm:fm_amt", "pwm": "pwm"}, "out": {"saw": "saw", "pulse": "pulse", "tri": "tri", "sine": "sine"}, "knobs": {"fine": "fine", "tune": "freq", "width": "width"}, "volts": 5.0},
    "sh101_vco": {"pitch": "voct", "mod": {"fm": "lfo:vibrato", "pwm": "env"}, "out": {"saw": "saw", "pulse": "pulse", "sub": "sub"}, "knobs": {"fine": "tune", "tune": "range", "width": "width"}, "volts": 5.0},
+   "tube_vco": {"pitch": "voct", "mod": {"fm": "fm:fm_amount", "sync": "sync"}, "out": {"saw": "out"}, "knobs": {"tune": "tune"}, "volts": 3.0},
    "jp4_vco": {"pitch": "voct", "mod": {"fm": "fm:vibrato", "pwm": "pw"}, "out": {"saw": "out=0", "pulse": "out=1"}, "mode": "wave", "knobs": {"fine": "tune", "tune": "range", "width": "width"}, "volts": 5.0},
    "jp8_vco": {"pitch": "voct", "mod": {"fm": "fm:vibrato", "pwm": "pw"}, "out": {"tri": "out1=0", "saw": "out1=1", "pulse": "out1=2"}, "second": ["out2", "wave2"], "mode": "wave1", "knobs": {"tune": "range1", "width": "width"}, "volts": 5.0},
    "chip_vco": {"pitch": "voct", "mod": {"fm": "cv1", "lin": "fm", "pwm": "pwm_in", "sync": "hard_sync"}, "out": {"saw": "saw", "tri": "tri", "pulse": "square"}, "knobs": {"fine": "fine", "tune": "octave", "width": "pulse_width"}, "volts": 5.0},
