@@ -54,7 +54,7 @@ jobs:
           echo "bbec8cd7d18274e549d5d8c12ece3cec54be966129388dd2e742b9957f2ba9f1  validator.zip" | shasum -a 256 -c
           gh release download v2.0.0-beta3 -R Tracktion/pluginval -p pluginval_macOS.zip -O pluginval.zip
           echo "d13c260110e9a1d375e9130e79d20439dcdc9f7d0cfcad74a29197dd78d84ac3  pluginval.zip" | shasum -a 256 -c
-          ditto -x -k validator.zip v; ditto -x -k pluginval.zip p
+          ditto -x -k validator.zip v; tar xzf v/*.tar.gz -C v; ditto -x -k pluginval.zip p
           sysctl -n machdep.cpu.brand_string; ls -R v | head -20
       - name: CLAP
         run: |
@@ -62,4 +62,6 @@ jobs:
           "$v" validate "$PWD/plugin/circuit_clap.clap"
       - name: VST3, with its window
         if: always()
-        run: p/pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --timeout-ms 300000 --validate "$PWD/plugin/circuit_clap.vst3"
+        run: | # it calls a window that does not open a success, so look for that
+          p/pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --timeout-ms 300000 --validate "$PWD/plugin/circuit_clap.vst3" | tee log.txt
+          ! grep "Failed to create editor" log.txt

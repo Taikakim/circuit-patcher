@@ -5,6 +5,8 @@ use circuit_clap::doc::*;
 fn a_saved_module_can_be_loaded_by_a_master_preset() {
     let dir = std::env::temp_dir().join(format!("circuit_clap_test_{}", std::process::id()));
     unsafe { std::env::set_var("XDG_DATA_HOME", &dir) };
+    #[cfg(target_os = "macos")] // there the folder hangs on the home folder
+    unsafe { std::env::set_var("HOME", &dir) };
     assert_eq!(scale(), 1.0);
     save_scale(1.5).unwrap();
     assert_eq!(scale(), 1.5);

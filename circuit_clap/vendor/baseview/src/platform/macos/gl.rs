@@ -104,15 +104,21 @@ impl PlatformGlContext {
 
         attrs.push(0);
 
-        let Some(attrs) = NonNull::new(attrs.as_mut_ptr()) else {
-            // PANIC: This cannot panic, as the pointer comes from the vec
-            unreachable!()
-        };
-
-        // SAFETY: Attribs pointer is valid (coming from the above vec) and null-terminated
-        let pixel_format =
+        let find = |attrs: &mut Vec<u32>| {
+            let Some(attrs) = NonNull::new(attrs.as_mut_ptr()) else {
+                // PANIC: This cannot panic, as the pointer comes from the vec
+                unreachable!()
+            };
+            // SAFETY: Attribs pointer is valid (coming from the above vec) and null-terminated
             unsafe { NSOpenGLPixelFormat::initWithAttributes(NSOpenGLPixelFormat::alloc(), attrs) }
-                .ok_or(GlError::NSOpenGLPixelFormatInitFailed)?;
+        };
+        // circuit-patcher: without a graphics card (a virtual Mac) the processor draws
+        let pixel_format = find(&mut attrs)
+            .or_else(|| {
+                attrs.retain(|a| *a != NSOpenGLPFAAccelerated);
+                find(&mut attrs)
+            })
+            .ok_or(GlError::NSOpenGLPixelFormatInitFailed)?;
 
         let view = NSOpenGLView::initWithFrame_pixelFormat(
             NSOpenGLView::alloc(marker),
