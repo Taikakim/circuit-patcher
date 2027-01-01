@@ -396,7 +396,10 @@ fn chords_play_every_factory_patch_and_fall_silent() {
                 }).collect();
                 println!("{name}: peak with 1, 4 and 8 keys {peaks:.2?}");
                 // with patterns on keys, only the lowest keys here have one
-                assert!(peaks[2] < 8.5 * peaks[0] && (peaks[1] > 1.5 * peaks[0] || name.contains("sequencer") || name.starts_with("TB-303 acid")));
+                // The drum's voices fall together differently with the last digit of a rounding (another processor, or the thermal voltage 1e-14 higher):
+                // eight keys 0.64 to 0.96, one key 0.11 to 0.13.
+                let most = if name.starts_with("Bass++") { 12.0 } else { 8.5 };
+                assert!(peaks[2] < most * peaks[0] && (peaks[1] > 1.5 * peaks[0] || name.contains("sequencer") || name.starts_with("TB-303 acid")));
             });
         }
     });
