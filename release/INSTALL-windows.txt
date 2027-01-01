@@ -1,4 +1,4 @@
-CIRCUIT PATCHER 0.2.0 for Windows 10 and 11, 64 bit
+CIRCUIT PATCHER for Windows 10 and 11, 64 bit
 
 INSTALL
   VST3: copy the whole folder  circuit_clap.vst3  to  C:\Program Files\Common Files\VST3
@@ -8,7 +8,7 @@ INSTALL
   Tested under Wine so far, not on a real Windows.
 
 GOOD TO KNOW
-  This is a first version: patches made with it may not sound the same in the next one.
+  Patches made with it may not sound the same in the next version.
   It works circuits out part by part while you play, which can take a lot of processor. If it crackles, choose "Draft" at the top, or fewer voices.
   Start quietly: some patches are loud and distorted on purpose.
   Your own patches are kept in %APPDATA%\aavepyora\circuit-patcher\data

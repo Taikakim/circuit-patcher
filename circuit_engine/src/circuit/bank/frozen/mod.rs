@@ -85,18 +85,23 @@ macro_rules! table {
             match fingerprint {
                 $($kind::FINGERPRINT => {
                     /// # Safety
-                    /// The processor has AVX2 and FMA, and `b` belongs to a circuit with this fingerprint.
-                    #[target_feature(enable = "avx2,fma")]
+                    /// The processor has AVX2 and FMA, or is an ARM, and `b` belongs to a circuit with this fingerprint.
+                    #[cfg_attr(target_arch = "x86_64", target_feature(enable = "avx2,fma"))]
                     unsafe fn narrow<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64]) -> [bool; W] {
                         $kind::pass::<L, W>(b, inputs)
                     }
                     /// # Safety
                     /// As `narrow`, and AVX-512 F, DQ and VL.
+                    #[cfg(target_arch = "x86_64")]
                     #[target_feature(enable = "avx512f,avx512dq,avx512vl,avx2,fma")]
                     unsafe fn wide<L: Lanes, const W: usize>(b: &mut Bank<W>, inputs: &[f64]) -> [bool; W] {
                         $kind::pass::<L, W>(b, inputs)
                     }
-                    [if W < 8 { Some(narrow::<L, W>) } else { None }, Some(wide::<L, W>)]
+                    #[cfg(target_arch = "x86_64")]
+                    let wide = Some(wide::<L, W> as Pass<W>);
+                    #[cfg(not(target_arch = "x86_64"))]
+                    let wide = None;
+                    [if W < 8 { Some(narrow::<L, W>) } else { None }, wide]
                 })*
                 _ => [None; 2],
             }
@@ -401,11 +406,14 @@ fn not_above<L: Lanes>(a: L, b: L) -> L {
 
 mod lanes {
     use super::super::super::exp_one;
+    #[cfg(target_arch = "aarch64")]
+    use std::arch::aarch64::*;
+    #[cfg(target_arch = "x86_64")]
     use std::arch::x86_64::*;
     use std::ops::{Add, Div, Mul, Neg, Sub};
 
     #[allow(dead_code)] // some are there for formulas no circuit uses yet
-    /// One number per voice, in one of the processor's registers. Only for code that runs with AVX2 and FMA, and `F64x8` with AVX-512.
+    /// One number per voice, in the processor's registers. Only for code that runs with AVX2 and FMA, and `F64x8` with AVX-512; on an ARM always.
     pub trait Lanes: Copy + Add<Output = Self> + Sub<Output = Self> + Mul<Output = Self> + Div<Output = Self> + Neg<Output = Self> {
         const W: usize;
         fn all(x: f64) -> Self;
@@ -566,6 +574,7 @@ mod lanes {
             let up = self.to_bits().wrapping_add(TO_HALVES) >> 52;
             (f64::from_bits(self.to_bits().wrapping_add(ONE).wrapping_sub(up << 52)), up as f64 - 1023.0)
         }
+        #[cfg(target_arch = "x86_64")]
         #[inline(always)]
         unsafe fn pack(p: *mut f64, [a, b, c, d]: [f64; 4], _: usize) { _mm256_storeu_pd(p, _mm256_setr_pd(a, b, c, d)) }
     }
@@ -637,23 +646,111 @@ mod lanes {
             }
         };
     }
-    #[inline(always)]
-    unsafe fn above_0(x: __m256d) -> bool { _mm256_movemask_pd(_mm256_cmp_pd::<_CMP_GT_OQ>(x, _mm256_setzero_pd())) != 0 }
-    #[inline(always)]
-    unsafe fn above_0x2(x: __m128d) -> bool { _mm_movemask_pd(_mm_cmpgt_pd(x, _mm_setzero_pd())) != 0 }
-    #[inline(always)]
-    unsafe fn above_0x8(x: __m512d) -> bool { _mm512_cmp_pd_mask::<_CMP_GT_OQ>(x, _mm512_setzero_pd()) != 0 }
-    // AVX-512 compares into a mask, not into a number
-    #[inline(always)]
-    unsafe fn blend8(b: __m512d, a: __m512d, m: __mmask8) -> __m512d { _mm512_mask_blend_pd(m, b, a) }
-    #[inline(always)]
-    unsafe fn and8(m: __mmask8, x: __m512d) -> __m512d { _mm512_maskz_mov_pd(m, x) }
-    wide!(F64x4 __m256d 4 _mm256_set1_pd _mm256_loadu_pd _mm256_storeu_pd _mm256_add_pd _mm256_sub_pd _mm256_mul_pd _mm256_div_pd _mm256_xor_pd _mm256_andnot_pd _mm256_max_pd _mm256_min_pd _mm256_sqrt_pd
-          _mm256_fmadd_pd _mm256_fnmadd_pd _mm256_fmsub_pd _mm256_cmp_pd::<_CMP_LE_OQ>, _mm256_cmp_pd::<_CMP_GT_OQ>, _mm256_blendv_pd _mm256_and_pd _mm256_castpd_si256 _mm256_castsi256_pd _mm256_add_epi64 _mm256_set1_epi64x _mm256_slli_epi64 _mm256_srli_epi64 _mm256_sub_epi64 above_0);
-    wide!(F64x2 __m128d 2 _mm_set1_pd _mm_loadu_pd _mm_storeu_pd _mm_add_pd _mm_sub_pd _mm_mul_pd _mm_div_pd _mm_xor_pd _mm_andnot_pd _mm_max_pd _mm_min_pd _mm_sqrt_pd
-          _mm_fmadd_pd _mm_fnmadd_pd _mm_fmsub_pd _mm_cmple_pd, _mm_cmpgt_pd, _mm_blendv_pd _mm_and_pd _mm_castpd_si128 _mm_castsi128_pd _mm_add_epi64 _mm_set1_epi64x _mm_slli_epi64 _mm_srli_epi64 _mm_sub_epi64 above_0x2);
-    wide!(F64x8 __m512d 8 _mm512_set1_pd _mm512_loadu_pd _mm512_storeu_pd _mm512_add_pd _mm512_sub_pd _mm512_mul_pd _mm512_div_pd _mm512_xor_pd _mm512_andnot_pd _mm512_max_pd _mm512_min_pd _mm512_sqrt_pd
-          _mm512_fmadd_pd _mm512_fnmadd_pd _mm512_fmsub_pd _mm512_cmp_pd_mask::<_CMP_LE_OQ>, _mm512_cmp_pd_mask::<_CMP_GT_OQ>, blend8 and8 _mm512_castpd_si512 _mm512_castsi512_pd _mm512_add_epi64 _mm512_set1_epi64 _mm512_slli_epi64 _mm512_srli_epi64 _mm512_sub_epi64 above_0x8);
+    #[cfg(target_arch = "x86_64")]
+    pub use x86::*;
+    #[cfg(target_arch = "x86_64")]
+    mod x86 {
+        use super::*;
+        #[inline(always)]
+        unsafe fn above_0(x: __m256d) -> bool { _mm256_movemask_pd(_mm256_cmp_pd::<_CMP_GT_OQ>(x, _mm256_setzero_pd())) != 0 }
+        #[inline(always)]
+        unsafe fn above_0x2(x: __m128d) -> bool { _mm_movemask_pd(_mm_cmpgt_pd(x, _mm_setzero_pd())) != 0 }
+        #[inline(always)]
+        unsafe fn above_0x8(x: __m512d) -> bool { _mm512_cmp_pd_mask::<_CMP_GT_OQ>(x, _mm512_setzero_pd()) != 0 }
+        // AVX-512 compares into a mask, not into a number
+        #[inline(always)]
+        unsafe fn blend8(b: __m512d, a: __m512d, m: __mmask8) -> __m512d { _mm512_mask_blend_pd(m, b, a) }
+        #[inline(always)]
+        unsafe fn and8(m: __mmask8, x: __m512d) -> __m512d { _mm512_maskz_mov_pd(m, x) }
+        wide!(F64x4 __m256d 4 _mm256_set1_pd _mm256_loadu_pd _mm256_storeu_pd _mm256_add_pd _mm256_sub_pd _mm256_mul_pd _mm256_div_pd _mm256_xor_pd _mm256_andnot_pd _mm256_max_pd _mm256_min_pd _mm256_sqrt_pd
+              _mm256_fmadd_pd _mm256_fnmadd_pd _mm256_fmsub_pd _mm256_cmp_pd::<_CMP_LE_OQ>, _mm256_cmp_pd::<_CMP_GT_OQ>, _mm256_blendv_pd _mm256_and_pd _mm256_castpd_si256 _mm256_castsi256_pd _mm256_add_epi64 _mm256_set1_epi64x _mm256_slli_epi64 _mm256_srli_epi64 _mm256_sub_epi64 above_0);
+        wide!(F64x2 __m128d 2 _mm_set1_pd _mm_loadu_pd _mm_storeu_pd _mm_add_pd _mm_sub_pd _mm_mul_pd _mm_div_pd _mm_xor_pd _mm_andnot_pd _mm_max_pd _mm_min_pd _mm_sqrt_pd
+              _mm_fmadd_pd _mm_fnmadd_pd _mm_fmsub_pd _mm_cmple_pd, _mm_cmpgt_pd, _mm_blendv_pd _mm_and_pd _mm_castpd_si128 _mm_castsi128_pd _mm_add_epi64 _mm_set1_epi64x _mm_slli_epi64 _mm_srli_epi64 _mm_sub_epi64 above_0x2);
+        wide!(F64x8 __m512d 8 _mm512_set1_pd _mm512_loadu_pd _mm512_storeu_pd _mm512_add_pd _mm512_sub_pd _mm512_mul_pd _mm512_div_pd _mm512_xor_pd _mm512_andnot_pd _mm512_max_pd _mm512_min_pd _mm512_sqrt_pd
+              _mm512_fmadd_pd _mm512_fnmadd_pd _mm512_fmsub_pd _mm512_cmp_pd_mask::<_CMP_LE_OQ>, _mm512_cmp_pd_mask::<_CMP_GT_OQ>, blend8 and8 _mm512_castpd_si512 _mm512_castsi512_pd _mm512_add_epi64 _mm512_set1_epi64 _mm512_slli_epi64 _mm512_srli_epi64 _mm512_sub_epi64 above_0x8);
+    }
+
+    #[cfg(target_arch = "aarch64")]
+    pub use neon::*;
+    #[cfg(target_arch = "aarch64")]
+    mod neon {
+        use super::*;
+        // By the names and the order of arguments that `wide` expects, and with the same answers where a number is none (NaN).
+        #[inline(always)]
+        unsafe fn flip(x: float64x2_t, _: float64x2_t) -> float64x2_t { vnegq_f64(x) }
+        #[inline(always)]
+        unsafe fn unsigned(_: float64x2_t, x: float64x2_t) -> float64x2_t { vabsq_f64(x) }
+        #[inline(always)]
+        unsafe fn max(a: float64x2_t, b: float64x2_t) -> float64x2_t { vbslq_f64(vcgtq_f64(a, b), a, b) }
+        #[inline(always)]
+        unsafe fn min(a: float64x2_t, b: float64x2_t) -> float64x2_t { vbslq_f64(vcltq_f64(a, b), a, b) }
+        #[inline(always)]
+        unsafe fn mul_add(a: float64x2_t, b: float64x2_t, c: float64x2_t) -> float64x2_t { vfmaq_f64(c, a, b) }
+        #[inline(always)]
+        unsafe fn take_mul(a: float64x2_t, b: float64x2_t, c: float64x2_t) -> float64x2_t { vfmsq_f64(c, a, b) }
+        #[inline(always)]
+        unsafe fn mul_sub(a: float64x2_t, b: float64x2_t, c: float64x2_t) -> float64x2_t { vfmaq_f64(vnegq_f64(c), a, b) }
+        #[inline(always)]
+        unsafe fn blend(b: float64x2_t, a: float64x2_t, m: uint64x2_t) -> float64x2_t { vbslq_f64(m, a, b) }
+        #[inline(always)]
+        unsafe fn and(m: uint64x2_t, x: float64x2_t) -> float64x2_t { vreinterpretq_f64_u64(vandq_u64(m, vreinterpretq_u64_f64(x))) }
+        #[inline(always)]
+        unsafe fn back<const N: i32>(x: int64x2_t) -> int64x2_t { vreinterpretq_s64_u64(vshrq_n_u64::<N>(vreinterpretq_u64_s64(x))) }
+        #[inline(always)]
+        unsafe fn above_0(x: float64x2_t) -> bool {
+            let m = vcgtzq_f64(x);
+            vgetq_lane_u64::<0>(m) | vgetq_lane_u64::<1>(m) != 0
+        }
+        wide!(F64x2 float64x2_t 2 vdupq_n_f64 vld1q_f64 vst1q_f64 vaddq_f64 vsubq_f64 vmulq_f64 vdivq_f64 flip unsigned max min vsqrtq_f64
+              mul_add take_mul mul_sub vcleq_f64, vcgtq_f64, blend and vreinterpretq_s64_f64 vreinterpretq_f64_s64 vaddq_s64 vdupq_n_s64 vshlq_n_s64 back vsubq_s64 above_0);
+
+        /// Twice as many: two registers.
+        #[derive(Clone, Copy)]
+        pub struct Pair<L>(L, L);
+        pub type F64x4 = Pair<F64x2>;
+        pub type F64x8 = Pair<F64x4>;
+        impl<L: Lanes> Add for Pair<L> { type Output = Self; #[inline(always)] fn add(self, o: Self) -> Self { Pair(self.0 + o.0, self.1 + o.1) } }
+        impl<L: Lanes> Sub for Pair<L> { type Output = Self; #[inline(always)] fn sub(self, o: Self) -> Self { Pair(self.0 - o.0, self.1 - o.1) } }
+        impl<L: Lanes> Mul for Pair<L> { type Output = Self; #[inline(always)] fn mul(self, o: Self) -> Self { Pair(self.0 * o.0, self.1 * o.1) } }
+        impl<L: Lanes> Div for Pair<L> { type Output = Self; #[inline(always)] fn div(self, o: Self) -> Self { Pair(self.0 / o.0, self.1 / o.1) } }
+        impl<L: Lanes> Neg for Pair<L> { type Output = Self; #[inline(always)] fn neg(self) -> Self { Pair(-self.0, -self.1) } }
+        impl<L: Lanes> Lanes for Pair<L> {
+            const W: usize = 2 * L::W;
+            #[inline(always)]
+            fn all(x: f64) -> Self { Pair(L::all(x), L::all(x)) }
+            #[inline(always)]
+            unsafe fn load(p: *const f64) -> Self { Pair(L::load(p), L::load(p.add(L::W))) }
+            #[inline(always)]
+            unsafe fn store(self, p: *mut f64) { self.0.store(p); self.1.store(p.add(L::W)) }
+            #[inline(always)]
+            fn more(self, a: Self, b: Self) -> Self { Pair(self.0.more(a.0, b.0), self.1.more(a.1, b.1)) }
+            #[inline(always)]
+            fn less(self, a: Self, b: Self) -> Self { Pair(self.0.less(a.0, b.0), self.1.less(a.1, b.1)) }
+            #[inline(always)]
+            fn times_less(self, a: Self, b: Self) -> Self { Pair(self.0.times_less(a.0, b.0), self.1.times_less(a.1, b.1)) }
+            #[inline(always)]
+            fn least(self, o: Self) -> Self { Pair(self.0.least(o.0), self.1.least(o.1)) }
+            #[inline(always)]
+            fn most(self, o: Self) -> Self { Pair(self.0.most(o.0), self.1.most(o.1)) }
+            #[inline(always)]
+            fn not_above(self, o: Self) -> Self { Pair(self.0.not_above(o.0), self.1.not_above(o.1)) }
+            #[inline(always)]
+            fn pick(self, a: Self, b: Self) -> Self { Pair(self.0.pick(a.0, b.0), self.1.pick(a.1, b.1)) }
+            #[inline(always)]
+            fn abs(self) -> Self { Pair(self.0.abs(), self.1.abs()) }
+            #[inline(always)]
+            fn sqrt(self) -> Self { Pair(self.0.sqrt(), self.1.sqrt()) }
+            #[inline(always)]
+            fn exp(self) -> Self { Pair(self.0.exp(), self.1.exp()) }
+            #[inline(always)]
+            fn any(self) -> bool { self.0.any() || self.1.any() }
+            #[inline(always)]
+            fn halves(self) -> (Self, Self) {
+                let ((a, c), (b, d)) = (self.0.halves(), self.1.halves());
+                (Pair(a, b), Pair(c, d))
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -681,10 +778,10 @@ mod tests {
         assert_eq!(L::all(-3.0).pow(L::all(2.0)).lane(0), 9.0);
         worst
     }
-    #[target_feature(enable = "avx2,fma")]
-    fn narrow() -> [[f64; 2]; 3] { [off::<f64>(), off::<F64x2>(), off::<F64x4>()] }
-    #[target_feature(enable = "avx2,fma,avx512f,avx512dq,avx512vl")]
-    fn wide() -> [f64; 2] { off::<F64x8>() }
+    #[cfg_attr(target_arch = "x86_64", target_feature(enable = "avx2,fma"))]
+    unsafe fn narrow() -> [[f64; 2]; 3] { [off::<f64>(), off::<F64x2>(), off::<F64x4>()] }
+    #[cfg_attr(target_arch = "x86_64", target_feature(enable = "avx2,fma,avx512f,avx512dq,avx512vl"))]
+    unsafe fn wide() -> [f64; 2] { off::<F64x8>() }
 
     #[test]
     fn logarithm_and_power_agree_with_the_standard_ones() {

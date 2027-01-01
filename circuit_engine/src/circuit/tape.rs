@@ -301,6 +301,7 @@ pub(super) struct Tape {
     total: Vec<f64>,   // of the flux up to there, for the pole faces
     field: f64,        // kA/m per ampere in the record head
     patch: (u64, [f64; 2], [f64; 2]), // which few cells, plus one, and the coating at both ends
+    #[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))]
     wide: bool,
     pub(super) seed: u64,
 }

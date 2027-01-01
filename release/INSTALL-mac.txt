@@ -1,0 +1,26 @@
+CIRCUIT PATCHER for macOS 11 or newer, Apple and Intel processors
+
+INSTALL
+  CLAP: copy  circuit_clap.clap  to  ~/Library/Audio/Plug-Ins/CLAP
+  VST3: copy  circuit_clap.vst3  to  ~/Library/Audio/Plug-Ins/VST3
+  In the Finder: Go > Go to Folder..., paste the path. Make the folder if it is not there. One of the two is enough.
+
+  macOS blocks it at first ("cannot be opened", "is damaged"): it is not signed with a paid Apple developer account. If you trust this download,
+  open the Terminal and paste the line for the one you copied:
+      xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/CLAP/circuit_clap.clap
+      xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/circuit_clap.vst3
+  Then let your program look for plugins again. You get "Circuit Patcher" (instrument) and "Circuit Patcher FX" (effect).
+  Logic and GarageBand only take Audio Units and cannot load it.
+
+GOOD TO KNOW
+  The first version for the Mac: tested by programs on a Mac, not yet by a person in a music program. Please tell us how it goes.
+  Patches made with this version may not sound the same in the next one.
+  It works circuits out part by part while you play, which can take a lot of processor. If it crackles, choose "Draft" at the top, or fewer voices.
+  Start quietly: some patches are loud and distorted on purpose.
+  Your own patches are kept in ~/Library/Application Support/circuit-patcher
+  Trouble? https://github.com/Taikakim/circuit-patcher/issues - please say which program and which Mac you use it on.
+
+CREDITS
+  Whose circuits these are, and where they come from: https://github.com/Taikakim/circuit-patcher#readme
+  The parts list of "Prism" follows a design by Aidan Taylor and stays under the CERN-OHL-W licence, version 2. It is in the source at that address.
+  Libraries: THIRD-PARTY.txt. VST is a trademark of Steinberg Media Technologies GmbH.

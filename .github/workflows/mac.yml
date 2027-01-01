@@ -1,0 +1,65 @@
+# Tests on a Mac and builds the Mac version. Runs when asked ("Run workflow") and on pushes to the branch "mac".
+name: mac
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac]
+permissions:
+  contents: read
+env:
+  RUST_MIN_STACK: 67108864
+jobs:
+  engine:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.95 --profile minimal && sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+      - run: cargo +1.95 test --release --no-fail-fast
+        working-directory: circuit_engine
+  plugin:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.95 --profile minimal
+      - run: cargo +1.95 test --release --no-fail-fast
+        working-directory: circuit_clap
+        env:
+          PATCHER_SHOT: ${{ runner.temp }}/shots
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.95 --profile minimal --target aarch64-apple-darwin,x86_64-apple-darwin
+      - run: release/mac.sh ${{ runner.temp }}/out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: ${{ runner.temp }}/out/*.zip
+  check:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: mac }
+      - name: unpack the plugin and two checkers
+        run: |
+          ditto -x -k circuit-patcher-*-mac.zip . && mv circuit-patcher-*-mac plugin
+          gh release download 0.4.1 -R free-audio/clap-validator -p '*macos-universal.zip' -O validator.zip
+          echo "bbec8cd7d18274e549d5d8c12ece3cec54be966129388dd2e742b9957f2ba9f1  validator.zip" | shasum -a 256 -c
+          gh release download v2.0.0-beta3 -R Tracktion/pluginval -p pluginval_macOS.zip -O pluginval.zip
+          echo "d13c260110e9a1d375e9130e79d20439dcdc9f7d0cfcad74a29197dd78d84ac3  pluginval.zip" | shasum -a 256 -c
+          ditto -x -k validator.zip v; ditto -x -k pluginval.zip p
+          sysctl -n machdep.cpu.brand_string; ls -R v | head -20
+      - name: CLAP
+        run: |
+          v=$(find v -type f -name clap-validator | head -1); chmod +x "$v"
+          "$v" validate "$PWD/plugin/circuit_clap.clap"
+      - name: VST3, with its window
+        if: always()
+        run: p/pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --timeout-ms 300000 --validate "$PWD/plugin/circuit_clap.vst3"

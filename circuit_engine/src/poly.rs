@@ -718,7 +718,28 @@ fn same_priority(t: &std::thread::JoinHandle<()>) {
     const TIME_CRITICAL: i32 = 15;
     unsafe { SetThreadPriority(t.as_raw_handle(), TIME_CRITICAL) };
 }
-#[cfg(not(any(target_os = "linux", windows)))]
+/// On a Mac audio threads are not "high priority" but have a promise: so much work every so many clock ticks. The helper gets the same one; without
+/// it the system may put it on a slow core.
+#[cfg(target_os = "macos")]
+fn same_priority(t: &std::thread::JoinHandle<()>) {
+    use std::os::unix::thread::JoinHandleExt;
+    extern "C" {
+        fn pthread_self() -> *mut std::ffi::c_void;
+        fn pthread_mach_thread_np(thread: *mut std::ffi::c_void) -> u32;
+        fn thread_policy_get(thread: u32, flavor: u32, info: *mut u32, count: *mut u32, default: *mut i32) -> i32;
+        fn thread_policy_set(thread: u32, flavor: u32, info: *const u32, count: u32) -> i32;
+    }
+    const TIME_CONSTRAINT: u32 = 2; // period, computation, constraint, preemptible
+    // SAFETY: both threads are alive, and the four numbers are the whole of this policy
+    unsafe {
+        let (mut policy, mut count, mut default) = ([0u32; 4], 4u32, 0i32);
+        let got = thread_policy_get(pthread_mach_thread_np(pthread_self()), TIME_CONSTRAINT, policy.as_mut_ptr(), &mut count, &mut default);
+        if got == 0 && default == 0 {
+            thread_policy_set(pthread_mach_thread_np(t.as_pthread_t() as _), TIME_CONSTRAINT, policy.as_ptr(), 4);
+        }
+    }
+}
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 fn same_priority(_: &std::thread::JoinHandle<()>) {}
 
 /// How the processor treats extremely small numbers is set per thread; hosts choose the fast way for theirs. Reads, or sets and reads.
@@ -733,7 +754,19 @@ fn float_mode(set: Option<u32>) -> u32 {
         _mm_getcsr()
     }
 }
-#[cfg(not(target_arch = "x86_64"))]
+#[cfg(target_arch = "aarch64")]
+fn float_mode(set: Option<u32>) -> u32 {
+    let mut mode: u64;
+    // SAFETY: the register holds how this thread rounds and what it does with tiny numbers, nothing else; only its lower half is in use
+    unsafe {
+        if let Some(m) = set {
+            std::arch::asm!("msr fpcr, {}", in(reg) m as u64);
+        }
+        std::arch::asm!("mrs {}, fpcr", out(reg) mode);
+    }
+    mode as u32
+}
+#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
 fn float_mode(_: Option<u32>) -> u32 {
     0
 }

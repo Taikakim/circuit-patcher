@@ -1,4 +1,4 @@
-CIRCUIT PATCHER 0.2.0 for Linux, 64 bit (glibc 2.31 or newer: Ubuntu 20.04, Debian 11 and later)
+CIRCUIT PATCHER for Linux, 64 bit (glibc 2.31 or newer: Ubuntu 20.04, Debian 11 and later)
 
 INSTALL
   CLAP: copy the file  circuit_clap.clap  to  ~/.clap
@@ -6,7 +6,7 @@ INSTALL
   One of the two is enough. Then let your program look for plugins again. You get "Circuit Patcher" (instrument) and "Circuit Patcher FX" (effect).
 
 GOOD TO KNOW
-  This is a first version: patches made with it may not sound the same in the next one.
+  Patches made with it may not sound the same in the next version.
   It works circuits out part by part while you play, which can take a lot of processor. If it crackles, choose "Draft" at the top, or fewer voices.
   Start quietly: some patches are loud and distorted on purpose.
   Your own patches are kept in ~/.local/share/circuit-patcher

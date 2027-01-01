@@ -7,9 +7,9 @@ use super::*;
 use super::chip::STATE;
 mod freeze;
 mod life;
-#[cfg(target_arch = "x86_64")]
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 pub(super) mod frozen;
-#[cfg(not(target_arch = "x86_64"))]
+#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
 #[path = "bank/frozen/none.rs"]
 pub(super) mod frozen;
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
@@ -359,6 +359,7 @@ pub struct Bank<const W: usize> {
 #[derive(Clone, Copy, PartialEq, PartialOrd, Debug)]
 pub enum Level {
     Plain,
+    /// Also an Apple or other ARM processor with its NEON: every 64-bit one has it, two numbers at a time.
     Avx2,
     Avx512,
 }
@@ -373,7 +374,7 @@ impl Level {
                 return Level::Avx2;
             }
         }
-        Level::Plain
+        if cfg!(target_arch = "aarch64") { Level::Avx2 } else { Level::Plain }
     }
 }
 
@@ -665,8 +666,8 @@ impl<const W: usize> Bank<W> {
     }
 
     /// `conductances` for the frozen code.
-    #[cfg(target_arch = "x86_64")]
-    #[target_feature(enable = "avx2,fma")]
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[cfg_attr(target_arch = "x86_64", target_feature(enable = "avx2,fma"))]
     #[inline(never)]
     unsafe fn knobs_moved(&mut self) {
         self.conductances();
@@ -986,8 +987,8 @@ impl<const W: usize> Bank<W> {
     unsafe fn pass_512(&mut self, inputs: &[f64]) -> [bool; W] {
         self.pass(inputs)
     }
-    #[cfg(target_arch = "x86_64")]
-    #[target_feature(enable = "avx2,fma")]
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[cfg_attr(target_arch = "x86_64", target_feature(enable = "avx2,fma"))]
     unsafe fn pass_256(&mut self, inputs: &[f64]) -> [bool; W] {
         self.pass(inputs)
     }
@@ -1050,7 +1051,7 @@ impl<const W: usize> Voices for Bank<W> {
             // SAFETY: `Level::best` checked that the processor has these, and `set_level` only goes down from there
             #[cfg(target_arch = "x86_64")]
             Level::Avx512 => unsafe { self.pass_512(inputs) },
-            #[cfg(target_arch = "x86_64")]
+            #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
             Level::Avx2 => unsafe { self.pass_256(inputs) },
             _ => self.pass(inputs),
         } };
