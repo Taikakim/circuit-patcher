@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install 1.95.0 --profile minimal
-      - run: cargo +1.95.0 test --release --no-fail-fast
+      - run: mkdir "$PATCHER_SHOT" && cargo +1.95.0 test --release --no-fail-fast
         working-directory: circuit_clap
         env:
           PATCHER_SHOT: ${{ runner.temp }}/shots

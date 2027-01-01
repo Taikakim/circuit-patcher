@@ -653,7 +653,7 @@ impl<const W: usize> Bank<W> {
             }
         }
         self.lu.eliminate_v(&mut self.base, &mut self.inv, true);
-        if self.frozen[1].is_some() {
+        if self.frozen.iter().any(Option::is_some) { // an ARM has the first kind only
             self.amps = frozen::amplifier_numbers::<W>(&self.opamps, h).into();
         }
         for (k, sides) in self.k.iter_mut().zip(&self.sides) {
