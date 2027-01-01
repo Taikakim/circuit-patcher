@@ -145,6 +145,18 @@ fn live_keys_play_through_with_an_accent_threshold() {
     assert_eq!(b.run(Some(40), 2)[1][2], 0.0);
 }
 
+/// Hosts draw notes with a velocity of 100: as accents they would keep the bassline's decay knob from doing anything.
+#[test]
+fn a_note_of_ordinary_strength_is_no_accent() {
+    for (velocity, accent) in [(100.0, 0.0), (107.0, 0.0), (108.0, 1.0), (127.0, 1.0)] {
+        let mut b = Board::new(Setup::default(), &[]);
+        b.0.notes(0.0, 0.0, true, velocity / 127.0);
+        let mut o = [0.0; 5];
+        b.0.eval(&[], &b.1, &mut o);
+        assert_eq!(o[2], accent, "velocity {velocity}");
+    }
+}
+
 #[test]
 fn a_live_note_repeated_without_a_pause_starts_anew() {
     let mut b = Board::new(Setup::default(), &[]);

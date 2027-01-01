@@ -46,6 +46,25 @@ fn factory_patches_play_and_fall_silent() {
     }
 }
 
+/// The decay knob must work on a note as hosts draw them (velocity 100), and an accent must still take the shortest decay.
+#[test]
+fn the_basslines_decay_works_at_an_ordinary_velocity() {
+    let d = factory().into_iter().find(|d| d.name == "TB-303, the whole sound board").unwrap();
+    let late = |velocity: f32, decay: f32| {
+        let ((mut p, _tx), mut m) = (start(&d, 48e3), positions(&d));
+        m[3] = decay;
+        play(&mut p, &m, 9600);
+        p.note_on(36, velocity / 127.0);
+        play(&mut p, &m, 12000);
+        let v = play(&mut p, &m, 9600); // from a quarter of a second on: how bright it still is
+        let power = |x: &mut dyn Iterator<Item = f32>| x.map(|a| a * a).sum::<f32>().sqrt();
+        power(&mut v.windows(2).map(|w| w[1] - w[0])) / power(&mut v.iter().copied())
+    };
+    let [short, long, hit_short, hit_long] = [(100.0, 0.0), (100.0, 1.0), (127.0, 0.0), (127.0, 1.0)].map(|(v, k)| late(v, k));
+    println!("velocity 100: {short:.4} {long:.4}; 127: {hit_short:.4} {hit_long:.4}");
+    assert!(long > 1.3 * short && (hit_long / hit_short - 1.0).abs() < 0.05);
+}
+
 #[test]
 fn internal_rate_is_never_below_the_engine_minimum() {
     for (sr, want) in [(44.1e3, 4), (48e3, 4), (88.2e3, 2), (96e3, 2), (192e3, 1)] {

@@ -166,7 +166,7 @@ The older fixed-voice `boomstar_clap` (repo `audio-tools-avp`) is separate and u
 - MS-20 filter near its original R17 (offered as a hint): wide open it whistles above 25 kHz and costs up to three cores. R17 is 15k here.
 - Bass++ drum: with fast notes one voice takes about 40 % of a core in Draft and 75 % in Normal up to pitch 0.6. At the very top of the pitch knob it takes more than a whole core and
   the host drops sound. Eight voices had single blocks above 100 %. The keys move its pitch in even steps of Hz, so it does not play in tune, like the original.
-- The TB-303 board opens in Draft. Played live, the accent switches on above velocity 0.78 (about 99 of 127): knob `accent_at` on the
+- The TB-303 board opens in Draft. Played live, the accent switches on above velocity 0.85 (from 108 of 127; many hosts draw notes at 100, which must not count): knob `accent_at` on the
   control board.
 - A key without a pattern is silent. With swing, a pattern with an odd number of steps does not keep the beat.
 - No mod wheel yet. Schematics can be viewed and re-valued, not rewired. The drawn view has no zoom, and blocks cannot be renamed.
