@@ -12,26 +12,26 @@ jobs:
   engine:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
-      - run: rustup toolchain install 1.95 --profile minimal && sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
-      - run: cargo +1.95 test --release --no-fail-fast
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install 1.95.0 --profile minimal && sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+      - run: cargo +1.95.0 test --release --no-fail-fast
         working-directory: circuit_engine
   plugin:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
-      - run: rustup toolchain install 1.95 --profile minimal
-      - run: cargo +1.95 test --release --no-fail-fast
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install 1.95.0 --profile minimal
+      - run: cargo +1.95.0 test --release --no-fail-fast
         working-directory: circuit_clap
         env:
           PATCHER_SHOT: ${{ runner.temp }}/shots
   build:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
-      - run: rustup toolchain install 1.95 --profile minimal --target aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install 1.95.0 --profile minimal --target aarch64-apple-darwin,x86_64-apple-darwin
       - run: release/mac.sh ${{ runner.temp }}/out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: mac
           path: ${{ runner.temp }}/out/*.zip
@@ -45,7 +45,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with: { name: mac }
       - name: unpack the plugin and two checkers
         run: |

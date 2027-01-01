@@ -17,7 +17,7 @@ GOOD TO KNOW
   Patches made with this version may not sound the same in the next one.
   It works circuits out part by part while you play, which can take a lot of processor. If it crackles, choose "Draft" at the top, or fewer voices.
   Start quietly: some patches are loud and distorted on purpose.
-  Your own patches are kept in ~/Library/Application Support/circuit-patcher
+  Your own patches are kept in ~/Library/Application Support/online.aavepyora.circuit-patcher
   Trouble? https://github.com/Taikakim/circuit-patcher/issues - please say which program and which Mac you use it on.
 
 CREDITS
