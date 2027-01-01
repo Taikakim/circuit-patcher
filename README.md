@@ -2,7 +2,7 @@
 
 A synth made of circuits. Patches are blocks joined by cables, and a block can be a real circuit, solved part by part while you play: open it, watch the voltages, swap a capacitor.
 
-Free, for Linux and Windows, as CLAP and VST3. There are two plugins: an instrument, and **Circuit Patcher FX**, the same with an audio input.
+Free, for Linux, Windows and macOS, as CLAP and VST3. There are two plugins: an instrument, and **Circuit Patcher FX**, the same with an audio input.
 
 **[Download the latest version](https://github.com/Taikakim/circuit-patcher/releases)**
 

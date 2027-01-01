@@ -1,6 +1,7 @@
 //! cargo run --release --example play -- jobs.json    plays patches with notes and moving knobs into files, side by side on several cores.
 //! A job: {"out": "x.f32" (mono, volts / 10), "patch": {..}, "stage": "draft|normal|hq", "rate": 48000, "oversample": 4, "seconds": 4.5,
-//!   "notes": [[on, off, midi note, velocity]..], "curves": {"flt.cutoff": [one value per ms..], "flt.lp>flt.cv": [..]}}. "pitch" among the curves, in
+//!   "notes": [[on, off, midi note, velocity]..], "curves": {"flt.cutoff": [values..], "flt.lp>flt.cv": [..]}, "curve_rate": 1000 (values per second)}.
+//!   Knobs follow their curves exactly, without the glide of the plugin. "pitch" among the curves, in
 //!   volts above 55 Hz, takes the place of the notes' pitch. The sound starts at once: the delay of the last filter is cut off.
 use circuit_engine::{blocks::stage::Stage, circuit::Spread, engine::Detail, Patch, Poly};
 use serde::Deserialize;
@@ -17,7 +18,13 @@ struct Job {
     notes: Vec<[f64; 4]>,
     #[serde(default)]
     curves: BTreeMap<String, Vec<f64>>,
+    #[serde(default = "per_ms")]
+    curve_rate: f64,
 }
+fn per_ms() -> f64 {
+    1e3
+}
+const STEP: usize = 4; // samples between two moves
 
 fn play(j: &Job) -> Result<String, String> {
     let stage = match j.stage.as_str() { "draft" => Stage::Draft, "normal" => Stage::Normal, "hq" => Stage::Hq, s => return Err(format!("no stage {s}")) };
@@ -28,12 +35,11 @@ fn play(j: &Job) -> Result<String, String> {
     } else {
         To::Knob(name.split_once('.').and_then(|(b, k)| p.knob_index(b, k)).ok_or(format!("no knob {name}"))?)
     }, v))).collect::<Result<_, String>>()?;
-    let (ms, late) = (j.rate as usize / 1000, p.latency() as usize);
-    let n = (j.seconds * 1e3) as usize;
-    let mut y = vec![0.0; (n + 1 + late / ms) * ms];
+    let (n, late) = ((j.seconds * j.rate) as usize, p.latency() as usize);
+    let mut y = vec![0.0; n + late];
     let (mut on, t0) = (None, std::time::Instant::now());
-    for (i, y) in y.chunks_mut(ms).enumerate() {
-        let t = i as f64 * 1e-3;
+    for (i, y) in y.chunks_mut(STEP).enumerate() {
+        let t = (i * STEP) as f64 / j.rate;
         let now = j.notes.iter().rposition(|n| n[0] <= t + 1e-9 && t < n[1]);
         let k = p.key(0);
         k.gate = now.is_some();
@@ -43,17 +49,18 @@ fn play(j: &Job) -> Result<String, String> {
         }
         on = now;
         for (to, v) in &to {
-            let x = v[i.min(v.len() - 1)];
+            let at = t * j.curve_rate;
+            let (a, part) = ((at as usize).min(v.len() - 1), at.fract());
+            let x = v[a] + (v[(a + 1).min(v.len() - 1)] - v[a]) * part;
             match to {
                 To::Pitch => p.key(0).pitch = x,
-                To::Knob(at) if i == 0 => p.set_knob_of(0, *at, x, true),
-                To::Knob(at) => p.set_knob(*at, x),
-                To::Cable(c) => p.set_cable(*c, x),
+                To::Knob(at) => p.set_knob_of(0, *at, x, true),
+                To::Cable(c) => p.set_cable_of(0, *c, x, true),
             }
         }
         p.render(y, None);
     }
-    let bytes: Vec<u8> = y[late..][..n * ms].iter().flat_map(|v| ((v / 10.0) as f32).to_le_bytes()).collect();
+    let bytes: Vec<u8> = y[late..].iter().flat_map(|v| ((v / 10.0) as f32).to_le_bytes()).collect();
     std::fs::write(&j.out, bytes).map_err(|e| e.to_string())?;
     Ok(format!("{}: {:.0} % of one core, {} samples did not settle", j.out, 100.0 * t0.elapsed().as_secs_f64() / j.seconds, p.troubles()))
 }
